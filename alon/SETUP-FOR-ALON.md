@@ -5,8 +5,11 @@ items as you go. Commit the ticked file and the filled-in `compute/hardware.md` 
 Background for every step is in `public/docs/agent-instructions/compute.md`.
 
 ## 1. GitHub (you own the repo)
-- [ ] Add **Michel** and **Ori** as collaborators (Settings → Collaborators). Baruh (`baruh-k`) is already in.
-- [ ] Put Michel's GitHub username into `.github/CODEOWNERS` (replace `<michel-github>`).
+- [ ] Add **Michel** (folder `michel/`) and **Ori** (folder `ori/`) as collaborators (Settings →
+      Collaborators). We don't have their GitHub usernames, so ask them. Baruh (`baruh-k`) is already in.
+- [ ] Once Michel accepts, append his username to the line in `.github/CODEOWNERS`.
+- [ ] Optional: protect `main` (Settings → Branches → require a PR and a code-owner review). Free
+      private repos may not enforce this, so the written rules in `public/submissions/` still apply.
 
 ## 2. Anthropic API key
 - [ ] **The key you shared doesn't work yet.** It isn't scoped to a workspace, and the API answers

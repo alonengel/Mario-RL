@@ -70,3 +70,9 @@ AMD ROCm 10.1 release notes and PyTorch install page (rocm.docs.amd.com); AMD Ra
 compatibility matrices; PyTorch HIP notes (docs.pytorch.org/docs/2.15/notes/hip.html); PyTorch
 dev-discuss notices on dropping Pascal in cu128+ and ending cu126 after 2.14; PyPI nes-py 9.0.1 and
 gym-super-mario-bros 9.1.0 with their CHANGELOGs; Microsoft OpenSSH key-management docs; Tailscale KB.
+
+## Measured results
+| Machine | Date | torch | Env steps/s (1 env) | DQN updates/s CPU / GPU / GPU+AMP | Notes |
+|---|---|---|---|---|---|
+| Baruh's PC, GTX 1080, Win10, Py 3.13.13 | 2026-11-13 | 2.14.0+cu126 | 1332 | 171 / 558 / 460 | `sm_61` present in arch list. **AMP is slower on Pascal (no tensor cores), so train in FP32 on GTX 1080s.** numpy 2.5 works with nes-py 9.0.1 |
+| Alon's PC, RX 7900 XTX | — | — | — | — | pending (`alon/compute/hardware.md`) |
