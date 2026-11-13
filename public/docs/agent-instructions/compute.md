@@ -38,7 +38,7 @@ preview). (b) WSL2 with ROCm 7.2.1, torch 2.9.1 from `repo.radeon.com`, Python 3
 
 ### GTX 1080 (Baruh, NAS) — CUDA 12.6 wheels ONLY
 ```powershell
-pip install "torch==2.14.*" "torchvision==0.29.*" --index-url https://download.pytorch.org/whl/cu126
+pip install "torch==2.14.0+cu126" "torchvision==0.29.0+cu126" --index-url https://download.pytorch.org/whl/cu126
 ```
 - A plain `pip install torch` installs CUDA 13 builds, which have **no Pascal (sm_61) kernels** and
   fail with "no kernel image".

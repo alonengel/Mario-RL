@@ -1,6 +1,7 @@
 # public/project — shared code
 
-Empty for now. Stable code is promoted here from the member folders via PR.
+No training code yet: only `scripts/smoke_test.py` and the pinned `requirements-*.txt` files.
+Stable code is promoted here from the member folders via PR.
 
 Planned layout (from the team's work plan, subject to change):
 ```
@@ -15,6 +16,7 @@ project/
 │   └── evaluate.py      # completion rate, max x-progress, return, sample efficiency
 ├── scripts/          # smoke_test.py, run helpers
 ├── requirements-rocm.txt   # Alon's 7900 XTX
-└── requirements-cu126.txt  # GTX 1080 machines
+├── requirements-cu126.txt  # GTX 1080 machines
+└── requirements-common.txt # shared pins (env, logging)
 ```
 Week-1 task: the **install feasibility check** on every machine (see `docs/agent-instructions/compute.md`).
