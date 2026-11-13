@@ -59,7 +59,11 @@ pip install "torch==2.14.*" "torchvision==0.29.*" --index-url https://download.p
 |---|---|
 | Main runs (0.5–1M steps, multi-seed sweeps) | 7900 XTX via `to-compute/` |
 | Pilots (≤ 100k steps), debugging, eval videos | own machine / GTX 1080 |
-| 7900 XTX busy and job is light | Baruh's PC or the NAS |
+| 7900 XTX busy and job is light | Baruh's PC or the NAS (manual pickup; no listener there) |
+
+**Submissions guard limit:** the `ask` rules in `.claude/settings.json` cover only Claude's Edit/Write
+tools. A shell `cp`/`mv` or a Codex agent bypasses them, so the written rules in
+`public/submissions/` are what binds every agent.
 
 ## Sources
 AMD ROCm 10.1 release notes and PyTorch install page (rocm.docs.amd.com); AMD Radeon WSL and Windows

@@ -28,5 +28,5 @@ The root `CLAUDE.md` rules also apply. Read them first.
 ## Alon-specific
 - `SETUP-FOR-ALON.md` is the checklist for turning this PC into the team's training node.
 - `compute/` holds the node's hardware sheet and the (future) listener spec. Jobs from other members
-  arrive in `*/comms/to-compute/`. Results go back in `alon/comms/to-<requester>/`.
+  arrive in `*/comms/to-compute/`. Results go back in `alon/compute/results/to-<requester>/`.
 

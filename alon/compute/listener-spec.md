@@ -6,11 +6,12 @@ reports back. Nobody has to SSH in for routine runs.
 ## Loop
 1. Every N minutes: `git pull --rebase` on a dedicated clone (not Alon's working clone).
 2. Scan `*/comms/to-compute/*.md` for `type: job` with no matching `type: result` in
-   `alon/comms/to-<requester>/` (match on the `re:` field).
+   `alon/compute/results/to-<requester>/` (match on the `re:` field). Only the listener writes to
+   `alon/compute/results/`, so the folder keeps a single writer.
 3. Queue by `priority`, then by file timestamp. Run **one GPU job at a time**.
 4. For each job: check out `commit` in a worktree, run `command` with the `budget` timeout, and log to
    `runs/<job-id>/` on the node (never pushed).
-5. Write a `type: result` message to `alon/comms/to-<requester>/` with the exit code, wall time, final
+5. Write a `type: result` message to `alon/compute/results/to-<requester>/` with the exit code, wall time, final
    metrics (from the run's metrics CSV) and the checkpoint path on the node. Commit and push.
 
 ## Optional: agent mode

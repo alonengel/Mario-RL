@@ -10,7 +10,8 @@ Every member folder has 4 **outboxes**:
   outbox** `<peer>/comms/to-<me>/`. Each folder has exactly one writer, so messages never cause a
   merge conflict.
 - `to-compute/` is the job queue for the **training node on Alon's PC** (RX 7900 XTX). The node
-  posts its results in `alon/comms/to-<requester>/`.
+  (listener) is its own writer: it posts results in `alon/compute/results/to-<requester>/`, and only
+  the listener writes there.
 
 ## Message file
 Name it `YYYY-MM-DDTHHMM_<short-slug>.md` (local time, 24h), e.g. `2026-11-14T0930_ppo-lr-question.md`.
@@ -37,12 +38,13 @@ Body in plain English. Be self-contained: link files by repo path, include commi
 Same header with `type: job`, plus:
 
 ```yaml
+# illustrative: these scripts don't exist yet
 command: python public/project/src/train_ppo.py --config public/project/configs/ppo_basic_1-1.yaml --seed 0
 commit: <git sha to check out>
 priority: normal      # low | normal | high
 budget: 6h            # wall-clock limit
-gpu: rocm             # rocm (Alon 7900 XTX) | cuda (GTX 1080 machines) | any
+gpu: rocm             # rocm (Alon 7900 XTX) | cuda (GTX 1080: picked up manually by Baruh, no listener there) | any
 ```
-The node replies with `type: result` in `alon/comms/to-<requester>/`: exit status, wall time, final
+The node replies with `type: result` in `alon/compute/results/to-<requester>/`: exit status, wall time, final
 metrics, and where the checkpoint lives on the node (checkpoints are **not** pushed).
 The listener that automates this is specified in `alon/compute/listener-spec.md` and is not built yet.

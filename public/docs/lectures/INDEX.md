@@ -37,11 +37,11 @@ In the first part, we will explore the main ideas behind RL.
 | Lesson 1: Introduction to Reinforcement Learning | slides | [`slides/L01_introduction-to-rl.pdf`](slides/L01_introduction-to-rl.pdf) · [online](https://teddylazebnik.com/files/rl_course/1.pdf) |
 | Lesson 1: recording | video | [online](https://us02web.zoom.us/rec/share/lSVEHMkw0C3SO60J8QAKd9lDzPUVPn0VgeBIzaOrfSfGt_nKtm-wLFt6j5VXCXAq._9DRzlA12UWGbU3H) |
 | Lesson 1: Cover info | file | [`slides/L01_cover.png`](slides/L01_cover.png) · [online](https://teddylazebnik.com/files/haifa_rl_course/1_cover.png) |
-| Lesson 1: Podcast | video | [online](https://teddylazebnik.com/files/haifa_rl_course/1_podcast.m4a) · media (local copy via `download_materials.py`) |
+| Lesson 1: Podcast | audio | [online](https://teddylazebnik.com/files/haifa_rl_course/1_podcast.m4a) · media (local copy via `download_materials.py`) |
 | Lesson 1: Explainer video | video | [online](https://teddylazebnik.com/files/haifa_rl_course/1_video.mp4) · media (local copy via `download_materials.py`) |
 | Lesson 2: Tabular MDP Planning and RL Policy Evaluation | slides | [`slides/L02_tabular-mdp-planning-and-policy-evaluation.pdf`](slides/L02_tabular-mdp-planning-and-policy-evaluation.pdf) · [online](https://teddylazebnik.com/files/rl_course/2.pdf) |
 | Lesson 2: Cover info | file | [`slides/L02_cover.png`](slides/L02_cover.png) · [online](https://teddylazebnik.com/files/haifa_rl_course/2_cover.png) |
-| Lesson 2: Podcast | video | [online](https://teddylazebnik.com/files/haifa_rl_course/2_podcast.m4a) · media (local copy via `download_materials.py`) |
+| Lesson 2: Podcast | audio | [online](https://teddylazebnik.com/files/haifa_rl_course/2_podcast.m4a) · media (local copy via `download_materials.py`) |
 | Lesson 2: recording | video | [online](https://us02web.zoom.us/rec/share/uYigVbpLXTzoZK56EdfeJmxB-WlqS9vgEWctqrB1czMtOTWlr0EFBLjzUkdeP9qM.WPGWEXelOvxvK6c4?startTime=1792732739000) |
 | Lesson 3: MDP cont. | slides | [`slides/L03_mdp-cont.pdf`](slides/L03_mdp-cont.pdf) · [online](https://teddylazebnik.com/files/rl_course/3.pdf) |
 | Lesson 3: recording | video | [online](https://us02web.zoom.us/rec/share/Dwao3QBoWLWd3NEisJp_OOjMPPsf4Sw3gsNVgeA28xvWMhQO2hdJLLsEg8UoEyos.FfqyKx1BU9gJ4eSJ) |

@@ -37,7 +37,8 @@ New-ItemProperty -Path "HKLM:\SOFTWARE\OpenSSH" -Name DefaultShell -Value "C:\Pr
       (Safer option: create a non-admin local user `team` and use its `~\.ssh\authorized_keys`.)
 - [ ] Disable password login in `C:\ProgramData\ssh\sshd_config` (`PasswordAuthentication no`), then `Restart-Service sshd`.
 - [ ] Install **Tailscale**, invite the team to the tailnet, and write the machine's tailnet name into `compute/hardware.md`.
-- [ ] Test from another machine: `ssh <user>@<tailnet-name> "python -c 'import torch;print(torch.cuda.get_device_name(0))'"`.
+- [ ] Test from another machine, using the venv's Python (bare `python` has no torch):
+      `ssh <user>@<tailnet-name> "<repo>\.venv\Scripts\python.exe -c 'import torch;print(torch.cuda.get_device_name(0))'"`.
 
 ## 5. Fill in
 - [ ] `compute/hardware.md`: CPU, cores, RAM, VRAM, driver, Python and torch versions, smoke-test numbers, tailnet name, hours the PC is available.

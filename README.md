@@ -54,7 +54,7 @@ flowchart LR
     PR -->|"touches public/"| REV["Teammate review"]
     W -->|"need a training run"| JOB["write job to<br/>name/comms/to-compute/"]
     JOB --> NODE["Alon's PC (listener)<br/>git pull → run → results"]
-    NODE --> RES["alon/comms/to-name/"]
+    NODE --> RES["alon/compute/results/to-name/"]
 ```
 
 1. **Work only inside your own member folder.** Your agent (Claude Code or Codex) is started *there*.

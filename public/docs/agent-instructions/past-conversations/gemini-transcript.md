@@ -1,5 +1,7 @@
 # Gemini conversation — TODO
 
+- **Source:** Gemini share — https://gemini.google.com/share/95b89ff85f57
+
 The Gemini share page loads the chat with JavaScript, so it could not be extracted automatically.
 
 **To fill this in (Baruh):** open the share link in a browser, scroll to the bottom, then either

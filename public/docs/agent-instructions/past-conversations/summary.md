@@ -3,7 +3,7 @@
 | File | Source | Status |
 |---|---|---|
 | [chatgpt-transcript.md](chatgpt-transcript.md) | ChatGPT share, 12 turns, 2026-10-23 → 2026-11-13 | ✅ full transcript (Hebrew) |
-| [gemini-transcript.md](gemini-transcript.md) | Gemini share | ⏳ TODO: the share page is JS-only and has to be pasted manually |
+| [gemini-transcript.md](gemini-transcript.md) | [Gemini share](https://gemini.google.com/share/95b89ff85f57) | ⏳ TODO: the share page is JS-only and has to be pasted manually |
 
 ## ChatGPT chat — "Researching a course project"
 How the project was chosen, in order:
