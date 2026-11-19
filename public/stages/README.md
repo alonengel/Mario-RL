@@ -22,7 +22,7 @@ flowchart LR
 | # | Stage | Status | Folder |
 |---|---|---|---|
 | 0 | Environment | 🟡 in progress | [`stage-0-environment/`](stage-0-environment/README.md) |
-| 1 | Baseline (tutorial DDQN on our stack) | 🟢 started | [`stage-1-baseline/`](stage-1-baseline/RUN.md) |
+| 1 | Baseline (tutorial DDQN on our stack) | 🟢 exit criteria met on `baruh/stages-0-1` (PR pending); ROCm check by Alon pending | [`stage-1-baseline/`](stage-1-baseline/RUN.md) |
 | 2 | DQN vs PPO | ⚪ planned | `stage-2-dqn-vs-ppo/` (not created yet) |
 | 3 | Reward shaping | ⚪ planned | `stage-3-reward-shaping/` (not created yet) |
 | 4 | Generalization 1-1 → 1-2 | ⚪ planned | `stage-4-generalization/` (not created yet) |
@@ -48,6 +48,18 @@ Update this table through a PR whenever a stage changes status.
   writes `metrics.csv` + `summary.json` following the listener script rules; at least one pilot
   (≤ 100k steps) is logged in `experiments/stage-1-baseline/`; a report is in
   `reports/stage-1-baseline/`.
+- **Exit criteria status (2026-11-19, branch `baruh/stages-0-1`, not merged yet):**
+
+  | Criterion | Status | Evidence |
+  |---|---|---|
+  | Code in `public/project/src/baseline_ddqn/` | ✅ | DDQN port + non-learning baselines (`baselines.py`, `evaluate_baselines.py`) |
+  | Smoke run writes `metrics.csv` + `summary.json` (listener rules, STOP file) | ✅ | [`2026-11-19_smoke-run`](../experiments/stage-1-baseline/2026-11-19_smoke-run/README.md) |
+  | Pilot (≤ 100k steps) logged | ✅ | [`2026-11-19_ddqn-pilot-100k`](../experiments/stage-1-baseline/2026-11-19_ddqn-pilot-100k/README.md) (1 seed); floor: [`2026-11-19_baselines-1-1`](../experiments/stage-1-baseline/2026-11-19_baselines-1-1/README.md) |
+  | Report in `reports/stage-1-baseline/` | ✅ | [`baselines-and-pilot.md`](../reports/stage-1-baseline/baselines-and-pilot.md) |
+  | `--fast-layers` / `--fused-adam` on ROCm (RX 7900 XTX) | ⏳ Alon | not an exit criterion, but needed before stage-2 runs on the node |
+
+  Main finding: the pipeline works; the 100k pilot beats Always-Right clearly and Random only
+  weakly. The epsilon schedule for 0.5–1M-step runs is an open decision for stage 2.
 - **Folder:** [`stage-1-baseline/`](stage-1-baseline/RUN.md). Reports:
   [`../reports/stage-1-baseline/`](../reports/stage-1-baseline/).
 

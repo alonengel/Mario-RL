@@ -20,7 +20,7 @@ Not here: raw logs, checkpoints, videos (see
 ## Current contents
 | Stage | Files |
 |---|---|
-| `stage-1-baseline/` | [`pytorch-tutorial-reference.md`](stage-1-baseline/pytorch-tutorial-reference.md) — the tutorial DDQN and what changes on gym-super-mario-bros 9.x; [`smoke-run-2026-11-19.md`](stage-1-baseline/smoke-run-2026-11-19.md) — first smoke run of `public/project/src/baseline_ddqn/` |
+| `stage-1-baseline/` | [`pytorch-tutorial-reference.md`](stage-1-baseline/pytorch-tutorial-reference.md) — the tutorial DDQN and what changes on gym-super-mario-bros 9.x; [`smoke-run-2026-11-19.md`](stage-1-baseline/smoke-run-2026-11-19.md) — first smoke run of `public/project/src/baseline_ddqn/`; [`baselines-and-pilot.md`](stage-1-baseline/baselines-and-pilot.md) — the Random/Always-Right floor and the 100k-step DDQN pilot |
 
 ## Template
 Name files `<topic>.md` or `<topic>-<YYYY-MM-DD>.md`.

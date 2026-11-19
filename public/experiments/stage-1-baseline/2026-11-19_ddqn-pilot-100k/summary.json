@@ -1,0 +1,112 @@
+{
+  "run_name": "ddqn_basic_1-1_s0",
+  "algo": "ddqn (pytorch mario tutorial port)",
+  "status": "finished",
+  "started_at": "2026-11-19T14:14:28+00:00",
+  "config": {
+    "agent": {
+      "gamma": 0.9,
+      "lr": 0.00025,
+      "batch_size": 32,
+      "buffer_size": 100000,
+      "burnin": 10000,
+      "learn_every": 3,
+      "sync_every": 10000,
+      "eps_start": 1.0,
+      "eps_decay": 0.9999712181005443,
+      "eps_min": 0.1,
+      "fast_layers": false,
+      "fused_adam": false
+    },
+    "run": {
+      "episodes": 9223372036854775807,
+      "max_steps_per_episode": null,
+      "total_steps": 100000,
+      "seed": 0,
+      "device": "auto",
+      "level": "1-1",
+      "fast_layers": false,
+      "fused_adam": false,
+      "resize_backend": "torch",
+      "burnin": 10000,
+      "learn_every": 3,
+      "sync_every": 10000,
+      "gamma": 0.9,
+      "lr": 0.00025,
+      "batch_size": 32,
+      "buffer_size": 100000,
+      "eps_start": 1.0,
+      "eps_decay": 0.9999712181005443,
+      "eps_min": 0.1,
+      "save_every": 500000,
+      "stop_check_every": 50,
+      "print_every": 1,
+      "deterministic": false
+    },
+    "env": {
+      "id": "SuperMarioBros-1-1-v0",
+      "actions": [
+        [
+          "right"
+        ],
+        [
+          "right",
+          "A"
+        ]
+      ],
+      "skip": 4,
+      "grayscale": true,
+      "resize": 84,
+      "stack": 4,
+      "resize_backend": "torch",
+      "reward": "gym-super-mario-bros 9.1.0 default"
+    }
+  },
+  "git": {
+    "commit": "a1aa6c40b90d421815cf570a0c3b1d653a4468c7",
+    "branch": "baruh/stages-0-1",
+    "source": ".git"
+  },
+  "job": {},
+  "versions": {
+    "python": "3.13.13",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "torch": "2.14.0+cu126",
+    "cuda": "12.6",
+    "hip": null,
+    "numpy": "2.5.4",
+    "gymnasium": "1.4.0",
+    "gym-super-mario-bros": "9.1.0",
+    "nes-py": "9.0.1"
+  },
+  "device": {
+    "type": "cuda",
+    "name": "NVIDIA GeForce GTX 1080",
+    "backend": "CUDA 12.6",
+    "max_memory_allocated_mb": 63.1
+  },
+  "output_dir": "A:\\courses\\reinforcement learning\\project\\runs\\stage-1-baseline\\ddqn_basic_1-1_s0_pilot100k",
+  "stop_reason": "total_steps",
+  "totals": {
+    "episodes": 652,
+    "steps": 100000,
+    "updates": 30000,
+    "target_syncs": 10,
+    "flag_gets": 0,
+    "best_return": 2245.0,
+    "best_max_x": 2471,
+    "final_epsilon": 0.1,
+    "wall_time_s": 1237.12,
+    "steps_per_s": 80.8,
+    "buffer_size": 100000
+  },
+  "finished_at": "2026-11-19T14:35:05+00:00",
+  "files": [
+    "checkpoint_final.pt",
+    "metrics.csv",
+    "pid.txt",
+    "stderr.log",
+    "stdout.log",
+    "summary.json"
+  ]
+}

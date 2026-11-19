@@ -18,6 +18,8 @@ Modules:
     net    MarioNet: the tutorial CNN (online + frozen target), optional AMD-friendly BlockConv
     agent  DDQNAgent + ReplayBuffer: the tutorial's agent, every hyperparameter overridable
     train  the command line: python -m baseline_ddqn.train --out <dir> ...
+    baselines           random / always_right / always_right_jump policies (the stage-1 floor)
+    evaluate_baselines  python -m baseline_ddqn.evaluate_baselines --out <dir> ...
 """
 
-__all__ = ["env", "net", "agent", "train"]
+__all__ = ["env", "net", "agent", "train", "baselines", "evaluate_baselines"]
