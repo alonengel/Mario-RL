@@ -1,0 +1,89 @@
+{
+  "run_name": "baselines_1-1_s2",
+  "algo": "non-learning baselines",
+  "status": "finished",
+  "started_at": "2026-11-19T14:18:16+00:00",
+  "config": {
+    "run": {
+      "policy": "random",
+      "episodes": 30,
+      "level": "1-1",
+      "seed": 2,
+      "max_steps_per_episode": 2000,
+      "resize_backend": "torch",
+      "stop_check_every": 50,
+      "print_every": 0
+    },
+    "policies": [
+      "random"
+    ],
+    "env": {
+      "id": "SuperMarioBros-1-1-v0",
+      "actions": [
+        [
+          "right"
+        ],
+        [
+          "right",
+          "A"
+        ]
+      ],
+      "skip": 4,
+      "grayscale": true,
+      "resize": 84,
+      "stack": 4,
+      "resize_backend": "torch",
+      "reward": "gym-super-mario-bros 9.1.0 default"
+    }
+  },
+  "git": {
+    "commit": "a1aa6c40b90d421815cf570a0c3b1d653a4468c7",
+    "branch": "baruh/stages-0-1",
+    "source": ".git"
+  },
+  "job": {},
+  "versions": {
+    "python": "3.13.13",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "torch": "2.14.0+cu126",
+    "cuda": "12.6",
+    "hip": null,
+    "numpy": "2.5.4",
+    "gymnasium": "1.4.0",
+    "gym-super-mario-bros": "9.1.0",
+    "nes-py": "9.0.1"
+  },
+  "output_dir": "A:\\courses\\reinforcement learning\\project\\runs\\stage-1-baseline\\baselines_1-1_s2",
+  "notes": "always_right and always_right_jump are deterministic and the emulator is deterministic, so their episodes are expected to be identical (std 0); see 'distinct_episodes'.",
+  "stop_reason": "episodes_done",
+  "policies": {
+    "random": {
+      "n_episodes": 30,
+      "return_mean": 477.3,
+      "return_std": 283.299,
+      "return_median": 238.0,
+      "return_min": 224.0,
+      "return_max": 1036.0,
+      "max_x_mean": 558.17,
+      "max_x_std": 308.47,
+      "max_x_max": 1140,
+      "completion_rate": 0.0,
+      "length_mean": 145.33,
+      "end_reasons": {
+        "terminated": 30
+      },
+      "distinct_episodes": 18,
+      "wall_time_s": 38.04
+    }
+  },
+  "totals": {
+    "steps": 4360,
+    "wall_time_s": 38.38,
+    "steps_per_s": 113.6
+  },
+  "finished_at": "2026-11-19T14:18:55+00:00",
+  "files": [
+    "metrics.csv",
+    "summary.json"
+  ]
+}

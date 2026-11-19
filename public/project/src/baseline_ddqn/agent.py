@@ -1,0 +1,189 @@
+"""The tutorial's Double-DQN agent ("Mario"), with a plain numpy replay buffer.
+
+Kept exactly as in the tutorial:
+- epsilon-greedy; epsilon starts at 1.0, is multiplied by 0.99999975 after every act(), floor 0.1
+- replay buffer of 100k transitions, uniform sampling, batch 32
+- TD estimate  Q_online(s, a)
+- TD target    r + (1 - done) * gamma * Q_target(s', argmax_a Q_online(s', a))   (Double DQN)
+- SmoothL1 loss, Adam lr 2.5e-4, gamma 0.9
+- burnin 1e4 steps before learning, learn every 3 steps, sync target every 1e4 steps
+- step order: act() (increments the step counter) -> env.step -> cache() -> learn()
+
+Differences:
+- `done` in the target is gymnasium's `terminated` only. A truncation (time limit, or our
+  --max-steps-per-episode cap) is not a real end of the game, so it still bootstraps.
+- learn() also waits until the buffer holds at least one batch (only matters for tiny burnin).
+- A dedicated numpy Generator (seeded) replaces the global np.random of the tutorial.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+
+import numpy as np
+import torch
+
+from .net import MarioNet
+
+
+@dataclass
+class DDQNConfig:
+    gamma: float = 0.9
+    lr: float = 2.5e-4
+    batch_size: int = 32
+    buffer_size: int = 100_000
+    burnin: int = 10_000
+    learn_every: int = 3
+    sync_every: int = 10_000
+    eps_start: float = 1.0
+    eps_decay: float = 0.99999975
+    eps_min: float = 0.1
+    fast_layers: bool = False
+    fused_adam: bool = False  # Alon: fused Adam helps on AMD; off by default (tutorial = plain Adam)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+class ReplayBuffer:
+    """Uniform replay of (s, a, r, s', done) with uint8 frame stacks, no torchrl dependency.
+
+    Memory trick: with frame stacking, s'[:-1] == s[1:], so we store s (k frames) plus only the
+    newest frame of s'. That is ~5 frames x 84 x 84 = 35 KB per transition (3.5 GB at 100k)
+    instead of 8 frames. cache() checks the identity, so a wrapper change cannot silently
+    corrupt the data. Storage is allocated in chunks as it fills, so a short run uses little RAM.
+    """
+
+    CHUNK = 8192
+
+    def __init__(self, capacity: int, state_shape: tuple[int, int, int], rng: np.random.Generator) -> None:
+        self.capacity = int(capacity)
+        self.state_shape = tuple(state_shape)
+        self.rng = rng
+        self._states: list[np.ndarray] = []      # chunks of (CHUNK, k, H, W) uint8
+        self._next_frames: list[np.ndarray] = []  # chunks of (CHUNK, H, W) uint8
+        self.actions = np.zeros(self.capacity, dtype=np.int64)
+        self.rewards = np.zeros(self.capacity, dtype=np.float32)
+        self.dones = np.zeros(self.capacity, dtype=np.bool_)
+        self.pos = 0
+        self.size = 0
+
+    def __len__(self) -> int:
+        return self.size
+
+    def _slot(self, i: int) -> tuple[int, int]:
+        return divmod(i, self.CHUNK)
+
+    def add(self, state: np.ndarray, action: int, reward: float, next_state: np.ndarray, done: bool) -> None:
+        state = np.asarray(state, dtype=np.uint8)
+        next_state = np.asarray(next_state, dtype=np.uint8)
+        if not np.array_equal(state[1:], next_state[:-1]):
+            raise ValueError("next_state is not state shifted by one frame; frame-stack assumption broken")
+        c, k = self._slot(self.pos)
+        while c >= len(self._states):  # grow lazily
+            n = min(self.CHUNK, self.capacity - len(self._states) * self.CHUNK)
+            self._states.append(np.zeros((n, *self.state_shape), dtype=np.uint8))
+            self._next_frames.append(np.zeros((n, *self.state_shape[1:]), dtype=np.uint8))
+        self._states[c][k] = state
+        self._next_frames[c][k] = next_state[-1]
+        self.actions[self.pos] = action
+        self.rewards[self.pos] = reward
+        self.dones[self.pos] = done
+        self.pos = (self.pos + 1) % self.capacity
+        self.size = min(self.size + 1, self.capacity)
+
+    def sample(self, batch_size: int, device: torch.device):
+        idx = self.rng.integers(0, self.size, size=batch_size)
+        states = np.empty((batch_size, *self.state_shape), dtype=np.uint8)
+        nframes = np.empty((batch_size, *self.state_shape[1:]), dtype=np.uint8)
+        for j, i in enumerate(idx):
+            c, k = self._slot(int(i))
+            states[j] = self._states[c][k]
+            nframes[j] = self._next_frames[c][k]
+        next_states = np.concatenate([states[:, 1:], nframes[:, None]], axis=1)
+        to = lambda a: torch.from_numpy(a).to(device, non_blocking=True)  # noqa: E731
+        return to(states), to(next_states), to(self.actions[idx]), to(self.rewards[idx]), to(self.dones[idx])
+
+
+class DDQNAgent:
+    def __init__(self, state_dim: tuple[int, int, int], n_actions: int, config: DDQNConfig,
+                 device: torch.device, seed: int = 0) -> None:
+        self.state_dim = tuple(state_dim)
+        self.n_actions = int(n_actions)
+        self.cfg = config
+        self.device = device
+        self.rng = np.random.default_rng(seed)
+        self.net = MarioNet(self.state_dim, self.n_actions, fast_layers=config.fast_layers).float().to(device)
+        adam_kwargs = {"fused": True} if (config.fused_adam and device.type == "cuda") else {}
+        self.optimizer = torch.optim.Adam(self.net.online.parameters(), lr=config.lr, **adam_kwargs)
+        self.loss_fn = torch.nn.SmoothL1Loss()
+        self.memory = ReplayBuffer(config.buffer_size, self.state_dim, self.rng)
+        self.exploration_rate = config.eps_start
+        self.curr_step = 0
+        self.n_updates = 0
+        self.n_syncs = 0
+
+    # --- acting --------------------------------------------------------------------------
+    def act(self, state: np.ndarray) -> int:
+        if self.rng.random() < self.exploration_rate:  # EXPLORE
+            action = int(self.rng.integers(self.n_actions))
+        else:  # EXPLOIT
+            with torch.no_grad():
+                s = torch.from_numpy(np.asarray(state, dtype=np.uint8)).to(self.device).unsqueeze(0)
+                action = int(self.net(s, model="online").argmax(dim=1).item())
+        self.exploration_rate = max(self.cfg.eps_min, self.exploration_rate * self.cfg.eps_decay)
+        self.curr_step += 1
+        return action
+
+    def cache(self, state, next_state, action: int, reward: float, done: bool) -> None:
+        self.memory.add(state, action, reward, next_state, done)
+
+    # --- learning ------------------------------------------------------------------------
+    def td_estimate(self, state: torch.Tensor, action: torch.Tensor) -> torch.Tensor:
+        q = self.net(state, model="online")
+        return q.gather(1, action.view(-1, 1)).squeeze(1)  # Q_online(s, a)
+
+    @torch.no_grad()
+    def td_target(self, reward: torch.Tensor, next_state: torch.Tensor, done: torch.Tensor) -> torch.Tensor:
+        best_action = self.net(next_state, model="online").argmax(dim=1, keepdim=True)
+        next_q = self.net(next_state, model="target").gather(1, best_action).squeeze(1)
+        return (reward + (1.0 - done.float()) * self.cfg.gamma * next_q).float()
+
+    def update_q_online(self, td_est: torch.Tensor, td_tgt: torch.Tensor) -> float:
+        loss = self.loss_fn(td_est, td_tgt)
+        self.optimizer.zero_grad(set_to_none=True)
+        loss.backward()
+        self.optimizer.step()
+        return float(loss.item())
+
+    def sync_q_target(self) -> None:
+        self.net.sync_target()
+        self.n_syncs += 1
+
+    def learn(self) -> tuple[float | None, float | None]:
+        """Returns (mean Q estimate, loss), or (None, None) when no update happened this step."""
+        cfg = self.cfg
+        if self.curr_step % cfg.sync_every == 0:
+            self.sync_q_target()
+        if self.curr_step < cfg.burnin or len(self.memory) < cfg.batch_size:
+            return None, None
+        if self.curr_step % cfg.learn_every != 0:
+            return None, None
+        state, next_state, action, reward, done = self.memory.sample(cfg.batch_size, self.device)
+        td_est = self.td_estimate(state, action)
+        td_tgt = self.td_target(reward, next_state, done)
+        loss = self.update_q_online(td_est, td_tgt)
+        self.n_updates += 1
+        return float(td_est.mean().item()), loss
+
+    # --- checkpoint ----------------------------------------------------------------------
+    def checkpoint(self) -> dict:
+        return {
+            "model": self.net.state_dict(),
+            "optimizer": self.optimizer.state_dict(),
+            "exploration_rate": self.exploration_rate,
+            "curr_step": self.curr_step,
+            "n_updates": self.n_updates,
+            "config": self.cfg.to_dict(),
+            "state_dim": self.state_dim,
+            "n_actions": self.n_actions,
+        }

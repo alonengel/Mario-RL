@@ -1,0 +1,53 @@
+# reports/ — findings per stage
+
+One folder per stage (`reports/<stage>/`, same names as [`../stages/`](../stages/README.md)). A report
+summarizes what a stage found, using the experiment records in
+[`../experiments/`](../experiments/README.md) as evidence. These files are the raw material of the
+final report (8–20 pages, see [project-background.md](../docs/agent-instructions/project-background.md)).
+The final report itself goes to `public/submissions/` (🔒 Baruh or Michel approval only).
+
+## What goes here
+- Short summaries (what we did, what we found, what it means).
+- Tables of metrics across seeds and configurations (completion rate, max x-progress, mean return,
+  sample efficiency, variance across seeds).
+- Small plots (PNG < 1 MB) copied from experiment folders.
+- Reference notes (e.g. how our code differs from a tutorial or paper).
+- Decisions and open questions for the next stage.
+
+Not here: raw logs, checkpoints, videos (see
+[ASSETS.md](../stages/stage-0-environment/ASSETS.md)).
+
+## Current contents
+| Stage | Files |
+|---|---|
+| `stage-1-baseline/` | [`pytorch-tutorial-reference.md`](stage-1-baseline/pytorch-tutorial-reference.md) — the tutorial DDQN and what changes on gym-super-mario-bros 9.x; [`smoke-run-2026-11-19.md`](stage-1-baseline/smoke-run-2026-11-19.md) — first smoke run of `public/project/src/baseline_ddqn/`; [`baselines-and-pilot.md`](stage-1-baseline/baselines-and-pilot.md) — the Random/Always-Right floor and the 100k-step DDQN pilot |
+
+## Template
+Name files `<topic>.md` or `<topic>-<YYYY-MM-DD>.md`.
+
+```markdown
+# <Title>
+
+Stage: stage-N-... · Author: <member> · Date: YYYY-MM-DD · Commit: <sha>
+
+## Summary
+Three to five sentences: question, setup, main finding.
+
+## Setup
+Algorithm, reward, level, steps, seeds, machine. Link the experiment folders:
+- ../../experiments/<stage>/<YYYY-MM-DD>_<slug>/
+
+## Results
+| Config | Completion rate | Max x-progress | Mean return (± std over seeds) |
+|---|---|---|---|
+
+![learning curve](<plot>.png)
+
+## Findings
+- ...
+
+## Next
+- ...
+```
+
+Commit with `docs:` or `exp:` on a branch `<you>/<topic>` and open a PR.
