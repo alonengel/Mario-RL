@@ -1,6 +1,8 @@
 # public/project — shared code
 
-No training code yet: only `scripts/smoke_test.py` and the pinned `requirements-*.txt` files.
+Current code: `scripts/smoke_test.py`, the pinned `requirements-*.txt` files, and the stage-1
+DDQN baseline (`src/baseline_ddqn/`, run with `scripts/train_baseline_ddqn.py`; see
+[`../stages/stage-1-baseline/RUN.md`](../stages/stage-1-baseline/RUN.md)).
 Stable code is promoted here from the member folders via PR.
 
 Planned layout (from the team's work plan, subject to change):

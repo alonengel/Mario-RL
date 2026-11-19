@@ -20,6 +20,9 @@ flowchart TD
 
     PUB --> DOCS["docs/"]
     PUB --> PROJ["project/ (shared code)"]
+    PUB --> STG["stages/ (roadmap, stage 0 setup, stage 1 baseline)"]
+    PUB --> EXP["experiments/ (small run records)"]
+    PUB --> REP["reports/ (findings per stage)"]
     PUB --> SUB["submissions/ 🔒 Baruh or Michel approval only"]
     DOCS --> LEC["lectures/ (Teddy's slides + course docs)"]
     DOCS --> AI["agent-instructions/ (rules, background, compute, past chats)"]
@@ -39,6 +42,9 @@ Mario-RL/
 │   │   ├── lectures/                 ← Teddy's slides + syllabus + project guideline (INDEX.md)
 │   │   └── agent-instructions/       ← background, conventions, comms, compute, past chats
 │   ├── project/                      ← shared code (lands here via PR)
+│   ├── stages/                       ← roadmap + per-stage guides (start: stages/README.md)
+│   ├── experiments/                  ← one small record per run (config, command, metrics)
+│   ├── reports/                      ← findings per stage, feeding the final report
 │   └── submissions/                  ← 🔒 LOCKED: explicit approval from Baruh or Michel required
 ├── baruh/   ← Baruh's workspace (CLAUDE.md, comms/)
 ├── michel/  ← Michel's workspace (CLAUDE.md + AGENTS.md for Codex/GPT, comms/)

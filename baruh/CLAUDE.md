@@ -29,3 +29,11 @@ The root `CLAUDE.md` rules also apply. Read them first.
 - Baruh co-owns `public/submissions/` approvals with Michel.
 - Light CUDA jobs can run on Baruh's GTX 1080 (torch 2.14 + cu126 wheels only, see compute.md).
 
+## Stages workflow
+- Current stage, goals and exit criteria: `public/stages/README.md`.
+- Stage 0 (set up your machine): `public/stages/stage-0-environment/README.md` (agent prompt:
+  `AI-SETUP-PROMPT.md` next to it). Stage 1 (baseline DDQN): `public/stages/stage-1-baseline/RUN.md`.
+- Files not in git (lecture media, venvs, checkpoints, runs, videos):
+  `public/stages/stage-0-environment/ASSETS.md`. Never `git add` them.
+- Results: a small record per run in `public/experiments/<stage>/` and findings in
+  `public/reports/<stage>/`, both via a branch `<member>/<topic>` + PR.

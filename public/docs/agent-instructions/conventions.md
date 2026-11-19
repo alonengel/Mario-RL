@@ -4,7 +4,7 @@
 | Path | Owner / writer | How changes land |
 |---|---|---|
 | `baruh/`, `michel/`, `alon/`, `ori/` | that member and their agents **only** | direct push is fine if only your folder changed |
-| `public/docs/`, `public/project/` | everyone | branch + PR + one teammate review |
+| `public/docs/`, `public/project/`, `public/stages/`, `public/experiments/`, `public/reports/` | everyone | branch + PR + one teammate review |
 | `public/submissions/` | 🔒 Baruh / Michel | PR approved by Baruh or Michel; agents ask before **every** write |
 
 Why: if every agent writes only to its own folder, `git pull --rebase` never conflicts. Shared code
@@ -23,14 +23,26 @@ grows in `public/project/` through deliberate, reviewed PRs.
 ## Never in git
 - Secrets: API keys, `.env`, `.claude/settings.local.json`, SSH keys, Tailscale auth keys.
 - Heavy artifacts: checkpoints (`*.pt`), replay buffers, TensorBoard runs, videos (`*.mp4`).
-  They stay on the machine that produced them. Commit **summaries** instead: a CSV of metrics, a
-  small PNG plot, a 1-paragraph `RESULTS.md`.
+  They stay on the machine that produced them. Commit **summaries** instead, in an experiment
+  record under `public/experiments/` (`metrics.csv`, `summary.json`, a small PNG plot).
 - Lecture media (MP4/M4A). Use `public/docs/lectures/download_materials.py` to fetch them.
+- Virtualenvs: always **outside** the repo.
+- Full list with sizes and how to get each one: `public/stages/stage-0-environment/ASSETS.md`.
 
-## Experiments
+## Stages, experiments and reports
+- The project runs in stages: `public/stages/README.md` says which stage is current and what "done"
+  means for it.
 - Every run is defined by a config (algo, reward variant, level, seed, total steps, git commit hash).
 - Seeds: at least 3 per main configuration. Record the seed in the run name:
   `<algo>_<reward>_<level>_s<seed>`.
+- Heavy outputs of a run go to `runs/<stage>/<run-name>/` on the machine (git-ignored).
+- The small record of each run goes to `public/experiments/<stage>/<YYYY-MM-DD>_<slug>/` (config,
+  exact command, commit, machine, seeds, `metrics.csv`, `summary.json`), from
+  `public/experiments/_TEMPLATE.md`. Commit it with `exp:` via PR.
+- Stage findings go to `public/reports/<stage>/` via PR; they feed the final report.
+- Scripts follow the compute node's rules from the start, so they run the same locally and as
+  listener jobs: write only under the output dir (`{out}` / `MARIO_OUT`), produce `metrics.csv` +
+  `summary.json`, stop when a `STOP` file appears, no downloads or `pip install` inside a run.
 - Never tune on the evaluation level (1-2).
 
 ## Language

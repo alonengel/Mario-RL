@@ -1,0 +1,74 @@
+# Stages — the project roadmap
+
+The project moves through numbered stages. Each stage has a goal, exit criteria that say when it is
+done, and a folder under `public/stages/` with its run instructions. Results of every stage go to
+[`../experiments/`](../experiments/README.md) (one folder per run) and
+[`../reports/`](../reports/README.md) (one folder per stage, feeding the final report).
+
+The plan behind the later stages is in
+[project-background.md](../docs/agent-instructions/project-background.md).
+
+```mermaid
+flowchart LR
+    S0["Stage 0<br/>Environment"] --> S1["Stage 1<br/>Baseline DDQN"]
+    S1 --> S2["Stage 2<br/>DQN vs PPO"]
+    S2 --> S3["Stage 3<br/>Reward shaping"]
+    S3 --> S4["Stage 4<br/>Generalization 1-1 → 1-2"]
+    S4 --> S5["Stage 5<br/>Report + talk"]
+```
+
+## Status
+
+| # | Stage | Status | Folder |
+|---|---|---|---|
+| 0 | Environment | 🟡 in progress | [`stage-0-environment/`](stage-0-environment/README.md) |
+| 1 | Baseline (tutorial DDQN on our stack) | 🟢 started | [`stage-1-baseline/`](stage-1-baseline/RUN.md) |
+| 2 | DQN vs PPO | ⚪ planned | `stage-2-dqn-vs-ppo/` (not created yet) |
+| 3 | Reward shaping | ⚪ planned | `stage-3-reward-shaping/` (not created yet) |
+| 4 | Generalization 1-1 → 1-2 | ⚪ planned | `stage-4-generalization/` (not created yet) |
+| 5 | Report + talk | ⚪ planned | `stage-5-report/` (not created yet) |
+
+Update this table through a PR whenever a stage changes status.
+
+## Stage 0 — Environment (everyone can run)
+- **Goal:** every member's machine runs the pinned stack (Python 3.13, torch 2.14, gymnasium ≥ 1.0,
+  gym-super-mario-bros 9.1.0, nes-py 9.0.1) and the team smoke test.
+- **Exit criteria:** every member has a venv outside the repo, `public/project/scripts/smoke_test.py`
+  runs with a finite loss on their machine, and the output is reported through comms. The member
+  table in the stage-0 README is all ✅.
+- **Folder:** [`stage-0-environment/`](stage-0-environment/README.md), with
+  [AI-SETUP-PROMPT.md](stage-0-environment/AI-SETUP-PROMPT.md) and
+  [ASSETS.md](stage-0-environment/ASSETS.md) (everything that is not in git).
+
+## Stage 1 — Baseline (tutorial DDQN reproduced on our stack)
+- **Goal:** reproduce the PyTorch Mario tutorial's Double DQN on gym-super-mario-bros 9.x (Gymnasium
+  5-tuple API, new reward) and get a first learning curve on 1-1. Random and Always-Right baselines
+  give the floor.
+- **Exit criteria:** the code is in `public/project/src/baseline_ddqn/`; a smoke run finishes and
+  writes `metrics.csv` + `summary.json` following the listener script rules; at least one pilot
+  (≤ 100k steps) is logged in `experiments/stage-1-baseline/`; a report is in
+  `reports/stage-1-baseline/`.
+- **Folder:** [`stage-1-baseline/`](stage-1-baseline/RUN.md). Reports:
+  [`../reports/stage-1-baseline/`](../reports/stage-1-baseline/).
+
+## Stage 2 — DQN vs PPO
+- **Goal:** a fair comparison of Double DQN and PPO under the same step budget on 1-1.
+- **Exit criteria:** ≥ 3 seeds per algorithm at 0.5–1M steps, learning curves and the metrics from
+  project-background.md (completion rate, max x-progress, mean return, sample efficiency, variance
+  across seeds) in `reports/stage-2-dqn-vs-ppo/`.
+
+## Stage 3 — Reward shaping
+- **Goal:** env default reward vs our shaped reward (progress, completion, death/stall penalties),
+  watching for reward hacking. Limited tuning (learning rate, batch size) of the better algorithm.
+- **Exit criteria:** ≥ 3 seeds per reward variant, comparison table and plots, qualitative notes from
+  videos in `reports/stage-3-reward-shaping/`.
+
+## Stage 4 — Generalization 1-1 → 1-2
+- **Goal:** zero-shot evaluation on 1-2 of the agents trained on 1-1. Never tune on 1-2.
+- **Exit criteria:** evaluation results for every main configuration and success/failure videos (kept
+  off git, see ASSETS.md) in `reports/stage-4-generalization/`.
+
+## Stage 5 — Report + talk
+- **Goal:** the 8–20 page report, a reproducible README, and the 15-minute talk.
+- **Exit criteria:** a reproducibility check from a clean clone, then the final files in
+  `public/submissions/` (🔒 Baruh or Michel approval only, asked before every write).
