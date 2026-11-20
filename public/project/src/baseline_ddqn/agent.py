@@ -14,6 +14,11 @@ Differences:
   --max-steps-per-episode cap) is not a real end of the game, so it still bootstraps.
 - learn() also waits until the buffer holds at least one batch (only matters for tiny burnin).
 - A dedicated numpy Generator (seeded) replaces the global np.random of the tutorial.
+
+Stage-2 option (off by default, so stage-1 runs replay bit for bit):
+- eps_schedule="linear": epsilon falls linearly from eps_start to eps_min over the first
+  eps_linear_steps agent steps, then stays at eps_min (SB3 DQN's exploration_fraction schedule).
+  The default "exp" is the tutorial's multiplicative decay.
 """
 from __future__ import annotations
 
@@ -37,6 +42,8 @@ class DDQNConfig:
     eps_start: float = 1.0
     eps_decay: float = 0.99999975
     eps_min: float = 0.1
+    eps_schedule: str = "exp"   # "exp" (tutorial: eps *= eps_decay per step) | "linear"
+    eps_linear_steps: int = 0   # linear only: steps from eps_start to eps_min
     fast_layers: bool = False
     fused_adam: bool = False  # Alon: fused Adam helps on AMD; off by default (tutorial = plain Adam)
 
@@ -117,6 +124,10 @@ class DDQNAgent:
         self.optimizer = torch.optim.Adam(self.net.online.parameters(), lr=config.lr, **adam_kwargs)
         self.loss_fn = torch.nn.SmoothL1Loss()
         self.memory = ReplayBuffer(config.buffer_size, self.state_dim, self.rng)
+        if config.eps_schedule not in ("exp", "linear"):
+            raise ValueError(f"eps_schedule must be 'exp' or 'linear', got {config.eps_schedule!r}")
+        if config.eps_schedule == "linear" and config.eps_linear_steps < 1:
+            raise ValueError("eps_schedule 'linear' needs eps_linear_steps >= 1")
         self.exploration_rate = config.eps_start
         self.curr_step = 0
         self.n_updates = 0
@@ -127,12 +138,24 @@ class DDQNAgent:
         if self.rng.random() < self.exploration_rate:  # EXPLORE
             action = int(self.rng.integers(self.n_actions))
         else:  # EXPLOIT
-            with torch.no_grad():
-                s = torch.from_numpy(np.asarray(state, dtype=np.uint8)).to(self.device).unsqueeze(0)
-                action = int(self.net(s, model="online").argmax(dim=1).item())
-        self.exploration_rate = max(self.cfg.eps_min, self.exploration_rate * self.cfg.eps_decay)
+            action = self.greedy_action(state)
         self.curr_step += 1
+        self.exploration_rate = self._next_epsilon()
         return action
+
+    @torch.no_grad()
+    def greedy_action(self, state: np.ndarray) -> int:
+        """argmax_a Q_online(state, a). No exploration, no step counted (used by act() and evaluation)."""
+        s = torch.from_numpy(np.asarray(state, dtype=np.uint8)).to(self.device).unsqueeze(0)
+        return int(self.net(s, model="online").argmax(dim=1).item())
+
+    def _next_epsilon(self) -> float:
+        """Epsilon for the next act(), given that curr_step acts have been taken."""
+        cfg = self.cfg
+        if cfg.eps_schedule == "linear":
+            frac = min(1.0, self.curr_step / cfg.eps_linear_steps)
+            return cfg.eps_start + frac * (cfg.eps_min - cfg.eps_start)
+        return max(cfg.eps_min, self.exploration_rate * cfg.eps_decay)  # tutorial
 
     def cache(self, state, next_state, action: int, reward: float, done: bool) -> None:
         self.memory.add(state, action, reward, next_state, done)

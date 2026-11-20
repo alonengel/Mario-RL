@@ -51,3 +51,6 @@ Algorithm, reward, level, steps, seeds, machine. Link the experiment folders:
 ```
 
 Commit with `docs:` or `exp:` on a branch `<you>/<topic>` and open a PR.
+
+## Cross-stage
+- [final-report-outline.md](final-report-outline.md) - section-by-section outline of the final report and the 15-minute talk, mapped to the grading criteria and to the stages that produce each piece of evidence.

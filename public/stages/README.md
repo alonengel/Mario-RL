@@ -23,10 +23,10 @@ flowchart LR
 |---|---|---|---|
 | 0 | Environment | 🟡 in progress | [`stage-0-environment/`](stage-0-environment/README.md) |
 | 1 | Baseline (tutorial DDQN on our stack) | 🟢 exit criteria met on `baruh/stages-0-1` (PR pending); ROCm check by Alon pending | [`stage-1-baseline/`](stage-1-baseline/RUN.md) |
-| 2 | DQN vs PPO | ⚪ planned | `stage-2-dqn-vs-ppo/` (not created yet) |
-| 3 | Reward shaping | ⚪ planned | `stage-3-reward-shaping/` (not created yet) |
+| 2 | DQN vs PPO | 🟢 started on branch | [`stage-2-dqn-vs-ppo/`](stage-2-dqn-vs-ppo/README.md) |
+| 3 | Reward shaping | 🟡 prepared | [`stage-3-reward-shaping/`](stage-3-reward-shaping/README.md) |
 | 4 | Generalization 1-1 → 1-2 | ⚪ planned | `stage-4-generalization/` (not created yet) |
-| 5 | Report + talk | ⚪ planned | `stage-5-report/` (not created yet) |
+| 5 | Report + talk | 🟡 outline | [`stage-5-report/`](stage-5-report/README.md); plan: [`final-report-outline.md`](../reports/final-report-outline.md) |
 
 Update this table through a PR whenever a stage changes status.
 
@@ -74,6 +74,8 @@ Update this table through a PR whenever a stage changes status.
   watching for reward hacking. Limited tuning (learning rate, batch size) of the better algorithm.
 - **Exit criteria:** ≥ 3 seeds per reward variant, comparison table and plots, qualitative notes from
   videos in `reports/stage-3-reward-shaping/`.
+- **Folder:** [`stage-3-reward-shaping/`](stage-3-reward-shaping/README.md) (prepared, starts after
+  stage 2). Code: `public/project/src/shaping/` (`python -m shaping.selfcheck`).
 
 ## Stage 4 — Generalization 1-1 → 1-2
 - **Goal:** zero-shot evaluation on 1-2 of the agents trained on 1-1. Never tune on 1-2.
@@ -84,3 +86,5 @@ Update this table through a PR whenever a stage changes status.
 - **Goal:** the 8–20 page report, a reproducible README, and the 15-minute talk.
 - **Exit criteria:** a reproducibility check from a clean clone, then the final files in
   `public/submissions/` (🔒 Baruh or Michel approval only, asked before every write).
+- **Folder:** [`stage-5-report/`](stage-5-report/README.md) (deliverables + reproducibility
+  checklist). Plan: [`../reports/final-report-outline.md`](../reports/final-report-outline.md).
