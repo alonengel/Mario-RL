@@ -11,6 +11,9 @@
    random-start mode alone gives, and the default protocol (must be > 1).
 4. run_io: MetricsWriter (header once, append, header mismatch refused), write_summary (atomic,
    readable JSON), should_stop, resolve_out, git_commit, versions.
+5. hacking (stage 3): synthetic episode rows trip exactly the intended heuristic flags (stall,
+   death after a stall, clock out, jump spam, score farming, unexplained shaped reward) and a clean
+   row trips none; a run whose return rises while max_x stays flat gets "return_up_x_flat".
 Writes only under --out (default MARIO_OUT; else a temporary folder that is removed at the end).
 """
 from __future__ import annotations
@@ -106,6 +109,35 @@ def check_run_io(out: Path) -> None:
           f"| torch {v.get('torch')}, gymnasium {v.get('gymnasium')}, sb3 {v.get('stable-baselines3')}")
 
 
+def check_hacking() -> None:
+    from mario_common.hacking import flag_episode, flag_run
+    from shaping.rewards import ShapingConfig
+
+    base = dict(length=300, max_x=1200, flag_get=0, end_reason="terminated", stall_frac=0.1, stall_tail=3,
+                jump_frac=0.5, time_left=300, score_gain=400, coins_gain=1, **{"return": 1100.0})
+    cfg = ShapingConfig()
+    cases = {
+        "clean": ({}, []),
+        "stall": ({"stall_frac": 0.8, "end_reason": "max_steps"}, ["stall"]),
+        "death_after_stall": ({"stall_tail": 80}, ["death_after_stall"]),
+        "clock_out": ({"time_left": 3, "end_reason": "truncated"}, ["clock_out"]),
+        "jump_spam": ({"jump_frac": 0.99}, ["jump_spam"]),
+        "score_farming": ({"max_x": 300, "score_gain": 5000, "coins_gain": 10, "return": 400.0}, ["score_farming"]),
+        "unexplained_reward": ({"shaped_return": 2000.0}, ["unexplained_reward"]),
+        "stall_high_return": ({"stall_frac": 0.8, "end_reason": "max_steps", "shaped_return": 1180.0},
+                              ["stall", "stall_high_return"]),
+    }
+    for name, (change, expect) in cases.items():
+        got = flag_episode({**base, **change}, shaping_config=cfg)
+        assert got == expect, (name, got, expect)
+    rows = [{**base, "return": 500.0 + 10 * i, "max_x": 1200} for i in range(60)]  # return up, x flat
+    rep = flag_run(rows)
+    assert "return_up_x_flat" in rep["run_flags"], rep
+    assert flag_run(rows[:5])["run_flags"] == [], "too few episodes must give no run flags"
+    print(f"hacking ok: {len(cases)} synthetic episode cases flag as intended; rising return + flat max_x "
+          f"-> {rep['run_flags']} (return {rep['first']['return']} -> {rep['last']['return']})")
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--out", default=os.environ.get("MARIO_OUT"), help="scratch folder (default: env MARIO_OUT, else a temp dir)")
@@ -114,6 +146,7 @@ def main(argv=None) -> int:
     check_evaluate_random()
     check_reproducible()
     check_diversity()
+    check_hacking()
     if args.out:
         check_run_io(resolve_out(args))
     else:

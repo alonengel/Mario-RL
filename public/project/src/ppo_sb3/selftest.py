@@ -13,6 +13,9 @@
 4. tiny training run through train.main with 2 SubprocVecEnv workers (spawn), 2 eval points:
    metrics.csv / eval.csv / progress.csv / summary.json / checkpoints exist, status "finished".
 5. STOP: with <out>/STOP present the run ends at once with status "stopped" and exit code 0.
+6. shaped reward (stage 3): a tiny --reward shaped run (2 envs, dummy vec env) logs BOTH returns
+   per episode (default_return and shaped_return, return = shaped_return) in metrics.csv and
+   eval.csv, the indicator columns, the full ShapingConfig in summary.json, run name ppo_shaped_1-1_s0.
 Writes only under --out (default MARIO_OUT; else a temporary folder that is removed at the end).
 """
 from __future__ import annotations
@@ -156,6 +159,31 @@ def check_stop(out: Path) -> None:
     print(f"stop       STOP honoured after {s['totals']['steps']} steps, exit 0, checkpoint saved")
 
 
+def check_shaped_run(out: Path) -> None:
+    from shaping.rewards import ShapingConfig
+
+    run = out / "shaped_run"
+    rc = train.main(["--out", str(run), "--reward", "shaped", "--shaping", "stall_frames=120",
+                     "--total-steps", "512", "--n-envs", "2", "--n-steps", "64", "--batch-size", "64",
+                     "--vec-env", "dummy", "--eval-every", "512", "--eval-episodes", "1",
+                     "--eval-max-steps", "40", "--print-every", "0", "--checkpoints", "none", "--device", "cpu"])
+    s = json.loads((run / "summary.json").read_text(encoding="utf-8"))
+    assert rc == 0 and s["status"] == "finished" and s["run_name"] == "ppo_shaped_1-1_s0", s["run_name"]
+    assert s["config"]["reward"]["variant"] == "shaped"
+    assert s["config"]["reward"]["shaping_config"] == ShapingConfig(stall_frames=120).to_dict()
+    assert "run_flags" in s["hacking"]
+    met, ev = _rows(run / "metrics.csv"), _rows(run / "eval.csv")
+    assert met and ev, (len(met), len(ev))
+    for r in met + ev:
+        assert r["default_return"] != "" and r["shaped_return"] != "", r
+        assert abs(float(r["return"]) - float(r["shaped_return"])) < 1e-2, r   # float32 VecMonitor sum
+        assert r["stall_frac"] != "" and r["jump_frac"] != "" and r["time_left"] != "", r
+    r = met[0]
+    print(f"shaped     ppo --reward shaped: {len(met)} episodes + {len(ev)} eval row(s) log both returns, e.g. "
+          f"return {r['return']} = shaped {r['shaped_return']}, default {r['default_return']}, max_x {r['max_x']}, "
+          f"stall_frac {r['stall_frac']}, jump_frac {r['jump_frac']}")
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--out", default=os.environ.get("MARIO_OUT"),
@@ -170,10 +198,12 @@ def main(argv=None) -> int:
             out = resolve_out(args)
             check_tiny_run(out)
             check_stop(out)
+            check_shaped_run(out)
         else:
             with tempfile.TemporaryDirectory(prefix="ppo_sb3_selftest_") as tmp:
                 check_tiny_run(Path(tmp))
                 check_stop(Path(tmp))
+                check_shaped_run(Path(tmp))
     print("ppo_sb3 selftest: all OK")
     return 0
 

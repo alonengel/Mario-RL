@@ -79,10 +79,36 @@ Info keys added on every step (episode sums since the reset): `reward_variant`,
 stall, time; the terms add up to `shaped_return`), `shaped_return`, `env_return` (the default
 reward, logged **for both variants**), `stall_frames`.
 
-**Still to wire up (stage-2 code owners):** a `--reward {default,shaped}` flag (plus optional
-`--shaping key=value` overrides into `ShapingConfig.from_dict`) in the chosen trainer that builds
-the env with `make_shaped_env`. Log `env_return`, `shaped_return` and every `shaped_components`
-term per episode in `metrics.csv`, and `ShapingConfig.to_dict()` in `summary.json`.
+### In the trainers (wired up 2026-11-20, branch `baruh/stages-0-1`)
+Both `baseline_ddqn.train` and `ppo_sb3.train` (and their node scripts) take the same flags
+(`shaping/cli.py`):
+
+```
+--reward {default,shaped}        # default: the 9.1.0 reward, stage-1/2 behaviour unchanged
+--shaping-config PATH            # JSON or YAML with (some) ShapingConfig fields
+--shaping KEY=VALUE              # repeatable override, applied after the file, e.g. --shaping death_penalty=-50
+--run-name NAME                  # default <algo>_basic_<level>_s<seed> (default) / <algo>_shaped_<level>_s<seed>
+```
+
+- Both build every training and evaluation env with `make_shaped_env(variant=...)`, so DDQN and
+  PPO apply the shaping identically. With `--reward default` the outputs are **bit-identical to
+  the stage-2 code** on every old column (checked 2026-11-20: a 300-step DDQN run incl. losses / Q
+  / eval, and a 1,024-step PPO run incl. `progress.csv`); the new columns are only appended.
+- `metrics.csv` (both) and `eval.csv` get `mario_common.episode_stats.EPISODE_STAT_COLUMNS`
+  appended: `default_return` (the 9.1.0 reward, **every variant**: the common scale),
+  `shaped_return` + `shaped_<term>` (shaped only), and reward-independent indicators
+  `stall_frac` (share of agent steps without a new best x), `stall_tail` (steps since the last new
+  best x at the end), `jump_frac` (share of right+A), `time_left`, `score_gain`, `coins_gain`,
+  `hack_flags`. `return` stays the reward the agent trained on (PPO: unscaled). `max_x`,
+  `flag_get`, `end_reason` are unchanged.
+- Evaluation (`mario_common.evaluate`) is scored by completion and `max_x`; its aggregate also
+  reports `default_return_mean` (compare variants on this, never on `return_mean`).
+- `summary.json`: `config.reward` (variant, full `ShapingConfig`, config file) and `hacking`
+  (`mario_common.hacking.flag_run` over all training episodes).
+- `mario_common/hacking.py`: heuristic episode flags (stall, death_after_stall, clock_out,
+  jump_spam, score_farming, unexplained_reward, stall_high_return) and run flags
+  (return_up_x_flat, shaped_up_default_down, frequent_<flag>); thresholds in `HackingThresholds`,
+  documented as heuristics. Re-judge any run with `python -m mario_common.hacking <run_dir>`.
 
 ## Reward-hacking risks to watch
 
@@ -133,5 +159,8 @@ qualitative note per variant: where it dies, whether it jumps all the time, whet
 ## Check
 ```
 cd public/project/src
-python -m shaping.selfcheck      # about 7 s, CPU only, prints the numbers in the table above
+python -m shaping.selfcheck      # about 20 s, CPU only: the numbers above, the CLI, both returns
+                                 # logged by evaluate() and by a tiny ddqn --reward shaped run
+python -m ppo_sb3.selftest       # includes a tiny ppo --reward shaped run
+python -m mario_common.selfcheck # includes the hacking-flag heuristics on synthetic rows
 ```

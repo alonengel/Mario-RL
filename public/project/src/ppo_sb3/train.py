@@ -22,6 +22,16 @@ Setup (public/stages/stage-2-dqn-vs-ppo/README.md):
   assume clipped rewards (+-1); --reward-scale s (e.g. 1/15) scales what the learner sees, as an
   opt-in variant for the team to decide on (the GTX 1080 pilot showed value losses in the
   thousands and one policy collapse at the default scale). Logged returns stay unscaled.
+- reward variant (stage 3): --reward {default,shaped} [--shaping-config PATH] [--shaping KEY=VALUE]
+  (shaping.cli). Every worker env (and the evaluation env) is shaping.rewards.make_shaped_env for
+  that variant, the same builder baseline_ddqn.train uses; --reward default is a passthrough,
+  step-for-step identical to make_env (shaping.selfcheck), so stage-2 runs are unchanged. Default
+  run name ppo_basic_<level>_s<seed> (default) / ppo_shaped_<level>_s<seed> (shaped).
+  metrics.csv and eval.csv get mario_common.episode_stats.EPISODE_STAT_COLUMNS appended:
+  default_return (the 9.1.0 reward, every variant), shaped_return + terms (shaped only),
+  stall_frac, stall_tail, jump_frac, time_left, score_gain, coins_gain, hack_flags; "return"
+  stays the (unscaled) reward the agent trained on. summary.json: config.reward (variant + full
+  ShapingConfig) and "hacking" (mario_common.hacking.flag_run over the training episodes).
 - budget: --total-steps counts agent steps summed over all envs (SB3's num_timesteps). SB3 always
   finishes the current rollout, so a run ends at the first multiple of n_envs*n_steps >= budget
   (100,000 -> 100,352 with 8 envs); summary.json records the exact number.
@@ -58,15 +68,20 @@ from stable_baselines3.common.utils import LinearSchedule
 from stable_baselines3.common.vec_env import (DummyVecEnv, SubprocVecEnv, VecEnvWrapper, VecMonitor,
                                               VecTransposeImage, is_vecenv_wrapped)
 
-from baseline_ddqn.env import ACTIONS, make_env
+from baseline_ddqn.env import ACTIONS
 from mario_common import (EVAL_COLUMNS, MetricsWriter, aggregate, evaluate, git_commit, resolve_out,
                           set_seeds, should_stop, utc_now, versions, write_summary)
+from mario_common.episode_stats import EPISODE_STAT_COLUMNS, EpisodeTracker
+from mario_common.hacking import flag_run
+from shaping.cli import add_reward_args, resolve_reward_args, reward_summary
+from shaping.rewards import make_shaped_env
 
 from .fast_cnn import FastTutorialCNN
 from .features import TutorialCNN
 
 METRIC_COLUMNS = ["episode", "global_step", "env_id", "return", "length", "max_x", "flag_get",
-                  "end_reason", "wall_time"]
+                  "end_reason", "wall_time",
+                  *EPISODE_STAT_COLUMNS]  # stage 3, appended (the stage-2 columns keep their place)
 EVAL_FILE_COLUMNS = ["train_step"] + EVAL_COLUMNS
 FINAL_EVAL_POINTS = 3  # final number = pooled aggregate of the last 3 eval points (README, PROPOSAL)
 
@@ -77,7 +92,8 @@ def parse_args(argv=None) -> argparse.Namespace:
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--out", default=os.environ.get("MARIO_OUT"),
                    help="output folder (default: env MARIO_OUT). Everything is written here.")
-    p.add_argument("--run-name", default=None, help="default: ppo_basic_<level>_s<seed>")
+    p.add_argument("--run-name", default=None,
+                   help="default: ppo_basic_<level>_s<seed> (--reward default) / ppo_shaped_<level>_s<seed>")
     p.add_argument("--total-steps", type=int, default=1_000_000,
                    help="agent steps summed over all envs (SB3 total_timesteps)")
     p.add_argument("--seed", type=int, default=0)
@@ -108,6 +124,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--reward-scale", type=float, default=1.0,
                    help="multiply the reward the LEARNER sees (1.0 = the default reward, the stage-2 "
                         "protocol). metrics.csv and eval.csv always log the unscaled reward")
+    add_reward_args(p)  # --reward, --shaping-config, --shaping (stage 3)
     # evaluation (README section 3, via mario_common.evaluate)
     p.add_argument("--eval-every", type=int, default=50_000, help="agent steps between eval points (0 = off)")
     p.add_argument("--eval-at-start", action="store_true", help="also evaluate the untrained policy")
@@ -135,8 +152,9 @@ def parse_args(argv=None) -> argparse.Namespace:
     if (a.n_envs * a.n_steps) % a.batch_size:
         print(f"[ppo_sb3] warning: n_envs*n_steps = {a.n_envs * a.n_steps} is not a multiple of "
               f"batch_size {a.batch_size}; SB3 will use a smaller last minibatch", flush=True)
+    resolve_reward_args(a, p)  # validates the reward flags now; main() builds the config again
     if a.run_name is None:
-        a.run_name = f"ppo_basic_{a.level}_s{a.seed}"
+        a.run_name = f"ppo_{'basic' if a.reward == 'default' else 'shaped'}_{a.level}_s{a.seed}"
     return a
 
 
@@ -156,10 +174,15 @@ def device_info(device: torch.device) -> dict:
     return info
 
 
-def make_worker_env(level: str, seed: int, resize_backend: str, torch_threads: int):
-    """Env factory run inside each worker process (module-level, so it pickles for spawn)."""
+def make_worker_env(level: str, seed: int, resize_backend: str, torch_threads: int,
+                    variant: str = "default", shaping_config=None):
+    """Env factory run inside each worker process (module-level, so it pickles for spawn).
+
+    shaping.rewards.make_shaped_env: with variant "default" a passthrough, identical to make_env.
+    """
     torch.set_num_threads(torch_threads)
-    return make_env(level=level, seed=seed, resize_backend=resize_backend)
+    return make_shaped_env(level=level, variant=variant, config=shaping_config, seed=seed,
+                           resize_backend=resize_backend)
 
 
 class VecScaleReward(VecEnvWrapper):
@@ -177,10 +200,11 @@ class VecScaleReward(VecEnvWrapper):
         return obs, rewards * self.scale, dones, infos
 
 
-def build_vec_env(args):
+def build_vec_env(args, variant: str = "default", shaping_config=None):
     """n_envs copies of make_env, env i seeded seed*100 + i (action space now, reset via .seed())."""
     base = args.seed * 100
-    fns = [functools.partial(make_worker_env, args.level, base + i, args.resize_backend, args.worker_threads)
+    fns = [functools.partial(make_worker_env, args.level, base + i, args.resize_backend, args.worker_threads,
+                             variant, shaping_config)
            for i in range(args.n_envs)]
     venv = SubprocVecEnv(fns) if args.vec_env == "subproc" else DummyVecEnv(fns)
     venv = VecMonitor(venv)  # adds info["episode"] = {r, l, t} (unscaled) at every episode end
@@ -194,8 +218,11 @@ class MarioCallback(BaseCallback):
     """Logs every finished training episode, runs the eval points, and ends training on STOP."""
 
     def __init__(self, args, out: Path, metrics: MetricsWriter, evals: MetricsWriter, t_start: float,
-                 on_eval=None) -> None:
+                 on_eval=None, variant: str = "default", shaping_config=None) -> None:
         super().__init__(verbose=0)
+        self.variant, self.shaping_config = variant, shaping_config
+        self.trackers: list[EpisodeTracker] = []
+        self.rows: list[dict] = []  # every logged training episode, for mario_common.hacking.flag_run
         self.args, self.out, self.metrics, self.evals = args, out, metrics, evals
         self.t_start, self.on_eval = t_start, on_eval
         self.stopped = False
@@ -203,7 +230,7 @@ class MarioCallback(BaseCallback):
         self.flag_gets = 0
         self.first_flag_step = None
         self.best_max_x = 0
-        self.recent = deque(maxlen=100)  # (return, max_x) of the last 100 training episodes
+        self.recent = deque(maxlen=100)  # (return, max_x, default_return) of the last 100 training episodes
         self.rollouts = 0
         self.eval_points: list[dict] = []  # {"train_step", "aggregate", "rows", ...}
         self.eval_time_s = 0.0
@@ -213,13 +240,18 @@ class MarioCallback(BaseCallback):
     # SB3 hooks
     def _on_training_start(self) -> None:
         self._max_x = np.zeros(self.training_env.num_envs, dtype=np.int64)
+        # SB3 does not hand the reset info to callbacks: trackers start without it (episode_stats)
+        self.trackers = [EpisodeTracker(shaping_config=self.shaping_config)
+                         for _ in range(self.training_env.num_envs)]
 
     def _on_step(self) -> bool:
         infos, dones = self.locals["infos"], self.locals["dones"]
+        actions = np.asarray(self.locals["actions"]).reshape(len(infos), -1)[:, 0]
         for i, info in enumerate(infos):
             x = info.get("x_pos")
             if x is not None:
                 self._max_x[i] = max(self._max_x[i], int(x))
+            self.trackers[i].step(int(actions[i]), info)  # on done: the episode's last info (SB3 auto-reset)
             if dones[i]:
                 self._log_episode(i, info)
         if self.n_calls % self.args.stop_check_every == 0 and should_stop(self.out):
@@ -244,16 +276,22 @@ class MarioCallback(BaseCallback):
         else:
             end_reason = "flag" if flag else "terminated"
         max_x = int(self._max_x[env_id])
-        self.metrics.write({"episode": self.episodes, "global_step": self.num_timesteps, "env_id": env_id,
-                            "return": round(float(ep["r"]), 4), "length": int(ep["l"]), "max_x": max_x,
-                            "flag_get": int(flag), "end_reason": end_reason,
-                            "wall_time": f"{time.perf_counter() - self.t_start:.2f}"})
+        tracker = self.trackers[env_id]
+        row = {"episode": self.episodes, "global_step": self.num_timesteps, "env_id": env_id,
+               "return": round(float(ep["r"]), 4), "length": int(ep["l"]), "max_x": max_x,
+               "flag_get": int(flag), "end_reason": end_reason,
+               "wall_time": f"{time.perf_counter() - self.t_start:.2f}",
+               **tracker.stats(float(ep["r"]), max_x=max_x, flag_get=flag, end_reason=end_reason,
+                               length=int(ep["l"]))}
+        self.metrics.write(row)
+        self.rows.append(row)
+        tracker.begin()
         self.episodes += 1
         self.flag_gets += int(flag)
         if flag and self.first_flag_step is None:
             self.first_flag_step = self.num_timesteps
         self.best_max_x = max(self.best_max_x, max_x)
-        self.recent.append((float(ep["r"]), max_x))
+        self.recent.append((float(ep["r"]), max_x, float(row["default_return"])))
         self._max_x[env_id] = 0
 
     def _print_progress(self) -> None:
@@ -261,7 +299,9 @@ class MarioCallback(BaseCallback):
         train_wall = max(wall - self.eval_time_s, 1e-9)
         r = np.mean([e[0] for e in self.recent]) if self.recent else float("nan")
         x = np.mean([e[1] for e in self.recent]) if self.recent else float("nan")
-        print(f"step {self.num_timesteps:8d} | episodes {self.episodes:6d} | last-100 return {r:7.1f} "
+        d = np.mean([e[2] for e in self.recent]) if self.recent else float("nan")
+        default = f" (default {d:7.1f})" if self.variant != "default" else ""
+        print(f"step {self.num_timesteps:8d} | episodes {self.episodes:6d} | last-100 return {r:7.1f}{default} "
               f"max_x {x:6.1f} | best max_x {self.best_max_x:5d} | flags {self.flag_gets} "
               f"| {self.num_timesteps / train_wall:6.1f} steps/s (train) | {wall:7.1f} s", flush=True)
 
@@ -274,8 +314,11 @@ class MarioCallback(BaseCallback):
             action, _ = model.predict(obs, deterministic=True)
             return int(action)
 
-        res = evaluate(policy_fn, make_env_fn=functools.partial(make_env, level=a.level,
+        res = evaluate(policy_fn, make_env_fn=functools.partial(make_shaped_env, level=a.level,
+                                                                variant=self.variant,
+                                                                config=self.shaping_config,
                                                                 resize_backend=a.resize_backend),
+                       shaping_config=self.shaping_config,
                        episodes=a.eval_episodes, seed=a.eval_seed, eps=a.eval_eps,
                        random_start_max=a.eval_start_max, start_mode=a.eval_start_mode,
                        max_steps_per_episode=a.eval_max_steps, level=a.level,
@@ -292,7 +335,8 @@ class MarioCallback(BaseCallback):
               f"median {agg.get('max_x_median', float('nan')):7.1f} max {agg.get('max_x_max', '-')} "
               f"| completion {agg.get('completion_rate', float('nan')):.2f} "
               f"| return {agg.get('return_mean', float('nan')):7.1f} "
-              f"| distinct {agg.get('distinct_episodes', '-')}/{agg.get('n_episodes', 0)} "
+              + (f"(default {agg.get('default_return_mean', float('nan')):7.1f}) " if self.variant != "default" else "")
+              + f"| distinct {agg.get('distinct_episodes', '-')}/{agg.get('n_episodes', 0)} "
               f"| {res['steps']} steps in {dt:.1f} s", flush=True)
         if res["stopped"]:
             self.stopped = True
@@ -321,7 +365,8 @@ def main(argv=None) -> int:
     set_seeds(args.seed, args.deterministic)
     device = pick_device(args.device)
 
-    venv = build_vec_env(args)
+    variant, shaping_cfg = resolve_reward_args(args)
+    venv = build_vec_env(args, variant, shaping_cfg)
     extractor = FastTutorialCNN if args.fast_layers else TutorialCNN
     policy_kwargs = {"features_extractor_class": extractor, "net_arch": [], "normalize_images": True,
                      "share_features_extractor": True}
@@ -358,8 +403,10 @@ def main(argv=None) -> int:
                            "net_arch": [], "normalize_images": True, "n_params": n_params},
                    "env": {"id": f"SuperMarioBros-{args.level}-v0", "actions": ACTIONS, "skip": 4,
                            "grayscale": True, "resize": 84, "stack": 4, "resize_backend": args.resize_backend,
-                           "reward": "gym-super-mario-bros 9.1.0 default",
-                           "env_seeds": [args.seed * 100 + i for i in range(args.n_envs)]}},
+                           "reward": "gym-super-mario-bros 9.1.0 default" if variant == "default"
+                           else "shaped (shaping.rewards.ShapedReward)",
+                           "env_seeds": [args.seed * 100 + i for i in range(args.n_envs)]},
+                   "reward": reward_summary(variant, shaping_cfg, args.shaping_config)},
         "git": git_commit(),
         "job": {k: os.environ.get(k) for k in ("MARIO_JOB", "MARIO_RUN_ID") if os.environ.get(k)},
         "versions": versions(),
@@ -394,12 +441,14 @@ def main(argv=None) -> int:
         if cb.eval_points:
             summary["eval_protocol"] = cb.eval_points[-1]["protocol"]
         summary["final_eval"] = final_eval(cb.eval_points)
+        summary["hacking"] = flag_run(cb.rows, shaping_config=shaping_cfg)
         if device.type == "cuda":
             summary["device"]["max_memory_allocated_mb"] = round(torch.cuda.max_memory_allocated(device) / 2**20, 1)
         summary["files"] = sorted({p.name for p in out.iterdir() if p.is_file()} | {"summary.json"})
         write_summary(out, summary)
 
-    cb = MarioCallback(args, out, metrics, evals, t_start, on_eval=lambda: snapshot("running"))
+    cb = MarioCallback(args, out, metrics, evals, t_start, on_eval=lambda: snapshot("running"),
+                       variant=variant, shaping_config=shaping_cfg)
     setup_s = time.perf_counter() - t_start
     status, stop_reason = "finished", "total_steps"
     try:
@@ -421,6 +470,7 @@ def main(argv=None) -> int:
         metrics.close()
         evals.close()
         venv.close()  # ends the worker processes
+        model.logger.close()  # SB3 keeps progress.csv open otherwise (Windows: the folder cannot be removed)
         if status != "failed" and args.checkpoints != "none":
             model.save(out / "checkpoint_final.zip")
         snapshot(status, stop_reason)

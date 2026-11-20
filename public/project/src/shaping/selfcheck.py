@@ -13,6 +13,15 @@
 5. Jump-then-right (jump on agent steps 26-30, then hold right): clears the Goomba, gets stuck
    at the first pipe (x ~ 434) and the stall penalty starts 240 frames after the last new best x.
    Run twice: identical numbers (the emulator is deterministic).
+6. cli: --shaping KEY=VALUE overrides and a JSON --shaping-config build the right ShapingConfig;
+   unknown keys, non-integer stall_frames and --shaping with --reward default are refused.
+7. logging (what the trainers write, stage 3): mario_common.evaluate on make_shaped_env logs BOTH
+   returns per episode - default_return (the 9.1.0 reward, = the numbers of checks 3-5) and
+   shaped_return (+ its terms) - and the reward-independent indicators; the stuck-at-the-pipe
+   episode is flagged "stall" by mario_common.hacking; the default variant leaves shaped_* empty.
+8. trainer: a tiny baseline_ddqn.train run with --reward shaped writes default_return and
+   shaped_return in metrics.csv and eval.csv, the full ShapingConfig in summary.json and the run
+   name ddqn_shaped_1-1_s0 (ppo_sb3.selftest does the same for PPO).
 """
 from __future__ import annotations
 
@@ -191,11 +200,116 @@ def check_stall(max_steps: int = 300) -> None:
           "two runs identical")
 
 
+def check_cli(tmp) -> None:
+    import argparse
+    import json
+    from pathlib import Path
+
+    from .cli import add_reward_args, resolve_reward_args
+
+    def parse(argv):
+        p = argparse.ArgumentParser()
+        add_reward_args(p)
+        return resolve_reward_args(p.parse_args(argv))
+
+    assert parse([]) == ("default", None)
+    v, c = parse(["--reward", "shaped", "--shaping", "death_penalty=-50", "--shaping", "stall_frames=120"])
+    assert v == "shaped" and c == ShapingConfig(death_penalty=-50.0, stall_frames=120), c
+    assert isinstance(c.stall_frames, int)
+    f = Path(tmp) / "shaping.json"
+    f.write_text(json.dumps({"completion_bonus": 250, "time_cost": 0}), encoding="utf-8")
+    _, c = parse(["--reward", "shaped", "--shaping-config", str(f), "--shaping", "time_cost=-0.02"])
+    assert c == ShapingConfig(completion_bonus=250.0, time_cost=-0.02), c   # the override wins
+    for bad in (["--reward", "shaped", "--shaping", "nope=1"], ["--reward", "shaped", "--shaping", "stall_frames=1.5"],
+                ["--shaping", "death_penalty=-50"]):
+        try:
+            parse(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted {bad}")
+    print("cli        --shaping overrides, --shaping-config JSON (override wins), bad keys/types refused: ok")
+
+
+def _jump_then_right_policy():
+    t = {"n": 0}
+
+    def policy(obs):
+        a = jump_then_right(t["n"])
+        t["n"] += 1
+        return a
+
+    return policy, lambda: t.update(n=0)
+
+
+def check_logging() -> None:
+    from mario_common import evaluate
+
+    def run(variant, policy, steps, reset=None):
+        res = evaluate(policy, make_env_fn=lambda: make_shaped_env("1-1", variant=variant), episodes=1, seed=0,
+                       eps=0.0, random_start_max=0, max_steps_per_episode=steps, on_episode_start=reset,
+                       shaping_config=CFG if variant == "shaped" else None)
+        return res["rows"][0], res["aggregate"]
+
+    row, agg = run("shaped", always_right, 200)
+    assert row["default_return"] == 231.0 and abs(row["shaped_return"] - 154.4) < 0.05, row
+    assert row["return"] == row["shaped_return"] and row["shaped_death"] == CFG.death_penalty, row
+    assert agg["default_return_mean"] == 231.0 and "shaped_return_mean" in agg, agg
+    print(f"logging    Always-Right shaped: return {row['return']} = shaped_return, default_return "
+          f"{row['default_return']}; stall_frac {row['stall_frac']}, jump_frac {row['jump_frac']}, "
+          f"time_left {row['time_left']}, flags '{row['hack_flags']}'")
+
+    policy, reset = _jump_then_right_policy()
+    row, _ = run("shaped", policy, 300, reset)
+    assert row["default_return"] == 336.0 and abs(row["shaped_return"] - 310.0) < 0.5, row
+    assert row["stall_frac"] > 0.7 and row["stall_tail"] >= 240 and "stall" in row["hack_flags"], row
+    print(f"           jump-then-right shaped (stuck at the pipe): default_return {row['default_return']}, "
+          f"shaped_return {row['shaped_return']}, stall_frac {row['stall_frac']}, stall_tail "
+          f"{row['stall_tail']}, jump_frac {row['jump_frac']}, flags '{row['hack_flags']}'")
+
+    row, _ = run("default", always_right, 200)
+    assert row["return"] == row["default_return"] == 231.0 and row["shaped_return"] is None, row
+    assert all(row[f"shaped_{t}"] is None for t in ("progress", "death", "stall")), row
+    print("           default variant: default_return = return, shaped_* empty: ok")
+
+
+def check_trainer(tmp) -> None:
+    import csv
+    import json
+    from pathlib import Path
+
+    from baseline_ddqn import train
+
+    out = Path(tmp) / "ddqn_shaped"
+    rc = train.main(["--out", str(out), "--reward", "shaped", "--shaping", "death_penalty=-50",
+                     "--total-steps", "120", "--max-steps-per-episode", "50", "--burnin", "60",
+                     "--device", "cpu", "--print-every", "0", "--save-every", "0",
+                     "--eval-every", "120", "--eval-episodes", "1", "--eval-max-steps", "30",
+                     "--no-eval-after-burnin"])
+    s = json.loads((out / "summary.json").read_text(encoding="utf-8"))
+    rows = list(csv.DictReader(open(out / "metrics.csv", newline="", encoding="utf-8")))
+    ev = list(csv.DictReader(open(out / "eval.csv", newline="", encoding="utf-8")))
+    assert rc == 0 and s["status"] == "finished" and s["run_name"] == "ddqn_shaped_1-1_s0", s["run_name"]
+    assert s["config"]["reward"]["shaping_config"] == ShapingConfig(death_penalty=-50).to_dict()
+    assert "run_flags" in s["hacking"]
+    for r in rows + ev:
+        assert r["default_return"] != "" and r["shaped_return"] != "", r
+        assert abs(float(r["return"]) - float(r["shaped_return"])) < 1e-3, r  # return = the training reward
+    print(f"trainer    ddqn --reward shaped: {len(rows)} episodes + {len(ev)} eval row(s) with default_return "
+          f"and shaped_return, e.g. return {rows[0]['return']} / default {rows[0]['default_return']}; "
+          f"run_name {s['run_name']}, ShapingConfig in summary.json")
+
+
 if __name__ == "__main__":
+    import tempfile
+
     print(f"ShapingConfig: {CFG.to_dict()}")
     check_unit()
     check_placement()
     check_passthrough()
     check_always_right_shaped()
     check_stall()
+    with tempfile.TemporaryDirectory(prefix="shaping_selfcheck_") as tmp:
+        check_cli(tmp)
+        check_logging()
+        check_trainer(tmp)
     print("shaping selfcheck OK")

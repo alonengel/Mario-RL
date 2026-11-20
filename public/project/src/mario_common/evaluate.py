@@ -53,7 +53,16 @@ Details:
   (10 episodes are at most 20k steps, typically 1-3k).
 
 The env is baseline_ddqn.env.make_env (imported, not copied), so DDQN, PPO and the baselines are
-evaluated on exactly the env they were trained on.
+evaluated on exactly the env they were trained on. The trainers pass shaping.rewards.make_shaped_env
+for the run's reward variant instead (stage 3): same observations, actions and dynamics, so the
+episodes are the same; only the reward summed into `return` differs.
+
+Scoring is reward-independent (stage 3): the headline metrics are completion_rate and max_x. Every
+row also carries mario_common.episode_stats.EPISODE_STAT_COLUMNS (appended after the stage-2
+columns): `default_return` (the 9.1.0 default reward for every variant, so shaped and default runs
+share one return scale), `shaped_return` and its terms (shaped variant only), and the
+reward-hacking indicators (stall_frac, jump_frac, time_left, score/coin gains, hack_flags).
+`return` stays the sum of what the env returned (= default_return for the default variant).
 """
 from __future__ import annotations
 
@@ -66,11 +75,14 @@ import numpy as np
 
 from baseline_ddqn.env import make_env
 
+from .episode_stats import EPISODE_STAT_COLUMNS, EpisodeTracker
+
 # Columns of one evaluation episode (for a MetricsWriter, e.g. eval.csv; add your own, such as
 # "train_step", in front when logging several evaluation points into one file).
 EVAL_COLUMNS = [
     "episode", "start_steps", "start_redraws", "eps_actions", "return", "length", "max_x",
     "flag_get", "end_reason",
+    *EPISODE_STAT_COLUMNS,  # stage 3, appended: default/shaped returns + reward-hacking indicators
 ]
 
 # x-progress marks reported as "share of episodes past x" (first Goomba, mid level, late level).
@@ -95,6 +107,7 @@ def evaluate(
     stop_fn: Callable[[], bool] | None = None,
     stop_check_every: int = 50,
     on_episode_start: Callable[[], None] | None = None,
+    shaping_config: Any = None,
 ) -> dict[str, Any]:
     """Play `episodes` perturbed episodes and return {"rows", "aggregate", "protocol", ...}.
 
@@ -112,6 +125,7 @@ def evaluate(
                        episodes. On True the current episode ends with end_reason "stop_file" (it is
                        kept in rows but left out of the aggregate) and evaluation returns early.
     on_episode_start   optional hook for stateful policies (called after each random start).
+    shaping_config     the run's ShapingConfig (shaped runs only), used by the hack_flags column.
 
     Returns a dict:
         rows       list of per-episode dicts with the keys in EVAL_COLUMNS
@@ -143,8 +157,9 @@ def evaluate(
                 stopped = True
                 break
             rng = np.random.default_rng([seed, ep])
+            tracker = EpisodeTracker(shaping_config=shaping_config)
             obs, info, start_steps, redraws, prefix = _random_start(
-                env, rng, n_actions, random_start_max, start_mode)
+                env, rng, n_actions, random_start_max, start_mode, tracker)
             total_steps += start_steps
             if on_episode_start is not None:
                 on_episode_start()
@@ -158,6 +173,7 @@ def evaluate(
                 else:
                     action = int(policy_fn(obs))
                 obs, reward, terminated, truncated, info = env.step(action)
+                tracker.step(action, info)
                 ep_return += float(reward)
                 ep_len += 1
                 total_steps += 1
@@ -178,6 +194,7 @@ def evaluate(
                 "episode": ep, "start_steps": start_steps, "start_redraws": redraws,
                 "eps_actions": eps_actions, "return": round(ep_return, 4), "length": ep_len,
                 "max_x": max_x, "flag_get": int(flag), "end_reason": end_reason,
+                **tracker.stats(ep_return, max_x=max_x, flag_get=flag, end_reason=end_reason, length=ep_len),
             })
             if stopped:
                 break
@@ -226,8 +243,11 @@ def _prefix_action(rng: np.random.Generator, n_actions: int, start_mode: str) ->
 
 
 def _random_start(env: gym.Env, rng: np.random.Generator, n_actions: int, random_start_max: int,
-                  start_mode: str):
+                  start_mode: str, tracker: EpisodeTracker | None = None):
     """Reset and play a k-step prefix, k ~ U{0..random_start_max}. Redraw if the prefix ends the episode.
+
+    `tracker` (if given) is restarted at every reset and sees the prefix steps (the prefix is part
+    of the episode, as for return / length / max_x). It draws nothing from `rng`.
 
     Returns (obs, info, k, redraws, {"return", "max_x"} of the prefix).
     """
@@ -235,8 +255,13 @@ def _random_start(env: gym.Env, rng: np.random.Generator, n_actions: int, random
         k = int(rng.integers(0, random_start_max + 1)) if redraw < _MAX_START_REDRAWS else 0
         obs, info = env.reset(seed=int(rng.integers(2**31 - 1)))
         ret, max_x, ended = 0.0, int(info.get("x_pos", 0)), False
+        if tracker is not None:
+            tracker.begin(info)
         for _ in range(k):
-            obs, reward, terminated, truncated, info = env.step(_prefix_action(rng, n_actions, start_mode))
+            action = _prefix_action(rng, n_actions, start_mode)
+            obs, reward, terminated, truncated, info = env.step(action)
+            if tracker is not None:
+                tracker.step(action, info)
             ret += float(reward)
             max_x = max(max_x, int(info.get("x_pos", 0)))
             if terminated or truncated or info.get("flag_get", False):
@@ -253,6 +278,8 @@ def aggregate(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
     completion_rate    share of episodes with flag_get
     max_x_*            mean / median / max / min / std (population) of per-episode max x
     share_x_gt_<m>     share of episodes with max_x > m, for m in X_MARKS (the tail moves first)
+    default_return_* (the 9.1.0 reward, every variant), shaped_return_mean (shaped rows only),
+    stall_frac_mean, jump_frac_mean, flagged_episodes (rows with any hack_flags; heuristics),
     return_*, length_mean, end_reasons, distinct_episodes (unique whole-episode (return, length,
     max_x) triples: a low count means the perturbation did not diversify the episodes. Caveat: a
     NOOP prefix that only delays the same play changes `length`, so it counts as distinct; read
@@ -284,4 +311,14 @@ def aggregate(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
         agg[f"share_x_gt_{m}"] = round(sum(x > m for x in mx) / n, 4)
     agg["end_reasons"] = reasons
     agg["distinct_episodes"] = len({(r["return"], r["length"], r["max_x"]) for r in done})
+    # stage 3 (rows without these keys, e.g. older eval.csv files, simply leave them out)
+    for key, name in (("default_return", "default_return"), ("shaped_return", "shaped_return"),
+                      ("stall_frac", "stall_frac"), ("jump_frac", "jump_frac")):
+        vals = [float(r[key]) for r in done if r.get(key) not in (None, "")]
+        if vals:
+            agg[f"{name}_mean"] = round(statistics.fmean(vals), 4)
+            if key == "default_return":
+                agg["default_return_std"] = round(statistics.pstdev(vals), 4)
+    if any("hack_flags" in r for r in done):
+        agg["flagged_episodes"] = sum(bool(r.get("hack_flags")) for r in done)
     return agg
