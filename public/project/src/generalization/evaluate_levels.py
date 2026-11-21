@@ -18,8 +18,12 @@ perturbation everywhere (paired). Nothing here trains or adapts: zero-shot, neve
 Outputs (only under --out / MARIO_OUT; node listener rules):
     eval_levels.csv  one row per episode: label, algo, policy_mode, level, train_step, checkpoint,
                      + mario_common.EVAL_COLUMNS (episode, start_steps, start_redraws, eps_actions,
-                     return, length, max_x, flag_get, end_reason). Flushed after every evaluation.
-    summary.json     args, protocol, git, versions, device, checkpoints (meta), results (one
+                     return, length, max_x, flag_get, end_reason, then the stage-3 columns
+                     default_return ... hack_flags). Flushed after every evaluation.
+    metrics.csv      one row per checkpoint x mode x level (METRICS_COLUMNS): the aggregate plus
+                     gap / ratio / above_random vs the base level. The listener rules ask every job
+                     for metrics.csv + summary.json. Rewritten (atomically) after every evaluation.
+    summary.json    args, protocol, git, versions, device, checkpoints (meta), results (one
                      aggregate per checkpoint x mode x level) and "generalization": per checkpoint x
                      mode x level != base level: gap = max_x_mean(base) - max_x_mean(level), ratio =
                      max_x_mean(level) / max_x_mean(base), completion-rate gap, and the same numbers
@@ -49,6 +53,33 @@ from .loaders import LoadedPolicy, detect_algo, load_checkpoint, make_reference,
 CSV_NAME = "eval_levels.csv"
 CSV_COLUMNS = ["label", "algo", "policy_mode", "level", "train_step", "checkpoint", *EVAL_COLUMNS]
 PPO_MODES = ("deterministic", "sampled", "both")
+METRICS_NAME = "metrics.csv"
+METRICS_COLUMNS = ["label", "algo", "policy_mode", "level", "train_step", "n_episodes", "completion_rate",
+                   "max_x_mean", "max_x_median", "max_x_std", "return_mean", "default_return_mean",
+                   "distinct_episodes", "gap", "ratio", "above_random", "steps", "wall_time_s", "stopped"]
+
+
+def write_metrics(out: Path, results: list[dict[str, Any]], table: list[dict[str, Any]]) -> Path:
+    """metrics.csv: one aggregate row per evaluation (+ its gap vs the base level), atomic rewrite."""
+    import csv
+    import os
+
+    gaps = {(g["label"], g["policy_mode"], g["level"]): g for g in table}
+    path, tmp = out / METRICS_NAME, out / (METRICS_NAME + ".tmp")
+    with open(tmp, "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=METRICS_COLUMNS, extrasaction="ignore")
+        w.writeheader()
+        for r in results:
+            agg, g = r["aggregate"], gaps.get((r["label"], r["policy_mode"], r["level"]), {})
+            w.writerow({"label": r["label"], "algo": r["algo"], "policy_mode": r["policy_mode"],
+                        "level": r["level"], "train_step": r["train_step"],
+                        **{k: agg.get(k) for k in ("n_episodes", "completion_rate", "max_x_mean", "max_x_median",
+                                                   "max_x_std", "return_mean", "default_return_mean",
+                                                   "distinct_episodes")},
+                        "gap": g.get("gap"), "ratio": g.get("ratio"), "above_random": g.get("above_random"),
+                        "steps": r["steps"], "wall_time_s": r["wall_time_s"], "stopped": int(bool(r["stopped"]))})
+    os.replace(tmp, path)
+    return path
 
 
 def parse_args(argv=None) -> argparse.Namespace:
@@ -197,6 +228,7 @@ def main(argv=None) -> int:
     stop_fn = lambda: should_stop(out)  # noqa: E731
     stopped = False
     write_summary(out, summary)
+    write_metrics(out, [], [])  # header only, so even a run stopped before its first evaluation has it
     try:
         with MetricsWriter(out / CSV_NAME, CSV_COLUMNS) as csv_out:
             for kind, spec in jobs:
@@ -225,6 +257,7 @@ def main(argv=None) -> int:
                     summary["steps_total"] += res["steps"]
                     summary["generalization"] = generalization_table(summary["results"], args.base_level)
                     summary["wall_time_s"] = round(time.perf_counter() - t0, 2)
+                    write_metrics(out, summary["results"], summary["generalization"])
                     write_summary(out, summary)
                     print(f"[{pol.label} | {pol.algo}/{pol.mode} | {level}] n={agg.get('n_episodes', 0)} "
                           f"max_x mean {agg.get('max_x_mean')} median {agg.get('max_x_median')} "

@@ -18,7 +18,8 @@ What the command does
   10 on 1-2 with the stage-2 evaluator (eps 0.05, mixed random starts 0-30, eval seed 1000, cap
   2,000 steps). Random and always-right run on both levels as the floor.
 - 9 policy modes x 2 levels + 2 references x 2 levels = 22 evaluations of 10 episodes.
-- Writes only under `{out}`: `eval_levels.csv` (one row per episode) and `summary.json`
+- Writes only under `{out}`: `eval_levels.csv` (one row per episode), `metrics.csv` (one
+  aggregate row per checkpoint x mode x level, with gap / ratio) and `summary.json`
   (aggregates, gap = max_x_mean(1-1) - max_x_mean(1-2), ratio, completion gap). STOP-aware.
 - `{runs}` is a placeholder: the folders of the six stage-2 jobs as the node exposes them.
 

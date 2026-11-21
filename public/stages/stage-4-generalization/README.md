@@ -68,8 +68,9 @@ Across seeds: report the three per-seed values, their mean and sample std, as in
   `.zip`, and a run folder resolves to its `checkpoint_final.*`. Sampled PPO uses its own numpy
   Generator re-seeded per episode from (eval seed, episode), so it is reproducible and never
   touches torch's global RNG.
-- `evaluate_levels.py`: the CLI. Writes `eval_levels.csv` (one row per episode) and `summary.json`
-  only under `--out` / `MARIO_OUT`, rewrites the summary after every evaluation, stops cleanly on
+- `evaluate_levels.py`: the CLI. Writes `eval_levels.csv` (one row per episode), `metrics.csv`
+  (one aggregate row per checkpoint × mode × level, with gap / ratio / above_random; the listener
+  rules ask every job for `metrics.csv`) and `summary.json` only under `--out` / `MARIO_OUT`, rewrites the summary after every evaluation, stops cleanly on
   a `STOP` file (status `stopped`, exit 0).
 - Node entry file: `public/project/scripts/eval_generalization.py` (puts `src` on `sys.path`).
 - Check: `python public/project/src/generalization/selfcheck.py` — builds a fresh DDQN checkpoint
@@ -94,7 +95,7 @@ typically minutes. Fits one job; runs on any machine (CPU is fine).
 - [x] Evaluator + self-check (this folder, `generalization/`).
 - [ ] Stage-2 main runs finished (their final checkpoints are the inputs).
 - [ ] One `eval_generalization.py` run over every main configuration → `eval_levels.csv` +
-      `summary.json`; write-up in `public/reports/stage-4-generalization/`.
+      `metrics.csv` + `summary.json`; write-up in `public/reports/stage-4-generalization/`.
 - [ ] Success/failure videos on 1-2 (kept off git, see ASSETS.md). Not implemented yet: a
       recorder needs `render_mode="rgb_array"` and a video writer; planned as a separate script.
 

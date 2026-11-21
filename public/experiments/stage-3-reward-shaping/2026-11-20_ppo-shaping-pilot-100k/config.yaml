@@ -1,0 +1,160 @@
+# Generated from the 'config' block of each run's summary.json (no values changed).
+# 'common' = identical in all six runs; 'runs' = what differs. Full blocks: <run>/summary.json.
+common:
+  git_commit: cd85c1416c53a6e7376480c1ff6a5c0962f510b1
+  run:
+    total_steps: 100000
+    level: 1-1
+    n_envs: 8
+    vec_env: subproc
+    worker_threads: 1
+    device: auto
+    fast_layers: false
+    fused_adam: false
+    resize_backend: torch
+    n_steps: 128
+    batch_size: 256
+    n_epochs: 4
+    lr: 0.00025
+    lr_schedule: linear
+    clip_range: 0.1
+    ent_coef: 0.01
+    vf_coef: 0.5
+    max_grad_norm: 0.5
+    gamma: 0.99
+    gae_lambda: 0.95
+    reward_scale: 1.0
+    shaping_config: null
+    shaping: []
+    eval_every: 50000
+    eval_at_start: false
+    eval_episodes: 10
+    eval_seed: 1000
+    eval_eps: 0.05
+    eval_start_max: 30
+    eval_start_mode: mixed
+    eval_max_steps: 2000
+    checkpoints: eval
+    stop_check_every: 16
+    print_every: 10
+    deterministic: false
+  ppo:
+    rollout_size: 1024
+    lr_schedule: LinearSchedule(start=0.00025, end=0.0, end_fraction=1.0)
+    policy: ActorCriticCnnPolicy
+    features_extractor: TutorialCNN
+    net_arch: []
+    normalize_images: true
+    n_params: 1685667
+  env:
+    id: SuperMarioBros-1-1-v0
+    actions:
+    - - right
+    - - right
+      - A
+    skip: 4
+    grayscale: true
+    resize: 84
+    stack: 4
+    resize_backend: torch
+  shaping_config (shaped runs; ShapingConfig defaults):
+    progress_coef: 1.0
+    dx_clip: 5.0
+    completion_bonus: 500.0
+    death_penalty: -100.0
+    stall_frames: 240
+    stall_penalty: -0.1
+    time_cost: -0.01
+  eval: every 50,000 agent steps and at the end; 10 episodes, seed 1000, eps 0.05, mixed random start
+    0-30 steps, cap 2,000 steps
+runs:
+  ppo_default_1-1_s0:
+    folder_on_disk: ppo_default_1-1_s0_pilot100k
+    seed: 0
+    reward: default
+    env_seeds:
+    - 0
+    - 1
+    - 2
+    - 3
+    - 4
+    - 5
+    - 6
+    - 7
+    env_reward: gym-super-mario-bros 9.1.0 default
+    git_commit: cd85c1416c53a6e7376480c1ff6a5c0962f510b1
+  ppo_default_1-1_s1:
+    folder_on_disk: ppo_default_1-1_s1_pilot100k
+    seed: 1
+    reward: default
+    env_seeds:
+    - 100
+    - 101
+    - 102
+    - 103
+    - 104
+    - 105
+    - 106
+    - 107
+    env_reward: gym-super-mario-bros 9.1.0 default
+    git_commit: cd85c1416c53a6e7376480c1ff6a5c0962f510b1
+  ppo_default_1-1_s2:
+    folder_on_disk: ppo_default_1-1_s2_pilot100k
+    seed: 2
+    reward: default
+    env_seeds:
+    - 200
+    - 201
+    - 202
+    - 203
+    - 204
+    - 205
+    - 206
+    - 207
+    env_reward: gym-super-mario-bros 9.1.0 default
+    git_commit: cd85c1416c53a6e7376480c1ff6a5c0962f510b1
+  ppo_shaped_1-1_s0:
+    folder_on_disk: ppo_shaped_1-1_s0_pilot100k
+    seed: 0
+    reward: shaped
+    env_seeds:
+    - 0
+    - 1
+    - 2
+    - 3
+    - 4
+    - 5
+    - 6
+    - 7
+    env_reward: shaped (shaping.rewards.ShapedReward)
+    git_commit: cd85c1416c53a6e7376480c1ff6a5c0962f510b1
+  ppo_shaped_1-1_s1:
+    folder_on_disk: ppo_shaped_1-1_s1_pilot100k
+    seed: 1
+    reward: shaped
+    env_seeds:
+    - 100
+    - 101
+    - 102
+    - 103
+    - 104
+    - 105
+    - 106
+    - 107
+    env_reward: shaped (shaping.rewards.ShapedReward)
+    git_commit: cd85c1416c53a6e7376480c1ff6a5c0962f510b1
+  ppo_shaped_1-1_s2:
+    folder_on_disk: ppo_shaped_1-1_s2_pilot100k
+    seed: 2
+    reward: shaped
+    env_seeds:
+    - 200
+    - 201
+    - 202
+    - 203
+    - 204
+    - 205
+    - 206
+    - 207
+    env_reward: shaped (shaping.rewards.ShapedReward)
+    git_commit: cd85c1416c53a6e7376480c1ff6a5c0962f510b1

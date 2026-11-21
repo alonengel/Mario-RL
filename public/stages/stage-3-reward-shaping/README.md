@@ -1,8 +1,15 @@
 # Stage 3 — Reward shaping
 
-> **Status: prepared, starts after stage 2.** The reward code and its checks are ready
-> (`public/project/src/shaping/`). No stage-3 run has been made. The algorithm is the better one
-> from stage 2, so nothing here can start before the stage-2 report picks it.
+> **Status: piloted on branch, no main run yet** (Baruh's agent, 2026-11-20, branch `baruh/stages-0-1`).
+> 100k-step PPO pilot, default vs shaped, 3 seeds each:
+> [record](../../experiments/stage-3-reward-shaping/2026-11-20_ppo-shaping-pilot-100k/README.md),
+> [report](../../reports/stage-3-reward-shaping/pilot-2026-11-20.md). Its recommendations (stall
+> term, reward scale) feed decisions 2 and 4 below.
+> The reward code, the trainer flags, the logged columns, the hacking checks and the analysis
+> script are ready and tested. Job drafts: `baruh/jobs-drafts/stage-3/` (not submitted).
+> Everything marked **PROPOSAL** waits for the team; the list is in
+> [Decisions for the team](#decisions-for-the-team). The algorithm is the better one from stage 2;
+> until stage 2 is decided, **PPO is the provisional candidate** (see [Protocol](#protocol)).
 
 ## Goal
 Compare the **env default reward** of gym-super-mario-bros 9.1.0 with **our shaped reward**
@@ -79,88 +86,225 @@ Info keys added on every step (episode sums since the reset): `reward_variant`,
 stall, time; the terms add up to `shaped_return`), `shaped_return`, `env_return` (the default
 reward, logged **for both variants**), `stall_frames`.
 
-### In the trainers (wired up 2026-11-20, branch `baruh/stages-0-1`)
-Both `baseline_ddqn.train` and `ppo_sb3.train` (and their node scripts) take the same flags
+## How to run
+Both trainers (`baseline_ddqn.train`, `ppo_sb3.train`) and their node entry files
+(`public/project/scripts/train_baseline_ddqn.py`, `train_ppo.py`) take the same reward flags
 (`shaping/cli.py`):
 
 ```
 --reward {default,shaped}        # default: the 9.1.0 reward, stage-1/2 behaviour unchanged
---shaping-config PATH            # JSON or YAML with (some) ShapingConfig fields
---shaping KEY=VALUE              # repeatable override, applied after the file, e.g. --shaping death_penalty=-50
---run-name NAME                  # default <algo>_basic_<level>_s<seed> (default) / <algo>_shaped_<level>_s<seed>
+--shaping-config PATH            # JSON or YAML with (some) ShapingConfig fields (only with --reward shaped)
+--shaping KEY=VALUE              # repeatable override, applied after the file (only with --reward shaped)
+--run-name NAME                  # default <algo>_basic_<level>_s<seed> / <algo>_shaped_<level>_s<seed>
 ```
 
-- Both build every training and evaluation env with `make_shaped_env(variant=...)`, so DDQN and
-  PPO apply the shaping identically. With `--reward default` the outputs are **bit-identical to
-  the stage-2 code** on every old column (checked 2026-11-20: a 300-step DDQN run incl. losses / Q
-  / eval, and a 1,024-step PPO run incl. `progress.csv`); the new columns are only appended.
-- `metrics.csv` (both) and `eval.csv` get `mario_common.episode_stats.EPISODE_STAT_COLUMNS`
-  appended: `default_return` (the 9.1.0 reward, **every variant**: the common scale),
-  `shaped_return` + `shaped_<term>` (shaped only), and reward-independent indicators
-  `stall_frac` (share of agent steps without a new best x), `stall_tail` (steps since the last new
-  best x at the end), `jump_frac` (share of right+A), `time_left`, `score_gain`, `coins_gain`,
-  `hack_flags`. `return` stays the reward the agent trained on (PPO: unscaled). `max_x`,
-  `flag_get`, `end_reason` are unchanged.
-- Evaluation (`mario_common.evaluate`) is scored by completion and `max_x`; its aggregate also
-  reports `default_return_mean` (compare variants on this, never on `return_mean`).
-- `summary.json`: `config.reward` (variant, full `ShapingConfig`, config file) and `hacking`
-  (`mario_common.hacking.flag_run` over all training episodes).
-- `mario_common/hacking.py`: heuristic episode flags (stall, death_after_stall, clock_out,
-  jump_spam, score_farming, unexplained_reward, stall_high_return) and run flags
-  (return_up_x_flat, shaped_up_default_down, frequent_<flag>); thresholds in `HackingThresholds`,
-  documented as heuristics. Re-judge any run with `python -m mario_common.hacking <run_dir>`.
+Fields for `--shaping`: `progress_coef`, `dx_clip`, `completion_bonus`, `death_penalty`,
+`stall_frames` (int), `stall_penalty`, `time_cost`. Unknown keys, wrong types, and `--shaping`
+together with `--reward default` are errors, so a run can never carry a config that was ignored.
+
+```
+# from the repo root; the stage-2 PPO main-run command plus --reward shaped and a run name
+python -u public/project/scripts/train_ppo.py --out <runs>/stage-3-reward-shaping/ppo_shaped_1-1_s0 \
+    --run-name ppo_shaped_1-1_s0 --seed 0 --total-steps 1000000 --n-envs 8 \
+    --eval-every 50000 --eval-episodes 10 --eval-seed 1000 --reward shaped
+
+# an ablation: one coefficient changed (exploratory, 1 seed)
+python -u public/project/scripts/train_ppo.py --out ... --run-name ppo_shaped-d25_1-1_s0 \
+    --seed 0 ... --reward shaped --shaping death_penalty=-25
+
+# DDQN: the same flags on train_baseline_ddqn.py
+```
+
+Rules that keep the comparison clean:
+- Every flag except `--reward` / `--shaping*` / `--run-name` must be **identical** to the stage-2
+  main runs of the same algorithm (budget, eval protocol, `--fast-layers`, `--fused-adam`,
+  `--reward-scale`, device type). `--fast-layers` changes the numerics, so node runs (with it) and
+  GTX-1080 runs (without it) are not mixed inside one comparison.
+- With `--reward default` the outputs are **bit-identical to the stage-2 code** on every old column
+  (checked 2026-11-20: a 300-step DDQN run incl. losses / Q / eval, and a 1,024-step PPO run incl.
+  `progress.csv`). That is what lets the stage-2 runs count as the `default` arm (Protocol, step 2).
+- Training and evaluation envs are both built with `shaping.rewards.make_shaped_env`, so DDQN and
+  PPO apply the shaping identically.
+
+## What is logged
+`metrics.csv` (one row per training episode, both trainers) and `eval.csv` (one row per evaluation
+episode) keep their stage-2 columns and get `mario_common.episode_stats.EPISODE_STAT_COLUMNS`
+appended:
+
+| Column | Variant | Meaning |
+|---|---|---|
+| `return` | both | the reward the agent **trained on** (PPO: unscaled, even with `--reward-scale`). Not comparable across variants |
+| `default_return` | **both** | the 9.1.0 default reward of the same episode: **the common scale**. Compare variants on this, never on `return` |
+| `shaped_return`, `shaped_<term>` | shaped only | the shaped return and its terms (progress, completion, death, stall, time); the terms sum to `shaped_return` |
+| `stall_frac` | both | share of agent steps without a new best x |
+| `stall_tail` | both | agent steps since the last new best x when the episode ended |
+| `jump_frac` | both | share of agent steps with right+A |
+| `time_left`, `score_gain`, `coins_gain` | both | in-game clock at the end; score and coins gained in the episode |
+| `hack_flags` | both | `;`-separated episode flags from `mario_common.hacking` (empty = none) |
+| `max_x`, `flag_get`, `end_reason` | both | unchanged from stage 2: **the success metrics** |
+
+- `summary.json`: `config.reward` (variant, the full `ShapingConfig`, the config file) and
+  `hacking` (`mario_common.hacking.flag_run` over all training episodes).
+- The evaluation aggregate (`mario_common.evaluate`, `summary.json` → `eval`) is scored by
+  completion and `max_x`, and also reports `default_return_mean`, `shaped_return_mean`,
+  `stall_frac_mean`, `jump_frac_mean` and `flagged_episodes`.
+- Inside the env, `info["env_return"]` is the running default return and `info["shaped_return"]`
+  the running shaped one; the CSV columns above are their end-of-episode values.
+
+## Hacking checks
+`mario_common/hacking.py` turns the indicators into flags. The thresholds (`HackingThresholds`)
+are **heuristics chosen from known 1-1 numbers, not fitted**: a flag means "look at this episode
+(curve, video)", not "this is hacking".
+
+| Flag | Level | Fires when (default `HackingThresholds`) | Risk it targets |
+|---|---|---|---|
+| `stall` | episode | length ≥ 100 steps and `stall_frac` ≥ 0.7 | standing still / over-caution |
+| `death_after_stall` | episode | died (no flag) with `stall_tail` ≥ 60 steps | suicide when stuck |
+| `clock_out` | episode | no flag and `time_left` ≤ 10 clock ticks | hesitating until the timer ends |
+| `jump_spam` | episode | length ≥ 100 steps and `jump_frac` ≥ 0.95 | holding right+A all the time |
+| `score_farming` | episode | score/100 + 5 × coins ≥ 25 and > 0.3 × x-progress | brick / coin farming (default reward) |
+| `unexplained_reward` | episode | return > what progress + completion (+ score/coins, default) explain, by > 50 | a reward bug or an exploit |
+| `stall_high_return` | episode | `stall` and the return still ≥ the explained amount | being paid while stuck |
+| `return_up_x_flat` | run | training return of the last 100 episodes > 20 % above the first 100, mean `max_x` changed < 5 % | "return goes up, success does not" |
+| `shaped_up_default_down` | run | `shaped_return` up > 20 % while `default_return` went down (first vs last window) | the shaping pays for something the task does not want |
+| `frequent_<flag>` | run | an episode flag in ≥ 25 % of the last 100 episodes | a habit, not a one-off |
+
+Run flags need at least 20 episodes (the windows shrink to half the run when it is shorter than 200 episodes). x-progress uses a 1-1 start x of 40 (`X_START`). Re-judge any finished run (e.g. after re-tuning the
+thresholds) with `python -m mario_common.hacking <run_dir>` from `public/project/src`.
+
+Known caveat: random-ish early agents blocked at a pipe already reach `stall_frac` 0.4–0.7, so
+`stall` can be noisy early in training. **PROPOSAL:** re-tune the thresholds once, after the first
+3 shaped runs, on the training episodes only, then freeze them for the report.
 
 ## Reward-hacking risks to watch
 
 | Risk | Variant | What it looks like | How to detect it |
 |---|---|---|---|
-| Score / coin farming | default | hitting the multi-coin brick or breaking bricks in place; stomping instead of moving | `score`/`coins` terms grow while `max_x` is flat; long episodes; video |
-| Standing still / hesitating | both | waiting before a Goomba or a pipe until the clock runs out | `stall_frames` share of the episode, stall term sum, episode length near the clock limit (~8,000 frames ≈ 2,000 steps) with low `max_x` |
-| Jump spam | both (jumping is free) | holding or toggling right+A all the time; it can pass one obstacle and then miss timing elsewhere | fraction of action 1 per episode (near 1.0 is suspicious); `y_pos` variance; video |
-| Suicide when stuck | shaped | if a stall would cost more than −100, dying is "cheaper" (stalling until the clock runs out, ~8,000 frames, costs about −780 in stall terms plus −80 in time cost) | deaths right after long stalls; death x clustered at one spot after a stall. Mostly limited by our action set: Mario can only go right, so he cannot walk back into an enemy |
-| Over-caution | shaped | the −100 death penalty makes the agent stop before enemies | the stall term fires often at the same x; `max_x` stuck at about 296 or 435 |
-| Oscillation for progress | default (no), shaped (no) | moving back and forth | the default pays only new best x, ours is signed; check the progress term ≈ (final x − start x) |
+| Score / coin farming | default | hitting the multi-coin brick or breaking bricks in place; stomping instead of moving | `score_farming`; `score_gain` / `coins_gain` grow while `max_x` is flat; long episodes; video |
+| Standing still / hesitating | both | waiting before a Goomba or a pipe until the clock runs out | `stall`, `clock_out`; high `stall_frac`, long `stall_tail`, episode length near the clock limit (~2,000 steps) with low `max_x` |
+| Jump spam | both (jumping is free) | holding or toggling right+A all the time; it can pass one obstacle and then miss timing elsewhere | `jump_spam`; `jump_frac` near 1.0; video |
+| Suicide when stuck | shaped | if a stall would cost more than −100, dying is "cheaper" (stalling until the clock runs out, ~8,000 frames, costs about −780 in stall terms plus −80 in time cost) | `death_after_stall`; death x clustered at one spot after a stall. Mostly limited by our action set: Mario can only go right, so he cannot walk back into an enemy |
+| Over-caution | shaped | the −100 death penalty makes the agent stop before enemies | `stall` at the same x; `max_x` stuck at about 296 or 435 |
+| Oscillation for progress | default (no), shaped (no) | moving back and forth | the default pays only new best x, ours is signed; `shaped_progress` ≈ (final x − start x) |
 | Warp / glitch progress | both | big x jumps (area changes) | dx clip (shaped) and the 5 px rule (default); with right / right+A Mario cannot press down to enter a pipe anyway |
-| Return goes up, success does not | both | the training reward improves but completion and `max_x` do not | always plot `max_x`, completion rate and `env_return` next to the training return |
+| Return goes up, success does not | both | the training return improves but completion and `max_x` do not | `return_up_x_flat`, `shaped_up_default_down`; always plot `max_x`, completion rate and `default_return` next to the training return |
 
-**Videos:** at the end of every run (and at the stage-2 checkpoints), record a few greedy
-episodes per seed (`render_mode="rgb_array"`). Videos stay off git (ASSETS.md). Write one
-qualitative note per variant: where it dies, whether it jumps all the time, whether it hesitates.
+**Videos:** at the end of every main run, record a few evaluation episodes per seed
+(`render_mode="rgb_array"`). Videos stay off git (ASSETS.md). Write one qualitative note per
+variant: where it dies, whether it jumps all the time, whether it hesitates.
 
 ## Protocol
-1. **Algorithm:** the better stage-2 algorithm (DDQN or PPO), with its stage-2 hyperparameters
-   unchanged. Same level (1-1), same budget as the stage-2 main runs (0.5–1M agent steps), same
-   evaluation protocol (greedy / diverse episodes, see stage 2).
-2. **Variants × seeds:** `default` and `shaped`, seeds 0, 1, 2 (≥ 3 each). The stage-2 runs of the
-   chosen algorithm can count as the `default` runs **only** if commit, hyperparameters and
-   budget match (the passthrough is identical to `make_env`, see the selfcheck). Otherwise rerun.
-3. **Run names:** `<algo>_<reward>_1-1_s<seed>`, e.g. `ppo_shaped_1-1_s0`. Heavy outputs in
-   `runs/stage-3-reward-shaping/<run-name>/`, records in
-   `public/experiments/stage-3-reward-shaping/<YYYY-MM-DD>_<slug>/`.
-4. **Compute:** Alon's node runs up to 3 runs side by side (FP32), so 6 runs = 2 batches.
+1. **Algorithm: the better stage-2 algorithm**, with its stage-2 hyperparameters unchanged.
+   **PROVISIONAL: PPO** until the stage-2 report decides. Reason: on this hardware PPO is about
+   6–9× faster per agent step (GTX 1080: PPO 535–735 training steps/s with 8 envs, the 1M main run
+   `ppo_default_1-1_s0` took 38 min incl. evaluation; DDQN 80–89 steps/s, ≈ 3.5 h per 1M), so the
+   stage-3 runs and the tuning screen fit in a few node hours. This is a **compute argument, not a
+   result**: if stage 2 finds DDQN clearly better, stage 3 switches to DDQN and the PPO drafts are
+   dropped. Same level (1-1), same budget as the stage-2 main runs (1M, or 500k for all), same
+   evaluation protocol (stage-2 README section 3; final number = last 3 eval points).
+2. **Variants × seeds:** `default` and `shaped` (the `ShapingConfig` defaults), seeds 0, 1, 2.
+   **The `default` arm reuses the stage-2 main runs of the chosen algorithm**: `--reward default`
+   is bit-identical to the stage-2 code (checked), so only the 3 `shaped` runs are new — provided
+   every other flag, the budget, the machine type (node vs GTX 1080, `--fast-layers`) and the
+   evaluation protocol match. Otherwise rerun the default arm too.
+3. **Run names:** `<algo>_<reward>_1-1_s<seed>`, e.g. `ppo_shaped_1-1_s0`; the reused stage-2 runs
+   keep their names (`ppo_default_1-1_s<seed>`; pass `--run-name` explicitly, since the code's
+   default name is `ppo_basic_...`). Tuning runs tag the algorithm field:
+   `ppo-lr1e-4-b128_shaped_1-1_s10`. Heavy outputs in `runs/stage-3-reward-shaping/<run-name>/`,
+   records in `public/experiments/stage-3-reward-shaping/<YYYY-MM-DD>_<slug>/`.
+4. **Compute:** Alon's node runs up to 3 runs side by side (FP32), so the 3 shaped runs are one
+   batch. Pilots / debugging on the GTX 1080 (≤ 100k steps).
 5. **Compare on** completion rate, `max_x` (mean, median, share past 296 / 1,000 / 2,000),
-   `env_return` (the common scale), steps to each milestone, variance across seeds. Never on the
-   shaped return.
-6. **Optional ablation** if time allows (1 seed each, labelled exploratory): shaped without the
-   stall term, shaped with `death_penalty` −25 (= the default), to show which term matters.
-7. **Limited tuning** of the chosen algorithm on the better variant: learning rate and batch size,
-   a few values, on separate seeds (e.g. 10, 11, 12), reported apart from the main table.
-   Never tune on 1-2.
+   `default_return` (the common scale), steps to the milestones (eval mean `max_x` ≥ 1,000, first
+   flag), variance across seeds (all 3 values, mean ± sample std). **Never on the shaped return.**
+   Tool: `public/project/scripts/analyze_runs.py` (below).
+6. **Optional ablations** if time allows (1 seed each, labelled exploratory): shaped without the
+   stall term (`--shaping stall_penalty=0`), shaped with `--shaping death_penalty=-25`, to show
+   which term matters.
+7. **Limited tuning**, next section. Kept apart from the main comparison.
+
+## Limited tuning plan (PROPOSAL)
+Tune only the chosen algorithm, only on the better reward variant of step 5, only on 1-1.
+**Never on 1-2** (stage 4's evaluation level), and never on the main-comparison seeds.
+
+| | PPO (provisional) | DDQN (if stage 2 picks it) |
+|---|---|---|
+| Learning rate | {1e-4, **2.5e-4**, 5e-4} (linear decay to 0, as in stage 2) | {1e-4, **2.5e-4**, 5e-4} |
+| Batch size | {128, **256**} (minibatch; rollout stays 8 × 128 = 1,024, so 8 or 4 minibatches per epoch) | {**32**, 64} |
+| Grid | 3 × 2 = 6 configs, the stage-2 default (bold) included | 3 × 2 = 6 configs |
+| Everything else | stage-2 values, same budget, same eval protocol | stage-2 values (gamma 0.99 only if the team adds it, decision 5) |
+
+1. **Screen:** the 6 configs × **1 seed (10)** at the full budget (the lr decay depends on the
+   budget, so a shorter screen would test a different schedule). Rank by the final evaluation
+   (last 3 points: completion rate, then mean `max_x`).
+2. **Confirm:** the best config **and** the stage-2 default config on seeds **10, 11, 12** (seed 10
+   reused from the screen, so 4 new runs; 2 if the default wins the screen).
+3. **Report** the screen table and the 3-seed confirmation apart from the main table, with the
+   caveat that a 1-seed screen picks noise as easily as signal (stage 1: seed spread is large).
+   The main comparison (step 5) is never re-run with the tuned values inside stage 3; the tuned
+   config enters stage 4 only as an extra, labelled configuration.
+
+PPO wall time (GTX 1080 measurements): screen 6 runs ≈ 4–5 h on this PC sequentially, ≈ 1.5–3 h
+on the node (2 rounds of 3); confirmation ≈ 0.7–2.5 node hours. Details in
+`baruh/jobs-drafts/stage-3/README.md`.
+
+## Analysis
+`public/project/scripts/analyze_runs.py` reads one or more run folders (`metrics.csv`, `eval.csv`,
+`summary.json`) and writes, under `--out` only: `comparison.csv` (one row per run; also copied to
+`metrics.csv`), `groups.csv` (mean / sample std / n per group, i.e. over seeds), `comparison.md`
+(tables + notes, ready for the report), `comparison.png` (eval mean `max_x`, eval completion
+rate, eval `default_return`, training `max_x` rolling mean; floor lines for Random and
+Always-Right) and `summary.json`. numpy + matplotlib only; follows the node rules (STOP file,
+`MARIO_OUT`).
+
+```
+python public/project/scripts/analyze_runs.py --out <dir> \
+    default=<runs>/stage-2-dqn-vs-ppo/<...>/ppo_default_1-1_s0  default=<...>_s1  default=<...>_s2 \
+    shaped=<runs>/stage-3-reward-shaping/ppo_shaped_1-1_s0  shaped=<...>_s1  shaped=<...>_s2
+```
+
+`GROUP=DIR` sets the group; without it the group is the folder name minus the seed suffix.
+Pre-stage-3 runs (no `default_return` column, no `config.reward`) are read as the default reward
+(`default_return := return`) and noted per run; missing columns give empty cells. Tested on the
+stage-2 pilots `ppo_basic_1-1_s0_pilot100k` and `ppo_rscale15_1-1_s0_pilot100k` (pooled eval
+mean `max_x` 585.5 and 544.5, matching the stage-2 README) and on shaped test runs.
 
 ## Exit criteria
-- ≥ 3 seeds per variant finished at the stage-2 budget, records in `public/experiments/`.
-- Comparison table (metrics above, mean ± std across seeds) and learning curves of `max_x`,
-  completion rate and `env_return` for both variants in `reports/stage-3-reward-shaping/`.
-- The reward-hacking table above filled in from metrics and videos, with at least one qualitative
-  note per variant.
-- The tuning results, kept separate from the main comparison.
-- This README's status set to done in [`../README.md`](../README.md).
+1. The team has decided the items in [Decisions for the team](#decisions-for-the-team).
+2. ≥ 3 seeds per variant finished at the stage-2 budget (the default arm may be the reused stage-2
+   runs, Protocol step 2); one experiment record per new run in
+   `public/experiments/stage-3-reward-shaping/`.
+3. `public/reports/stage-3-reward-shaping/`: the `analyze_runs.py` comparison table (metrics of
+   Protocol step 5, mean ± std over seeds) and the learning curves of `max_x`, completion rate and
+   `default_return` for both variants.
+4. The reward-hacking table above filled in from the flags, the metrics and videos, with at least
+   one qualitative note per variant; the final hacking thresholds stated.
+5. The tuning screen and its 3-seed confirmation, reported apart from the main comparison.
+6. A one-line verdict for stage 4 and the report: which reward variant (and which tuned config, if
+   any) is carried forward, and why — judged on completion and `max_x`, never the training return.
+7. This README's status set to done in [`../README.md`](../README.md).
+
+## Decisions for the team
+Each needs an explicit yes/no (comms or PR review) before the stage-3 jobs are sent.
+
+| # | Decision | Proposal | Alternatives |
+|---|---|---|---|
+| 1 | Algorithm | **the better stage-2 algorithm; PPO provisionally** (≈ 8× faster here), switch to DDQN if stage 2 says so | run stage 3 on both (doubles the cost; DDQN ≈ 3.5 h per run on the GTX 1080) |
+| 2 | Shaping coefficients | **the `ShapingConfig` defaults**: progress 1.0 / dx clip 5 px, completion +500, death −100, stall −0.1 per frame after 240 frames, time −0.01 per frame. Fixed before the first run, never changed after looking at results | a weaker completion bonus (e.g. +100) if the reward scale (#4) stays 1.0; death −50 |
+| 3 | Reuse of stage-2 runs as the `default` arm | **yes**, if flags, budget, machine type and eval protocol match (bit-identical code path, checked) | rerun 3 default runs with the stage-3 commit (+3 runs) |
+| 4 | Reward scale for PPO | **the same as decided in stage 2 (decision 9), for both variants**. Note: the shaped reward has a one-step +500 / −100, larger than anything the default reward pays (±15 per step), and the default scale already caused one value-loss blow-up / policy collapse in the stage-2 pilot | `--reward-scale 1/15` for both variants; or a smaller completion bonus (#2) |
+| 5 | Tuning grid size | **lr {1e-4, 2.5e-4, 5e-4} × batch {128, 256} (PPO) / {32, 64} (DDQN) = 6 configs, 1-seed screen (seed 10), then best + default on seeds 10–12** | 3 configs (lr only, batch fixed); a 2-seed screen (12 runs); add DDQN gamma 0.99 (stage-2 decision 2) |
+| 6 | Tuned on which variant | **the better variant of the main comparison** | always on `shaped` (the screen could then start in parallel with the main runs) |
+| 7 | Hacking thresholds | **re-tune once after the first 3 shaped runs, then freeze** | keep the current heuristics unchanged |
+| 8 | Ablations (stall off, death −25) | **only if node time is left**, 1 seed each, exploratory | 3 seeds each; skip |
 
 ## Check
 ```
 cd public/project/src
-python -m shaping.selfcheck      # about 20 s, CPU only: the numbers above, the CLI, both returns
-                                 # logged by evaluate() and by a tiny ddqn --reward shaped run
+python -m shaping.selfcheck      # about 20 s, CPU only: the reward numbers above, the CLI, both
+                                 # returns logged by evaluate() and by a tiny ddqn --reward shaped run
 python -m ppo_sb3.selftest       # includes a tiny ppo --reward shaped run
 python -m mario_common.selfcheck # includes the hacking-flag heuristics on synthetic rows
+cd ../../..
+python public/project/scripts/analyze_runs.py --out <tmp> <any run folder(s)>
 ```

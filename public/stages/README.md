@@ -24,8 +24,8 @@ flowchart LR
 | 0 | Environment | 🟡 in progress | [`stage-0-environment/`](stage-0-environment/README.md) |
 | 1 | Baseline (tutorial DDQN on our stack) | 🟢 exit criteria met on `baruh/stages-0-1` (PR pending); ROCm check by Alon pending | [`stage-1-baseline/`](stage-1-baseline/RUN.md) |
 | 2 | DQN vs PPO | 🟢 started on branch | [`stage-2-dqn-vs-ppo/`](stage-2-dqn-vs-ppo/README.md) |
-| 3 | Reward shaping | 🟡 prepared | [`stage-3-reward-shaping/`](stage-3-reward-shaping/README.md) |
-| 4 | Generalization 1-1 → 1-2 | ⚪ planned | `stage-4-generalization/` (not created yet) |
+| 3 | Reward shaping | 🟢 piloted on branch (100k PPO pilot, 3 + 3 seeds; [report](../reports/stage-3-reward-shaping/pilot-2026-11-20.md)); main runs wait for decisions 2 and 4 | [`stage-3-reward-shaping/`](stage-3-reward-shaping/README.md) |
+| 4 | Generalization 1-1 → 1-2 | 🟡 tooling ready on branch (zero-shot evaluator checked on the pilot checkpoints; [check](../reports/stage-4-generalization/evaluator-check-2026-11-20.md)); main run waits for the stage-2 main checkpoints | [`stage-4-generalization/`](stage-4-generalization/README.md) |
 | 5 | Report + talk | 🟡 outline | [`stage-5-report/`](stage-5-report/README.md); plan: [`final-report-outline.md`](../reports/final-report-outline.md) |
 
 Update this table through a PR whenever a stage changes status.
@@ -74,13 +74,18 @@ Update this table through a PR whenever a stage changes status.
   watching for reward hacking. Limited tuning (learning rate, batch size) of the better algorithm.
 - **Exit criteria:** ≥ 3 seeds per reward variant, comparison table and plots, qualitative notes from
   videos in `reports/stage-3-reward-shaping/`.
-- **Folder:** [`stage-3-reward-shaping/`](stage-3-reward-shaping/README.md) (prepared, starts after
-  stage 2). Code: `public/project/src/shaping/` (`python -m shaping.selfcheck`).
+- **Folder:** [`stage-3-reward-shaping/`](stage-3-reward-shaping/README.md) (100k pilot done on
+  branch; main runs after stage 2 and the stage-3 decisions). Pilot:
+  [`../reports/stage-3-reward-shaping/pilot-2026-11-20.md`](../reports/stage-3-reward-shaping/pilot-2026-11-20.md). Code: `public/project/src/shaping/` (`python -m shaping.selfcheck`).
 
 ## Stage 4 — Generalization 1-1 → 1-2
 - **Goal:** zero-shot evaluation on 1-2 of the agents trained on 1-1. Never tune on 1-2.
 - **Exit criteria:** evaluation results for every main configuration and success/failure videos (kept
   off git, see ASSETS.md) in `reports/stage-4-generalization/`.
+- **Folder:** [`stage-4-generalization/`](stage-4-generalization/README.md) (protocol; tooling ready,
+  no main run). Code: `public/project/src/generalization/` (`python -m generalization.selfcheck`),
+  node wrapper `public/project/scripts/eval_generalization.py`. Evaluator check:
+  [`../reports/stage-4-generalization/evaluator-check-2026-11-20.md`](../reports/stage-4-generalization/evaluator-check-2026-11-20.md).
 
 ## Stage 5 — Report + talk
 - **Goal:** the 8–20 page report, a reproducible README, and the 15-minute talk.

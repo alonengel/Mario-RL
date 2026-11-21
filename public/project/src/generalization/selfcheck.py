@@ -175,6 +175,14 @@ def check_cli(tmp: Path) -> dict:
     assert g["gap"] == round(g["max_x_mean_base"] - g["max_x_mean"], 2)
     assert all("random_max_x_mean" in x for x in summ["generalization"] if x["algo"] != "reference")
     assert rows[0] == rows[1], "two identical CLI runs gave different rows"
+    # metrics.csv (listener rule): one aggregate row per evaluation, gaps match summary.json
+    from generalization.evaluate_levels import METRICS_NAME
+    met = list(csv.DictReader(open(outs[0] / METRICS_NAME, newline="", encoding="utf-8")))
+    assert len(met) == len(summ["results"]), (len(met), len(summ["results"]))
+    gaps = {(x["label"], x["policy_mode"], x["level"]): x["gap"] for x in summ["generalization"]}
+    for m in met:
+        want = gaps.get((m["label"], m["policy_mode"], m["level"]))
+        assert (m["gap"] == "" if want is None else float(m["gap"]) == want), (m, want)
     # STOP: a stopped run writes no rows and says so
     out_s = tmp / "run_stop"
     out_s.mkdir()
@@ -183,6 +191,7 @@ def check_cli(tmp: Path) -> dict:
     s_stop = json.loads((out_s / "summary.json").read_text(encoding="utf-8"))
     n_stop = len(list(csv.DictReader(open(out_s / CSV_NAME, newline="", encoding="utf-8"))))
     assert s_stop["status"] == "stopped" and n_stop == 0, (s_stop["status"], n_stop)
+    assert (out_s / METRICS_NAME).is_file(), "a stopped run must still write metrics.csv (header only)"
     return {"rows": len(rows[0]), "gaps": [(x["label"], x["policy_mode"], x["gap"], x["ratio"])
                                           for x in summ["generalization"]],
             "wall_time_s": summ["wall_time_s"]}
