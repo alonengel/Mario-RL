@@ -105,3 +105,17 @@ From `alon/comms/to-baruh/2026-11-17T1354_setup-status.md` and `alon/compute/har
   `MARIO_OUT`, produce `metrics.csv` + `summary.json`, and stop when a `STOP` file appears; no
   downloads or `pip install` inside jobs. Node venv: requirements-rocm + stable-baselines3 2.9.2 +
   opencv-python-headless (PyYAML not installed yet).
+
+## Perf flags (branch baruh/perf-a3-a7; all off by default)
+Details and measurements: `baruh/perf/PLAN.md` ("Implemented on baruh/perf-a3-a7"). Default runs are
+bit-identical to before (same obs, same metrics, same weights on a same-seed DDQN check).
+| Flag | Where | Effect | Comparability |
+|---|---|---|---|
+| `--torch-threads N` | `baseline_ddqn.train`, `ppo_sb3.train` (main process; PPO workers keep `--worker-threads`), `generalization.evaluate_levels` | `torch.set_num_threads(N)`; or set `$env:OMP_NUM_THREADS` / `MKL_NUM_THREADS` before launch | Same algorithm; CPU float reductions can round differently, so compare runs at one setting |
+| `--fast-cores` | both trainers (PPO: main + every worker), `evaluate_levels` | Windows: opt out of power throttling so the process is not moved to E-cores (`mario_common.cpu.keep_on_fast_cores`, from Alon's smoke test). No-op elsewhere | None (scheduling only) |
+| `--resize-backend cv2` | both trainers, `evaluate_baselines`, `evaluate_levels` | gymnasium `ResizeObservation` (cv2 INTER_AREA) instead of the torch resize; the env then never imports torch | **Different pixels** (mean \|diff\| ~1.8 levels on 1-1, ~2.8 on 1-2): a separate, labelled config. Never compare with, or resume from, torch-resize runs. Recorded in `summary.json` `config.env.resize_backend` |
+Always on (no flag, no behaviour change): the grayscale is a lookup table bit-identical to gymnasium's
+(~4.5× faster), torch is imported lazily in `baseline_ddqn/env.py`, and the DDQN learn loop does no
+per-update host sync (loss/Q summed on the GPU, read once per episode). SB3 `SubprocVecEnv` workers
+still import torch even with cv2 (SB3's worker module imports it), so the "~0.3 GB per env" RAM note
+above still applies to PPO.

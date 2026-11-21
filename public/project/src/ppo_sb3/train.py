@@ -12,6 +12,16 @@ Setup (public/stages/stage-2-dqn-vs-ppo/README.md):
   SubprocVecEnv (spawn on Windows) + VecMonitor. Env i of training seed s is reset with seed
   s*100 + i. Each worker uses 1 torch thread (the env resizes frames with torch; without the cap
   every worker would start one thread per core).
+- perf flags (baruh/perf/PLAN.md; all off by default = unchanged runs): --torch-threads N (main
+  process), --fast-cores (main process and every worker, Windows only), --resize-backend cv2
+  (a SEPARATE config: different pixels). Recorded in summary.json config.cpu / config.env.
+  With cv2 the env itself no longer needs torch, but SB3 workers still import it: the spawned
+  worker unpickles SB3's _worker (stable_baselines3.common.vec_env.subproc_vec_env), which runs
+  stable_baselines3/__init__.py (A2C, PPO, ... -> torch), and it also re-imports this module's
+  __main__ (torch + SB3 at the top). Verified with an env_method probe: torch is in sys.modules
+  before the env factory runs. So cv2 saves the resize CPU time in each worker, not the ~1.7 GB
+  commit of torch per worker; that needs a non-SB3 vector env (gymnasium AsyncVectorEnv workers
+  with cv2 were checked torch-free).
 - policy: SB3 ActorCriticCnnPolicy with the tutorial CNN as the shared features extractor
   (ppo_sb3.features), net_arch=[] (heads directly on the 512 features), normalize_images=True
   (SB3 divides by 255 once; the extractor does not). The obs is channel-first, so SB3 does not
@@ -71,6 +81,7 @@ from stable_baselines3.common.vec_env import (DummyVecEnv, SubprocVecEnv, VecEnv
 from baseline_ddqn.env import ACTIONS
 from mario_common import (EVAL_COLUMNS, MetricsWriter, aggregate, evaluate, git_commit, resolve_out,
                           set_seeds, should_stop, utc_now, versions, write_summary)
+from mario_common.cpu import keep_on_fast_cores, set_torch_threads
 from mario_common.episode_stats import EPISODE_STAT_COLUMNS, EpisodeTracker
 from mario_common.hacking import flag_run
 from shaping.cli import add_reward_args, resolve_reward_args, reward_summary
@@ -107,7 +118,17 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--fast-layers", action="store_true",
                    help="BlockConv instead of the strided convs (faster on AMD/ROCm; Alon)")
     p.add_argument("--fused-adam", action="store_true", help="torch.optim.Adam(fused=True) on GPU")
-    p.add_argument("--resize-backend", choices=["torch", "cv2"], default="torch")
+    p.add_argument("--resize-backend", choices=["torch", "cv2"], default="torch",
+                   help="torch = default (bilinear antialias, the stage-1/2 pixels); cv2 = gymnasium "
+                        "ResizeObservation (INTER_AREA): faster, slightly different pixels, a SEPARATE "
+                        "config (never compare with or resume from torch-resize runs)")
+    # CPU placement (perf PLAN A1/A2; both off by default = unchanged runs)
+    p.add_argument("--torch-threads", type=int, default=0,
+                   help="torch.set_num_threads(N) in the MAIN (learner) process (0 = torch default); "
+                        "workers use --worker-threads")
+    p.add_argument("--fast-cores", action="store_true",
+                   help="Windows: opt the main process AND every env worker out of power throttling, so "
+                        "they are not moved to the E-cores (mario_common.cpu; no-op elsewhere)")
     # PPO hyperparameters (README section 2), all overridable
     p.add_argument("--n-steps", type=int, default=128, help="rollout length per env")
     p.add_argument("--batch-size", type=int, default=256)
@@ -175,11 +196,14 @@ def device_info(device: torch.device) -> dict:
 
 
 def make_worker_env(level: str, seed: int, resize_backend: str, torch_threads: int,
-                    variant: str = "default", shaping_config=None):
+                    variant: str = "default", shaping_config=None, fast_cores: bool = False):
     """Env factory run inside each worker process (module-level, so it pickles for spawn).
 
     shaping.rewards.make_shaped_env: with variant "default" a passthrough, identical to make_env.
+    fast_cores (--fast-cores): each worker opts itself out of Windows power throttling too.
     """
+    if fast_cores:
+        keep_on_fast_cores()
     torch.set_num_threads(torch_threads)
     return make_shaped_env(level=level, variant=variant, config=shaping_config, seed=seed,
                            resize_backend=resize_backend)
@@ -204,7 +228,7 @@ def build_vec_env(args, variant: str = "default", shaping_config=None):
     """n_envs copies of make_env, env i seeded seed*100 + i (action space now, reset via .seed())."""
     base = args.seed * 100
     fns = [functools.partial(make_worker_env, args.level, base + i, args.resize_backend, args.worker_threads,
-                             variant, shaping_config)
+                             variant, shaping_config, args.fast_cores)
            for i in range(args.n_envs)]
     venv = SubprocVecEnv(fns) if args.vec_env == "subproc" else DummyVecEnv(fns)
     venv = VecMonitor(venv)  # adds info["episode"] = {r, l, t} (unscaled) at every episode end
@@ -362,6 +386,8 @@ def main(argv=None) -> int:
     args = parse_args(argv)
     out = resolve_out(args)
     t_start = time.perf_counter()
+    fast_cores = keep_on_fast_cores() if args.fast_cores else None
+    torch_threads = set_torch_threads(args.torch_threads)
     set_seeds(args.seed, args.deterministic)
     device = pick_device(args.device)
 
@@ -406,7 +432,10 @@ def main(argv=None) -> int:
                            "reward": "gym-super-mario-bros 9.1.0 default" if variant == "default"
                            else "shaped (shaping.rewards.ShapedReward)",
                            "env_seeds": [args.seed * 100 + i for i in range(args.n_envs)]},
-                   "reward": reward_summary(variant, shaping_cfg, args.shaping_config)},
+                   "reward": reward_summary(variant, shaping_cfg, args.shaping_config),
+                   "cpu": {"torch_threads": torch_threads, "worker_threads": args.worker_threads,
+                           "fast_cores": fast_cores, "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS"),
+                           "MKL_NUM_THREADS": os.environ.get("MKL_NUM_THREADS")}},
         "git": git_commit(),
         "job": {k: os.environ.get(k) for k in ("MARIO_JOB", "MARIO_RUN_ID") if os.environ.get(k)},
         "versions": versions(),

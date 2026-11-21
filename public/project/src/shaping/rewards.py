@@ -241,29 +241,24 @@ def make_shaped_env(
     Same pipeline, same wrappers (imported from baseline_ddqn.env, not copied), same arguments,
     plus `variant` / `config`. With variant="default" it is step-for-step identical to make_env
     (checked by shaping.selfcheck). Kept here rather than as a make_env flag so the stage-1 code
-    stays untouched while stage 2 runs on it.
+    stays untouched while stage 2 runs on it. resize_backend="cv2" is a separate, labelled config
+    (different pixels from the default torch resize; see baseline_ddqn.env).
     """
     import gym_super_mario_bros
-    from gymnasium.wrappers import FrameStackObservation, GrayscaleObservation
     from nes_py.wrappers import JoypadSpace
 
-    from baseline_ddqn.env import ACTIONS, SkipFrame, TorchResizeObservation
+    # add_preprocessing = grayscale -> resize (torch default | cv2) -> frame stack, shared with
+    # make_env; baseline_ddqn.env imports torch only for the torch resize backend.
+    from baseline_ddqn.env import ACTIONS, RESIZE_BACKENDS, SkipFrame, add_preprocessing
 
+    if resize_backend not in RESIZE_BACKENDS:  # fail before the emulator starts
+        raise ValueError(f"resize_backend must be 'torch' or 'cv2', got {resize_backend!r}")
     kwargs = {"render_mode": render_mode} if render_mode is not None else {}
     env = gym_super_mario_bros.make(f"SuperMarioBros-{level}-v0", **kwargs)
     env = JoypadSpace(env, ACTIONS)
     env = ShapedReward(env, variant=variant, config=config)   # per frame, before SkipFrame
     env = SkipFrame(env, skip=skip)
-    env = GrayscaleObservation(env, keep_dim=False)
-    if resize_backend == "torch":
-        env = TorchResizeObservation(env, (size, size))
-    elif resize_backend == "cv2":
-        from gymnasium.wrappers import ResizeObservation  # needs opencv-python(-headless)
-
-        env = ResizeObservation(env, (size, size))
-    else:
-        raise ValueError(f"resize_backend must be 'torch' or 'cv2', got {resize_backend!r}")
-    env = FrameStackObservation(env, stack_size=stack)
+    env = add_preprocessing(env, size=size, stack=stack, resize_backend=resize_backend)
     if seed is not None:
         env.action_space.seed(seed)
     return env

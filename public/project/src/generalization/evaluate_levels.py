@@ -40,6 +40,7 @@ from typing import Any
 
 import torch
 
+from mario_common.cpu import keep_on_fast_cores
 from mario_common.evaluate import EVAL_COLUMNS, START_MODES, evaluate
 from mario_common.run_io import (MetricsWriter, git_commit, resolve_out, should_stop, utc_now, versions,
                                  write_summary)
@@ -73,6 +74,11 @@ def parse_args(argv=None) -> argparse.Namespace:
                    help="comma-separated reference policies on every level: random,always_right,always_right_jump")
     p.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     p.add_argument("--torch-threads", type=int, default=0, help="torch.set_num_threads (0 = leave default)")
+    p.add_argument("--resize-backend", choices=["torch", "cv2"], default="torch",
+                   help="env resize; use the backend the checkpoints were trained with (cv2 = a separate "
+                        "config, slightly different pixels; default torch)")
+    p.add_argument("--fast-cores", action="store_true",
+                   help="Windows: keep this process off the E-cores (mario_common.cpu; no-op elsewhere)")
     p.add_argument("--stop-check-every", type=int, default=50)
     p.add_argument("--out", default=None, help="output folder (default: env MARIO_OUT)")
     a = p.parse_args(argv)
@@ -177,6 +183,8 @@ def main(argv=None) -> int:
     t0 = time.perf_counter()
     if args.torch_threads:
         torch.set_num_threads(args.torch_threads)
+    if args.fast_cores:
+        keep_on_fast_cores()
     device = pick_device(args.device)
     validate_levels(args.level_list)
     jobs = _jobs(args, device)  # resolves every path first: a typo fails before hours of evaluation
@@ -185,7 +193,7 @@ def main(argv=None) -> int:
         "stage": "stage-4-generalization", "status": "running", "started_at": utc_now(),
         "args": {k: v for k, v in vars(args).items()},
         "protocol": {"evaluator": "mario_common.evaluate", "env": "baseline_ddqn.env.make_env",
-                     "levels": args.level_list, "base_level": args.base_level, "episodes": args.episodes,
+                     "resize_backend": args.resize_backend, "levels": args.level_list, "base_level": args.base_level, "episodes": args.episodes,
                      "seed": args.eval_seed, "eps": args.eps, "random_start_max": args.random_start_max,
                      "start_mode": args.start_mode, "max_steps_per_episode": args.max_steps_per_episode,
                      "ppo_mode": args.ppo_mode, "sample_seed": args.sample_seed, "zero_shot": True},
@@ -215,7 +223,7 @@ def main(argv=None) -> int:
                                    random_start_max=args.random_start_max, start_mode=args.start_mode,
                                    max_steps_per_episode=args.max_steps_per_episode, level=level,
                                    stop_fn=stop_fn, stop_check_every=args.stop_check_every,
-                                   on_episode_start=pol.on_episode_start)
+                                   on_episode_start=pol.on_episode_start, resize_backend=args.resize_backend)
                     common = {"label": pol.label, "algo": pol.algo, "policy_mode": pol.mode, "level": level,
                               "train_step": pol.train_step, "checkpoint": pol.path or ""}
                     csv_out.write_many({**common, **row} for row in res["rows"])

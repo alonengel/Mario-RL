@@ -30,6 +30,15 @@ Stage-3 flags (default off, so stage-1/2 commands give the same runs as before):
   "return" stays the reward the agent was trained on. summary.json gets config.reward (variant +
   the full ShapingConfig) and "hacking" (mario_common.hacking.flag_run over all episodes).
 
+Perf flags (baruh/perf/PLAN.md A1/A2/A3; all off by default, so default runs are unchanged):
+- --torch-threads N: torch.set_num_threads(N) in this process. --fast-cores: Windows only, keep the
+  process off the E-cores (mario_common.cpu). Both recorded in summary.json config.cpu.
+- --resize-backend cv2: gymnasium's cv2 INTER_AREA resize instead of the torch one. Different
+  pixels: a SEPARATE, labelled config (recorded in config.env.resize_backend); never compare it
+  with, or resume it from, torch-resize runs.
+- metrics.csv mean_loss / mean_q are summed on the device and read once per episode (A7): no
+  per-update host sync; same values up to float64 summation order (agent.pop_learn_stats).
+
 Follows the node rules (alon/compute/listener-spec-proposed.md):
 - writes ONLY under --out (default: env MARIO_OUT): metrics.csv, summary.json, checkpoint_*.pt,
   and eval.csv when evaluation is on
@@ -56,10 +65,10 @@ import sys
 import time
 from pathlib import Path
 
-import numpy as np
 import torch
 
 from mario_common import EVAL_COLUMNS, START_MODES, MetricsWriter, aggregate, evaluate
+from mario_common.cpu import keep_on_fast_cores, set_torch_threads
 from mario_common.episode_stats import EPISODE_STAT_COLUMNS, EpisodeTracker
 from mario_common.hacking import flag_run
 from mario_common.run_io import git_commit, set_seeds, utc_now, versions, write_summary
@@ -97,7 +106,17 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--fast-layers", action="store_true",
                    help="BlockConv instead of the strided convs (faster on AMD/ROCm; Alon)")
     p.add_argument("--fused-adam", action="store_true", help="torch.optim.Adam(fused=True) on GPU")
-    p.add_argument("--resize-backend", choices=["torch", "cv2"], default="torch")
+    p.add_argument("--resize-backend", choices=["torch", "cv2"], default="torch",
+                   help="torch = default (bilinear antialias, the stage-1/2 pixels); cv2 = gymnasium "
+                        "ResizeObservation (INTER_AREA): faster, slightly different pixels, a SEPARATE "
+                        "config (never compare with or resume from torch-resize runs)")
+    # CPU placement (perf PLAN A1/A2; both off by default = unchanged runs)
+    p.add_argument("--torch-threads", type=int, default=0,
+                   help="torch.set_num_threads(N) in this process (0 = torch default). "
+                        "OMP_NUM_THREADS / MKL_NUM_THREADS in the environment cap the pools before start")
+    p.add_argument("--fast-cores", action="store_true",
+                   help="Windows: opt this process out of power throttling so it is not moved to the "
+                        "E-cores (mario_common.cpu.keep_on_fast_cores; no-op elsewhere)")
     # tutorial hyperparameters, all overridable
     p.add_argument("--burnin", type=int, default=d.burnin)
     p.add_argument("--learn-every", type=int, default=d.learn_every)
@@ -265,6 +284,8 @@ def main(argv=None) -> int:
     t_start = time.perf_counter()
     started_at = utc_now()
 
+    fast_cores = keep_on_fast_cores() if args.fast_cores else None
+    torch_threads = set_torch_threads(args.torch_threads)
     set_seeds(args.seed, args.deterministic)
     device = pick_device(args.device)
     eps_linear_steps = max(1, round(args.eps_linear_frac * args.total_steps)) if args.eps_schedule == "linear" else 0
@@ -294,7 +315,10 @@ def main(argv=None) -> int:
                            "resize_backend": args.resize_backend,
                            "reward": "gym-super-mario-bros 9.1.0 default" if variant == "default"
                            else "shaped (shaping.rewards.ShapedReward)"},
-                   "reward": reward_summary(variant, shaping_cfg, args.shaping_config)},
+                   "reward": reward_summary(variant, shaping_cfg, args.shaping_config),
+                   "cpu": {"torch_threads": torch_threads, "fast_cores": fast_cores,
+                           "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS"),
+                           "MKL_NUM_THREADS": os.environ.get("MKL_NUM_THREADS")}},
         "git": git_commit(),
         "job": {k: os.environ.get(k) for k in ("MARIO_JOB", "MARIO_RUN_ID") if os.environ.get(k)},
         "versions": versions(),
@@ -327,17 +351,14 @@ def main(argv=None) -> int:
                 state, info = env.reset()
             ep_return, ep_len, max_x, flag = 0.0, 0, int(info.get("x_pos", 0)), False
             tracker.begin(info)
-            losses, qs = [], []
+            agent.pop_learn_stats()  # the episode's loss/q sums start at zero (no-op, no sync, normally)
             end_reason = None
             while True:
                 action = agent.act(state)
                 next_state, reward, terminated, truncated, info = env.step(action)
                 tracker.step(action, info)
                 agent.cache(state, next_state, action, reward, terminated)
-                q, loss = agent.learn()
-                if loss is not None:
-                    losses.append(loss)
-                    qs.append(q)
+                agent.learn()  # loss and q are summed on the device, read once per episode (A7)
                 ep_return += reward
                 ep_len += 1
                 max_x = max(max_x, int(info.get("x_pos", 0)))
@@ -366,12 +387,13 @@ def main(argv=None) -> int:
                 if end_reason:
                     break
 
+            mean_loss, mean_q = agent.pop_learn_stats()  # one device->host sync per episode
             row = {
                 "episode": episode, "steps": agent.curr_step, "return": round(ep_return, 4),
                 "length": ep_len, "max_x": max_x, "flag_get": int(flag),
                 "epsilon": f"{agent.exploration_rate:.6f}",
-                "mean_loss": _fmt(float(np.mean(losses)) if losses else None),
-                "mean_q": _fmt(float(np.mean(qs)) if qs else None),
+                "mean_loss": _fmt(mean_loss),
+                "mean_q": _fmt(mean_q),
                 "wall_time": f"{time.perf_counter() - t_start:.2f}", "end_reason": end_reason,
                 **tracker.stats(ep_return, max_x=max_x, flag_get=flag, end_reason=end_reason, length=ep_len),
             }

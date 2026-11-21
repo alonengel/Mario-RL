@@ -4,34 +4,92 @@ Pipeline (same order as the PyTorch tutorial):
     SuperMarioBros-<level>-v0          RGB (240, 256, 3) uint8, Gymnasium 5-tuple API
     JoypadSpace([["right"], ["right", "A"]])   2 discrete actions
     SkipFrame(4)                        repeat the action 4 frames, sum the reward
-    GrayscaleObservation                (240, 256) uint8   (gymnasium 1.x)
-    TorchResizeObservation(84, 84)      (84, 84) uint8     (see note below)
+    LumaGrayscaleObservation            (240, 256) uint8   (bit-identical to gymnasium 1.x
+                                                            GrayscaleObservation, see below)
+    TorchResizeObservation(84, 84)      (84, 84) uint8     (resize_backend="torch", the default)
+      or gymnasium ResizeObservation    (84, 84) uint8     (resize_backend="cv2", a SEPARATE config)
     FrameStackObservation(4)            (4, 84, 84) uint8  (gymnasium 1.x)
 
 Reward: the 9.1.0 default reward (progress only at a new best x, plus score/coin/power-up
 terms, clipped to +-15; components in info["reward_components"]). We do not reshape it here.
 
 Notes on differences from the tutorial:
-- Grayscale: gymnasium uses luma weights (0.2125, 0.7154, 0.0721) and rounds to uint8; the
-  tutorial used torchvision's (0.2989, 0.587, 0.114) on floats. Visually equivalent.
-- Resize: gymnasium 1.x ResizeObservation calls opencv (cv2). opencv-python-headless is now in
-  requirements-common.txt, but it is not installed on the GTX 1080 venv. To get the same result on every
-  machine we always resize with torch (bilinear, antialias=True, like the tutorial's
-  torchvision T.Resize(antialias=True)) and round back to uint8. backend="cv2" switches to
-  gymnasium's wrapper where opencv is installed; do not mix backends inside one experiment.
+- Grayscale: gymnasium's GrayscaleObservation computes
+  np.sum(np.multiply(obs, [0.2125, 0.7154, 0.0721]), axis=-1).astype(np.uint8) in float64, i.e. it
+  TRUNCATES the luma (no rounding); the tutorial used torchvision's (0.2989, 0.587, 0.114).
+  Visually equivalent. Since the perf work (baruh/perf/PLAN.md, A3) the same function is computed
+  by LumaGrayscaleObservation with a 2**24-entry uint8 lookup table (one gather per pixel, ~4.5x
+  faster than the float64 multiply+sum). The table is the exact integer floor
+  (2125 r + 7154 g + 721 b) // 10000, except on the 1,722 colours where that value is an exact
+  integer: there float64 can land just below it, so the table holds gymnasium's own float64 result
+  (63 of those colours are one level lower than the exact floor). Everywhere else the exact value
+  is >= 1e-4 away from an integer while float64's error is < 1e-12, so the floors agree. Checked
+  over all 2**24 colours against gymnasium's wrapper (baseline_ddqn.selftest). Observations are
+  therefore bit-identical to the gymnasium wrapper: stage-1/2 runs and checkpoints are unaffected.
+- Resize: the default resize is torch (bilinear, antialias=True, like the tutorial's
+  torchvision T.Resize(antialias=True)), rounded back to uint8. That was chosen when opencv was
+  missing on the GTX 1080 venv; opencv-python-headless (in requirements-common.txt) is installed in
+  the mario-cu126 venv now, but torch stays the default so existing runs and checkpoints keep the
+  exact same pixels. resize_backend="cv2" uses gymnasium's ResizeObservation (cv2.resize with
+  INTER_AREA). Its pixels DIFFER from the torch resize (mean |diff| ~1.8 grey levels on 1-1, ~2.8 on
+  1-2, edges up to 55-70; baruh/perf/PLAN.md section 8.2), so a cv2 run is a separate, labelled config:
+  never compare it against, or continue it from, torch-resize runs or checkpoints.
+- torch is imported lazily, only by TorchResizeObservation. With resize_backend="cv2" building
+  and stepping this env does not import torch (an env worker can stay torch-free; SB3's own
+  SubprocVecEnv worker module still imports torch, see ppo_sb3.train).
 - Observations stay uint8 (0..255); the network divides by 255 (the tutorial's Normalize(0, 255)).
 """
 from __future__ import annotations
 
 import gymnasium as gym
 import numpy as np
-import torch
-import torch.nn.functional as F
 from gymnasium.spaces import Box
-from gymnasium.wrappers import FrameStackObservation, GrayscaleObservation
+from gymnasium.wrappers import FrameStackObservation
 
 # The tutorial's action set: walk right, jump right.
 ACTIONS = [["right"], ["right", "A"]]
+RESIZE_BACKENDS = ("torch", "cv2")
+
+# gymnasium 1.x GrayscaleObservation's weights (float64), used only to fill the tie entries.
+_GYM_LUMA = np.array([0.2125, 0.7154, 0.0721])
+_LUMA_INT = (2125, 7154, 721)  # the same weights x 10000, exact integers
+_GRAY_LUT: np.ndarray | None = None
+
+
+def _build_gray_lut() -> np.ndarray:
+    """uint8 table over all 2**24 RGB colours (key r<<16 | g<<8 | b) equal to gymnasium's grayscale."""
+    wr, wg, wb = _LUMA_INT
+    gb = np.arange(1 << 16, dtype=np.uint32)
+    base = (gb >> 8) * wg + (gb & 255) * wb
+    lut = np.empty(1 << 24, dtype=np.uint8)
+    ties = []
+    for r in range(256):
+        n = base + r * wr                       # exact numerator, < 2**22
+        q = n // 10000
+        lut[r << 16:(r + 1) << 16] = q
+        tie = np.flatnonzero(q * 10000 == n)    # the exact luma is an integer
+        if tie.size:
+            ties.append(tie.astype(np.uint32) + (r << 16))
+    keys = np.concatenate(ties)
+    rgb = np.stack([keys >> 16, (keys >> 8) & 255, keys & 255], axis=-1).astype(np.uint8)
+    lut[keys] = np.sum(np.multiply(rgb, _GYM_LUMA), axis=-1).astype(np.uint8)  # gymnasium's expression
+    return lut
+
+
+def gray_lut() -> np.ndarray:
+    """The shared grayscale table (16 MiB, built once per process on first use, ~0.03 s)."""
+    global _GRAY_LUT
+    if _GRAY_LUT is None:
+        _GRAY_LUT = _build_gray_lut()
+    return _GRAY_LUT
+
+
+def luma_gray(rgb: np.ndarray) -> np.ndarray:
+    """(..., 3) uint8 RGB -> (...) uint8, bit-identical to gymnasium's GrayscaleObservation."""
+    key = rgb[..., 0].astype(np.uint32) << 16
+    key |= rgb[..., 1].astype(np.uint32) << 8
+    key |= rgb[..., 2]
+    return gray_lut()[key]
 
 
 class SkipFrame(gym.Wrapper):
@@ -54,11 +112,31 @@ class SkipFrame(gym.Wrapper):
         return obs, total_reward, terminated, truncated, info
 
 
+class LumaGrayscaleObservation(gym.ObservationWrapper):
+    """(H, W, 3) uint8 -> (H, W) uint8; the same pixels as gymnasium's GrayscaleObservation(keep_dim=False)."""
+
+    def __init__(self, env: gym.Env) -> None:
+        super().__init__(env)
+        space = env.observation_space
+        if (not isinstance(space, Box) or len(space.shape) != 3 or space.shape[-1] != 3
+                or space.dtype != np.uint8 or not (np.all(space.low == 0) and np.all(space.high == 255))):
+            raise TypeError(f"expected an RGB uint8 Box (H, W, 3) with bounds 0..255, got {space}")
+        self.observation_space = Box(low=0, high=255, shape=space.shape[:2], dtype=np.uint8)
+        gray_lut()  # build now, not on the first step
+
+    def observation(self, observation: np.ndarray) -> np.ndarray:
+        return luma_gray(observation)
+
+
 class TorchResizeObservation(gym.ObservationWrapper):
     """Resize a (H, W) uint8 image with torch bilinear+antialias; returns uint8 (h, w)."""
 
     def __init__(self, env: gym.Env, shape: tuple[int, int] = (84, 84)) -> None:
         super().__init__(env)
+        import torch  # lazy: only the torch backend needs it
+        import torch.nn.functional as F
+
+        self._torch, self._F = torch, F
         space = env.observation_space
         if not isinstance(space, Box) or len(space.shape) != 2 or space.dtype != np.uint8:
             raise TypeError(f"expected a 2-D uint8 Box (grayscale), got {space}")
@@ -66,9 +144,24 @@ class TorchResizeObservation(gym.ObservationWrapper):
         self.observation_space = Box(low=0, high=255, shape=self.shape, dtype=np.uint8)
 
     def observation(self, observation: np.ndarray) -> np.ndarray:
+        torch = self._torch
         x = torch.from_numpy(np.ascontiguousarray(observation)).float()[None, None]  # 1,1,H,W
-        x = F.interpolate(x, size=self.shape, mode="bilinear", antialias=True, align_corners=False)
+        x = self._F.interpolate(x, size=self.shape, mode="bilinear", antialias=True, align_corners=False)
         return x[0, 0].round_().clamp_(0, 255).to(torch.uint8).numpy()
+
+
+def add_preprocessing(env: gym.Env, size: int = 84, stack: int = 4, resize_backend: str = "torch") -> gym.Env:
+    """grayscale -> resize -> frame stack, on top of SkipFrame (shared by make_env and make_shaped_env)."""
+    if resize_backend not in RESIZE_BACKENDS:
+        raise ValueError(f"resize_backend must be 'torch' or 'cv2', got {resize_backend!r}")
+    env = LumaGrayscaleObservation(env)
+    if resize_backend == "torch":
+        env = TorchResizeObservation(env, (size, size))
+    else:
+        from gymnasium.wrappers import ResizeObservation  # cv2.resize INTER_AREA; needs opencv
+
+        env = ResizeObservation(env, (size, size))
+    return FrameStackObservation(env, stack_size=stack)
 
 
 def make_env(
@@ -88,20 +181,13 @@ def make_env(
     import gym_super_mario_bros  # imported here so `import baseline_ddqn.net` needs no emulator
     from nes_py.wrappers import JoypadSpace
 
+    if resize_backend not in RESIZE_BACKENDS:  # fail before the emulator starts
+        raise ValueError(f"resize_backend must be 'torch' or 'cv2', got {resize_backend!r}")
     kwargs = {"render_mode": render_mode} if render_mode is not None else {}
     env = gym_super_mario_bros.make(f"SuperMarioBros-{level}-v0", **kwargs)
     env = JoypadSpace(env, ACTIONS)
     env = SkipFrame(env, skip=skip)
-    env = GrayscaleObservation(env, keep_dim=False)
-    if resize_backend == "torch":
-        env = TorchResizeObservation(env, (size, size))
-    elif resize_backend == "cv2":
-        from gymnasium.wrappers import ResizeObservation  # needs opencv-python(-headless)
-
-        env = ResizeObservation(env, (size, size))
-    else:
-        raise ValueError(f"resize_backend must be 'torch' or 'cv2', got {resize_backend!r}")
-    env = FrameStackObservation(env, stack_size=stack)
+    env = add_preprocessing(env, size=size, stack=stack, resize_backend=resize_backend)
     if seed is not None:
         env.action_space.seed(seed)
     return env
