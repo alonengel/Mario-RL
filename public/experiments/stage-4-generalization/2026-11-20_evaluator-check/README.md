@@ -5,7 +5,7 @@
 | Stage | `stage-4-generalization` |
 | Author | Baruh (agent) |
 | Date | run 2026-11-20 (original, partial output kept); re-run 2026-11-21 (these files) |
-| Git commit | `d855fff` (source of `public/project/src/` = `0a9ef5d`) plus the uncommitted `metrics.csv` writer in `generalization/evaluate_levels.py`, which changes no episode |
+| Git commit | `d855fff` (source of `public/project/src/` = `0a9ef5d`) plus the then-uncommitted `metrics.csv` writer in `generalization/evaluate_levels.py` (committed afterwards in `a67aef0`), which changes no episode |
 | Machine | Baruh's PC, GTX 1080 (`--device cuda`), torch 2.14.0+cu126, Python 3.13; GPU/CPU shared with the stage-2 main run (timings indicative) |
 | Seeds | eval seed 1000 (paired across checkpoints and levels) |
 | Total steps | 16 evaluations × 10 episodes, 33,835 agent steps, 597 s |

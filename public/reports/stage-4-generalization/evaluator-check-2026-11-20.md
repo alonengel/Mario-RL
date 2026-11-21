@@ -7,11 +7,11 @@ sensible, reproducible numbers. The real stage-4 run uses the stage-2 main runs'
 
 | Field | Value |
 |---|---|
-| Code | `public/project/scripts/eval_generalization.py` (branch `baruh/stages-0-1`; committed in `0a9ef5d`) |
+| Code | `public/project/scripts/eval_generalization.py` (branch `baruh/stages-0-1`; committed in `0a9ef5d`; the `metrics.csv` writer used by the re-run was committed in `a67aef0` and changes no episode) |
 | Machine | Baruh's PC, GTX 1080 (`--device cuda`), torch 2.14.0+cu126, CPU shared with a concurrent stage-3 workflow (timings indicative) |
 | Protocol | levels 1-1,1-2; 10 episodes; eval seed 1000; eps 0.05; mixed starts 0–30; cap 2,000; `--ppo-mode both`; references random, always_right |
-| Cost | 16 evaluations, 33,835 agent steps, 316 s (≈ 107 steps/s) |
-| Outputs | the first run's files were not kept; re-run on 2026-11-21 with the same command gave every number below exactly: record [`experiments/stage-4-generalization/2026-11-20_evaluator-check/`](../../experiments/stage-4-generalization/2026-11-20_evaluator-check/README.md) (`eval_levels.csv`, `metrics.csv`, `summary.json`) |
+| Cost | 16 evaluations, 33,835 agent steps; 316 s in the original run (≈ 107 steps/s), 597 s in the 2026-11-21 re-run (GPU shared with the stage-2 main run) |
+| Outputs | the first run's output is partial (15 of 16 evaluations, off git under `runs/stage-4-generalization/pilot-checkpoints/`); re-run on 2026-11-21 with the same command gave every number below exactly: record [`experiments/stage-4-generalization/2026-11-20_evaluator-check/`](../../experiments/stage-4-generalization/2026-11-20_evaluator-check/README.md) (`eval_levels.csv`, `metrics.csv`, `summary.json`) |
 
 ## Consistency check
 `ppo_basic_1-1_s0_pilot100k/checkpoint_final.zip`, deterministic, 1-1: **mean max_x 545.7**, exactly
