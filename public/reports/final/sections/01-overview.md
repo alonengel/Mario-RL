@@ -30,20 +30,30 @@ x-progress, never the training return, and every seed is reported, because even 
 policy's mean max-x ranges from 558.2 to 793.9 across three seeds [@henderson2018; @agarwal2021].
 <!-- src: reports/stage-1-baseline/baselines-and-pilot.md (Random s0-s2, 30 episodes each) -->
 
+The work ran in four experimental **stages**: (1) non-learning baselines and the DDQN port,
+(2) DDQN vs PPO, (3) reward shaping and tuning, and (4) zero-shot transfer. The stage-2 protocol
+fixes its open settings as nine numbered **decisions** (for example decision 2, the DDQN discount,
+and decision 8, the PPO evaluation mode). The team has not yet approved them, so every stage-2 and
+stage-4 number in this draft is **preliminary**.
+<!-- src: stages/stage-2-dqn-vs-ppo/README.md (decisions 1-9); reports/stage-2-dqn-vs-ppo/main-gtx1080-prelim-2026-11-21.md -->
+
 ## Contributions {#sec:contributions}
 1. **A reproducible port** of the tutorial's Double DQN to the current stack (Gymnasium 1.x, the
    9.1.0 reward, correct truncation handling), with self-tests, and the finding that the
    tutorial's printed numbers come from an untrained policy (@sec:bg-mario).
-2. **A controlled DQN-vs-PPO comparison** on 1-1: shared environment, network body and evaluator,
-   three seeds, non-learning floors, and the final number fixed in advance (@sec:fairness).
-   [[TBD: stage-2 headline result]]
-3. **A reward-shaping study with reward-hacking checks**, both variants scored on a common scale.
-   [[TBD: stage-3 headline result]]
+2. **A controlled DQN-vs-PPO comparison** on 1-1 (@sec:fairness, @sec:res-stage2). Double DQN
+   reaches a final mean max-x of 1018.2 ± 115.2 against 641.7 ± 105.9 for deterministic PPO, every
+   DDQN seed is ahead of every PPO seed, and DDQN stays ahead when PPO samples its actions.
+   <!-- src: reports/stage-2-dqn-vs-ppo/main-gtx1080-prelim-2026-11-21.md (summary, section 2) -->
+3. **A reward-shaping study with reward-hacking checks**, both variants scored on a common scale
+   (@sec:res-shaping). So far only a pilot exists; it shows that an uncapped stall penalty can make
+   an early death optimal. [[TBD: stage-3 main-run result]]
 4. **A zero-shot 1-1 → 1-2 test** that reports each gap next to the gap of random play, which also
-   drops on 1-2 (mean max-x 828.7 → 652.1 under our protocol). [[TBD: stage-4 headline result]]
-   <!-- src: reports/stage-4-generalization/evaluator-check-2026-11-20.md (random reference, eval seed 1000) -->
+   drops on 1-2 (mean max-x 844.6 → 648.2 under our protocol). No agent transfers: on 1-2 every
+   final checkpoint is below random play (@sec:res-gen).
+   <!-- src: reports/stage-4-generalization/main-prelim-2026-11-21.md (summary; references, 30 episodes) -->
 5. **A limited, separate hyperparameter study** on its own seeds (@sec:tuning).
-   [[TBD: stage-3 tuning result]]
+   [[TBD: tuning result]]
 
 @sec:background covers background, @sec:problem the MDP and @sec:method the methodology;
-results, discussion and conclusion follow.
+@sec:results, @sec:discussion and @sec:conclusion give the results, discussion and conclusion.

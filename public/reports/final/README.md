@@ -6,6 +6,31 @@ instructions: [`../../stages/stage-5-report/`](../../stages/stage-5-report/READM
 This folder is the **source of the report draft**. The submitted report goes to
 `public/submissions/` only with Baruh's or Michel's approval (🔒). Never build into it.
 
+## Status (2026-11-22, coherence pass)
+Build: Word COM page count, **body 18 pages** (pages 2–19; guideline 8–20 excluding references),
+1 title page, 4 pages of references; 5,750 body words, 3 figures, 7 tables, 37 references (all
+cited; same 37 keys in `references.md` and `references.bib`), no build warnings. All stage-2 and
+stage-4 numbers are **PRELIMINARY** (stage-2 decisions 1–9 not yet team-approved); PPO is reported
+in both evaluation modes.
+
+| Section | Words* | State | Open `[[TBD]]` |
+|---|---|---|---|
+| 01 Overview | 525 | headline results filled (stage 2, stage 4); stages and "decisions" defined once | stage-3 main result, tuning result |
+| 02 Background | 581 | done | — |
+| 03 Problem formulation | 853 | done; pilot detail moved to 05 | decision 2 |
+| 04 Methodology (incl. tuning plan) | 1,007 | as-run settings, all 6 main runs; bootstrap defined here | decisions 1–2, 8, 9; tuning grid; compute log stages 3–4; final commit |
+| 05 Results | 1,423 | final preliminary data, 3 + 3 seeds, PPO both modes, stage 4 | team approval; stage-3 main runs + tuning |
+| 06 Discussion | 937 | done, conditional on the unapproved settings | — |
+| 07 Conclusion | 267 | done, preliminary | stage-3 main result |
+| `meta.yaml` | — | title page | student IDs, DRAFT banner |
+| `talk/slides.md` | — | numbers aligned with 05–07 | decisions, stage 3, tuning, clips, date, commit |
+
+\* words outside `<!-- -->` comments, tables and headings included.
+
+Figures embedded: `fig_eval_curves`, `fig_learning_curves`, `fig_generalization`. Made but not
+embedded (page budget; their numbers are quoted in the text): `fig_baselines`, `fig_ddqn_pilot`,
+`fig_ppo_stability`, `fig_shaping`. Room left: about 1–2 pages for the stage-3 main results.
+
 ## Layout
 | Path | What |
 |---|---|

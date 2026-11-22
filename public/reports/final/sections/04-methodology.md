@@ -4,8 +4,9 @@
 as-run configs 2026-11-21. Sources: public/stages/stage-2-dqn-vs-ppo/README.md (protocol),
 public/stages/stage-3-reward-shaping/README.md (tuning plan), public/stages/stage-4-generalization/README.md,
 public/docs/agent-instructions/compute.md, reports/stage-1-baseline/*.md, and the summary.json of
-runs/stage-2-dqn-vs-ppo/main-gtx1080/{ppo_default_1-1_s0,s1,s2, ddqn_default_1-1_s0} (outside the
-repo, read 2026-11-21; DDQN s1/s2 still running). -->
+runs/stage-2-dqn-vs-ppo/main-gtx1080/{ppo,ddqn}_default_1-1_s{0,1,2} (outside the repo; all six
+finished, numbers also in reports/stage-2-dqn-vs-ppo/main-gtx1080-prelim-2026-11-21.md section 5).
+Coherence pass 2026-11-22. -->
 
 ## Environment pipeline {#sec:pipeline}
 Agents and baselines build every environment with one function, `baseline_ddqn.env.make_env`:
@@ -39,9 +40,9 @@ Table: Hyperparameters of the main runs (from `summary.json`). {#tbl:hp}
 | $\varepsilon$ | 1.0 → 0.05 over 100k steps | GAE $\lambda$ | 0.95 |
 | $\gamma$ | 0.9 | $\gamma$ | 0.99 |
 
-PPO uses the unscaled reward that DDQN sees. A 100k-step pilot was unstable at this scale
-(approx-KL 0.52, entropy collapsing within two updates), but a 1/15 scale did not evaluate
-better [[TBD: team decision 9]].
+PPO uses the unscaled reward that DDQN sees (decision 9). A 100k-step pilot was unstable at this
+scale (approx-KL 0.52, entropy collapsing within two updates), but a 1/15 scale did not evaluate
+better; @sec:res-stage2 reports the same instability in the main runs [[TBD: team decision 9]].
 <!-- src: stages/stage-2-dqn-vs-ppo/README.md (PPO pilot findings) -->
 
 ## Fairness rules {#sec:fairness}
@@ -64,18 +65,21 @@ Table: Evaluation settings. {#tbl:eval}
 | Setting | Value |
 |---|---|
 | When; episodes | every 50k steps and at the end; 10 episodes, cap 2,000 steps, seed 1000 |
-| Policy | DDQN argmax $Q_\theta$; PPO deterministic (stage 4 adds sampled) |
+| Policy | DDQN greedy (argmax $Q_\theta$); PPO deterministic (argmax $\pi_\theta$) |
 | Final number | mean over the **last 3** points (30 episodes), fixed in advance |
-| Generalization | **final** checkpoint of every run on 1-1 and 1-2, plus the baselines |
+| Final checkpoints | 30 episodes on 1-1 and on 1-2, same seed; PPO **also sampled**; plus the baselines |
 
-Taking the best point instead would tune on the evaluation. PPO's mode matters (a pilot
-checkpoint: mean max-x about 1,104 sampled vs 545.7 deterministic) [[TBD: team decision 8]].
-<!-- src: stages/stage-2-dqn-vs-ppo/README.md (pilot re-evaluation) -->
+Taking the best point instead would tune on the evaluation. PPO is trained with sampled actions,
+so its evaluation mode matters (decision 8; a pilot checkpoint scored about twice as far when
+sampled). We therefore report PPO in both modes [[TBD: team decision 8]].
+<!-- src: stages/stage-2-dqn-vs-ppo/README.md (decision 8, pilot re-evaluation) -->
 
 **Metrics.** Success is the completion rate and max-x (mean, median, share past x = 296, 1,000
 and 2,000); return is secondary. Sample efficiency is the steps until the evaluation mean max-x
 first reaches 1,000 and until the first flag, censored at the budget. All three seed values are
-reported with mean and sample standard deviation [@agarwal2021]. The generalization gap
+reported with mean ± sample standard deviation and a seed-bootstrap 95% CI of the mean
+(B = 20,000) [@agarwal2021]; with n = 3 such an interval cannot be wider than the seed range, so
+the seed-by-seed ordering is the more robust statement. The generalization gap
 max-x(1-1) − max-x(1-2) is shown next to the baselines' gap. Reward-hacking flags (stalling,
 clock-outs, jump spam, score farming, return rising while max-x is flat) are heuristics that
 point to curves and videos.
@@ -83,14 +87,14 @@ point to curves and videos.
 ## Compute {#sec:compute}
 The emulator runs on the CPU at about 1,300 steps/s per environment, so both algorithms are
 environment-bound. All stage-2 runs used an **NVIDIA GTX 1080** in FP32 (AMP is slower without
-tensor cores): PPO trained at 535–788 agent steps/s (25–38 minutes per run), DDQN at 80.2 steps/s
-(3.6 hours). On the team's **AMD RX 7900 XTX** (ROCm), a teammate's **BlockConv** rewrite of the
-strided convolutions (pixel blocks as channels, then a 2×2 stride-1 convolution, same weights and
-function) replaces slow MIOpen kernels and raises DQN updates from about 160 to 780 per second.
-Runs with and without it are never mixed in one comparison [[TBD: compute log for stages 3–4]].
+tensor cores): PPO trained at 535–788 agent steps/s (25–38 minutes per run), DDQN at
+77.1–80.2 steps/s (3.6–3.7 hours; seeds 1 and 2 ran side by side). For later stages on the
+team's AMD RX 7900 XTX (ROCm), a teammate's **BlockConv** rewrite of the strided convolutions
+(same function and weights) raises DQN updates from about 160 to 780 per second; runs with and
+without it are never mixed in one comparison [[TBD: compute log for stages 3–4]].
 <!-- src: compute.md (1,332 / 1,297 env steps/s; AMP; BlockConv 160 -> 780 upd/s at batch 32);
 main-gtx1080 summary.json totals: PPO train_steps_per_s 535.1 / 647.9 / 788.2, wall 2,270.9 /
-1,854.3 / 1,522.7 s; DDQN s0 train_steps_per_s 80.2, wall_time_s 12,783 -->
+1,854.3 / 1,522.7 s; DDQN train_steps_per_s 80.2 / 77.2 / 77.1, wall 12,783.1 / 13,318.9 / 13,368.5 s -->
 
 ## Hyperparameter tuning {#sec:tuning}
 Tuning follows the main comparison and is kept apart from it: the better algorithm and reward
