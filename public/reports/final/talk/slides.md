@@ -1,8 +1,10 @@
 # Final talk — 15 minutes, slide by slide
 
 Stage: stage-5-report · Author: Baruh (agent) · First draft 2026-11-20, numbers aligned with the
-report draft 2026-11-22 · Status: **draft; stage-2 and stage-4 results PRELIMINARY (team decisions
-1–9 open); stage-3 main runs and tuning missing** · Plan:
+report draft 2026-11-22 (stage 2 updated to the agreed decisions and the node main runs the same
+day) · Status: **draft; stage-2 decisions 1–9 agreed and main result final; stage-4 results
+PRELIMINARY (GTX 1080 checkpoints, PPO at reward 1.0; PPO 1/15 checkpoints pending); stage-3 main
+runs and tuning missing** · Plan:
 [`../../final-report-outline.md`](../../final-report-outline.md) §8 · How to turn this into a deck:
 [`README.md`](README.md)
 
@@ -11,13 +13,15 @@ Rules for this file:
   matches the report sections (`../sections/05-results.md`, `06-discussion.md`). Anything not yet
   measured is a visible `[[TBD: ...]]`. Pilot numbers (≤ 100k steps) are marked "pilot" on the
   slide itself, never presented as results.
-- Every stage-2 / stage-4 slide carries the word **preliminary** until the team approves the
-  stage-2 decisions 1–9 (especially 2 DDQN γ, 8 PPO evaluation mode, 9 PPO reward scale). PPO is
-  always shown in **both** evaluation modes (deterministic and sampled).
+- Stage-2 decisions 1–9 were agreed on 2026-11-22 (Baruh + Alon). The stage-4 slide carries the
+  word **preliminary** until the PPO 1/15 main checkpoints are evaluated on 1-2. PPO's score is its
+  top action; sampled actions are shown as a second line.
 - Figures are the report's files in `public/reports/final/figures/` (made by
   `public/project/scripts/make_figures.py`), so the deck and the report show the same plots:
   `fig_baselines.png`, `fig_eval_curves.png`, `fig_learning_curves.png`, `fig_ppo_stability.png`,
-  `fig_shaping.png`, `fig_generalization.png`. Frames and diagrams still to be made are marked TBD.
+  `fig_shaping.png`, `fig_generalization.png` (GTX 1080 runs), plus `fig_stage2_node.png` (stage-2
+  main result; made by the node record's `analysis/node_stats.py`, not by `make_figures.py`). Frames
+  and diagrams still to be made are marked TBD.
 - Videos are **not in git** ([ASSETS.md](../../../stages/stage-0-environment/ASSETS.md)): clips are
   recorded from checkpoints into `runs/<stage>/<run-name>/videos/` on the producing machine and
   copied next to the deck on the presentation laptop. No live training and no live emulator.
@@ -31,7 +35,8 @@ Rehearse to **14:00** to keep a one-minute buffer.
 
 Sources used below (short names, all under `public/`):
 - **S1** `reports/stage-1-baseline/baselines-and-pilot.md`
-- **S2** `reports/stage-2-dqn-vs-ppo/main-gtx1080-prelim-2026-11-21.md` (+ record `experiments/stage-2-dqn-vs-ppo/2026-11-21_main-gtx1080-prelim/`)
+- **S2** `reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md` (+ record `experiments/stage-2-dqn-vs-ppo/2026-11-22_node-decisions/`; main result, agreed settings)
+- **S2g** `reports/stage-2-dqn-vs-ppo/main-gtx1080-prelim-2026-11-21.md` (+ record `experiments/stage-2-dqn-vs-ppo/2026-11-21_main-gtx1080-prelim/`; GTX 1080 replication)
 - **S3** `reports/stage-3-reward-shaping/pilot-2026-11-20.md`
 - **S4** `reports/stage-4-generalization/main-prelim-2026-11-21.md` (+ record `experiments/stage-4-generalization/2026-11-21_main-prelim/`)
 - **FM** `reports/final/figures/figures_manifest.json`
@@ -55,7 +60,7 @@ Sources used below (short names, all under `public/`):
 | 13 | Discussion and limitations | D | 1.00 | 14.50 |
 | 14 | Conclusion | D | 0.50 | 15.00 |
 | | **Total** | | **15.00** | |
-| B1–B6 | Backup slides (questions only, not timed) | — | 0 | |
+| B1–B7 | Backup slides (questions only, not timed) | — | 0 | |
 
 Differences from the outline §8 plan: a separate demo slot (slide 12, 1 min) replaces the clips
 that were spread over slides 2, 9 and 10; tuning moves next to reward shaping (both are stage 3);
@@ -111,7 +116,7 @@ first death).
 | Reward | sum over 4 frames of the 9.1.0 default (7 terms, **clipped to ±15 per frame**) — or our shaped reward (slide 9) |
 | Dynamics | deterministic NES emulator, deterministic reset |
 | Episode end | first death or flag (terminated); evaluation cap 2,000 steps (truncated, still bootstraps) |
-| γ | DDQN 0.9 (tutorial), PPO 0.99 [[TBD: team decision 2, DDQN gamma]] |
+| γ | DDQN 0.9 (tutorial, horizon ≈ 10 steps), PPO 0.99 (≈ 100) — decision 2; DDQN at 0.99 scored lower (753 vs 1,176) |
 | Train / test | 1-1 / 1-2, never tuned on 1-2 |
 
 - Strictly a POMDP (hidden enemy timers, clock, sub-pixel position); the 4-frame stack makes speed
@@ -166,15 +171,16 @@ step budget and evaluation; each algorithm keeps its own standard hyperparameter
 - Self-tests per package + `repro_check.py`: a clean worktree runs every self-test and replays the
   stage-1 floor and a committed DDQN record to the digit (PASS on `0a9ef5d`).
   [[TBD: repro_check on the final commit, on a machine that did not produce the runs]]
-- Compute (main runs, GTX 1080, FP32): DDQN 77–80 agent steps/s (3.6–3.7 h per run), PPO
-  535–788 training steps/s (25–38 min per run).
+- Compute (main runs, RX 7900 XTX, FP32): DDQN 123–130 agent steps/s (2.2–2.3 h per run, up to
+  three side by side), PPO 479–731 training steps/s (26–40 min per run). Replication on a GTX 1080:
+  DDQN 77–80, PPO 535–788 steps/s.
 
 **Figure:** none (or a one-line pipeline diagram: env → wrappers → agent → `--out`).
 
 **Speaker notes:** This slide answers "implementation quality". Keep it to the three habits:
 one code path, one command per run, self-checks from a clean clone.
 
-**Source:** S2 §5 (throughput); stage-5 README "Result on the committed code" (repro check);
+**Source:** S2 record `scores.csv` (node throughput, wall time 7,891–8,397 s DDQN, 1,548–2,384 s PPO); S2g §5; stage-5 README "Result on the committed code" (repro check);
 stage-1 RUN.md (outputs, STOP).
 
 ---
@@ -183,12 +189,13 @@ stage-1 RUN.md (outputs, STOP).
 **On the slide**
 - Budget: **1M agent steps** per run (PPO 1,000,448 = 977 × 1,024), seeds 0, 1, 2 per algorithm.
 - DDQN exploration: linear ε 1.0 → 0.05 over the first 10 % of the budget (the tutorial's decay is
-  still 0.78 after 1M steps) [[TBD: team decision 1]].
+  still 0.78 after 1M steps) — decision 1; three alternative schedules scored lower with every
+  seed (658–982 vs 1,176).
+- PPO reward × 1/15 (decision 9): at the unscaled reward every PPO seed collapsed.
 - Evaluation every 50k steps, 10 episodes, ε = 0.05 + random start of 0–30 steps, fixed eval seed
   1000 — because a greedy policy on a deterministic emulator is one episode.
 - Final number = mean of the last 3 evaluation points (30 episodes), fixed in advance (not the best
-  point). Final checkpoints re-evaluated for 30 episodes on 1-1 and 1-2, PPO deterministic **and**
-  sampled.
+  point). PPO scored with its top action; sampled actions as a second line (decision 8).
 - Metrics: completion rate, max-x (mean, median, share past 1,000), steps until the eval mean
   max-x first reaches 1,000 and until the first flag; all 3 seed values + mean ± std +
   seed-bootstrap 95% CI; return only secondary.
@@ -200,8 +207,8 @@ stage-1 RUN.md (outputs, STOP).
 main source of episode diversity (Machado et al., 2018). With n = 3 the bootstrap CI is crude; the
 robust statement is the seed-by-seed ordering (Agarwal et al., 2021).
 
-**Source:** stage-2 README §1, §3, §4 (protocol values, PROPOSAL until the team decides); S2
-setup table (budget as run); S1 (ε at 1M = 0.779).
+**Source:** stage-2 README §1, §3, §4 and "Decisions for the team" (decided 2026-11-22); S2 setup
+table and §2 (alternatives); S1 (ε at 1M = 0.779).
 
 ---
 
@@ -223,32 +230,34 @@ setup table (budget as run); S1 (ε at 1M = 0.779).
 plain floor, deterministic PPO would look like it had learned something; under the matched floor it
 does not.
 
-**Source:** S1 (661.7, 296); S2 §4 (844.6, 309.4, eval seed 1000).
+**Source:** S1 (661.7, 296); S2g §4 (844.6, 309.4, eval seed 1000).
 
 ---
 
-## Slide 8 — Result 1: DQN vs PPO (2:00) — preliminary
-**On the slide**
-- Final number (last 3 eval points, mean max-x ± std over 3 seeds): **DDQN 1018.2 ± 115.2** vs
-  **PPO deterministic 641.7 ± 105.9**; difference +376.5 [95% CI +233.0, +519.9]. Every DDQN seed
-  (927–1148) is above every PPO seed (546–755).
-- PPO in both modes (final checkpoints, 30 episodes): DDQN 996.3 vs PPO deterministic 702.9
-  (+293.4) and PPO sampled 838.6 (+157.7). Against random (844.6): DDQN +151.7, PPO sampled −5.9.
-- Neither solves 1-1: 1 completed evaluation episode in total (DDQN s0, 1 of 30).
-- Sample efficiency: DDQN's eval mean first reaches 1,000 at 250k / 650k / 750k steps; PPO never
-  within 1M. Cost: PPO ≈ 7× cheaper in wall-clock (1,883 s vs 13,157 s per run).
+## Slide 8 — Result 1: DQN vs PPO (2:00)
+**On the slide** (same GPU, agreed settings, 3 seeds × 1M steps)
+- Score (last 3 eval points, mean max-x ± std over 3 seeds): **DDQN 1175.9 ± 91.8** vs
+  **PPO (reward × 1/15) 793.2 ± 207.7**; difference +382.7 [95% CI +153.1, +570.2]. Every DDQN seed
+  (1077–1259) is above every PPO seed (636–1029).
+- PPO with sampled actions (second line): 758.4 ± 107.0; DDQN still ahead by +417.5. Against random
+  play under the same protocol (844.6): DDQN +331, PPO −51.
+- Neither completes 1-1 in evaluation (0 of 90 episodes per arm).
+- Extra result: DDQN with 7 actions (`SIMPLE_MOVEMENT`) **1532.9 ± 115.0**, +357 over 2 actions,
+  the only evaluation completions (2 of 90).
+- Reward scale: PPO at the unscaled reward collapsed in 3 of 3 seeds (max approx-KL 0.49–1.08,
+  entropy → 0) and scored 637.5; at 1/15 no collapse.
+- Replication (GTX 1080; PPO unscaled): DDQN 1018.2, PPO 641.7 — same order.
 
-**Figure:** `fig_eval_curves.png` (eval mean max-x vs steps, seed mean + min–max band, reference
-lines under the same protocol); `fig_learning_curves.png` as a second panel if space allows.
+**Figure:** `fig_stage2_node.png` (a: eval mean max-x vs steps, seed mean + min–max band; b:
+training max-x), with PPO ×1 and DDQN 7 actions as thin lines.
 
-**Speaker notes:** Lead with max-x and the seed ordering, then the PPO mode, then sample efficiency
-and cost; return last. The training curves are much closer (last 100 training episodes: DDQN
-1006.1 ± 49.3 vs PPO 880.9 ± 51.5), i.e. PPO's stochastic policy makes progress that its
-deterministic evaluation hides. Say "preliminary": decisions 2 (γ 0.9 vs 0.99), 8 (PPO mode) and 9
-(PPO reward scale) are not approved. [[TBD: team approval of stage-2 decisions 1–9]]
+**Speaker notes:** Lead with max-x and the seed ordering; then "the evaluation mode and the reward
+scale do not change the order"; then the 7-action result as the biggest effect; cost last (PPO ≈ 4×
+cheaper per run on this GPU). Every alternative of the nine protocol decisions was run with 3
+seeds before the settings were fixed (backup B7). The cross-GPU DDQN gap (1,018 vs 1,176) is most
+likely seed-level variation (not tested): same-seed DDQN runs drift apart even on one GPU.
 
-**Source:** S2 summary, §1 (last-3 table), §2 (final checkpoints, both modes), §3 (first ≥ 1000,
-last-100 training), §5 (wall time).
+**Source:** S2 summary, §1 (scores), §2 (alternatives), §3 (collapse), §4 (replication).
 
 ---
 
@@ -342,40 +351,40 @@ Recording needs `render_mode="rgb_array"` and a writer, not implemented yet (sta
 
 ## Slide 13 — Discussion and limitations (1:00)
 **On the slide**
-- Why PPO underperforms here (candidates; our design does not separate them): evaluation mode
-  (decision 8); γ 0.9 vs 0.99 (decision 2); the unscaled reward (decision 9: max approx-KL
-  0.66–3.88 vs clip 0.1, median value loss 2,495–2,797); data reuse at a small budget (DDQN
-  replays each transition ≈ 10×).
+- Why PPO underperforms here: not the evaluation mode (sampled −35, within noise); not only the
+  reward scale (1/15 fixes the collapse, +156, DDQN still +383); remaining candidates: γ 0.9 vs 0.99
+  (DDQN at 0.99 lost 422) and data reuse at a small budget (DDQN replays each transition ≈ 10×).
 - Versus existing work: no published number on our setup (the tutorial uses gym-super-mario-bros
   7.x and reports no completion rate); the Atari results train far longer: DQN 50M frames (Mnih et
   al., 2015), PPO 40M frames (Schulman et al., 2017), vs our 1M agent steps = 4M frames.
-- Limitations: unapproved settings; 3 seeds (crude CIs); deterministic emulator (diversity only from
-  ε and random starts, one eval seed); one training and one test level; 2 actions; one life; one
-  GPU; neither agent masters 1-1, so the transfer test mostly measures how agents fail.
+- Limitations: 3 seeds (crude CIs); same-seed runs not reproducible across or within GPUs;
+  stage 4 still on the earlier checkpoints; deterministic emulator (diversity only from ε and
+  random starts, one eval seed); one training and one test level; 2 actions in the main comparison;
+  one life; neither agent masters 1-1, so the transfer test mostly measures how agents fail.
 
-**Figure:** `fig_ppo_stability.png` (PPO entropy / approx-KL per update) if asked about decision 9.
+**Figure:** none; S2 §3 table (approx-KL, entropy per seed at both scales) if asked about decision 9.
 
 **Speaker notes:** Be honest about the budget gap with the literature; it is the main reason our
 absolute numbers are low. Overfitting to one level is the expected outcome (Zhang et al., 2018;
 Cobbe et al., 2019).
 
-**Source:** report section "Discussion"; FM `fig_ppo_stability`; S2 §5–6; S4 §5.
+**Source:** report section "Discussion"; S2 §2–4; S4 §5.
 
 ---
 
 ## Slide 14 — Conclusion (0:30)
-**On the slide** (preliminary)
-- Q1 algorithm: under the proposed settings, Double DQN gets further than PPO on 1-1 (1018 vs 642
-  mean max-x, every seed), in both PPO modes — but only ≈ 170 above random play, and neither
-  completes the level. PPO is ≈ 7× cheaper per run.
+**On the slide** (Q3 preliminary)
+- Q1 algorithm: with the agreed settings, Double DQN gets further than PPO on 1-1 (1,176 vs 793
+  mean max-x, every seed), in both PPO modes and at both PPO reward scales — ≈ 330 above random
+  play, but neither completes the level. 7 actions: 1,533. PPO is ≈ 4× cheaper per run.
 - Q2 reward: pilot only — no ranking yet; an uncapped stall penalty can make an early death optimal.
   [[TBD: stage-3 main-run result]]
 - Q3 generalization: no transfer; on 1-2 every agent is below random play, and the DDQN–PPO order
   depends on the PPO evaluation mode.
 - The lesson: evaluation design mattered as much as the algorithm — perturbed episodes, a
   protocol-matched random floor, a final window fixed in advance, every seed.
-- Future work: ablate decisions 2, 8, 9 (common γ, PPO reward scaling); train on several levels
-  with a control level such as 1-3; larger budget and sticky actions.
+- Future work: a common γ for both algorithms; PPO with 7 actions; train on several levels with a
+  control level such as 1-3; larger budget and sticky actions.
 
 **Figure:** none; repo link + commit hash.
 
@@ -396,8 +405,7 @@ coin, 5 × power-up change, +50 at the flag; sum clipped to [−15, 15] by nes-p
 DDQN: lr 2.5e-4, Adam, SmoothL1, batch 32, learn every 3, sync 10k, buffer 100k, burn-in 10k,
 γ 0.9, linear ε 1.0 → 0.05 over 100k steps. PPO: 8 envs, n_steps 128, batch 256, 4 epochs, lr
 2.5e-4 linear decay, clip 0.1, ent 0.01, vf 0.5, max grad norm 0.5, γ 0.99, λ 0.95, reward scale
-1.0. **Source:** S2 setup table; main-run `summary.json`. [[TBD: final values if any decision
-changes them]]
+1/15. **Source:** S2 setup table; main-run `summary.json` (`alt9_ppo_rs15_s*`: reward_scale 0.0667).
 
 ### B3 — Why perturbed evaluation
 Always-Right reached the first Goomba in the same state 10 of 10 times even with a random
@@ -405,7 +413,9 @@ Always-Right reached the first Goomba in the same state 10 of 10 times even with
 **Source:** stage-2 README §3; `mario_common/evaluate.py` docstring.
 
 ### B4 — PPO: deterministic vs sampled evaluation (decision 8)
-Final checkpoints, 30 episodes, same eval seed, mean max-x per seed (s0 / s1 / s2):
+Main runs (node, reward 1/15, last 3 eval points): top action 636.3 / 1028.7 / 714.6, sampled
+709.5 / 881.1 / 684.6 (S2 §2). GTX 1080 final checkpoints (reward 1.0), 30 episodes, same eval
+seed, mean max-x per seed (s0 / s1 / s2):
 
 | | 1-1 | 1-2 |
 |---|---|---|
@@ -414,16 +424,33 @@ Final checkpoints, 30 episodes, same eval seed, mean max-x per seed (s0 / s1 / s
 | Sampled − deterministic | +352.7 / +273.4 / −218.8 | +114.1 / +281.1 / +85.7 |
 
 Sampling helps 2 of 3 seeds on 1-1 and all 3 on 1-2. On 1-2, deterministic PPO runs into the
-2,000-step cap in 11 of 90 episodes, sampled PPO in none. **Source:** S2 §2; S4 §2–3.
+2,000-step cap in 11 of 90 episodes, sampled PPO in none. **Source:** S2 §2; S2g §2; S4 §2–3.
 
-### B5 — Compute and throughput (main runs, GTX 1080)
+### B5 — Compute and throughput
 | | Wall time per run (s) | Training steps/s |
 |---|---|---|
-| DDQN (3 seeds) | 13,156.8 ± 324.6 | 78.2 ± 1.8 |
-| PPO (3 seeds) | 1,882.6 ± 374.9 | 657.1 ± 126.8 |
+| DDQN, RX 7900 XTX (main) | 8,397 / 7,891 / 7,962 | 122.8 / 130.0 / 130.0 |
+| PPO 1/15, RX 7900 XTX (main) | 1,548 / 1,561 / 2,384 | 726.3 / 731.0 / 479.3 |
+| DDQN, GTX 1080 (replication) | 13,156.8 ± 324.6 | 78.2 ± 1.8 |
+| PPO 1.0, GTX 1080 (replication) | 1,882.6 ± 374.9 | 657.1 ± 126.8 |
 
-Two DDQN runs side by side cost only ≈ 4 % per-run throughput. **Source:** S2 §5.
-[[TBD: node throughput if stage 3 runs on the RX 7900 XTX]]
+Two DDQN runs side by side on the GTX 1080 cost only ≈ 4 % per-run throughput. **Source:** S2
+record `scores.csv`; S2g §5. [[TBD: node throughput if stage 3 runs on the RX 7900 XTX]]
+
+### B7 — All nine stage-2 decisions (3 seeds × 1M each, node; score = last-3 mean max-x)
+| # | Agreed | Alternatives |
+|---|---|---|
+| 1 DDQN ε | linear → 0.05 by 100k: 1,176 | 0.1 at 200k 982; 0.1 at 100k 772; tutorial 658 |
+| 2 DDQN γ | 0.9: 1,176 | 0.99: 753 |
+| 3 actions | 2 (main) | 7 actions: 1,533 (extra result) |
+| 4 budget | 1M | — |
+| 5 eval | mixed starts, ε 0.05 | 2-action starts DDQN 1,246 / PPO 620; sticky DDQN 1,044 / PPO 611 |
+| 6 PPO | 8 envs, tutorial CNN: 638 | 16 envs 656; NatureCNN 681 |
+| 7 node | 3 DDQN runs at once, compact buffer | one at a time |
+| 8 PPO eval | top action: 793 | sampled 758 |
+| 9 PPO reward | × 1/15: 793 | × 1: 638 (collapse 3/3) |
+
+**Source:** S2 §2; record `analysis/groups.csv`.
 
 ### B6 — Frame strips (video fallback)
 1-2 failure at the Goomba pair and the shaped-s2 collapse as static PNGs. [[TBD: figures]]

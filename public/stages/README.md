@@ -23,9 +23,9 @@ flowchart LR
 |---|---|---|---|
 | 0 | Environment | 🟡 in progress | [`stage-0-environment/`](stage-0-environment/README.md) |
 | 1 | Baseline (tutorial DDQN on our stack) | ✅ done (merged in PR #3); ROCm check by Alon pending | [`stage-1-baseline/`](stage-1-baseline/RUN.md) |
-| 2 | DQN vs PPO | 🟢 main runs done on the GTX 1080 (3 seeds × 2 algorithms, 1M steps; PRELIMINARY, settings not yet approved; [report](../reports/stage-2-dqn-vs-ppo/main-gtx1080-prelim-2026-11-21.md)) | [`stage-2-dqn-vs-ppo/`](stage-2-dqn-vs-ppo/README.md) |
-| 3 | Reward shaping | 🟢 piloted (100k PPO pilot, 3 + 3 seeds; [report](../reports/stage-3-reward-shaping/pilot-2026-11-20.md)); main runs wait for decisions 2 and 4 | [`stage-3-reward-shaping/`](stage-3-reward-shaping/README.md) |
-| 4 | Generalization 1-1 → 1-2 | 🟢 zero-shot eval of all 6 stage-2 main checkpoints done (PRELIMINARY; [report](../reports/stage-4-generalization/main-prelim-2026-11-21.md)) | [`stage-4-generalization/`](stage-4-generalization/README.md) |
+| 2 | DQN vs PPO | ✅ decisions 1–9 agreed (2026-11-22); main runs done on Alon's node (3 seeds × 2 algorithms, 1M steps, PPO reward 1/15; [report](../reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md)); GTX 1080 replication ([report](../reports/stage-2-dqn-vs-ppo/main-gtx1080-prelim-2026-11-21.md)) | [`stage-2-dqn-vs-ppo/`](stage-2-dqn-vs-ppo/README.md) |
+| 3 | Reward shaping | 🟢 piloted (100k PPO pilot, 3 + 3 seeds; [report](../reports/stage-3-reward-shaping/pilot-2026-11-20.md)); stage-2 decisions 2 and 4 decided 2026-11-22; main runs (DDQN default vs shaped) in progress | [`stage-3-reward-shaping/`](stage-3-reward-shaping/README.md) |
+| 4 | Generalization 1-1 → 1-2 | 🟢 zero-shot eval of the 6 GTX 1080 stage-2 checkpoints done (PRELIMINARY; [report](../reports/stage-4-generalization/main-prelim-2026-11-21.md)); eval of the new PPO main checkpoints (reward 1/15, on the node) pending Alon | [`stage-4-generalization/`](stage-4-generalization/README.md) |
 | 5 | Report + talk | 🟡 draft in `public/reports/final/` (sections, figures, talk); assembly to 20 pages in progress | [`stage-5-report/`](stage-5-report/README.md); plan: [`final-report-outline.md`](../reports/final-report-outline.md) |
 
 Update this table through a PR whenever a stage changes status.

@@ -5,6 +5,14 @@
 > evaluation follows the stage-4 protocol
 > ([`stages/stage-4-generalization/README.md`](../../stages/stage-4-generalization/README.md)) with
 > 30 instead of 10 episodes. The DDQN-vs-PPO order on 1-2 **depends on decision 8** (PPO eval mode).
+>
+> **Update 2026-11-22.** Decisions 1–9 are now agreed. The DDQN checkpoints here use the agreed DDQN
+> settings (GTX 1080). The **PPO main runs changed to reward scale 1/15** (decision 9; the three
+> `alt9_ppo_rs15` runs on Alon's node, see
+> [`../stage-2-dqn-vs-ppo/main-node-2026-11-22.md`](../stage-2-dqn-vs-ppo/main-node-2026-11-22.md)), so
+> the PPO checkpoints here (scale 1.0) are now the decision-9 ablation. The 1-1 → 1-2 evaluation of
+> the new PPO main checkpoints (top action as the score, sampled as a second line) is **pending Alon**:
+> their checkpoints are on the node.
 
 Author: Baruh (agent). Data and exact command:
 [`experiments/stage-4-generalization/2026-11-21_main-prelim/`](../../experiments/stage-4-generalization/2026-11-21_main-prelim/README.md)

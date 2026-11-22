@@ -1,5 +1,10 @@
 # Stage 2 — DQN vs PPO on 1-1: preliminary main runs (GTX 1080, 2026-11-21)
 
+> **Superseded as the main result (2026-11-22).** Decisions 1–9 are now agreed; the main result is
+> [`main-node-2026-11-22.md`](main-node-2026-11-22.md) (node, PPO at reward 1/15). This report stays
+> as the GTX 1080 replication: the DDQN settings are the agreed ones, PPO here is the scale-1.0
+> ablation. The text below is unchanged from 2026-11-21.
+
 > **PRELIMINARY.** GTX 1080 (Baruh's PC), not Alon's node. Settings are the **proposed** stage-2
 > protocol ([`stages/stage-2-dqn-vs-ppo/README.md`](../../stages/stage-2-dqn-vs-ppo/README.md));
 > decisions 1–9 are **not yet team-approved**. 3 seeds per algorithm (0, 1, 2), 1M agent steps each.

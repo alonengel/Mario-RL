@@ -94,6 +94,8 @@ $y = r + (1 - terminated) \, \gamma \, Q_{\theta^-}(s', \arg\max_{a'} Q_\theta(s
 Each algorithm keeps its standard discount: $\gamma = 0.9$ for DDQN (the tutorial value, an
 effective horizon of 10 agent steps) and 0.99 for PPO (about 100). They optimise different
 horizons, a limitation we accept to compare the algorithms "as commonly configured"
-(decision 2; @sec:disc-ppo) [[TBD: team decision 2 on DDQN gamma]]. Each agent maximises the discounted return of its own
+(decision 2; @sec:disc-ppo). DDQN with $\gamma = 0.99$ scored lower for every seed (@tbl:alts).
+<!-- src: reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md section 2 (753.4 vs 1175.9) -->
+Each agent maximises the discounted return of its own
 reward, but our **measure of success** is reward-independent: the completion rate and the maximum
 x-position per episode (max-x), on 1-1 and, zero-shot, on 1-2.
