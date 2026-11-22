@@ -21,6 +21,8 @@ Not here: raw logs, checkpoints, videos (see
 | Stage | Files |
 |---|---|
 | `stage-1-baseline/` | [`pytorch-tutorial-reference.md`](stage-1-baseline/pytorch-tutorial-reference.md) — the tutorial DDQN and what changes on gym-super-mario-bros 9.x; [`smoke-run-2026-11-19.md`](stage-1-baseline/smoke-run-2026-11-19.md) — first smoke run of `public/project/src/baseline_ddqn/`; [`baselines-and-pilot.md`](stage-1-baseline/baselines-and-pilot.md) — the Random/Always-Right floor and the 100k-step DDQN pilot |
+| `stage-3-reward-shaping/` | [`README.md`](stage-3-reward-shaping/README.md) — stage-3 index and pilot summary; [`pilot-2026-11-20.md`](stage-3-reward-shaping/pilot-2026-11-20.md) — PPO 100k pilot, default vs shaped reward (3 seeds each): reward-independent comparison, hacking indicators, the shaped-s2 collapse, recommendations |
+| `stage-4-generalization/` | [`README.md`](stage-4-generalization/README.md) — stage-4 index (tooling ready, no main run); [`evaluator-check-2026-11-20.md`](stage-4-generalization/evaluator-check-2026-11-20.md) — tooling check of the 1-1 → 1-2 zero-shot evaluator on the stage-1/2 pilot checkpoints (not a result) |
 
 ## Template
 Name files `<topic>.md` or `<topic>-<YYYY-MM-DD>.md`.
@@ -51,3 +53,6 @@ Algorithm, reward, level, steps, seeds, machine. Link the experiment folders:
 ```
 
 Commit with `docs:` or `exp:` on a branch `<you>/<topic>` and open a PR.
+
+## Cross-stage
+- [final-report-outline.md](final-report-outline.md) - section-by-section outline of the final report and the 15-minute talk, mapped to the grading criteria and to the stages that produce each piece of evidence.

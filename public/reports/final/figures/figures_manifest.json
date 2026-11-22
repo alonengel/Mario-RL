@@ -1,0 +1,924 @@
+{
+  "generated_at": "2026-11-21T12:36:25+00:00",
+  "script": "public/project/scripts/make_figures.py",
+  "repo_head": "0a9ef5de005341e3fab595b60908b114932eaeee",
+  "note": "repo_head is the checked-out commit; uncommitted changes are not reflected in it",
+  "args": {
+    "out": "public\\reports\\final\\figures",
+    "experiments": "A:\\courses\\reinforcement learning\\project\\Mario-RL\\public\\experiments",
+    "runs_root": "A:\\courses\\reinforcement learning\\project\\runs",
+    "window": 100,
+    "final_points": 3,
+    "min_main_steps": 500000,
+    "include_running": false
+  },
+  "style": {
+    "dpi": 300,
+    "width_cm": 8.5,
+    "font_pt": 7.5,
+    "max_bytes": 409600,
+    "palette": [
+      "#2a78d6",
+      "#eb6834",
+      "#1baf7a",
+      "#eda100",
+      "#e87ba4",
+      "#008300",
+      "#6250d6",
+      "#e34948"
+    ],
+    "entity_colors": {
+      "ddqn": "#2a78d6",
+      "ppo": "#eb6834",
+      "default": "#1baf7a",
+      "shaped": "#eda100",
+      "1-1": "#2a78d6",
+      "1-2": "#6250d6"
+    }
+  },
+  "floor": {
+    "random_pooled_mean": 661.7,
+    "random_pooled_n": 90,
+    "always_right_x": 296.0
+  },
+  "figures": [
+    {
+      "id": "fig_baselines",
+      "status": "made",
+      "file": "fig_baselines.png",
+      "bytes": 74251,
+      "size_ok": true,
+      "dpi": 300,
+      "width_cm": 8.5,
+      "caption_draft": "Non-learning floor on 1-1 (stage 1, 30 episodes per policy and seed, no completion). Dots: episodes; bar and number: mean; dotted line: median. The fixed policies replay one identical episode (deterministic emulator) and die at the first Goomba (x = 296).",
+      "sources": [
+        {
+          "run": "baselines_1-1_s0",
+          "folder": "s0",
+          "path": "public/experiments/stage-1-baseline/2026-11-19_baselines-1-1/s0",
+          "source": "record",
+          "status": "finished",
+          "seed": 0,
+          "total_steps": null,
+          "commit": "a1aa6c40b90d421815cf570a0c3b1d653a4468c7",
+          "device": "unknown device"
+        },
+        {
+          "run": "baselines_1-1_s1",
+          "folder": "s1",
+          "path": "public/experiments/stage-1-baseline/2026-11-19_baselines-1-1/s1",
+          "source": "record",
+          "status": "finished",
+          "seed": 1,
+          "total_steps": null,
+          "commit": "a1aa6c40b90d421815cf570a0c3b1d653a4468c7",
+          "device": "unknown device"
+        },
+        {
+          "run": "baselines_1-1_s2",
+          "folder": "s2",
+          "path": "public/experiments/stage-1-baseline/2026-11-19_baselines-1-1/s2",
+          "source": "record",
+          "status": "finished",
+          "seed": 2,
+          "total_steps": null,
+          "commit": "a1aa6c40b90d421815cf570a0c3b1d653a4468c7",
+          "device": "unknown device"
+        }
+      ],
+      "numbers": {
+        "Random s0": {
+          "n": 30,
+          "max_x_mean": 633.2,
+          "max_x_median": 692.5,
+          "max_x_max": 1414,
+          "completion": 0.0
+        },
+        "Random s1": {
+          "n": 30,
+          "max_x_mean": 793.9,
+          "max_x_median": 722.5,
+          "max_x_max": 1418,
+          "completion": 0.0
+        },
+        "Random s2": {
+          "n": 30,
+          "max_x_mean": 558.2,
+          "max_x_median": 296.0,
+          "max_x_max": 1140,
+          "completion": 0.0
+        },
+        "Random pooled": {
+          "n": 90,
+          "max_x_mean": 661.7,
+          "max_x_median": 695.0,
+          "max_x_max": 1418,
+          "completion": 0.0
+        },
+        "Always- Right": {
+          "n": 30,
+          "max_x_mean": 296.0,
+          "max_x_median": 296.0,
+          "max_x_max": 296,
+          "completion": 0.0
+        },
+        "Always- Right +Jump": {
+          "n": 30,
+          "max_x_mean": 296.0,
+          "max_x_median": 296.0,
+          "max_x_max": 296,
+          "completion": 0.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "fig_ddqn_pilot",
+      "status": "made",
+      "file": "fig_ddqn_pilot.png",
+      "bytes": 104100,
+      "size_ok": true,
+      "dpi": 300,
+      "width_cm": 8.5,
+      "caption_draft": "Stage-1 Double DQN pilot on 1-1 (100k agent steps, 1 seed, GTX 1080). Top: max x-progress per training episode and its 20-episode moving mean, with the random floor and Always-Right. Bottom: exploration epsilon (decayed to 0.1 by step 80k).",
+      "sources": [
+        {
+          "run": "ddqn_basic_1-1_s0",
+          "folder": "2026-11-19_ddqn-pilot-100k",
+          "path": "public/experiments/stage-1-baseline/2026-11-19_ddqn-pilot-100k",
+          "source": "record",
+          "status": "finished",
+          "seed": 0,
+          "total_steps": 100000,
+          "commit": "a1aa6c40b90d421815cf570a0c3b1d653a4468c7",
+          "device": "GTX 1080"
+        }
+      ],
+      "numbers": {
+        "run": "2026-11-19_ddqn-pilot-100k",
+        "episodes": 652,
+        "flags": 0,
+        "last100_max_x_mean": 832.5,
+        "last100_share_gt_1000": 0.39,
+        "best_max_x": 2471,
+        "window": 20
+      },
+      "notes": []
+    },
+    {
+      "id": "fig_learning_curves",
+      "status": "made",
+      "file": "fig_learning_curves.png",
+      "bytes": 131524,
+      "size_ok": true,
+      "dpi": 300,
+      "width_cm": 8.5,
+      "caption_draft": "Stage 2, 1-1, default reward: training-episode max x-progress (100-episode moving mean) vs agent steps. Training episodes use the behaviour policy (PPO samples its policy; DDQN is epsilon-greedy). Fewer than 3 seeds is labelled preliminary.",
+      "sources": [
+        {
+          "run": "ddqn_default_1-1_s0",
+          "folder": "ddqn_default_1-1_s0",
+          "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ddqn_default_1-1_s0",
+          "source": "raw",
+          "status": "finished",
+          "seed": 0,
+          "total_steps": 1000000,
+          "commit": "0a9ef5de005341e3fab595b60908b114932eaeee",
+          "device": "GTX 1080"
+        },
+        {
+          "run": "ppo_basic_1-1_s0",
+          "folder": "ppo_default_1-1_s0",
+          "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ppo_default_1-1_s0",
+          "source": "raw",
+          "status": "finished",
+          "seed": 0,
+          "total_steps": 1000000,
+          "commit": "cd85c1416c53a6e7376480c1ff6a5c0962f510b1",
+          "device": "GTX 1080"
+        },
+        {
+          "run": "ppo_basic_1-1_s1",
+          "folder": "ppo_default_1-1_s1",
+          "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ppo_default_1-1_s1",
+          "source": "raw",
+          "status": "finished",
+          "seed": 1,
+          "total_steps": 1000000,
+          "commit": "cd85c1416c53a6e7376480c1ff6a5c0962f510b1",
+          "device": "GTX 1080"
+        },
+        {
+          "run": "ppo_basic_1-1_s2",
+          "folder": "ppo_default_1-1_s2",
+          "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ppo_default_1-1_s2",
+          "source": "raw",
+          "status": "finished",
+          "seed": 2,
+          "total_steps": 1000000,
+          "commit": "0a9ef5de005341e3fab595b60908b114932eaeee",
+          "device": "GTX 1080"
+        }
+      ],
+      "numbers": {
+        "ddqn_s0": {
+          "last_window_max_x_mean": 949.3,
+          "best_max_x": 3161,
+          "train_flags": 2,
+          "episodes": 7318,
+          "steps": 1000000
+        },
+        "ppo_s0": {
+          "last_window_max_x_mean": 892.1,
+          "best_max_x": 3161,
+          "train_flags": 1,
+          "episodes": 6680,
+          "steps": 1000368
+        },
+        "ppo_s1": {
+          "last_window_max_x_mean": 925.9,
+          "best_max_x": 2012,
+          "train_flags": 0,
+          "episodes": 7250,
+          "steps": 1000224
+        },
+        "ppo_s2": {
+          "last_window_max_x_mean": 824.8,
+          "best_max_x": 2472,
+          "train_flags": 0,
+          "episodes": 6380,
+          "steps": 1000416
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "fig_eval_curves",
+      "status": "made",
+      "file": "fig_eval_curves.png",
+      "bytes": 114311,
+      "size_ok": true,
+      "dpi": 300,
+      "width_cm": 8.5,
+      "caption_draft": "Stage 2, 1-1: evaluation every 50k agent steps (10 episodes, eps 0.05, mixed random start 0-30 steps, eval seed 1000; PPO deterministic=True, DDQN greedy). Evaluation points with at least one flag: ddqn_s0 at 950000 steps. Reference lines use the same evaluation protocol.",
+      "sources": [
+        {
+          "run": "ddqn_default_1-1_s0",
+          "folder": "ddqn_default_1-1_s0",
+          "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ddqn_default_1-1_s0",
+          "source": "raw",
+          "status": "finished",
+          "seed": 0,
+          "total_steps": 1000000,
+          "commit": "0a9ef5de005341e3fab595b60908b114932eaeee",
+          "device": "GTX 1080"
+        },
+        {
+          "run": "ppo_basic_1-1_s0",
+          "folder": "ppo_default_1-1_s0",
+          "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ppo_default_1-1_s0",
+          "source": "raw",
+          "status": "finished",
+          "seed": 0,
+          "total_steps": 1000000,
+          "commit": "cd85c1416c53a6e7376480c1ff6a5c0962f510b1",
+          "device": "GTX 1080"
+        },
+        {
+          "run": "ppo_basic_1-1_s1",
+          "folder": "ppo_default_1-1_s1",
+          "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ppo_default_1-1_s1",
+          "source": "raw",
+          "status": "finished",
+          "seed": 1,
+          "total_steps": 1000000,
+          "commit": "cd85c1416c53a6e7376480c1ff6a5c0962f510b1",
+          "device": "GTX 1080"
+        },
+        {
+          "run": "ppo_basic_1-1_s2",
+          "folder": "ppo_default_1-1_s2",
+          "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ppo_default_1-1_s2",
+          "source": "raw",
+          "status": "finished",
+          "seed": 2,
+          "total_steps": 1000000,
+          "commit": "0a9ef5de005341e3fab595b60908b114932eaeee",
+          "device": "GTX 1080"
+        },
+        {
+          "run": "pilot-checkpoints",
+          "folder": "pilot-checkpoints",
+          "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-4-generalization\\pilot-checkpoints",
+          "source": "raw",
+          "status": "running",
+          "seed": null,
+          "total_steps": null,
+          "commit": "cd85c1416c53a6e7376480c1ff6a5c0962f510b1",
+          "device": "GTX 1080"
+        }
+      ],
+      "numbers": {
+        "ddqn_s0": {
+          "points": 21,
+          "episodes_per_point": 10,
+          "max_x_mean_by_point": {
+            "10000": 336.8,
+            "50000": 483.8,
+            "100000": 499.7,
+            "150000": 544.5,
+            "200000": 541.9,
+            "250000": 1009.1,
+            "300000": 680.0,
+            "350000": 739.0,
+            "400000": 813.5,
+            "450000": 757.6,
+            "500000": 774.4,
+            "550000": 767.5,
+            "600000": 699.3,
+            "650000": 1142.3,
+            "700000": 927.0,
+            "750000": 873.2,
+            "800000": 965.2,
+            "850000": 924.3,
+            "900000": 792.2,
+            "950000": 1605.6,
+            "1000000": 1045.1
+          },
+          "best_point_max_x_mean": 1605.6,
+          "final_window_points": [
+            900000,
+            950000,
+            1000000
+          ],
+          "final_window_max_x_mean": 1147.6,
+          "completion_any": 0.1
+        },
+        "ppo_s0": {
+          "points": 20,
+          "episodes_per_point": 10,
+          "max_x_mean_by_point": {
+            "50176": 336.8,
+            "100352": 374.6,
+            "150528": 458.5,
+            "200704": 416.3,
+            "250880": 544.5,
+            "300032": 544.5,
+            "350208": 558.1,
+            "400384": 544.0,
+            "450560": 589.4,
+            "500736": 544.5,
+            "550912": 822.8,
+            "600064": 766.3,
+            "650240": 947.1,
+            "700416": 665.5,
+            "750592": 559.2,
+            "800768": 596.1,
+            "850944": 642.4,
+            "900096": 605.6,
+            "950272": 511.1,
+            "1000448": 520.4
+          },
+          "best_point_max_x_mean": 947.1,
+          "final_window_points": [
+            900096,
+            950272,
+            1000448
+          ],
+          "final_window_max_x_mean": 545.7,
+          "completion_any": 0.0
+        },
+        "ppo_s1": {
+          "points": 20,
+          "episodes_per_point": 10,
+          "max_x_mean_by_point": {
+            "50176": 544.5,
+            "100352": 565.1,
+            "150528": 544.0,
+            "200704": 544.0,
+            "250880": 544.5,
+            "300032": 336.8,
+            "350208": 544.0,
+            "400384": 544.5,
+            "450560": 505.3,
+            "500736": 582.7,
+            "550912": 582.7,
+            "600064": 772.6,
+            "650240": 582.7,
+            "700416": 544.3,
+            "750592": 624.6,
+            "800768": 544.0,
+            "850944": 839.8,
+            "900096": 628.5,
+            "950272": 660.0,
+            "1000448": 583.6
+          },
+          "best_point_max_x_mean": 839.8,
+          "final_window_points": [
+            900096,
+            950272,
+            1000448
+          ],
+          "final_window_max_x_mean": 624.0,
+          "completion_any": 0.0
+        },
+        "ppo_s2": {
+          "points": 20,
+          "episodes_per_point": 10,
+          "max_x_mean_by_point": {
+            "50176": 336.8,
+            "100352": 680.8,
+            "150528": 386.4,
+            "200704": 483.6,
+            "250880": 380.1,
+            "300032": 530.1,
+            "350208": 544.5,
+            "400384": 546.1,
+            "450560": 336.7,
+            "500736": 407.3,
+            "550912": 583.2,
+            "600064": 635.2,
+            "650240": 648.9,
+            "700416": 552.8,
+            "750592": 428.1,
+            "800768": 919.0,
+            "850944": 596.6,
+            "900096": 516.7,
+            "950272": 879.1,
+            "1000448": 870.0
+          },
+          "best_point_max_x_mean": 919.0,
+          "final_window_points": [
+            900096,
+            950272,
+            1000448
+          ],
+          "final_window_max_x_mean": 755.3,
+          "completion_any": 0.0
+        },
+        "random_eval_protocol_1-1": 828.7,
+        "always_right_eval_protocol_1-1": 336.8
+      },
+      "notes": []
+    },
+    {
+      "id": "fig_ppo_stability",
+      "status": "made",
+      "file": "fig_ppo_stability.png",
+      "bytes": 215107,
+      "size_ok": true,
+      "dpi": 300,
+      "width_cm": 8.5,
+      "caption_draft": "PPO stability at the unscaled default reward (stage 2, 1-1). Top: policy entropy per update; bottom: approximate KL between successive policies (log scale). x axis is linear up to 50k steps and logarithmic after, to show the early collapse.",
+      "sources": [
+        {
+          "run": "ppo_basic_1-1_s0",
+          "folder": "ppo_default_1-1_s0",
+          "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ppo_default_1-1_s0",
+          "source": "raw",
+          "status": "finished",
+          "seed": 0,
+          "total_steps": 1000000,
+          "commit": "cd85c1416c53a6e7376480c1ff6a5c0962f510b1",
+          "device": "GTX 1080"
+        },
+        {
+          "run": "ppo_basic_1-1_s1",
+          "folder": "ppo_default_1-1_s1",
+          "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ppo_default_1-1_s1",
+          "source": "raw",
+          "status": "finished",
+          "seed": 1,
+          "total_steps": 1000000,
+          "commit": "cd85c1416c53a6e7376480c1ff6a5c0962f510b1",
+          "device": "GTX 1080"
+        },
+        {
+          "run": "ppo_basic_1-1_s2",
+          "folder": "ppo_default_1-1_s2",
+          "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ppo_default_1-1_s2",
+          "source": "raw",
+          "status": "finished",
+          "seed": 2,
+          "total_steps": 1000000,
+          "commit": "0a9ef5de005341e3fab595b60908b114932eaeee",
+          "device": "GTX 1080"
+        }
+      ],
+      "numbers": {
+        "ppo_s0": {
+          "entropy_first_update": 0.69,
+          "entropy_min": 2.19e-07,
+          "entropy_min_step": 22528,
+          "entropy_final": 0.527,
+          "updates_with_entropy_below_0.1": 40,
+          "approx_kl_max": 1.094,
+          "approx_kl_max_step": 4096,
+          "clip_fraction_at_kl_max": 0.938,
+          "value_loss_median": 2495.0
+        },
+        "ppo_s1": {
+          "entropy_first_update": 0.687,
+          "entropy_min": 0.00033,
+          "entropy_min_step": 90112,
+          "entropy_final": 0.463,
+          "updates_with_entropy_below_0.1": 74,
+          "approx_kl_max": 0.661,
+          "approx_kl_max_step": 158720,
+          "clip_fraction_at_kl_max": 0.669,
+          "value_loss_median": 2797.0
+        },
+        "ppo_s2": {
+          "entropy_first_update": 0.692,
+          "entropy_min": 0.00366,
+          "entropy_min_step": 5120,
+          "entropy_final": 0.566,
+          "updates_with_entropy_below_0.1": 13,
+          "approx_kl_max": 3.882,
+          "approx_kl_max_step": 4096,
+          "clip_fraction_at_kl_max": 0.938,
+          "value_loss_median": 2748.0
+        }
+      },
+      "notes": []
+    },
+    {
+      "id": "fig_shaping",
+      "status": "made",
+      "file": "fig_shaping.png",
+      "bytes": 101697,
+      "size_ok": true,
+      "dpi": 300,
+      "width_cm": 8.5,
+      "caption_draft": "Stage 3 (PPO, 1-1, pilot, 100k steps): default vs shaped reward. Left: training max x (100-episode moving mean, seed mean and min-max band). Right: final evaluation (last 2 eval points) per seed, line = seed mean. Judged on x-progress, not on return (the two rewards pay different amounts).",
+      "sources": [
+        {
+          "run": "ppo_default_1-1_s0_pilot100k",
+          "folder": "ppo_default_1-1_s0",
+          "path": "public/experiments/stage-3-reward-shaping/2026-11-20_ppo-shaping-pilot-100k/ppo_default_1-1_s0",
+          "source": "record",
+          "status": "finished",
+          "seed": 0,
+          "total_steps": 100000,
+          "commit": "cd85c1416c53a6e7376480c1ff6a5c0962f510b1",
+          "device": "GTX 1080"
+        },
+        {
+          "run": "ppo_default_1-1_s1_pilot100k",
+          "folder": "ppo_default_1-1_s1",
+          "path": "public/experiments/stage-3-reward-shaping/2026-11-20_ppo-shaping-pilot-100k/ppo_default_1-1_s1",
+          "source": "record",
+          "status": "finished",
+          "seed": 1,
+          "total_steps": 100000,
+          "commit": "cd85c1416c53a6e7376480c1ff6a5c0962f510b1",
+          "device": "GTX 1080"
+        },
+        {
+          "run": "ppo_default_1-1_s2_pilot100k",
+          "folder": "ppo_default_1-1_s2",
+          "path": "public/experiments/stage-3-reward-shaping/2026-11-20_ppo-shaping-pilot-100k/ppo_default_1-1_s2",
+          "source": "record",
+          "status": "finished",
+          "seed": 2,
+          "total_steps": 100000,
+          "commit": "cd85c1416c53a6e7376480c1ff6a5c0962f510b1",
+          "device": "GTX 1080"
+        },
+        {
+          "run": "ppo_shaped_1-1_s0_pilot100k",
+          "folder": "ppo_shaped_1-1_s0",
+          "path": "public/experiments/stage-3-reward-shaping/2026-11-20_ppo-shaping-pilot-100k/ppo_shaped_1-1_s0",
+          "source": "record",
+          "status": "finished",
+          "seed": 0,
+          "total_steps": 100000,
+          "commit": "cd85c1416c53a6e7376480c1ff6a5c0962f510b1",
+          "device": "GTX 1080"
+        },
+        {
+          "run": "ppo_shaped_1-1_s1_pilot100k",
+          "folder": "ppo_shaped_1-1_s1",
+          "path": "public/experiments/stage-3-reward-shaping/2026-11-20_ppo-shaping-pilot-100k/ppo_shaped_1-1_s1",
+          "source": "record",
+          "status": "finished",
+          "seed": 1,
+          "total_steps": 100000,
+          "commit": "cd85c1416c53a6e7376480c1ff6a5c0962f510b1",
+          "device": "GTX 1080"
+        },
+        {
+          "run": "ppo_shaped_1-1_s2_pilot100k",
+          "folder": "ppo_shaped_1-1_s2",
+          "path": "public/experiments/stage-3-reward-shaping/2026-11-20_ppo-shaping-pilot-100k/ppo_shaped_1-1_s2",
+          "source": "record",
+          "status": "finished",
+          "seed": 2,
+          "total_steps": 100000,
+          "commit": "cd85c1416c53a6e7376480c1ff6a5c0962f510b1",
+          "device": "GTX 1080"
+        }
+      ],
+      "numbers": {
+        "default_s0": {
+          "run": "ppo_default_1-1_s0",
+          "final_eval_max_x_mean": 585.5,
+          "train_last_window_max_x_mean": 739.4,
+          "train_flags": 0
+        },
+        "default_s1": {
+          "run": "ppo_default_1-1_s1",
+          "final_eval_max_x_mean": 441.4,
+          "train_last_window_max_x_mean": 831.1,
+          "train_flags": 1
+        },
+        "default_s2": {
+          "run": "ppo_default_1-1_s2",
+          "final_eval_max_x_mean": 544.2,
+          "train_last_window_max_x_mean": 772.7,
+          "train_flags": 0
+        },
+        "default_final_eval_seed_mean": 523.7,
+        "shaped_s0": {
+          "run": "ppo_shaped_1-1_s0",
+          "final_eval_max_x_mean": 498.6,
+          "train_last_window_max_x_mean": 748.4,
+          "train_flags": 0
+        },
+        "shaped_s1": {
+          "run": "ppo_shaped_1-1_s1",
+          "final_eval_max_x_mean": 549.3,
+          "train_last_window_max_x_mean": 827.9,
+          "train_flags": 0
+        },
+        "shaped_s2": {
+          "run": "ppo_shaped_1-1_s2",
+          "final_eval_max_x_mean": 336.8,
+          "train_last_window_max_x_mean": 296.0,
+          "train_flags": 0
+        },
+        "shaped_final_eval_seed_mean": 461.6
+      },
+      "notes": [
+        "pilot budget: not the stage-3 main comparison"
+      ]
+    },
+    {
+      "id": "fig_generalization",
+      "status": "pending",
+      "reason": "no stage-4 evaluation of a main checkpoint (train_step >= 500000); only the pilot-checkpoint tooling check exists",
+      "needs": "runs/stage-4-generalization/<main-eval>/summary.json ['generalization']"
+    }
+  ],
+  "pending": [
+    "fig_generalization"
+  ],
+  "skipped_runs": [
+    {
+      "run": "ddqn_default_1-1_s1",
+      "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ddqn_default_1-1_s1",
+      "status": "running",
+      "why": "not finished (use --include-running to plot it)"
+    },
+    {
+      "run": "ddqn_default_1-1_s2",
+      "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ddqn_default_1-1_s2",
+      "status": "running",
+      "why": "not finished (use --include-running to plot it)"
+    }
+  ],
+  "runs_seen": [
+    {
+      "folder": "s0",
+      "kind": "baselines",
+      "stage": 1,
+      "status": "finished",
+      "source": "record",
+      "path": "public/experiments/stage-1-baseline/2026-11-19_baselines-1-1/s0"
+    },
+    {
+      "folder": "s1",
+      "kind": "baselines",
+      "stage": 1,
+      "status": "finished",
+      "source": "record",
+      "path": "public/experiments/stage-1-baseline/2026-11-19_baselines-1-1/s1"
+    },
+    {
+      "folder": "s2",
+      "kind": "baselines",
+      "stage": 1,
+      "status": "finished",
+      "source": "record",
+      "path": "public/experiments/stage-1-baseline/2026-11-19_baselines-1-1/s2"
+    },
+    {
+      "folder": "2026-11-19_ddqn-pilot-100k",
+      "kind": "ddqn",
+      "stage": 1,
+      "status": "finished",
+      "source": "record",
+      "path": "public/experiments/stage-1-baseline/2026-11-19_ddqn-pilot-100k"
+    },
+    {
+      "folder": "stage1-fast",
+      "kind": "ddqn",
+      "stage": 1,
+      "status": "finished",
+      "source": "record",
+      "path": "public/experiments/stage-1-baseline/2026-11-19_smoke-run/stage1-fast"
+    },
+    {
+      "folder": "stage1-smoke",
+      "kind": "ddqn",
+      "stage": 1,
+      "status": "finished",
+      "source": "record",
+      "path": "public/experiments/stage-1-baseline/2026-11-19_smoke-run/stage1-smoke"
+    },
+    {
+      "folder": "stage1-smoke-cpu",
+      "kind": "ddqn",
+      "stage": 1,
+      "status": "finished",
+      "source": "record",
+      "path": "public/experiments/stage-1-baseline/2026-11-19_smoke-run/stage1-smoke-cpu"
+    },
+    {
+      "folder": "stage1-smoke-rerun",
+      "kind": "ddqn",
+      "stage": 1,
+      "status": "finished",
+      "source": "record",
+      "path": "public/experiments/stage-1-baseline/2026-11-19_smoke-run/stage1-smoke-rerun"
+    },
+    {
+      "folder": "stage1-stop",
+      "kind": "ddqn",
+      "stage": 1,
+      "status": "stopped",
+      "source": "record",
+      "path": "public/experiments/stage-1-baseline/2026-11-19_smoke-run/stage1-stop"
+    },
+    {
+      "folder": "stage1-stop-mid",
+      "kind": "ddqn",
+      "stage": 1,
+      "status": "stopped",
+      "source": "record",
+      "path": "public/experiments/stage-1-baseline/2026-11-19_smoke-run/stage1-stop-mid"
+    },
+    {
+      "folder": "ppo_default_1-1_s0",
+      "kind": "ppo",
+      "stage": 3,
+      "status": "finished",
+      "source": "record",
+      "path": "public/experiments/stage-3-reward-shaping/2026-11-20_ppo-shaping-pilot-100k/ppo_default_1-1_s0"
+    },
+    {
+      "folder": "ppo_default_1-1_s1",
+      "kind": "ppo",
+      "stage": 3,
+      "status": "finished",
+      "source": "record",
+      "path": "public/experiments/stage-3-reward-shaping/2026-11-20_ppo-shaping-pilot-100k/ppo_default_1-1_s1"
+    },
+    {
+      "folder": "ppo_default_1-1_s2",
+      "kind": "ppo",
+      "stage": 3,
+      "status": "finished",
+      "source": "record",
+      "path": "public/experiments/stage-3-reward-shaping/2026-11-20_ppo-shaping-pilot-100k/ppo_default_1-1_s2"
+    },
+    {
+      "folder": "ppo_shaped_1-1_s0",
+      "kind": "ppo",
+      "stage": 3,
+      "status": "finished",
+      "source": "record",
+      "path": "public/experiments/stage-3-reward-shaping/2026-11-20_ppo-shaping-pilot-100k/ppo_shaped_1-1_s0"
+    },
+    {
+      "folder": "ppo_shaped_1-1_s1",
+      "kind": "ppo",
+      "stage": 3,
+      "status": "finished",
+      "source": "record",
+      "path": "public/experiments/stage-3-reward-shaping/2026-11-20_ppo-shaping-pilot-100k/ppo_shaped_1-1_s1"
+    },
+    {
+      "folder": "ppo_shaped_1-1_s2",
+      "kind": "ppo",
+      "stage": 3,
+      "status": "finished",
+      "source": "record",
+      "path": "public/experiments/stage-3-reward-shaping/2026-11-20_ppo-shaping-pilot-100k/ppo_shaped_1-1_s2"
+    },
+    {
+      "folder": "ddqn_check30k",
+      "kind": "ddqn",
+      "stage": 2,
+      "status": "finished",
+      "source": "raw",
+      "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\ddqn_check30k"
+    },
+    {
+      "folder": "ddqn_default_1-1_s0",
+      "kind": "ddqn",
+      "stage": 2,
+      "status": "finished",
+      "source": "raw",
+      "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ddqn_default_1-1_s0"
+    },
+    {
+      "folder": "ddqn_default_1-1_s1",
+      "kind": "ddqn",
+      "stage": 2,
+      "status": "running",
+      "source": "raw",
+      "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ddqn_default_1-1_s1"
+    },
+    {
+      "folder": "ddqn_default_1-1_s2",
+      "kind": "ddqn",
+      "stage": 2,
+      "status": "running",
+      "source": "raw",
+      "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ddqn_default_1-1_s2"
+    },
+    {
+      "folder": "ppo_default_1-1_s0",
+      "kind": "ppo",
+      "stage": 2,
+      "status": "finished",
+      "source": "raw",
+      "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ppo_default_1-1_s0"
+    },
+    {
+      "folder": "ppo_default_1-1_s1",
+      "kind": "ppo",
+      "stage": 2,
+      "status": "finished",
+      "source": "raw",
+      "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ppo_default_1-1_s1"
+    },
+    {
+      "folder": "ppo_default_1-1_s2",
+      "kind": "ppo",
+      "stage": 2,
+      "status": "finished",
+      "source": "raw",
+      "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\main-gtx1080\\ppo_default_1-1_s2"
+    },
+    {
+      "folder": "ppo_basic_1-1_s0_pilot100k",
+      "kind": "ppo",
+      "stage": 2,
+      "status": "finished",
+      "source": "raw",
+      "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\ppo_basic_1-1_s0_pilot100k"
+    },
+    {
+      "folder": "n12",
+      "kind": "ppo",
+      "stage": 2,
+      "status": "finished",
+      "source": "raw",
+      "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\ppo_nenvs_probe\\n12"
+    },
+    {
+      "folder": "n4",
+      "kind": "ppo",
+      "stage": 2,
+      "status": "finished",
+      "source": "raw",
+      "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\ppo_nenvs_probe\\n4"
+    },
+    {
+      "folder": "n8",
+      "kind": "ppo",
+      "stage": 2,
+      "status": "finished",
+      "source": "raw",
+      "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\ppo_nenvs_probe\\n8"
+    },
+    {
+      "folder": "ppo_rscale15_1-1_s0_pilot100k",
+      "kind": "ppo",
+      "stage": 2,
+      "status": "finished",
+      "source": "raw",
+      "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-2-dqn-vs-ppo\\ppo_rscale15_1-1_s0_pilot100k"
+    },
+    {
+      "folder": "pilot-checkpoints",
+      "kind": "generalization",
+      "stage": 4,
+      "status": "running",
+      "source": "raw",
+      "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-4-generalization\\pilot-checkpoints"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-"""Train the stage-1 DDQN baseline (the PyTorch Mario tutorial on our stack).
+"""Train the DDQN baseline (the PyTorch Mario tutorial on our stack); stage 1 and stage 2.
 
     python -m baseline_ddqn.train --out <dir> [--episodes N] [--max-steps-per-episode M]
         [--total-steps T] [--burnin B] [--seed S] [--device auto|cpu|cuda] [--level 1-1]
@@ -7,39 +7,74 @@
 For the compute node (no `-m` allowed) use the wrapper script:
     python public/project/scripts/train_baseline_ddqn.py --out {out} ...
 
+Stage-2 flags (all off by default, so the stage-1 commands give the same runs as before):
+- --eps-schedule linear --eps-linear-frac F: epsilon falls linearly from --eps-start to --eps-min
+  over the first F x --total-steps agent steps (needs --total-steps). Default "exp" = tutorial.
+- --eval-every N --eval-episodes K: every N agent steps (and once after burn-in, and at the end)
+  play K evaluation episodes with mario_common.evaluate: greedy online net + eps 0.05 + random
+  "mixed" starts, fixed --eval-seed (stage-2 README, section 3). Rows go to eval.csv
+  (train_step + mario_common.EVAL_COLUMNS), aggregates to summary.json["eval"].
+  Evaluation uses its own env and RNGs: it does not change the training trajectory, and its
+  steps do not count toward --total-steps (they cost wall time only).
+- --save-at-eval: also save checkpoint_step<N>.pt at every evaluation point.
+
+Stage-3 flags (default off, so stage-1/2 commands give the same runs as before):
+- --reward {default,shaped} [--shaping-config PATH] [--shaping KEY=VALUE ...] (shaping.cli): the
+  training env (and the evaluation env) is shaping.rewards.make_shaped_env for that variant, the
+  same builder ppo_sb3.train uses. With --reward default it is a passthrough that is step-for-step
+  identical to env.make_env (shaping.selfcheck), so the default runs are unchanged.
+- --run-name (default ddqn_basic_<level>_s<seed>, or ddqn_shaped_<level>_s<seed> with --reward shaped).
+- metrics.csv gets mario_common.episode_stats.EPISODE_STAT_COLUMNS appended after the stage-2
+  columns: default_return (the 9.1.0 reward, for every variant), shaped_return + terms (shaped
+  only), stall_frac, stall_tail, jump_frac, time_left, score_gain, coins_gain, hack_flags.
+  "return" stays the reward the agent was trained on. summary.json gets config.reward (variant +
+  the full ShapingConfig) and "hacking" (mario_common.hacking.flag_run over all episodes).
+
 Follows the node rules (alon/compute/listener-spec-proposed.md):
-- writes ONLY under --out (default: env MARIO_OUT): metrics.csv, summary.json, checkpoint_final.pt
-- metrics.csv gets one row per episode, flushed as it goes; summary.json is rewritten at the end
-  (also after a STOP or a crash, with "status" saying which)
+- writes ONLY under --out (default: env MARIO_OUT): metrics.csv, summary.json, checkpoint_*.pt,
+  and eval.csv when evaluation is on
+- metrics.csv gets one row per training episode, flushed as it goes (its wall_time column includes
+  time spent in evaluation); summary.json is rewritten atomically after every evaluation point and
+  at the end (also after a STOP or a crash, with "status" saying which)
 - a file named STOP in the output folder ends the run cleanly (checked every --stop-check-every
-  env steps and between episodes): the partial episode is logged, the checkpoint saved, exit 0
+  env steps, between episodes, and inside evaluation): the partial episode is logged, the
+  checkpoint saved, exit 0
 - no network, no subprocesses, no pip; the git commit comes from MARIO_COMMIT or is read from
   the .git folder as plain text
+
+Memory: the replay buffer stores uint8 frames, about 35 KB per transition, allocated as it fills:
+about 3.5 GB for the 100k buffer plus about 2 GB for Python/torch/emulator (stage 1 measured 5.6 GB
+peak host RAM). Evaluation adds one more emulator (tens of MB).
 """
 from __future__ import annotations
 
 import argparse
 import csv
-import json
 import os
 import platform
-import random
 import sys
 import time
-from datetime import datetime, timezone
-from importlib import metadata
 from pathlib import Path
 
 import numpy as np
 import torch
 
+from mario_common import EVAL_COLUMNS, START_MODES, MetricsWriter, aggregate, evaluate
+from mario_common.episode_stats import EPISODE_STAT_COLUMNS, EpisodeTracker
+from mario_common.hacking import flag_run
+from mario_common.run_io import git_commit, set_seeds, utc_now, versions, write_summary
+from shaping.cli import add_reward_args, reward_summary, resolve_reward_args
+from shaping.rewards import make_shaped_env
+
 from .agent import DDQNAgent, DDQNConfig
-from .env import make_env
 
 METRIC_COLUMNS = [
     "episode", "steps", "return", "length", "max_x", "flag_get", "epsilon",
     "mean_loss", "mean_q", "wall_time", "end_reason",
+    *EPISODE_STAT_COLUMNS,  # stage 3, appended (the stage-1/2 columns keep their place and values)
 ]
+EVAL_CSV_COLUMNS = ["train_step", *EVAL_COLUMNS]
+FINAL_EVAL_POINTS = 3  # stage-2 PROPOSAL: final score = pooled episodes of the last 3 eval points
 
 
 # --- helpers -----------------------------------------------------------------------------
@@ -72,8 +107,29 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--batch-size", type=int, default=d.batch_size)
     p.add_argument("--buffer-size", type=int, default=d.buffer_size)
     p.add_argument("--eps-start", type=float, default=d.eps_start)
-    p.add_argument("--eps-decay", type=float, default=d.eps_decay)
+    p.add_argument("--eps-decay", type=float, default=d.eps_decay, help="per-step factor (exp schedule only)")
     p.add_argument("--eps-min", type=float, default=d.eps_min)
+    p.add_argument("--eps-schedule", choices=["exp", "linear"], default=d.eps_schedule,
+                   help="exp = tutorial (eps *= --eps-decay per step); linear = see --eps-linear-frac")
+    p.add_argument("--eps-linear-frac", type=float, default=0.1,
+                   help="linear schedule: reach --eps-min after this fraction of --total-steps (default 0.1)")
+    # periodic evaluation (stage 2)
+    p.add_argument("--eval-every", type=int, default=0,
+                   help="evaluate every N agent steps, once after burn-in and at the end (0 = off, default)")
+    p.add_argument("--eval-episodes", type=int, default=10)
+    p.add_argument("--eval-seed", type=int, default=1000,
+                   help="same seed at every point, so episode i gets the same perturbation (paired)")
+    p.add_argument("--eval-eps", type=float, default=0.05, help="random-action probability in evaluation")
+    p.add_argument("--eval-start-mode", choices=list(START_MODES), default="mixed")
+    p.add_argument("--eval-random-start-max", "--eval-start-max", type=int, default=30,
+                   help="random start of 0..N agent steps (--eval-start-max: same name as in ppo_sb3.train)")
+    p.add_argument("--eval-max-steps", type=int, default=2000, help="cap per evaluation episode")
+    p.add_argument("--no-eval-after-burnin", dest="eval_after_burnin", action="store_false",
+                   help="skip the extra evaluation point right after burn-in")
+    p.add_argument("--save-at-eval", action="store_true", help="save checkpoint_step<N>.pt at every eval point")
+    add_reward_args(p)  # --reward, --shaping-config, --shaping (stage 3)
+    p.add_argument("--run-name", default=None,
+                   help="default: ddqn_basic_<level>_s<seed> (--reward default) / ddqn_shaped_<level>_s<seed>")
     # bookkeeping
     p.add_argument("--save-every", type=int, default=500_000,
                    help="also save checkpoint_step<N>.pt every N agent steps (tutorial: 5e5; 0 = off)")
@@ -86,6 +142,16 @@ def parse_args(argv=None) -> argparse.Namespace:
         p.error("--out is required (or set MARIO_OUT)")
     if a.episodes is None:
         a.episodes = 40 if a.total_steps is None else sys.maxsize
+    if a.eps_schedule == "linear":
+        if not a.total_steps:
+            p.error("--eps-schedule linear needs --total-steps (the decay length is a fraction of it)")
+        if not 0.0 < a.eps_linear_frac <= 1.0:
+            p.error("--eps-linear-frac must be in (0, 1]")
+    if a.eval_every < 0 or a.eval_episodes < 1:
+        p.error("--eval-every must be >= 0 and --eval-episodes >= 1")
+    resolve_reward_args(a, p)  # validates the reward flags now; main() builds the config again
+    if a.run_name is None:
+        a.run_name = f"ddqn_{'basic' if a.reward == 'default' else 'shaped'}_{a.level}_s{a.seed}"
     return a
 
 
@@ -95,62 +161,6 @@ def pick_device(name: str) -> torch.device:
     if name == "cuda" and not torch.cuda.is_available():
         raise SystemExit("--device cuda requested but torch.cuda.is_available() is False")
     return torch.device(name)
-
-
-def seed_everything(seed: int, deterministic: bool) -> None:
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)  # also seeds all CUDA/HIP devices
-    if deterministic:
-        os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")  # only this process
-        torch.use_deterministic_algorithms(True)
-        torch.backends.cudnn.benchmark = False
-
-
-def git_commit() -> dict:
-    """Commit id without starting git: MARIO_COMMIT (set by the node), else read .git as text."""
-    if os.environ.get("MARIO_COMMIT"):
-        return {"commit": os.environ["MARIO_COMMIT"], "source": "MARIO_COMMIT"}
-    try:
-        for parent in Path(__file__).resolve().parents:
-            git = parent / ".git"
-            if git.is_file():  # worktree: "gitdir: <path>"
-                git = Path(git.read_text(encoding="utf-8").split(":", 1)[1].strip())
-            if not git.is_dir():
-                continue
-            head = (git / "HEAD").read_text(encoding="utf-8").strip()
-            if not head.startswith("ref:"):
-                return {"commit": head, "branch": None, "source": ".git"}
-            ref = head.split(":", 1)[1].strip()
-            common = git
-            if (git / "commondir").is_file():
-                common = (git / (git / "commondir").read_text(encoding="utf-8").strip()).resolve()
-            for base in (git, common):
-                if (base / ref).is_file():
-                    return {"commit": (base / ref).read_text(encoding="utf-8").strip(),
-                            "branch": ref.removeprefix("refs/heads/"), "source": ".git"}
-            packed = common / "packed-refs"
-            if packed.is_file():
-                for line in packed.read_text(encoding="utf-8").splitlines():
-                    if line.endswith(" " + ref):
-                        return {"commit": line.split()[0], "branch": ref.removeprefix("refs/heads/"),
-                                "source": ".git/packed-refs"}
-            return {"commit": None, "branch": ref, "source": ".git"}
-    except OSError:
-        pass
-    return {"commit": None, "source": "unavailable"}
-
-
-def versions() -> dict:
-    out = {"python": platform.python_version(), "platform": platform.platform(),
-           "torch": torch.__version__, "cuda": torch.version.cuda,
-           "hip": getattr(torch.version, "hip", None)}
-    for pkg in ("numpy", "gymnasium", "gym-super-mario-bros", "nes-py"):
-        try:
-            out[pkg] = metadata.version(pkg)
-        except metadata.PackageNotFoundError:
-            out[pkg] = None
-    return out
 
 
 def device_info(device: torch.device) -> dict:
@@ -163,9 +173,87 @@ def device_info(device: torch.device) -> dict:
     return info
 
 
-
 def _fmt(x, nd=6) -> str:
     return "" if x is None else f"{x:.{nd}g}"
+
+
+class Evaluator:
+    """Periodic evaluation of the agent's greedy policy with mario_common.evaluate.
+
+    Writes every episode to eval.csv and keeps one record per point for summary.json["eval"].
+    """
+
+    def __init__(self, args: argparse.Namespace, agent: DDQNAgent, out: Path, shaping_config=None) -> None:
+        self.args, self.agent, self.out = args, agent, out
+        self.shaping_config = shaping_config
+        self.writer = MetricsWriter(out / "eval.csv", EVAL_CSV_COLUMNS)
+        self.points: list[dict] = []
+        self.rows_per_point: list[list[dict]] = []
+        self.protocol: dict | None = None
+        self.last_step: int | None = None
+        self.steps = 0
+        self.wall_time_s = 0.0
+
+    def due(self, step: int) -> bool:
+        a = self.args
+        return step % a.eval_every == 0 or (a.eval_after_burnin and step == a.burnin)
+
+    def run(self, train_episode: int) -> bool:
+        """Evaluate now. Returns True if a STOP file ended the evaluation (the run should stop)."""
+        a, step = self.args, self.agent.curr_step
+        res = evaluate(
+            self.agent.greedy_action,
+            make_env_fn=lambda: make_shaped_env(level=a.level, variant=a.reward, config=self.shaping_config,
+                                                resize_backend=a.resize_backend),
+            episodes=a.eval_episodes, seed=a.eval_seed, eps=a.eval_eps,
+            random_start_max=a.eval_random_start_max, start_mode=a.eval_start_mode,
+            max_steps_per_episode=a.eval_max_steps,
+            stop_fn=lambda: (self.out / "STOP").exists(), stop_check_every=a.stop_check_every,
+            shaping_config=self.shaping_config,
+        )
+        self.writer.write_many({"train_step": step, **r} for r in res["rows"])
+        self.protocol = {**res["protocol"], "level": a.level, "policy": "argmax Q_online"}
+        agg = res["aggregate"]
+        self.points.append({"train_step": step, "train_episode": train_episode,
+                            "train_epsilon": round(self.agent.exploration_rate, 6),
+                            "stopped": res["stopped"], "steps": res["steps"],
+                            "wall_time_s": res["wall_time_s"], "aggregate": agg})
+        if not res["stopped"]:
+            self.rows_per_point.append(res["rows"])
+        self.last_step = step
+        self.steps += res["steps"]
+        self.wall_time_s += res["wall_time_s"]
+        if a.save_at_eval:
+            torch.save(self.agent.checkpoint(), self.out / f"checkpoint_step{step}.pt")
+        if agg.get("n_episodes"):
+            print(f"eval @ {step:7d} | {agg['n_episodes']} ep | max_x mean {agg['max_x_mean']:7.1f} "
+                  f"median {agg['max_x_median']:6.0f} max {agg['max_x_max']:5d} | return {agg['return_mean']:8.2f} "
+                  + (f"(default {agg['default_return_mean']:8.2f}) " if a.reward != "default" else "")
+                  + f"| flags {agg['completion_rate']:.2f} | distinct {agg['distinct_episodes']} "
+                  f"| {res['steps']} steps {res['wall_time_s']} s{' | STOP' if res['stopped'] else ''}", flush=True)
+        return res["stopped"]
+
+    def summary(self) -> dict:
+        """summary.json["eval"]: protocol, every point, the final score and sample-efficiency marks."""
+        last = [r for rows in self.rows_per_point[-FINAL_EVAL_POINTS:] for r in rows]
+        complete = [p for p in self.points if not p["stopped"] and p["aggregate"].get("n_episodes")]
+        first = lambda cond: next((p["train_step"] for p in complete if cond(p["aggregate"])), None)  # noqa: E731
+        return {
+            "protocol": self.protocol,
+            "n_points": len(self.points),
+            "points": self.points,
+            "final": {"rule": f"pooled episodes of the last {FINAL_EVAL_POINTS} complete eval points",
+                      "train_steps": [p["train_step"] for p in complete[-FINAL_EVAL_POINTS:]],
+                      "aggregate": aggregate(last) if last else {"n_episodes": 0}},
+            # censored: None means "not reached within the budget" (report as > budget, never drop)
+            "first_step_max_x_mean_ge_1000": first(lambda g: g["max_x_mean"] >= 1000),
+            "first_step_eval_flag": first(lambda g: g["completion_rate"] > 0),
+            "steps": self.steps,
+            "wall_time_s": round(self.wall_time_s, 2),
+        }
+
+    def close(self) -> None:
+        self.writer.close()
 
 
 # --- main loop ---------------------------------------------------------------------------
@@ -175,20 +263,25 @@ def main(argv=None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     stop_file = out / "STOP"
     t_start = time.perf_counter()
-    started_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    started_at = utc_now()
 
-    seed_everything(args.seed, args.deterministic)
+    set_seeds(args.seed, args.deterministic)
     device = pick_device(args.device)
+    eps_linear_steps = max(1, round(args.eps_linear_frac * args.total_steps)) if args.eps_schedule == "linear" else 0
     cfg = DDQNConfig(gamma=args.gamma, lr=args.lr, batch_size=args.batch_size, buffer_size=args.buffer_size,
                      burnin=args.burnin, learn_every=args.learn_every, sync_every=args.sync_every,
                      eps_start=args.eps_start, eps_decay=args.eps_decay, eps_min=args.eps_min,
+                     eps_schedule=args.eps_schedule, eps_linear_steps=eps_linear_steps,
                      fast_layers=args.fast_layers, fused_adam=args.fused_adam)
 
-    env = make_env(level=args.level, seed=args.seed, resize_backend=args.resize_backend)
+    variant, shaping_cfg = resolve_reward_args(args)
+    # --reward default: a passthrough, step-for-step identical to env.make_env (shaping.selfcheck)
+    env = make_shaped_env(level=args.level, variant=variant, config=shaping_cfg, seed=args.seed,
+                          resize_backend=args.resize_backend)
     state_dim = env.observation_space.shape
     agent = DDQNAgent(state_dim, env.action_space.n, cfg, device, seed=args.seed)
 
-    run_name = f"ddqn_basic_{args.level}_s{args.seed}"
+    run_name = args.run_name
     summary = {
         "run_name": run_name,
         "algo": "ddqn (pytorch mario tutorial port)",
@@ -198,7 +291,10 @@ def main(argv=None) -> int:
                    "run": {k: v for k, v in vars(args).items() if k != "out"},
                    "env": {"id": f"SuperMarioBros-{args.level}-v0", "actions": [["right"], ["right", "A"]],
                            "skip": 4, "grayscale": True, "resize": 84, "stack": 4,
-                           "resize_backend": args.resize_backend, "reward": "gym-super-mario-bros 9.1.0 default"}},
+                           "resize_backend": args.resize_backend,
+                           "reward": "gym-super-mario-bros 9.1.0 default" if variant == "default"
+                           else "shaped (shaping.rewards.ShapedReward)"},
+                   "reward": reward_summary(variant, shaping_cfg, args.shaping_config)},
         "git": git_commit(),
         "job": {k: os.environ.get(k) for k in ("MARIO_JOB", "MARIO_RUN_ID") if os.environ.get(k)},
         "versions": versions(),
@@ -206,16 +302,23 @@ def main(argv=None) -> int:
         "output_dir": str(out),
     }
     print(f"[baseline_ddqn] {run_name}  device={summary['device']}  out={out}", flush=True)
-    print(f"[baseline_ddqn] obs={state_dim} actions={env.action_space.n} "
+    print(f"[baseline_ddqn] obs={state_dim} actions={env.action_space.n} eps={args.eps_schedule}"
+          f"{f' ({eps_linear_steps} steps)' if eps_linear_steps else ''} eval_every={args.eval_every} "
           f"git={summary['git'].get('commit')}", flush=True)
 
     totals = {"episodes": 0, "steps": 0, "updates": 0, "target_syncs": 0, "flag_gets": 0,
-              "best_return": None, "best_max_x": None}
+              "best_return": None, "best_max_x": None, "first_flag_step": None}
     status, stop_reason = "finished", "episodes_done"
     metrics_f = open(out / "metrics.csv", "w", newline="", encoding="utf-8")
     writer = csv.DictWriter(metrics_f, fieldnames=METRIC_COLUMNS)
     writer.writeheader()
     metrics_f.flush()
+    evaluator = Evaluator(args, agent, out, shaping_cfg) if args.eval_every else None
+    tracker = EpisodeTracker(shaping_config=shaping_cfg)
+    episode_rows: list[dict] = []  # for mario_common.hacking.flag_run at the end
+
+    def progress_summary() -> None:  # cheap, atomic: a crash or timeout still leaves the eval points
+        write_summary(out, {**summary, "eval": evaluator.summary(), "progress_step": agent.curr_step})
 
     try:
         state, info = env.reset(seed=args.seed)
@@ -223,11 +326,13 @@ def main(argv=None) -> int:
             if episode > 0:
                 state, info = env.reset()
             ep_return, ep_len, max_x, flag = 0.0, 0, int(info.get("x_pos", 0)), False
+            tracker.begin(info)
             losses, qs = [], []
             end_reason = None
             while True:
                 action = agent.act(state)
                 next_state, reward, terminated, truncated, info = env.step(action)
+                tracker.step(action, info)
                 agent.cache(state, next_state, action, reward, terminated)
                 q, loss = agent.learn()
                 if loss is not None:
@@ -240,6 +345,11 @@ def main(argv=None) -> int:
                 state = next_state
                 if args.save_every and agent.curr_step % args.save_every == 0:
                     torch.save(agent.checkpoint(), out / f"checkpoint_step{agent.curr_step}.pt")
+                if evaluator and evaluator.due(agent.curr_step):
+                    if evaluator.run(train_episode=episode):  # STOP during evaluation
+                        end_reason, status, stop_reason = "stop_file", "stopped", "stop_file"
+                        break
+                    progress_summary()
                 # episode end (tutorial: `done or info["flag_get"]`)
                 if terminated:
                     end_reason = "flag" if flag else "terminated"
@@ -263,18 +373,24 @@ def main(argv=None) -> int:
                 "mean_loss": _fmt(float(np.mean(losses)) if losses else None),
                 "mean_q": _fmt(float(np.mean(qs)) if qs else None),
                 "wall_time": f"{time.perf_counter() - t_start:.2f}", "end_reason": end_reason,
+                **tracker.stats(ep_return, max_x=max_x, flag_get=flag, end_reason=end_reason, length=ep_len),
             }
             writer.writerow(row)
+            episode_rows.append(row)
             metrics_f.flush()
             totals["episodes"] += 1
             totals["flag_gets"] += int(flag)
+            if flag and totals["first_flag_step"] is None:
+                totals["first_flag_step"] = agent.curr_step
             totals["best_return"] = max(ep_return, totals["best_return"] if totals["best_return"] is not None else -1e9)
             totals["best_max_x"] = max(max_x, totals["best_max_x"] or 0)
             if args.print_every and (episode % args.print_every == 0 or end_reason in ("stop_file", "total_steps")):
                 print(f"ep {episode:4d} | steps {agent.curr_step:7d} | return {ep_return:8.2f} | len {ep_len:5d} "
                       f"| max_x {max_x:5d} | flag {int(flag)} | eps {agent.exploration_rate:.4f} "
                       f"| loss {row['mean_loss'] or '-':>9} | q {row['mean_q'] or '-':>9} "
-                      f"| updates {agent.n_updates} | {row['wall_time']} s | {end_reason}", flush=True)
+                      f"| updates {agent.n_updates} | {row['wall_time']} s | {end_reason}"
+                      + (f" | default return {row['default_return']:.2f}" if variant != "default" else ""),
+                      flush=True)
             if end_reason in ("stop_file", "total_steps"):
                 break
             if args.total_steps and agent.curr_step >= args.total_steps:  # budget hit on an episode end
@@ -283,25 +399,39 @@ def main(argv=None) -> int:
             if stop_file.exists():  # also between episodes
                 status, stop_reason = "stopped", "stop_file"
                 break
+        # final evaluation point, unless the last one was at this very step or the run was stopped
+        if evaluator and status != "stopped" and evaluator.last_step != agent.curr_step:
+            if evaluator.run(train_episode=totals["episodes"] - 1):
+                status, stop_reason = "stopped", "stop_file"
     except BaseException as exc:  # record, then re-raise (non-zero exit)
         status, stop_reason = "failed", f"{type(exc).__name__}: {exc}"
         raise
     finally:
         metrics_f.close()
         env.close()
+        if evaluator:
+            evaluator.close()
         wall = time.perf_counter() - t_start
         if status != "failed":
             torch.save(agent.checkpoint(), out / "checkpoint_final.pt")
+        eval_wall = evaluator.wall_time_s if evaluator else 0.0
         totals.update(steps=agent.curr_step, updates=agent.n_updates, target_syncs=agent.n_syncs,
                       final_epsilon=agent.exploration_rate, wall_time_s=round(wall, 2),
                       steps_per_s=round(agent.curr_step / wall, 1) if wall > 0 else None,
                       buffer_size=len(agent.memory))
-        summary.update(status=status, stop_reason=stop_reason, totals=totals,
-                       finished_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                       files=sorted({p.name for p in out.iterdir() if p.is_file()} | {"summary.json"}))
+        if evaluator:  # training-only speed, without the time spent in evaluation
+            train_wall = wall - eval_wall
+            totals.update(eval_wall_time_s=round(eval_wall, 2), eval_steps=evaluator.steps,
+                          train_steps_per_s=round(agent.curr_step / train_wall, 1) if train_wall > 0 else None)
+        summary.update(status=status, stop_reason=stop_reason, totals=totals, finished_at=utc_now(),
+                       files=sorted({p.name for p in out.iterdir() if p.is_file() and not p.name.startswith(".")}
+                                    | {"summary.json"}))
+        if evaluator:
+            summary["eval"] = evaluator.summary()
+        summary["hacking"] = flag_run(episode_rows, shaping_config=shaping_cfg)
         if device.type == "cuda":
             summary["device"]["max_memory_allocated_mb"] = round(torch.cuda.max_memory_allocated(device) / 2**20, 1)
-        (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str), encoding="utf-8")
+        write_summary(out, summary)
         print(f"[baseline_ddqn] {status} ({stop_reason}): {totals['episodes']} episodes, "
               f"{agent.curr_step} steps, {agent.n_updates} updates, {wall:.1f} s -> {out}", flush=True)
     return 0
