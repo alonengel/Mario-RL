@@ -141,3 +141,10 @@ current (partial) episode, saves the checkpoint, writes `summary.json` with `sta
 and exits with code 0. This takes at most `--stop-check-every` steps.
 PowerShell: `New-Item runs\stage1-smoke\STOP`. Linux: `touch runs/stage1-smoke/STOP`.
 A `STOP` file that is already there at the start stops the run after the first check.
+
+## 7. Long runs: snapshots, resume, the local queue
+`--snapshot-every N` makes a run resumable after a crash, reboot or kill (`--resume`, or automatic
+when `<out>/snapshot/` exists and the run is not finished); with snapshots on, STOP first finishes
+the current episode and writes a snapshot. Off by default (then everything above is unchanged).
+Queuing many runs without any Claude session: `public/project/scripts/run_queue.py`. Both are in
+[stage-0 RUNNING.md](../stage-0-environment/RUNNING.md).

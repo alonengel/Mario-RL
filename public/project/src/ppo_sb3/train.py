@@ -59,11 +59,12 @@ import time
 from collections import deque
 from pathlib import Path
 
+import gymnasium as gym
 import numpy as np
 import torch
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
-from stable_baselines3.common.logger import configure
+from stable_baselines3.common.logger import CSVOutputFormat, Logger, configure
 from stable_baselines3.common.utils import LinearSchedule
 from stable_baselines3.common.vec_env import (DummyVecEnv, SubprocVecEnv, VecEnvWrapper, VecMonitor,
                                               VecTransposeImage, is_vecenv_wrapped)
@@ -73,6 +74,10 @@ from mario_common import (EVAL_COLUMNS, MetricsWriter, aggregate, evaluate, git_
                           set_seeds, should_stop, utc_now, versions, write_summary)
 from mario_common.episode_stats import EPISODE_STAT_COLUMNS, EpisodeTracker
 from mario_common.hacking import flag_run
+from mario_common.snapshot import (RESUME_ARG_KEYS, SnapshotWriter, add_snapshot_args, capture_rng, check_config,
+                                   clear_stale_logs,
+                                   check_snapshot_args, config_hash, decide_resume, load_torch, read_manifest,
+                                   remove_snapshots, restore_rng, save_torch, trajectory_config, truncate_logs)
 from shaping.cli import add_reward_args, resolve_reward_args, reward_summary
 from shaping.rewards import make_shaped_env
 
@@ -144,9 +149,12 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--print-every", type=int, default=10, help="print a line every N rollouts (0 = off)")
     p.add_argument("--deterministic", action="store_true",
                    help="torch.use_deterministic_algorithms(True) (slower; for exact reruns)")
+    add_snapshot_args(p, unit="agent steps (taken at the first rollout boundary at or after each multiple; "
+                              "25000 is a good value)")
     a = p.parse_args(argv)
     if not a.out:
         p.error("--out is required (or set MARIO_OUT)")
+    check_snapshot_args(p, a)
     if a.n_envs < 1 or a.n_steps < 1:
         p.error("--n-envs and --n-steps must be >= 1")
     if (a.n_envs * a.n_steps) % a.batch_size:
@@ -175,14 +183,73 @@ def device_info(device: torch.device) -> dict:
 
 
 def make_worker_env(level: str, seed: int, resize_backend: str, torch_threads: int,
-                    variant: str = "default", shaping_config=None):
+                    variant: str = "default", shaping_config=None, replay_rank: int | None = None):
     """Env factory run inside each worker process (module-level, so it pickles for spawn).
 
     shaping.rewards.make_shaped_env: with variant "default" a passthrough, identical to make_env.
+    replay_rank (snapshots on): wrap in ActionReplay, a pure passthrough that can rebuild the
+    worker's in-flight episode on resume.
     """
     torch.set_num_threads(torch_threads)
-    return make_shaped_env(level=level, variant=variant, config=shaping_config, seed=seed,
-                           resize_backend=resize_backend)
+    env = make_shaped_env(level=level, variant=variant, config=shaping_config, seed=seed,
+                          resize_backend=resize_backend)
+    return env if replay_rank is None else ActionReplay(env, replay_rank)
+
+
+class ActionReplay(gym.Wrapper):
+    """Passthrough wrapper (reset/step untouched) with one extra method for resume.
+
+    The NES emulator is deterministic and gym-super-mario-bros ignores the reset seed, so the env
+    state in the middle of an episode is a pure function of the actions taken since its reset.
+    replay_episode(all_actions) resets and re-plays all_actions[rank], which rebuilds the emulator,
+    the frame stack, the frame-skip and the reward wrapper's running sums exactly. It is called
+    on every worker at once through VecEnv.env_method (parallel), and returns the observation.
+    """
+
+    def __init__(self, env: gym.Env, rank: int) -> None:
+        super().__init__(env)
+        self.rank = int(rank)
+
+    def replay_episode(self, all_actions):
+        actions = all_actions[self.rank]
+        obs, _ = self.env.reset()
+        for k, a in enumerate(actions):
+            obs, _, terminated, truncated, _ = self.env.step(int(a))
+            if terminated or truncated:
+                raise RuntimeError(f"env {self.rank}: replayed episode ended at action {k + 1}/{len(actions)}")
+        return obs
+
+
+class _ResumedPPO(PPO):
+    """PPO whose progress.csv time/iterations continues after a resume (learn() counts from 1 again)."""
+
+    _mario_iteration_offset = 0
+
+    def dump_logs(self, iteration: int = 0) -> None:
+        super().dump_logs(iteration + self._mario_iteration_offset if iteration > 0 else 0)
+
+
+def _find_vec_monitor(venv) -> VecMonitor:
+    v = venv
+    while not isinstance(v, VecMonitor):
+        v = v.venv
+    return v
+
+
+class _ResumedCSVOutputFormat(CSVOutputFormat):
+    """SB3's progress.csv writer, started from the text the file had at the snapshot.
+
+    SB3 rewrites the whole file when a new key appears (a wider header), so progress.csv is
+    restored from a copy of its text in the snapshot, not by byte truncation.
+    """
+
+    def __init__(self, filename: str, text: str) -> None:  # noqa: D107 (no super().__init__: it truncates)
+        self.file = open(filename, "w+")
+        self.file.write(text)
+        self.file.flush()
+        self.keys = text.splitlines()[0].split(",") if text.strip() else []
+        self.separator = ","
+        self.quotechar = '"'
 
 
 class VecScaleReward(VecEnvWrapper):
@@ -200,11 +267,11 @@ class VecScaleReward(VecEnvWrapper):
         return obs, rewards * self.scale, dones, infos
 
 
-def build_vec_env(args, variant: str = "default", shaping_config=None):
+def build_vec_env(args, variant: str = "default", shaping_config=None, replayable: bool = False):
     """n_envs copies of make_env, env i seeded seed*100 + i (action space now, reset via .seed())."""
     base = args.seed * 100
     fns = [functools.partial(make_worker_env, args.level, base + i, args.resize_backend, args.worker_threads,
-                             variant, shaping_config)
+                             variant, shaping_config, **({"replay_rank": i} if replayable else {}))
            for i in range(args.n_envs)]
     venv = SubprocVecEnv(fns) if args.vec_env == "subproc" else DummyVecEnv(fns)
     venv = VecMonitor(venv)  # adds info["episode"] = {r, l, t} (unscaled) at every episode end
@@ -236,6 +303,12 @@ class MarioCallback(BaseCallback):
         self.eval_time_s = 0.0
         self.next_eval = args.eval_every if args.eval_every > 0 else None
         self._max_x = None
+        # snapshot / resume (inert unless main() sets them)
+        self.snapshot_fn = None          # called at every rollout start (after the previous train())
+        self.stop_pending = False        # STOP seen with snapshots on: drain to the next rollout start
+        self.track_actions = False       # keep each env's actions since its last reset (ActionReplay)
+        self.ep_actions: list[list[int]] = []
+        self.pending_restore: dict | None = None  # per-env episode state to put back at training start
 
     # SB3 hooks
     def _on_training_start(self) -> None:
@@ -243,6 +316,21 @@ class MarioCallback(BaseCallback):
         # SB3 does not hand the reset info to callbacks: trackers start without it (episode_stats)
         self.trackers = [EpisodeTracker(shaping_config=self.shaping_config)
                          for _ in range(self.training_env.num_envs)]
+        self.ep_actions = [[] for _ in range(self.training_env.num_envs)]
+        if self.pending_restore is not None:  # resumed with the in-flight episodes replayed
+            self._max_x = self.pending_restore["max_x"]
+            self.trackers = self.pending_restore["trackers"]
+            self.ep_actions = self.pending_restore["ep_actions"]
+            self.pending_restore = None
+
+    def _on_rollout_start(self) -> None:
+        if self.snapshot_fn is None:
+            return
+        if self.stop_pending and not self.stopped:  # drained to a rollout boundary: snapshot, then stop
+            self.snapshot_fn(force=True)
+            self.stopped = True  # the first _on_step of this rollout ends learn()
+        else:
+            self.snapshot_fn()
 
     def _on_step(self) -> bool:
         infos, dones = self.locals["infos"], self.locals["dones"]
@@ -252,10 +340,21 @@ class MarioCallback(BaseCallback):
             if x is not None:
                 self._max_x[i] = max(self._max_x[i], int(x))
             self.trackers[i].step(int(actions[i]), info)  # on done: the episode's last info (SB3 auto-reset)
+            if self.track_actions:
+                if dones[i]:
+                    self.ep_actions[i] = []  # the env auto-reset: its new episode has no actions yet
+                else:
+                    self.ep_actions[i].append(int(actions[i]))
             if dones[i]:
                 self._log_episode(i, info)
-        if self.n_calls % self.args.stop_check_every == 0 and should_stop(self.out):
-            self.stopped = True
+        if not self.stop_pending and self.n_calls % self.args.stop_check_every == 0 and should_stop(self.out):
+            if self.snapshot_fn is not None and not self.stopped:
+                # snapshots on: finish this rollout + its update, snapshot at the next rollout start, stop
+                self.stop_pending = True
+                print(f"[ppo_sb3] STOP seen at step {self.num_timesteps}: finishing the rollout for a snapshot",
+                      flush=True)
+            else:
+                self.stopped = True
         return not self.stopped
 
     def _on_rollout_end(self) -> None:
@@ -346,6 +445,22 @@ class MarioCallback(BaseCallback):
             self.on_eval()
         return point
 
+    # snapshot / resume
+    _STATE_KEYS = ("rows", "episodes", "flag_gets", "first_flag_step", "best_max_x", "rollouts", "eval_points",
+                   "eval_time_s", "next_eval")
+
+    def state_dict(self) -> dict:
+        return {**{k: getattr(self, k) for k in self._STATE_KEYS}, "recent": list(self.recent),
+                "max_x": self._max_x.copy(), "trackers": self.trackers,
+                "ep_actions": [list(a) for a in self.ep_actions]}
+
+    def load_state_dict(self, state: dict, episodes_in_flight: bool) -> None:
+        for k in self._STATE_KEYS:
+            setattr(self, k, state[k])
+        self.recent = deque(state["recent"], maxlen=self.recent.maxlen)
+        if episodes_in_flight:
+            self.pending_restore = {k: state[k] for k in ("max_x", "trackers", "ep_actions")}
+
 
 def final_eval(points: list[dict], n_last: int = FINAL_EVAL_POINTS) -> dict | None:
     """Pooled aggregate of the last n complete eval points (the stage-2 final number, PROPOSAL)."""
@@ -358,15 +473,27 @@ def final_eval(points: list[dict], n_last: int = FINAL_EVAL_POINTS) -> dict | No
 
 
 # --- main --------------------------------------------------------------------------------
+# trajectory-irrelevant args: excluded from the resume config hash (mario_common.snapshot)
+HASH_EXCLUDE = ("print_every", "stop_check_every", "checkpoints", "eval_at_start")
+
+
 def main(argv=None) -> int:
     args = parse_args(argv)
     out = resolve_out(args)
+    # resume decision BEFORE anything is written (and before any RNG is touched)
+    mode, snap_dir = decide_resume(out, args)
+    if mode == "finished":
+        print(f"[ppo_sb3] {out} is already finished (summary.json status 'finished'); nothing to do", flush=True)
+        return 0
+    if mode == "fresh":
+        clear_stale_logs(out, ("metrics.csv", "eval.csv"))  # MetricsWriter appends; SB3 rewrites progress.csv
+    snapshots_on = bool(args.snapshot_every) or mode == "resume"
     t_start = time.perf_counter()
     set_seeds(args.seed, args.deterministic)
     device = pick_device(args.device)
 
     variant, shaping_cfg = resolve_reward_args(args)
-    venv = build_vec_env(args, variant, shaping_cfg)
+    venv = build_vec_env(args, variant, shaping_cfg, replayable=snapshots_on)
     extractor = FastTutorialCNN if args.fast_layers else TutorialCNN
     policy_kwargs = {"features_extractor_class": extractor, "net_arch": [], "normalize_images": True,
                      "share_features_extractor": True}
@@ -389,7 +516,8 @@ def main(argv=None) -> int:
     assert not is_vecenv_wrapped(model.get_env(), VecTransposeImage), "SB3 transposed a channel-first obs"
     assert model.observation_space.shape == (4, 84, 84), model.observation_space
     assert model.policy.normalize_images and model.policy.action_net.in_features == 512
-    model.set_logger(configure(str(out), ["csv"]))  # SB3's per-update stats -> <out>/progress.csv
+    if mode != "resume":
+        model.set_logger(configure(str(out), ["csv"]))  # SB3's per-update stats -> <out>/progress.csv
 
     n_params = sum(p.numel() for p in model.policy.parameters())
     summary = {
@@ -397,7 +525,7 @@ def main(argv=None) -> int:
         "algo": "ppo (stable-baselines3)",
         "status": "running",
         "started_at": utc_now(),
-        "config": {"run": {k: v for k, v in vars(args).items() if k != "out"},
+        "config": {"run": {k: v for k, v in vars(args).items() if k != "out" and k not in RESUME_ARG_KEYS},
                    "ppo": {"rollout_size": args.n_envs * args.n_steps, "lr_schedule": repr(lr),
                            "policy": "ActorCriticCnnPolicy", "features_extractor": extractor.__name__,
                            "net_arch": [], "normalize_images": True, "n_params": n_params},
@@ -414,6 +542,75 @@ def main(argv=None) -> int:
         "host": {"processor": platform.processor(), "cpu_count": os.cpu_count()},
         "output_dir": str(out),
     }
+
+    # --- snapshot / resume state (all inert unless --snapshot-every > 0 or a snapshot exists) ---
+    traj_cfg = trajectory_config(args, HASH_EXCLUDE, extra={"device_type": device.type})
+    traj_hash = config_hash(traj_cfg)
+    snap_info = {"every": args.snapshot_every, "keep": args.snapshot_keep, "config_hash": traj_hash,
+                 "written": [], "resumes": [], "wall_time_s": 0.0}
+    snap_state = None
+    if mode == "resume":
+        manifest = read_manifest(snap_dir)
+        snap_state = load_torch(snap_dir / "state.pt")
+        check_config(snap_state["trajectory_config"], traj_cfg, snap_state["config_hash"], traj_hash, snap_dir)
+        t_load = time.perf_counter()
+        model.set_parameters(str(snap_dir / "model.zip"), exact_match=True, device=device)  # policy + Adam
+        sb = snap_state["sb3"]
+        model.num_timesteps = sb["num_timesteps"]
+        model._n_updates = sb["n_updates"]
+        model._episode_num = sb["episode_num"]
+        model._current_progress_remaining = sb["progress_remaining"]
+        model.ep_info_buffer = deque(sb["ep_info_buffer"], maxlen=model._stats_window_size)
+        model.ep_success_buffer = deque(sb["ep_success_buffer"], maxlen=model._stats_window_size)
+        dropped = truncate_logs(out, snap_state["log_bytes"])
+        logger = Logger(str(out), [_ResumedCSVOutputFormat(str(out / "progress.csv"), snap_state["progress_csv"])])
+        logger.name_to_value.update(snap_state["logger"]["value"])
+        logger.name_to_count.update(snap_state["logger"]["count"])
+        logger.name_to_excluded.update(snap_state["logger"]["excluded"])
+        model.set_logger(logger)
+        model.__class__ = _ResumedPPO  # SB3's time/iterations restarts at 1 in learn(): add the rollouts done
+        model._mario_iteration_offset = int(snap_state["callback"]["rollouts"])
+        # the envs: rebuild every in-flight episode by replaying its actions (deterministic emulator)
+        replayed = False
+        try:
+            obs = np.stack(venv.env_method("replay_episode", snap_state["callback"]["ep_actions"]))
+            replayed = bool(np.array_equal(obs, sb["last_obs"]))
+        except Exception as exc:  # noqa: BLE001 (any failure: fall back to fresh episodes below)
+            print(f"[ppo_sb3] warning: episode replay failed ({type(exc).__name__}: {exc})", flush=True)
+        if replayed:
+            model._last_obs = sb["last_obs"]
+            model._last_episode_starts = sb["last_episode_starts"]
+            mon = _find_vec_monitor(venv)
+            mon.episode_returns = sb["monitor"]["episode_returns"]
+            mon.episode_lengths = sb["monitor"]["episode_lengths"]
+            mon.episode_count = sb["monitor"]["episode_count"]
+            mon.t_start = time.time() - sb["monitor"]["elapsed"]
+        else:  # statistically equivalent fallback: every env starts a fresh episode
+            print("[ppo_sb3] warning: replayed observations differ from the snapshot; the in-flight episodes "
+                  "restart (resume is statistically equivalent, NOT bit-identical)", flush=True)
+            model._last_obs = None  # learn() resets the envs
+            reseed = int(np.random.SeedSequence([args.seed, snap_state["callback"]["rollouts"]])
+                         .generate_state(1)[0] & 0x3FFFFFFF)
+            model.get_env().seed(reseed)
+        restore_rng(snap_state["rng"])
+        t_start -= snap_state["wall_elapsed"]
+        summary["started_at"] = snap_state["started_at"]
+        snap_info.update(written=snap_state["snapshot_info"]["written"],
+                         wall_time_s=snap_state["snapshot_info"]["wall_time_s"])
+        snap_info["resumes"] = snap_state["snapshot_info"]["resumes"] + [{
+            "at": utc_now(), "from_step": int(model.num_timesteps), "snapshot": snap_dir.name,
+            "episodes_replayed": replayed, "load_s": round(time.perf_counter() - t_load, 2),
+            "log_bytes_dropped": dropped, "git": summary["git"].get("commit"), "snapshot_git": manifest.get("git")}]
+        if manifest.get("git") != summary["git"].get("commit"):
+            print(f"[ppo_sb3] warning: snapshot was written by commit {manifest.get('git')}, "
+                  f"now {summary['git'].get('commit')}", flush=True)
+        print(f"[ppo_sb3] RESUME from {snap_dir} at step {model.num_timesteps} (rollout "
+              f"{snap_state['callback']['rollouts']}, in-flight episodes "
+              f"{'replayed exactly' if replayed else 'restarted'}; dropped log bytes {dropped})", flush=True)
+        if should_stop(out):
+            print(f"[ppo_sb3] warning: {out / 'STOP'} exists; the run will stop at once", flush=True)
+    if snapshots_on:
+        summary["snapshots"] = snap_info
     write_summary(out, summary)
     print(f"[ppo_sb3] {args.run_name}  device={summary['device']}  n_envs={args.n_envs} ({args.vec_env})  "
           f"extractor={extractor.__name__}  params={n_params}  out={out}", flush=True)
@@ -449,14 +646,78 @@ def main(argv=None) -> int:
 
     cb = MarioCallback(args, out, metrics, evals, t_start, on_eval=lambda: snapshot("running"),
                        variant=variant, shaping_config=shaping_cfg)
-    setup_s = time.perf_counter() - t_start
+    setup_s = time.perf_counter() - t_start if snap_state is None else snap_state["setup_s"]
+    next_snap = [None]
+    if snapshots_on:
+        cb.track_actions = True
+    if snap_state is not None:
+        cb.load_state_dict(snap_state["callback"], episodes_in_flight=model._last_obs is not None)
+        snap_state = None  # free the loaded copy
+    if args.snapshot_every:
+        next_snap[0] = (int(model.num_timesteps) // args.snapshot_every + 1) * args.snapshot_every
+
+    def take_snapshot(force: bool = False) -> None:
+        """At a rollout start: the previous rollout is trained on, the new one not yet collected.
+
+        force: a STOP drained to this rollout boundary (MarioCallback.stop_pending).
+        """
+        n = int(model.num_timesteps)
+        if next_snap[0] is None or (n < next_snap[0] and not force) or n >= args.total_steps:
+            return
+        next_snap[0] = (n // args.snapshot_every + 1) * args.snapshot_every
+        csv_out = next(f for f in model.logger.output_formats if isinstance(f, CSVOutputFormat))
+        csv_out.file.flush()
+        with open(out / "progress.csv", encoding="utf-8") as f:
+            progress_text = f.read()
+        mon = _find_vec_monitor(venv)
+        state = {
+            "algo": "ppo_sb3", "config_hash": traj_hash, "trajectory_config": traj_cfg,
+            "sb3": {"num_timesteps": n, "n_updates": int(model._n_updates), "episode_num": model._episode_num,
+                    "progress_remaining": model._current_progress_remaining,
+                    "ep_info_buffer": list(model.ep_info_buffer), "ep_success_buffer": list(model.ep_success_buffer),
+                    "last_obs": np.array(model._last_obs), "last_episode_starts": np.array(model._last_episode_starts),
+                    "monitor": {"episode_returns": mon.episode_returns.copy(),
+                                "episode_lengths": mon.episode_lengths.copy(), "episode_count": mon.episode_count,
+                                "elapsed": time.time() - mon.t_start}},
+            "callback": cb.state_dict(),
+            "logger": {"value": dict(model.logger.name_to_value), "count": dict(model.logger.name_to_count),
+                       "excluded": dict(model.logger.name_to_excluded)},
+            "progress_csv": progress_text,
+            "log_bytes": {"metrics.csv": metrics.nbytes(), "eval.csv": evals.nbytes()},
+            "rng": capture_rng(),
+            "wall_elapsed": time.perf_counter() - t_start, "setup_s": setup_s,
+            "started_at": summary["started_at"], "snapshot_info": snap_info,
+        }
+        with SnapshotWriter(out, n, keep=args.snapshot_keep) as w:
+            with open(w.dir / "model.zip", "wb") as f:  # policy + optimizer (SB3 format)
+                model.save(f)
+                f.flush()
+                os.fsync(f.fileno())
+            save_torch(w.dir / "state.pt", state)
+            w.commit({"algo": "ppo_sb3", "run_name": args.run_name, "config_hash": traj_hash,
+                      "git": summary["git"].get("commit"), "rollouts": cb.rollouts, "created_at": utc_now()})
+        snap_info["written"].append({"step": n, "rollouts": cb.rollouts, "seconds": round(w.seconds, 2),
+                                     "mb": round(w.bytes / 2**20, 1)})
+        snap_info["written"] = snap_info["written"][-50:]
+        snap_info["wall_time_s"] = round(snap_info["wall_time_s"] + w.seconds, 2)
+        print(f"[snapshot] step {n} (rollout {cb.rollouts}): {w.bytes / 2**20:.1f} MB in {w.seconds:.2f} s "
+              f"-> {w.final}", flush=True)
+
+    if args.snapshot_every:
+        cb.snapshot_fn = take_snapshot
     status, stop_reason = "finished", "total_steps"
     try:
-        if args.eval_at_start:
+        if args.eval_at_start and mode != "resume":
             cb.init_callback(model)  # gives the callback its model before learn() does
             cb.run_eval(0)
         if not cb.stopped:
-            model.learn(total_timesteps=args.total_steps, callback=cb, progress_bar=False)
+            if mode == "resume":  # the same total budget: SB3 adds num_timesteps back to the remaining steps
+                remaining = args.total_steps - int(model.num_timesteps)
+                if remaining > 0:
+                    model.learn(total_timesteps=remaining, callback=cb, progress_bar=False,
+                                reset_num_timesteps=False)
+            else:
+                model.learn(total_timesteps=args.total_steps, callback=cb, progress_bar=False)
         if cb.stopped:
             status, stop_reason = "stopped", "stop_file"
         elif args.eval_every > 0 and (not cb.eval_points or cb.eval_points[-1]["train_step"] != model.num_timesteps):
@@ -474,6 +735,9 @@ def main(argv=None) -> int:
         if status != "failed" and args.checkpoints != "none":
             model.save(out / "checkpoint_final.zip")
         snapshot(status, stop_reason)
+        # only after summary.json says finished: a kill before this line still has the snapshot to resume
+        if status == "finished" and not args.keep_snapshot and (out / "snapshot").exists():
+            remove_snapshots(out)  # the run is complete
         t = summary["totals"]
         print(f"[ppo_sb3] {status} ({stop_reason}): {t['steps']} steps, {t['episodes']} episodes, "
               f"{t['rollouts']} rollouts, {t['train_steps_per_s']} steps/s (train), "

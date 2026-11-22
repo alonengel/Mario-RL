@@ -2,7 +2,8 @@
 
 Goal: your machine runs the pinned stack and the team smoke test. Handing this to an agent? Use
 [AI-SETUP-PROMPT.md](AI-SETUP-PROMPT.md). Things that are **not** in git (media, venvs, checkpoints,
-runs) are listed in [ASSETS.md](ASSETS.md).
+runs) are listed in [ASSETS.md](ASSETS.md). Running long trainings (local job queue, resume after a
+crash or reboot, determinism): [RUNNING.md](RUNNING.md).
 
 Pinned stack: Python 3.13 · torch 2.14 · gymnasium ≥ 1.0 · gym-super-mario-bros 9.1.0 · nes-py 9.0.1.
 Background and sources: [compute.md](../../docs/agent-instructions/compute.md).

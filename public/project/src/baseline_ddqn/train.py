@@ -63,6 +63,10 @@ from mario_common import EVAL_COLUMNS, START_MODES, MetricsWriter, aggregate, ev
 from mario_common.episode_stats import EPISODE_STAT_COLUMNS, EpisodeTracker
 from mario_common.hacking import flag_run
 from mario_common.run_io import git_commit, set_seeds, utc_now, versions, write_summary
+from mario_common.snapshot import (RESUME_ARG_KEYS, SnapshotWriter, add_snapshot_args, capture_rng, check_config,
+                                   clear_stale_logs,
+                                   check_snapshot_args, config_hash, decide_resume, load_torch, read_manifest,
+                                   remove_snapshots, restore_rng, save_torch, trajectory_config, truncate_logs)
 from shaping.cli import add_reward_args, reward_summary, resolve_reward_args
 from shaping.rewards import make_shaped_env
 
@@ -137,9 +141,11 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--print-every", type=int, default=1, help="print a line every N episodes")
     p.add_argument("--deterministic", action="store_true",
                    help="torch.use_deterministic_algorithms(True) (slower; for exact reruns)")
+    add_snapshot_args(p)  # --snapshot-every, --snapshot-keep, --resume, --fresh, --keep-snapshot
     a = p.parse_args(argv)
     if not a.out:
         p.error("--out is required (or set MARIO_OUT)")
+    check_snapshot_args(p, a)
     if a.episodes is None:
         a.episodes = 40 if a.total_steps is None else sys.maxsize
     if a.eps_schedule == "linear":
@@ -255,6 +261,30 @@ class Evaluator:
     def close(self) -> None:
         self.writer.close()
 
+    # snapshot / resume
+    def state_dict(self) -> dict:
+        return {k: getattr(self, k) for k in ("points", "rows_per_point", "protocol", "last_step", "steps",
+                                              "wall_time_s")}
+
+    def load_state_dict(self, state: dict) -> None:
+        for k, v in state.items():
+            setattr(self, k, v)
+
+
+def episode_reset_seed(seed: int, episode: int) -> int:
+    """Env reset seed for the first episode after a resume: a pure function of (seed, episode index).
+
+    The NES emulator is deterministic and gym-super-mario-bros ignores the reset seed (reset
+    restores the power-on snapshot), so this does not change the game; it only makes the reset
+    call itself reproducible. The uninterrupted path keeps today's env.reset(seed=args.seed) once,
+    then env.reset() (bit-identical to commit a67aef0).
+    """
+    return int(np.random.SeedSequence([int(seed), int(episode)]).generate_state(1)[0] & 0x7FFFFFFF)
+
+
+# trajectory-irrelevant args: excluded from the resume config hash (mario_common.snapshot)
+HASH_EXCLUDE = ("print_every", "stop_check_every", "save_every", "save_at_eval")
+
 
 # --- main loop ---------------------------------------------------------------------------
 def main(argv=None) -> int:
@@ -262,6 +292,14 @@ def main(argv=None) -> int:
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     stop_file = out / "STOP"
+    # resume decision BEFORE anything is written (and before any RNG is touched)
+    mode, snap_dir = decide_resume(out, args)
+    if mode == "finished":
+        print(f"[baseline_ddqn] {out} is already finished (summary.json status 'finished'); nothing to do",
+              flush=True)
+        return 0
+    if mode == "fresh":
+        clear_stale_logs(out, ("eval.csv",))  # metrics.csv is opened with "w" below
     t_start = time.perf_counter()
     started_at = utc_now()
 
@@ -288,7 +326,7 @@ def main(argv=None) -> int:
         "status": "running",
         "started_at": started_at,
         "config": {"agent": cfg.to_dict(),
-                   "run": {k: v for k, v in vars(args).items() if k != "out"},
+                   "run": {k: v for k, v in vars(args).items() if k != "out" and k not in RESUME_ARG_KEYS},
                    "env": {"id": f"SuperMarioBros-{args.level}-v0", "actions": [["right"], ["right", "A"]],
                            "skip": 4, "grayscale": True, "resize": 84, "stack": 4,
                            "resize_backend": args.resize_backend,
@@ -301,29 +339,107 @@ def main(argv=None) -> int:
         "device": device_info(device),
         "output_dir": str(out),
     }
+
+    totals = {"episodes": 0, "steps": 0, "updates": 0, "target_syncs": 0, "flag_gets": 0,
+              "best_return": None, "best_max_x": None, "first_flag_step": None}
+    episode_rows: list[dict] = []  # for mario_common.hacking.flag_run at the end
+    # --- snapshot / resume state (all inert unless --snapshot-every > 0 or a snapshot exists) ---
+    traj_cfg = trajectory_config(args, HASH_EXCLUDE, extra={"device_type": device.type,
+                                                            "agent": cfg.to_dict()})
+    traj_hash = config_hash(traj_cfg)
+    snap_info = {"every": args.snapshot_every, "keep": args.snapshot_keep, "config_hash": traj_hash,
+                 "written": [], "resumes": [], "wall_time_s": 0.0}
+    start_episode = 0
+    snap_state = None
+    if mode == "resume":
+        manifest = read_manifest(snap_dir)
+        snap_state = load_torch(snap_dir / "state.pt")
+        check_config(snap_state["trajectory_config"], traj_cfg, snap_state["config_hash"], traj_hash, snap_dir)
+        agent.load_state_dict(snap_state["agent"])
+        t_load = time.perf_counter()
+        agent.memory.load(snap_dir, snap_state["replay"])
+        restore_rng(snap_state["rng"])
+        dropped = truncate_logs(out, snap_state["log_bytes"])
+        totals, episode_rows = snap_state["totals"], snap_state["episode_rows"]
+        start_episode = snap_state["next_episode"]
+        started_at = snap_state["started_at"]
+        t_start -= snap_state["wall_elapsed"]  # wall_time keeps counting from the snapshot's value
+        summary["started_at"] = started_at
+        snap_info.update(written=snap_state["snapshot_info"]["written"],
+                         wall_time_s=snap_state["snapshot_info"]["wall_time_s"])
+        snap_info["resumes"] = snap_state["snapshot_info"]["resumes"] + [{
+            "at": utc_now(), "from_step": agent.curr_step, "next_episode": start_episode,
+            "snapshot": snap_dir.name, "load_s": round(time.perf_counter() - t_load, 2),
+            "log_bytes_dropped": dropped, "git": summary["git"].get("commit"),
+            "snapshot_git": manifest.get("git")}]
+        if manifest.get("git") != summary["git"].get("commit"):
+            print(f"[baseline_ddqn] warning: snapshot was written by commit {manifest.get('git')}, "
+                  f"now {summary['git'].get('commit')}", flush=True)
+        print(f"[baseline_ddqn] RESUME from {snap_dir} at step {agent.curr_step}, episode {start_episode} "
+              f"(replay {len(agent.memory)} transitions; dropped log bytes {dropped})", flush=True)
+        if stop_file.exists():
+            print(f"[baseline_ddqn] warning: {stop_file} exists; the run will stop at once", flush=True)
+    if args.snapshot_every or mode == "resume":
+        summary["snapshots"] = snap_info
+
     print(f"[baseline_ddqn] {run_name}  device={summary['device']}  out={out}", flush=True)
     print(f"[baseline_ddqn] obs={state_dim} actions={env.action_space.n} eps={args.eps_schedule}"
           f"{f' ({eps_linear_steps} steps)' if eps_linear_steps else ''} eval_every={args.eval_every} "
           f"git={summary['git'].get('commit')}", flush=True)
 
-    totals = {"episodes": 0, "steps": 0, "updates": 0, "target_syncs": 0, "flag_gets": 0,
-              "best_return": None, "best_max_x": None, "first_flag_step": None}
     status, stop_reason = "finished", "episodes_done"
-    metrics_f = open(out / "metrics.csv", "w", newline="", encoding="utf-8")
-    writer = csv.DictWriter(metrics_f, fieldnames=METRIC_COLUMNS)
-    writer.writeheader()
-    metrics_f.flush()
+    if mode == "resume":
+        metrics_f = open(out / "metrics.csv", "a", newline="", encoding="utf-8")
+        writer = csv.DictWriter(metrics_f, fieldnames=METRIC_COLUMNS)
+    else:
+        metrics_f = open(out / "metrics.csv", "w", newline="", encoding="utf-8")
+        writer = csv.DictWriter(metrics_f, fieldnames=METRIC_COLUMNS)
+        writer.writeheader()
+        metrics_f.flush()
     evaluator = Evaluator(args, agent, out, shaping_cfg) if args.eval_every else None
+    if evaluator and snap_state is not None and snap_state["evaluator"] is not None:
+        evaluator.load_state_dict(snap_state["evaluator"])
     tracker = EpisodeTracker(shaping_config=shaping_cfg)
-    episode_rows: list[dict] = []  # for mario_common.hacking.flag_run at the end
+    snap_state = None  # free the loaded copy (the agent holds the live state now)
 
     def progress_summary() -> None:  # cheap, atomic: a crash or timeout still leaves the eval points
         write_summary(out, {**summary, "eval": evaluator.summary(), "progress_step": agent.curr_step})
 
+    def take_snapshot(next_episode: int) -> None:
+        """Full training state at an episode boundary (the env needs no state: the next episode resets)."""
+        metrics_f.flush()
+        state = {
+            "algo": "baseline_ddqn", "config_hash": traj_hash, "trajectory_config": traj_cfg,
+            "agent": agent.state_dict(), "replay": agent.memory.meta(), "rng": capture_rng(),
+            "totals": totals, "episode_rows": episode_rows, "next_episode": next_episode,
+            "evaluator": evaluator.state_dict() if evaluator else None,
+            "log_bytes": {"metrics.csv": os.fstat(metrics_f.fileno()).st_size,
+                          **({"eval.csv": evaluator.writer.nbytes()} if evaluator else {})},
+            "wall_elapsed": time.perf_counter() - t_start, "started_at": started_at,
+            "snapshot_info": snap_info,
+        }
+        with SnapshotWriter(out, agent.curr_step, keep=args.snapshot_keep) as w:
+            save_torch(w.dir / "state.pt", state)
+            agent.memory.save(w.dir)
+            w.commit({"algo": "baseline_ddqn", "run_name": run_name, "config_hash": traj_hash,
+                      "git": summary["git"].get("commit"), "next_episode": next_episode,
+                      "created_at": utc_now()})
+        snap_info["written"].append({"step": agent.curr_step, "episode": next_episode,
+                                     "seconds": round(w.seconds, 2), "mb": round(w.bytes / 2**20, 1)})
+        snap_info["written"] = snap_info["written"][-50:]
+        snap_info["wall_time_s"] = round(snap_info["wall_time_s"] + w.seconds, 2)
+        print(f"[snapshot] step {agent.curr_step} (next episode {next_episode}): {w.bytes / 2**20:.0f} MB "
+              f"in {w.seconds:.1f} s -> {w.final}", flush=True)
+
+    next_snap = (agent.curr_step // args.snapshot_every + 1) * args.snapshot_every if args.snapshot_every else None
+    stop_pending = False  # snapshots on: STOP seen mid-episode, the episode runs to its end, then snapshot + stop
     try:
-        state, info = env.reset(seed=args.seed)
-        for episode in range(args.episodes):
-            if episode > 0:
+        if mode == "resume":
+            state, info = env.reset(seed=episode_reset_seed(args.seed, start_episode))
+        else:
+            state, info = env.reset(seed=args.seed)
+        for episode in range(start_episode, args.episodes):
+            if episode > start_episode:
                 state, info = env.reset()
             ep_return, ep_len, max_x, flag = 0.0, 0, int(info.get("x_pos", 0)), False
             tracker.begin(info)
@@ -361,8 +477,13 @@ def main(argv=None) -> int:
                     end_reason = "max_steps"
                 elif args.total_steps and agent.curr_step >= args.total_steps:
                     end_reason, stop_reason = "total_steps", "total_steps"
-                elif agent.curr_step % args.stop_check_every == 0 and stop_file.exists():
-                    end_reason, status, stop_reason = "stop_file", "stopped", "stop_file"
+                elif not stop_pending and agent.curr_step % args.stop_check_every == 0 and stop_file.exists():
+                    if args.snapshot_every:  # drain: finish this episode (seconds), then snapshot at its end
+                        stop_pending = True
+                        print(f"[baseline_ddqn] STOP seen at step {agent.curr_step}: finishing episode {episode} "
+                              f"for a snapshot at its end", flush=True)
+                    else:
+                        end_reason, status, stop_reason = "stop_file", "stopped", "stop_file"
                 if end_reason:
                     break
 
@@ -396,9 +517,14 @@ def main(argv=None) -> int:
             if args.total_steps and agent.curr_step >= args.total_steps:  # budget hit on an episode end
                 stop_reason = "total_steps"
                 break
-            if stop_file.exists():  # also between episodes
+            if stop_pending or stop_file.exists():  # also between episodes
                 status, stop_reason = "stopped", "stop_file"
+                if args.snapshot_every:  # an episode boundary: save so a resume loses nothing
+                    take_snapshot(episode + 1)
                 break
+            if next_snap is not None and agent.curr_step >= next_snap and episode + 1 < args.episodes:
+                take_snapshot(episode + 1)  # the first episode boundary at or after each multiple of N
+                next_snap = (agent.curr_step // args.snapshot_every + 1) * args.snapshot_every
         # final evaluation point, unless the last one was at this very step or the run was stopped
         if evaluator and status != "stopped" and evaluator.last_step != agent.curr_step:
             if evaluator.run(train_episode=totals["episodes"] - 1):
@@ -432,6 +558,9 @@ def main(argv=None) -> int:
         if device.type == "cuda":
             summary["device"]["max_memory_allocated_mb"] = round(torch.cuda.max_memory_allocated(device) / 2**20, 1)
         write_summary(out, summary)
+        # only after summary.json says finished: a kill before this line still has the snapshot to resume
+        if status == "finished" and not args.keep_snapshot and (out / "snapshot").exists():
+            remove_snapshots(out)  # GBs (replay buffer); the run is complete
         print(f"[baseline_ddqn] {status} ({stop_reason}): {totals['episodes']} episodes, "
               f"{agent.curr_step} steps, {agent.n_updates} updates, {wall:.1f} s -> {out}", flush=True)
     return 0
