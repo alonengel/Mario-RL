@@ -1,0 +1,52 @@
+
+== flag ON, run twice
+   A = det_ddqn_s2_on_a
+   B = det_ddqn_s2_on_b
+   metrics.csv: identical (1486 rows)
+   eval.csv: identical (50 rows)
+   checkpoint_final.pt: 50/50 tensors identical
+   checkpoint_step10000.pt: 20/20 tensors identical
+   checkpoint_step100000.pt: 50/50 tensors identical
+   checkpoint_step150000.pt: 50/50 tensors identical
+   checkpoint_step200000.pt: 50/50 tensors identical
+   checkpoint_step50000.pt: 50/50 tensors identical
+   speed train_steps_per_s: A 40.0  B 40.1  (B/A 1.00x); wall_time_s A 5049.13 B 5047.23
+   B summary actions: [['right'], ['right', 'A']]
+
+== flag OFF, run twice
+   A = det_ddqn_s2_off_a
+   B = det_ddqn_s2_off_b
+   metrics.csv: identical (1486 rows)
+   eval.csv: identical (50 rows)
+   checkpoint_final.pt: 50/50 tensors identical
+   checkpoint_step10000.pt: 20/20 tensors identical
+   checkpoint_step100000.pt: 50/50 tensors identical
+   checkpoint_step150000.pt: 50/50 tensors identical
+   checkpoint_step200000.pt: 50/50 tensors identical
+   checkpoint_step50000.pt: 50/50 tensors identical
+   speed train_steps_per_s: A 40.4  B 40.4  (B/A 1.00x); wall_time_s A 5000.55 B 4999.01
+   B summary actions: [['right'], ['right', 'A']]
+
+== flag ON vs flag OFF
+   A = det_ddqn_s2_on_a
+   B = det_ddqn_s2_off_a
+   metrics.csv: identical (1486 rows)
+   eval.csv: identical (50 rows)
+   checkpoint_final.pt: 50/50 tensors identical
+   checkpoint_step10000.pt: 20/20 tensors identical
+   checkpoint_step100000.pt: 50/50 tensors identical
+   checkpoint_step150000.pt: 50/50 tensors identical
+   checkpoint_step200000.pt: 50/50 tensors identical
+   checkpoint_step50000.pt: 50/50 tensors identical
+   speed train_steps_per_s: A 40.0  B 40.4  (B/A 1.01x); wall_time_s A 5049.13 B 5000.55
+   B summary actions: [['right'], ['right', 'A']]
+   det_ddqn_s2_off_a vs stage2_ddqn_s2 (first 200k): metrics.csv: first difference at row 427 (step 88008) in ['jump_frac']
+   det_ddqn_s2_off_a vs p5full_ddqn_s2_fc_tt1 (first 200k): metrics.csv: first difference at row 1485 (step 200028) in ['steps', 'return', 'length', 'max_x', 'mean_loss', 'mean_q']
+   det_ddqn_s2_off_b vs stage2_ddqn_s2 (first 200k): metrics.csv: first difference at row 427 (step 88008) in ['jump_frac']
+   det_ddqn_s2_off_b vs p5full_ddqn_s2_fc_tt1 (first 200k): metrics.csv: first difference at row 1485 (step 200028) in ['steps', 'return', 'length', 'max_x', 'mean_loss', 'mean_q']
+   det_ddqn_s2_on_a vs stage2_ddqn_s2 (first 200k): metrics.csv: first difference at row 427 (step 88008) in ['jump_frac']
+   det_ddqn_s2_on_a vs p5full_ddqn_s2_fc_tt1 (first 200k): metrics.csv: first difference at row 1485 (step 200028) in ['steps', 'return', 'length', 'max_x', 'mean_loss', 'mean_q']
+   det_ddqn_s2_on_a: clean-stretch speed 119.3 steps/s (63k-200k, eval time included)
+   det_ddqn_s2_on_b: clean-stretch speed 119.4 steps/s (63k-200k, eval time included)
+   det_ddqn_s2_off_a: clean-stretch speed 122.2 steps/s (65k-200k, eval time included)
+   det_ddqn_s2_off_b: clean-stretch speed 122.4 steps/s (65k-200k, eval time included)

@@ -9,9 +9,11 @@ Background for every step is in `public/docs/agent-instructions/compute.md`.
       Collaborators). We don't have their GitHub usernames, so ask them. Baruh (`baruh-k`) is already in.
       *Invited on 2026-11-13: `michellerempel` and `oriBekerman`. Both invitations are still pending.*
 - [ ] Once Michel accepts, append his username to the line in `.github/CODEOWNERS`.
-      *Waiting for Michel to accept.*
-- [ ] Optional: protect `main` (Settings → Branches → require a PR and a code-owner review). Free
+      *Michel accepted. The line is in pull request #2.*
+- [x] Optional: protect `main` (Settings → Branches → require a PR and a code-owner review). Free
       private repos may not enforce this, so the written rules in `public/submissions/` still apply.
+      *Done on 2026-11-17: `main` changes only by pull request, also for me. Since 2026-11-19 no approval is required
+      (an exception for one person needs a paid organization plan). Message and job files need another path now; proposed: a `comms` branch.*
 
 ## 2. Anthropic API key
 - [x] **The key you shared doesn't work yet.** It isn't scoped to a workspace, and the API answers
@@ -31,7 +33,8 @@ Background for every step is in `public/docs/agent-instructions/compute.md`.
       which is newer, and ROCm 10.1 runs on it.*
 - [x] Install Python 3.13. Clone the repo and create a venv, then install as in compute.md
       ("RX 7900 XTX").
-      *Done with two differences: Python 3.14.3, and the venv is `.venv-gpu`.*
+      *Done with two differences: Python 3.14.3, and the venv is `D:\mario-node\venv`, outside the
+      repo (until 2026-11-20 it was `.venv-gpu` inside it).*
 - [x] Run `python public/project/scripts/smoke_test.py`. Paste the output into `compute/hardware.md`.
 - [x] If it crashes, hits driver timeouts or shows NaN: try the WSL2 fallback from compute.md and note what happened.
       *No crashes, so the fallback is not needed. WSL2 was compared anyway and is slower

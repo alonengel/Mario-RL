@@ -12,14 +12,14 @@ Measured 2026-11-13 to 2026-11-15.
 | ROCm / torch version | ROCm 10.1.0, torch 2.14.0+rocm10.1.0, torchvision 0.29.0a0+rocm10.1.0 (HIP runtime 7.16.26385) |
 | Python version | 3.14.3. The team pin is 3.13. AMD lists 3.11 to 3.14 for these wheels, and gym-super-mario-bros 9.1.0 and nes-py 9.0.1 run on 3.14 |
 | Path chosen | native Windows |
-| Virtual environment | `.venv-gpu`, installed from `public/project/requirements-rocm.txt` plus stable-baselines3 2.9.2 and opencv-python-headless. Exact packages: [pip-freeze-venv-gpu.txt](pip-freeze-venv-gpu.txt) |
+| Virtual environment | `D:\mario-node\venv`, outside the repo (until 2026-11-20 `.venv-gpu` inside it; same packages), installed from `public/project/requirements-rocm.txt` plus stable-baselines3 2.9.2 and opencv-python-headless. Exact packages: [pip-freeze-venv-gpu.txt](pip-freeze-venv-gpu.txt) |
 | Tailscale machine name | none given: nobody needs to reach the PC |
 | SSH user (admin or `team`) | none. SSH is not enabled; jobs come through the listener only |
 | Available hours (when is the PC free?) | No fixed hours. Once the listener exists, jobs wait in the repo, are checked, and run while Alon's PC is on and the listener is running |
 
 ## Smoke test output
 
-`python public/project/scripts/smoke_test.py`, run in `.venv-gpu`:
+`python public/project/scripts/smoke_test.py`, run in the node's venv (then still `.venv-gpu`):
 
 ```
 python      3.14.3  (Windows-10-10.0.19045-SP0)
