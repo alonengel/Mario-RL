@@ -1,0 +1,16 @@
+baseline_ddqn.env from <head-pr5-fix>\public\project\src\baseline_ddqn\env.py
+torch 2.14.0+rocm10.1.0, threads 16
+
+[1-1] 400 agent steps (= 400 raw RGB screens, 400 new 84x84 frames), desyncs 0
+  grayscale luma table vs gymnasium expression: 0 mismatched pixels
+  obs old vs new torch (4x84x84 per step): 0 mismatched pixels
+  newest frame old (torch) vs new cv2: mean |diff| 1.838, max 55, > 8 levels 8.36 %
+  per-step env time (under whatever load is present): old 4.49 ms (223 steps/s), new torch 3.74 ms (268 steps/s), new cv2 3.46 ms (289 steps/s)
+
+[1-2] 200 agent steps (= 200 raw RGB screens, 200 new 84x84 frames), desyncs 0
+  grayscale luma table vs gymnasium expression: 0 mismatched pixels
+  obs old vs new torch (4x84x84 per step): 0 mismatched pixels
+  newest frame old (torch) vs new cv2: mean |diff| 2.842, max 70, > 8 levels 12.65 %
+  per-step env time (under whatever load is present): old 4.72 ms (212 steps/s), new torch 3.90 ms (257 steps/s), new cv2 3.64 ms (275 steps/s)
+
+A3 identity check OK

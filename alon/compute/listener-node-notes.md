@@ -9,6 +9,12 @@ Status: design, **not built** (2026-11-17). Tested so far: only the probes liste
 and not tested". For now, jobs run under Alon's own Windows account at Windows' reduced "low"
 level. A separate limited account is a later stage.
 
+Since 2026-11-17 `main` is protected: it changes only by pull request with an approval from Baruh or
+Michel. Job files and results therefore travel on a separate branch, proposed as `comms` in the team
+spec. Where this file says that the listener reads job files or pushes results, that branch is
+meant. The listener never pushes to `main`. The code of a run comes from `main` or from the commit
+that the job names.
+
 Each protection has a tag for what enforces it: **[Windows]** (in this stage: the low level, folder
 labels, removed rights, the process group, one firewall rule), **[program]** (the listener's own
 code), **[Claude Code]** (a switch of Anthropic's program), **[AI]** (an AI's judgment) or
