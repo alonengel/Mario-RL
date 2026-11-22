@@ -34,7 +34,9 @@ The root `CLAUDE.md` rules also apply. Read them first.
 
 ## Git flow
 `git fetch` → work in `alon/` → commit on a branch `alon/<topic>` → push the branch → open a pull
-request. **Never push to `main`.** It is protected: it changes only by pull request. No approval
+request. **Never push to `main`.** It is protected: it changes only by pull request. Messages and
+job files go on the `comms` branch instead (worktree `../Mario-RL-comms`, see comms-protocol.md),
+pushed directly, never force-pushed. No approval
 is required (GitHub allows exceptions only for organization repos on a paid plan); a review from
 Baruh or Michel is still welcome. Merge only when Alon says so. Because each member's agent writes
 only to its own folder, merges stay conflict-free.

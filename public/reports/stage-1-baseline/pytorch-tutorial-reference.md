@@ -218,9 +218,12 @@ How to read it:
   improves, so this is a rough lower bound on steps.)
 - 7.6 M steps / `learn_every` 3 ≈ 2.5 M gradient updates at batch 32.
 - At our measured GTX 1080 env speed (1,332 frames/s ≈ 333 agent steps/s with skip 4, single env), the
-  update demand is ≈ 111 updates/s at batch 32 — far below the 556 upd/s the GTX 1080 sustains. The
-  tutorial setup is **emulator bound**, consistent with Alon's finding; 7.6 M agent steps ≈ 6.3 h of pure
-  env time per seed on one core, more in practice.
+  update demand is ≈ 111 updates/s at batch 32 — far below the 556 upd/s the GTX 1080 sustains.
+  7.6 M agent steps ≈ 6.3 h of pure env time per seed on one core. **Measured, a whole training step
+  is about 4× slower:** the stage-1 pilot trained at about 80 agent steps/s on the GTX 1080, and the
+  stage-2 runs at 120–130 on the RX 7900 XTX. So 7.6 M steps take about 26 h (GTX 1080) or 17 h
+  (7900 XTX) per seed. The emulator is about a quarter of a training step; the rest is the agent
+  (action selection, replay buffer, updates).
 
 ## 11. Known caveats and bugs
 
@@ -265,7 +268,7 @@ nes-py 9.0.1, NumPy 2.x. Verified in the `mario-cu126` venv unless noted.
 | 7 | custom `ResizeObservation` (torchvision, outputs float 0–1) | `gymnasium.wrappers.ResizeObservation(env, shape=(84, 84))` | **requires OpenCV (`cv2`)** — raises `DependencyNotInstalled` in our cu126 venv; Alon's venv has `opencv-python-headless`. It is now listed in `requirements-common.txt`; the baseline still defaults to a small torch resize wrapper so every machine gets the same frames (verified working with `F.interpolate(..., antialias=True)`). Keep uint8; divide by 255 inside the network |
 | 8 | `gym.wrappers.FrameStack(env, num_stack=4)` → `LazyFrames` | `gymnasium.wrappers.FrameStackObservation(env, stack_size=4)` | returns a plain `np.ndarray` `(4, 84, 84)` uint8 (verified); no `__array__()` calls needed |
 | 9 | `nes_py.wrappers.JoypadSpace` | unchanged in nes-py 9.0.1 (used by `smoke_test.py`) | none |
-| 10 | Old reward: per-frame x-delta + clock penalty + death −15, clipped ±15 | **New 9.1.0 reward**: progress only at a new best x, plus score/coin/power-up terms, total clipped to ±15; breakdown in `info["reward_components"]` (keys observed: `progress, time, score, coins, powerup, completion, death`), plus `reward_total_unclipped` / `reward_total_clipped`; `reward_range = (-15, 15)` | **Their reward numbers (e.g. "Mean Reward 670–977") are NOT comparable to ours.** Report x-progress, `flag_get` rate and return under our own reward only |
+| 10 | Old reward: per-frame x-delta + clock penalty + death −15, clipped ±15 | **New 9.1.0 reward**: progress only at a new best x, plus the clock penalty, score/coin/power-up terms, death −25 and flag +50, total clipped to ±15 per emulator frame (−60 to +60 per agent step with skip 4); breakdown in `info["reward_components"]` (keys observed: `progress, time, score, coins, powerup, completion, death`), plus `reward_total_unclipped` / `reward_total_clipped`; `reward_range = (-15, 15)` | **Their reward numbers (e.g. "Mean Reward 670–977") are NOT comparable to ours.** Report x-progress, `flag_get` rate and return under our own reward only |
 | 11 | `torchrl.TensorDictReplayBuffer` + `LazyMemmapStorage` (tensordict/torchrl 0.3.0) | not in our requirements | replace with a plain NumPy/torch **uint8 ring buffer** (preallocated arrays for obs, action, reward, terminated; ideally single-frame storage); removes two dependencies and the 22.6 GB float32 footprint |
 | 12 | `torchvision.transforms` | not needed after #6–#8 | drop `torchvision` / `PIL` from the hot path |
 | 13 | `info["flag_get"]` break | still present in 9.1.0 info (plus `clear`, `is_stage_over`, `death`, `x_pos_max`, …) | use `flag_get` / `clear` for the completion metric |

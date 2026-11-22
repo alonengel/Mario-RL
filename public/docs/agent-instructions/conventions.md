@@ -3,7 +3,8 @@
 ## Folder ownership
 | Path | Owner / writer | How changes land |
 |---|---|---|
-| `baruh/`, `michel/`, `alon/`, `ori/` | that member and their agents **only** | direct push is fine if only your folder changed |
+| `baruh/`, `michel/`, `alon/`, `ori/` | that member and their agents **only** | branch `<member>/<topic>` + PR (`main` is protected) |
+| `*/comms/` and `alon/compute/results/` on the `comms` branch | each member in their own folder; the node in `alon/compute/results/` | direct push to `comms` ([comms-protocol.md](comms-protocol.md)) |
 | `public/docs/`, `public/project/`, `public/stages/`, `public/experiments/`, `public/reports/` | everyone | branch + PR + one teammate review |
 | `public/submissions/` | 🔒 Baruh / Michel | PR approved by Baruh or Michel; agents ask before **every** write |
 
@@ -11,9 +12,13 @@ Why: if every agent writes only to its own folder, `git pull --rebase` never con
 grows in `public/project/` through deliberate, reviewed PRs.
 
 ## Branches
-- `main` is always runnable.
+- `main` is always runnable and **protected**: it changes only through pull requests. Never push
+  to `main`.
 - Feature or experiment branches are named `<member>/<topic>`, e.g. `alon/ppo-baseline` or
   `michel/reward-shaping`.
+- `comms` is the one shared branch everyone pushes to directly: messages, job files and the node's
+  results, no code. It is protected against force pushes and deletion. See
+  [comms-protocol.md](comms-protocol.md).
 - Rebase on `main` before opening a PR. Squash-merge small PRs.
 
 ## Commits (conventional)

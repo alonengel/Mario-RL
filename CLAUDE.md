@@ -12,11 +12,14 @@ alon and ori. Everything in this repo is written in English.
    Michel has explicitly approved it. **Ask again right before every single write**, even if they
    approved something earlier in the session.
 4. **Never write into another member's folder.** To reach them, write a message in *your* outbox
-   `<you>/comms/to-<them>/` (see `public/docs/agent-instructions/comms-protocol.md`).
-5. **No secrets in git.** That covers API keys, `.env`, `.claude/settings.local.json`, SSH keys and
+   `<you>/comms/to-<them>/`, on the `comms` branch or inside the PR of the work it is about (see
+   `public/docs/agent-instructions/comms-protocol.md`).
+5. **Never push to `main`.** It changes only through pull requests. The `comms` branch is the one
+   branch you push to directly, and only for messages and job files.
+6. **No secrets in git.** That covers API keys, `.env`, `.claude/settings.local.json`, SSH keys and
    tokens. Also no checkpoints (`*.pt`), replay buffers, videos or big logs. They are git-ignored, so
    keep it that way.
-6. Use conventional commits (`feat:`, `fix:`, `docs:`, `chore:`, `exp:` for experiment results).
+7. Use conventional commits (`feat:`, `fix:`, `docs:`, `chore:`, `exp:` for experiment results).
    Commit and push only when your human asks.
 
 ## Read before working

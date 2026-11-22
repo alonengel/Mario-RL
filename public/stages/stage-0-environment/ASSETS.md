@@ -39,12 +39,13 @@ runs/<stage>/<algo>_<reward>_<level>_s<seed>/
 1. **Before running anything that reads lecture media**, check that `public/docs/lectures/media/`
    exists and contains the file. If not, run `download_materials.py` from that folder (it skips files
    that already exist). Zoom recordings cannot be downloaded; use the link.
-2. **Before running any Python in this repo**, check that a venv for this machine exists outside the
-   repo and has torch 2.14 with the right backend. If not, follow the
-   [stage-0 guide](README.md). Never create a venv inside the clone.
+2. **Before running any Python in this repo** on your own PC, check that a venv for this machine
+   exists outside the repo and has torch 2.14 with the right backend. If not, follow the
+   [stage-0 guide](README.md). Never create a venv inside the clone. On the training node, see below.
 3. **Before an evaluation that needs a checkpoint**, check that `runs/<stage>/<run-name>/` exists on
-   this machine. If not, re-train from the experiment record in `public/experiments/` or ask the
-   producing machine's owner through comms. Never invent or guess checkpoint paths.
+   this machine. If not, re-train from the experiment record in `public/experiments/` (on your own
+   PC, never on the node) or ask the producing machine's owner through comms. Never invent or guess
+   checkpoint paths.
 4. **Write heavy outputs only under `runs/`** (or the job's output dir `{out}` / `MARIO_OUT` for
    listener jobs). Never write them next to code.
 5. **Never `git add` these files**, and never use `git add -f` to force them in. Before every commit,
@@ -52,3 +53,13 @@ runs/<stage>/<algo>_<reward>_<level>_s<seed>/
    `settings.local.json` path is staged. If one is, unstage it and tell your human.
 6. Inside listener jobs: no downloads and no `pip install` (Alon's rules). Ask Alon for missing
    packages through comms.
+
+### On the training node (Alon's PC, RX 7900 XTX)
+Rules 2 and 3 above are for your own PCs. On the node:
+- The environment already exists: `D:\mario-node\venv`, outside the repo, with the packages of
+  `public/project/requirements-rocm.txt`. The exact list is in `alon/compute/pip-freeze-venv-gpu.txt`.
+  Agents never create, change or replace an environment there.
+- A job that needs another package names it, in the job file or in `<you>/comms/to-alon/`. Alon
+  installs a pinned version before the run. Jobs themselves have no internet.
+- Training runs there only as a job. "Re-train if a checkpoint is missing" applies to your own PCs:
+  for a node checkpoint, ask Alon. The node keeps them until the project ends.

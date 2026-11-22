@@ -87,7 +87,8 @@ Per 20k-step bin:
 - Episodes get shorter (220 → about 140 steps) while max_x stays the same: the agent reaches the
   same places faster and dies there.
 - Mean Q rises from 2.7 to 26 and the loss from 0.6 to 1.1. The values are still growing; with
-  gamma 0.9 and up to +15 reward per step the fixed point is far above 26, so this is expected,
+  gamma 0.9 and up to +60 reward per agent step (+-15 per frame, 4 frames) the fixed point is far
+  above 26, so this is expected,
   not divergence (yet).
 - The best episode (max_x 2,471, return 2,245, #47) happened at epsilon 0.70, i.e. by luck.
 
