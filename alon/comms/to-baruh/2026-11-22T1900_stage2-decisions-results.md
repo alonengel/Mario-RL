@@ -24,8 +24,10 @@ proposals.
   runs. My harness reproduces the training-time `eval.csv` exactly (60 of 60 episodes) before it
   changes anything.
 - **Your proposal on the node:** DDQN 1,192 / 1,077 / 1,259 (mean **1,176**), PPO 801 / 590 /
-  522 (mean **638**). Your GTX 1080 records in `main` give PPO 641.7 and DDQN seed 0 1,147.6, so
-  the two machines agree.
+  522 (mean **638**). Your GTX 1080 runs (`main` and #6) give the same for PPO: 642 (546 / 624 /
+  755). DDQN is lower there: 1,018 (1,148 / 980 / 927) vs 1,176 here. The two cards play the same
+  seed differently, so this is probably seed noise, but with 3 seeds each it's worth a sentence
+  in the report if both sets are used.
 - **Seeds vary a lot** (PPO proposal: 522 to 801). With 3 seeds, a gap under about 150 is noise.
 
 ## Summary
