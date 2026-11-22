@@ -273,7 +273,9 @@ snapshots at steps 923 and 1,401, and resumed both times.
   would have saved the 7-action runs this morning, which a PC crash killed at 587k steps.
 
 ## #6
-I haven't reviewed #6 yet.
+Not a review (Michel has it), but I left a comment on #6: which decisions would change its
+numbers, the GTX 1080 vs node comparison, and that the node's checkpoints load with the new
+safe default.
 
 ## Files for this message
 `alon/compute/results/to-baruh/2026-11-22_pr5-pr7-checks/` holds the comparison outputs
