@@ -103,6 +103,9 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--reference", default="",
                    help="comma-separated reference policies on every level: random,always_right,always_right_jump")
     p.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
+    p.add_argument("--allow-unsafe-load", action="store_true",
+                   help="if a checkpoint fails the safe torch.load(weights_only=True), retry with a full pickle "
+                        "(can execute code from the file; only for trusted team checkpoints)")
     p.add_argument("--torch-threads", type=int, default=0, help="torch.set_num_threads (0 = leave default)")
     p.add_argument("--stop-check-every", type=int, default=50)
     p.add_argument("--out", default=None, help="output folder (default: env MARIO_OUT)")
@@ -199,7 +202,8 @@ def _load(kind: str, spec: dict, args, device) -> LoadedPolicy:
     if kind == "reference":
         return make_reference(spec["name"])
     mode = "deterministic" if spec["mode"] == "greedy" else spec["mode"]
-    return load_checkpoint(spec["path"], device, ppo_mode=mode, sample_seed=args.sample_seed, label=spec["label"])
+    return load_checkpoint(spec["path"], device, ppo_mode=mode, sample_seed=args.sample_seed, label=spec["label"],
+                           allow_unsafe=args.allow_unsafe_load)
 
 
 def main(argv=None) -> int:

@@ -77,6 +77,162 @@ ddqn_default_1-1_s0:
       wrapper: 'shaping.rewards.make_shaped_env: ShapedReward after JoypadSpace, before SkipFrame'
       logged_returns: 'metrics.csv/eval.csv: return = the variant''s (training) reward; default_return = the 9.1.0
         default reward for every episode; shaped_return only for the shaped variant'
+ddqn_default_1-1_s1:
+  run_name_in_summary: ddqn_default_1-1_s1
+  git_commit: 0a9ef5de005341e3fab595b60908b114932eaeee
+  config:
+    agent:
+      gamma: 0.9
+      lr: 0.00025
+      batch_size: 32
+      buffer_size: 100000
+      burnin: 10000
+      learn_every: 3
+      sync_every: 10000
+      eps_start: 1.0
+      eps_decay: 0.99999975
+      eps_min: 0.05
+      eps_schedule: linear
+      eps_linear_steps: 100000
+      fast_layers: false
+      fused_adam: true
+    run:
+      episodes: 9223372036854775807
+      max_steps_per_episode: null
+      total_steps: 1000000
+      seed: 1
+      device: cuda
+      level: 1-1
+      fast_layers: false
+      fused_adam: true
+      resize_backend: torch
+      burnin: 10000
+      learn_every: 3
+      sync_every: 10000
+      gamma: 0.9
+      lr: 0.00025
+      batch_size: 32
+      buffer_size: 100000
+      eps_start: 1.0
+      eps_decay: 0.99999975
+      eps_min: 0.05
+      eps_schedule: linear
+      eps_linear_frac: 0.1
+      eval_every: 50000
+      eval_episodes: 10
+      eval_seed: 1000
+      eval_eps: 0.05
+      eval_start_mode: mixed
+      eval_random_start_max: 30
+      eval_max_steps: 2000
+      eval_after_burnin: true
+      save_at_eval: true
+      reward: default
+      shaping_config: null
+      shaping: []
+      run_name: ddqn_default_1-1_s1
+      save_every: 0
+      stop_check_every: 50
+      print_every: 50
+      deterministic: false
+    env:
+      id: SuperMarioBros-1-1-v0
+      actions:
+      - - right
+      - - right
+        - A
+      skip: 4
+      grayscale: true
+      resize: 84
+      stack: 4
+      resize_backend: torch
+      reward: gym-super-mario-bros 9.1.0 default
+    reward:
+      variant: default
+      description: gym-super-mario-bros 9.1.0 default (clipped to +-15 per frame)
+      shaping_config: null
+      shaping_config_file: null
+      wrapper: 'shaping.rewards.make_shaped_env: ShapedReward after JoypadSpace, before SkipFrame'
+      logged_returns: 'metrics.csv/eval.csv: return = the variant''s (training) reward; default_return = the 9.1.0
+        default reward for every episode; shaped_return only for the shaped variant'
+ddqn_default_1-1_s2:
+  run_name_in_summary: ddqn_default_1-1_s2
+  git_commit: 0a9ef5de005341e3fab595b60908b114932eaeee
+  config:
+    agent:
+      gamma: 0.9
+      lr: 0.00025
+      batch_size: 32
+      buffer_size: 100000
+      burnin: 10000
+      learn_every: 3
+      sync_every: 10000
+      eps_start: 1.0
+      eps_decay: 0.99999975
+      eps_min: 0.05
+      eps_schedule: linear
+      eps_linear_steps: 100000
+      fast_layers: false
+      fused_adam: true
+    run:
+      episodes: 9223372036854775807
+      max_steps_per_episode: null
+      total_steps: 1000000
+      seed: 2
+      device: cuda
+      level: 1-1
+      fast_layers: false
+      fused_adam: true
+      resize_backend: torch
+      burnin: 10000
+      learn_every: 3
+      sync_every: 10000
+      gamma: 0.9
+      lr: 0.00025
+      batch_size: 32
+      buffer_size: 100000
+      eps_start: 1.0
+      eps_decay: 0.99999975
+      eps_min: 0.05
+      eps_schedule: linear
+      eps_linear_frac: 0.1
+      eval_every: 50000
+      eval_episodes: 10
+      eval_seed: 1000
+      eval_eps: 0.05
+      eval_start_mode: mixed
+      eval_random_start_max: 30
+      eval_max_steps: 2000
+      eval_after_burnin: true
+      save_at_eval: true
+      reward: default
+      shaping_config: null
+      shaping: []
+      run_name: ddqn_default_1-1_s2
+      save_every: 0
+      stop_check_every: 50
+      print_every: 50
+      deterministic: false
+    env:
+      id: SuperMarioBros-1-1-v0
+      actions:
+      - - right
+      - - right
+        - A
+      skip: 4
+      grayscale: true
+      resize: 84
+      stack: 4
+      resize_backend: torch
+      reward: gym-super-mario-bros 9.1.0 default
+    reward:
+      variant: default
+      description: gym-super-mario-bros 9.1.0 default (clipped to +-15 per frame)
+      shaping_config: null
+      shaping_config_file: null
+      wrapper: 'shaping.rewards.make_shaped_env: ShapedReward after JoypadSpace, before SkipFrame'
+      logged_returns: 'metrics.csv/eval.csv: return = the variant''s (training) reward; default_return = the 9.1.0
+        default reward for every episode; shaped_return only for the shaped variant'
 ppo_default_1-1_s0:
   run_name_in_summary: ppo_basic_1-1_s0
   git_commit: cd85c1416c53a6e7376480c1ff6a5c0962f510b1

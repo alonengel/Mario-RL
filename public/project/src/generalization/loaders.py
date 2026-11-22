@@ -15,7 +15,8 @@ DDQN (.pt, written by baseline_ddqn.train via DDQNAgent.checkpoint()):
   the standard conv "online.0.weight"); a disagreement raises instead of loading garbage.
 - a bare state_dict of MarioNet (no wrapper dict) is accepted too.
 - loaded with torch.load(weights_only=True) (the checkpoint holds tensors, numbers, a config dict);
-  only if that fails is it re-read with weights_only=False, which is recorded in meta.
+  if that fails, a full-pickle retry happens ONLY with --allow-unsafe-load (recorded in meta);
+  by default the load fails with a clear error.
 - policy: argmax Q_online, exactly DDQNAgent.greedy_action (the network divides uint8 by 255).
 
 PPO (.zip, written by ppo_sb3.train via model.save()):
@@ -112,12 +113,13 @@ def detect_algo(path: str | Path) -> str:
 
 
 def load_checkpoint(path: str | Path, device: torch.device | str = "cpu", ppo_mode: str = "deterministic",
-                    sample_seed: int = 0, label: str | None = None) -> LoadedPolicy:
+                    sample_seed: int = 0, label: str | None = None,
+                    allow_unsafe: bool = False) -> LoadedPolicy:
     """Auto-detect by extension: .pt/.pth -> load_ddqn, .zip -> load_ppo (ppo_mode deterministic|sampled)."""
     path = resolve_checkpoint(path)
     algo = detect_algo(path)
     if algo == "ddqn":
-        return load_ddqn(path, device, label=label)
+        return load_ddqn(path, device, label=label, allow_unsafe=allow_unsafe)
     if ppo_mode not in ("deterministic", "sampled"):
         raise ValueError(f"ppo_mode must be 'deterministic' or 'sampled', got {ppo_mode!r}")
     return load_ppo(path, device, deterministic=(ppo_mode == "deterministic"), sample_seed=sample_seed,
@@ -125,20 +127,27 @@ def load_checkpoint(path: str | Path, device: torch.device | str = "cpu", ppo_mo
 
 
 # --- DDQN ------------------------------------------------------------------------------------
-def _torch_load(path: Path, device: torch.device) -> tuple[Any, bool]:
+def _torch_load(path: Path, device: torch.device, allow_unsafe: bool = False) -> tuple[Any, bool]:
+    """Load with weights_only=True. A full-pickle retry (which can run arbitrary code from the file)
+    happens only when explicitly allowed (--allow-unsafe-load); otherwise the error is raised."""
     try:
         return torch.load(path, map_location=device, weights_only=True), True
-    except Exception:  # noqa: BLE001 - older/foreign pickles; our own files are trusted team outputs
+    except Exception as exc:  # noqa: BLE001
+        if not allow_unsafe:
+            raise RuntimeError(
+                f"{path}: safe load (weights_only=True) failed: {exc}. If this file is a trusted team "
+                "checkpoint, re-run with --allow-unsafe-load (full pickle, can execute code).") from exc
         return torch.load(path, map_location=device, weights_only=False), False
 
 
-def load_ddqn(path: str | Path, device: torch.device | str = "cpu", label: str | None = None) -> LoadedPolicy:
+def load_ddqn(path: str | Path, device: torch.device | str = "cpu", label: str | None = None,
+              allow_unsafe: bool = False) -> LoadedPolicy:
     """Rebuild MarioNet from a DDQN checkpoint; policy = argmax_a Q_online(obs, a)."""
     from baseline_ddqn.net import MarioNet
 
     path = resolve_checkpoint(path)
     device = torch.device(device)
-    ckpt, weights_only = _torch_load(path, device)
+    ckpt, weights_only = _torch_load(path, device, allow_unsafe=allow_unsafe)
     if isinstance(ckpt, dict) and "model" in ckpt:
         state = ckpt["model"]
         config = dict(ckpt.get("config") or {})
