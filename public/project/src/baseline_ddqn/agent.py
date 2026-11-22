@@ -30,6 +30,7 @@ from dataclasses import asdict, dataclass
 import numpy as np
 import torch
 
+from .compact_replay import CompactReplayBuffer
 from .net import MarioNet
 
 
@@ -163,7 +164,9 @@ class DDQNAgent:
         adam_kwargs = {"fused": True} if (config.fused_adam and device.type == "cuda") else {}
         self.optimizer = torch.optim.Adam(self.net.online.parameters(), lr=config.lr, **adam_kwargs)
         self.loss_fn = torch.nn.SmoothL1Loss()
-        self.memory = ReplayBuffer(config.buffer_size, self.state_dim, self.rng)
+        # frame-once storage: the same batches as ReplayBuffer, byte for byte, in about a fifth of the
+        # memory (compact_replay.py; checked by compact_replay_check.py)
+        self.memory = CompactReplayBuffer(config.buffer_size, self.state_dim, self.rng)
         if config.eps_schedule not in ("exp", "linear"):
             raise ValueError(f"eps_schedule must be 'exp' or 'linear', got {config.eps_schedule!r}")
         if config.eps_schedule == "linear" and config.eps_linear_steps < 1:

@@ -81,6 +81,7 @@ from shaping.cli import add_reward_args, reward_summary, resolve_reward_args
 from shaping.rewards import make_shaped_env
 
 from .agent import DDQNAgent, DDQNConfig
+from .env import ACTIONS
 
 METRIC_COLUMNS = [
     "episode", "steps", "return", "length", "max_x", "flag_get", "epsilon",
@@ -327,7 +328,7 @@ def main(argv=None) -> int:
     torch_threads = set_torch_threads(args.torch_threads)
     set_seeds(args.seed, args.deterministic)
     device = pick_device(args.device)
-    eps_linear_steps = max(1, round(args.eps_linear_frac * args.total_steps)) if args.eps_schedule == "linear" else 0
+    eps_linear_steps =max(1, round(args.eps_linear_frac * args.total_steps)) if args.eps_schedule == "linear" else 0
     cfg = DDQNConfig(gamma=args.gamma, lr=args.lr, batch_size=args.batch_size, buffer_size=args.buffer_size,
                      burnin=args.burnin, learn_every=args.learn_every, sync_every=args.sync_every,
                      eps_start=args.eps_start, eps_decay=args.eps_decay, eps_min=args.eps_min,
@@ -349,7 +350,7 @@ def main(argv=None) -> int:
         "started_at": started_at,
         "config": {"agent": cfg.to_dict(),
                    "run": {k: v for k, v in vars(args).items() if k != "out" and k not in RESUME_ARG_KEYS},
-                   "env": {"id": f"SuperMarioBros-{args.level}-v0", "actions": [["right"], ["right", "A"]],
+                   "env": {"id": f"SuperMarioBros-{args.level}-v0", "actions": ACTIONS,
                            "skip": 4, "grayscale": True, "resize": 84, "stack": 4,
                            "resize_backend": args.resize_backend,
                            "reward": "gym-super-mario-bros 9.1.0 default" if variant == "default"
