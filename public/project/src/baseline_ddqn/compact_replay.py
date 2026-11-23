@@ -144,20 +144,22 @@ class CompactReplayBuffer:
         """Write the buffer as plain .npy files (uint8 frames, no pickle) into `folder`, fsync'ed."""
         from pathlib import Path
 
+        from mario_common.snapshot import save_npy
+
         folder = Path(folder)
-        _save_npy(folder / "replay_actions.npy", self.actions)
-        _save_npy(folder / "replay_rewards.npy", self.rewards)
-        _save_npy(folder / "replay_dones.npy", self.dones)
-        _save_npy(folder / "replay_start_of.npy", self.start_of)
+        save_npy(folder / "replay_actions.npy", self.actions)
+        save_npy(folder / "replay_rewards.npy", self.rewards)
+        save_npy(folder / "replay_dones.npy", self.dones)
+        save_npy(folder / "replay_start_of.npy", self.start_of)
         keys = np.array(list(self._start_keys), dtype=np.int64)
         stacks = (np.stack([self._starts[int(t)] for t in keys]) if len(keys)
                   else np.zeros((0, *self.state_shape), dtype=np.uint8))
-        _save_npy(folder / "replay_start_keys.npy", keys)
-        _save_npy(folder / "replay_start_stacks.npy", stacks)
+        save_npy(folder / "replay_start_keys.npy", keys)
+        save_npy(folder / "replay_start_stacks.npy", stacks)
         if self._prev_next is not None:
-            _save_npy(folder / "replay_prev_next.npy", self._prev_next)
+            save_npy(folder / "replay_prev_next.npy", self._prev_next)
         for c, f in enumerate(self._frames):
-            _save_npy(folder / f"replay_frames_{c:03d}.npy", f)
+            save_npy(folder / f"replay_frames_{c:03d}.npy", f)
         return self.meta()
 
     def load(self, folder, meta: dict) -> None:
@@ -184,14 +186,3 @@ class CompactReplayBuffer:
         self.n_added, self._cur_start = int(meta["n_added"]), int(meta["cur_start"])
         if len(self._start_keys) != meta["n_starts"]:
             raise ValueError("replay snapshot is incomplete (episode-start stacks)")
-
-
-def _save_npy(path, arr: np.ndarray) -> None:
-    """np.save + fsync, no pickle (as mario_common.snapshot.save_npy in PR #7; kept here so this file
-    also works on code without that module)."""
-    import os
-
-    with open(path, "wb") as f:
-        np.save(f, np.ascontiguousarray(arr), allow_pickle=False)
-        f.flush()
-        os.fsync(f.fileno())

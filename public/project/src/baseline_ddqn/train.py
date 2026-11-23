@@ -328,7 +328,11 @@ def main(argv=None) -> int:
     torch_threads = set_torch_threads(args.torch_threads)
     set_seeds(args.seed, args.deterministic)
     device = pick_device(args.device)
-    eps_linear_steps =max(1, round(args.eps_linear_frac * args.total_steps)) if args.eps_schedule == "linear" else 0
+    if args.fused_adam and device.type != "cuda":
+        # fused Adam exists only on the GPU and the agent falls back to plain Adam: record what runs
+        print(f"[baseline_ddqn] --fused-adam ignored on {device.type}: plain Adam", flush=True)
+        args.fused_adam = False
+    eps_linear_steps = max(1, round(args.eps_linear_frac * args.total_steps)) if args.eps_schedule == "linear" else 0
     cfg = DDQNConfig(gamma=args.gamma, lr=args.lr, batch_size=args.batch_size, buffer_size=args.buffer_size,
                      burnin=args.burnin, learn_every=args.learn_every, sync_every=args.sync_every,
                      eps_start=args.eps_start, eps_decay=args.eps_decay, eps_min=args.eps_min,
