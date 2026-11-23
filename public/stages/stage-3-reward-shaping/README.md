@@ -1,6 +1,16 @@
 # Stage 3 — Reward shaping
 
-> **Status: piloted on branch, no main run yet** (Baruh's agent, 2026-11-20, branch `baruh/stages-0-1`).
+> **Status (2026-11-23): main comparison done, PRELIMINARY.** Double DQN (the stage-2 winner,
+> decision 1), shaped vs default reward, 3 + 3 seeds × 1M steps on the GTX 1080: shaped 832.8 ± 224.3
+> vs default 1,018.2 ± 115.2 (paired CI of the difference [−566.0, +86.3]), within run-to-run noise;
+> no reward hacking flagged; no better transfer to 1-2.
+> [Record](../../experiments/stage-3-reward-shaping/2026-11-22_main-gtx1080/README.md),
+> [report](../../reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md). Still open: approval of
+> decisions 2 and 4 (the runs used the `ShapingConfig` defaults, DDQN reward unscaled), videos,
+> re-tuned hacking thresholds (decision 7), the limited tuning grid. The "PPO is the provisional
+> candidate" line below predates stage-2 decision 1.
+>
+> Earlier status: piloted on branch (Baruh's agent, 2026-11-20, branch `baruh/stages-0-1`).
 > 100k-step PPO pilot, default vs shaped, 3 seeds each:
 > [record](../../experiments/stage-3-reward-shaping/2026-11-20_ppo-shaping-pilot-100k/README.md),
 > [report](../../reports/stage-3-reward-shaping/pilot-2026-11-20.md). Its recommendations (stall

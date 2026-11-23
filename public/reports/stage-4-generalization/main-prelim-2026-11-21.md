@@ -10,9 +10,16 @@
 > settings (GTX 1080). The **PPO main runs changed to reward scale 1/15** (decision 9; the three
 > `alt9_ppo_rs15` runs on Alon's node, see
 > [`../stage-2-dqn-vs-ppo/main-node-2026-11-22.md`](../stage-2-dqn-vs-ppo/main-node-2026-11-22.md)), so
-> the PPO checkpoints here (scale 1.0) are now the decision-9 ablation. The 1-1 → 1-2 evaluation of
-> the new PPO main checkpoints (top action as the score, sampled as a second line) is **pending Alon**:
-> their checkpoints are on the node.
+> the PPO checkpoints here (scale 1.0) are now the decision-9 ablation.
+>
+> **Update 2026-11-23.** Alon evaluated the agreed main checkpoints on the node (DDQN `stage2_ddqn_s0–2`,
+> PPO 1/15 `alt9_ppo_rs15_s0–2` in both modes, the 7-action DDQN, fixed-action references), and the
+> stage-3 shaped DDQN checkpoints were evaluated on the GTX 1080. Results, recomputed from the
+> `eval_levels.csv` files: [`main-node-2026-11-22.md`](main-node-2026-11-22.md). They confirm this report:
+> DDQN on 1-2 447.5 (node) vs 448.0 (here), random 648.2 on both machines, every agent below random on 1-2,
+> and the PPO mode deciding the DDQN–PPO order on 1-2. New: PPO 1/15 with its top action plays exactly
+> "always right + jump" on 1-2 in 29 / 30 / 27 of 30 episodes; sampled 573.5; 7-action DDQN best on 1-1
+> (1,559.5) but ratio 0.23.
 
 Author: Baruh (agent). Data and exact command:
 [`experiments/stage-4-generalization/2026-11-21_main-prelim/`](../../experiments/stage-4-generalization/2026-11-21_main-prelim/README.md)

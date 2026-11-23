@@ -71,11 +71,9 @@ Table: Shaped reward terms per emulator frame (`ShapingConfig` defaults). {#tbl:
 <!-- src: stages/stage-3-reward-shaping/README.md "shaped: our proposal" table -->
 
 With $\Phi = x$ the progress term is $\Phi(s') - \Phi(s)$ while the clip is inactive, so it is
-potential-based for $\gamma = 1$ [@ng1999]. The other terms deliberately change the incentives,
-so the variant is a *different* MDP. It rules out score farming and oscillation but creates a new
-risk, **suicide when stuck**: the stall term is uncapped, so stalling until the clock runs out
-costs up to about −780, far more than dying (−100). @sec:res-shaping shows a pilot seed that fell
-into exactly this trap.
+potential-based for $\gamma = 1$ [@ng1999]. The other terms change the incentives, so the variant
+is a *different* MDP. It rules out score farming but creates a new risk, **suicide when stuck**:
+stalling until the clock runs out costs up to about −780, far more than dying (−100).
 <!-- src: stage-3 README risk table (-780 over a full clock-out, ~8,000 frames) -->
 
 ## Dynamics and episode end {#sec:dynamics}
