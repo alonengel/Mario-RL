@@ -1,18 +1,36 @@
 # reports/stage-3-reward-shaping/ — default vs shaped reward
 
 Findings of [stage 3](../../stages/stage-3-reward-shaping/README.md): the env default reward vs our
-shaped reward, reward-hacking checks, limited tuning. Status: **piloted on branch
-`baruh/stages-0-1`, no main run yet.**
+shaped reward, reward-hacking checks, limited tuning. Status: **main comparison done on
+the GTX 1080 (DDQN, 3 + 3 seeds, 1M steps; PRELIMINARY until decisions 2 and 4 are approved); videos,
+threshold re-tuning and the tuning grid open.**
 
 ## Files
 | File | What it is |
 |---|---|
+| [`main-gtx1080-2026-11-22.md`](main-gtx1080-2026-11-22.md) | **Main result.** DDQN shaped vs default reward on one machine (GTX 1080), 3 seeds each, 1M steps; noise check against 13 node DDQN runs; node runs as a second comparison (caveat); shaped models zero-shot on 1-2; reproducibility note (MIOpen fix) |
 | [`pilot-2026-11-20.md`](pilot-2026-11-20.md) | PPO, 1-1, 100k steps, default vs shaped, seeds 0–2. Pipeline and stability check, **not** a ranking of the rewards |
 
-Experiment record (configs, per-run `metrics.csv` / `eval.csv` / `summary.json`, plots):
+## Main result in one table (DDQN, GTX 1080, 1M steps)
+Score = mean max_x over the last 3 eval points (30 episodes per run); mean ± sample std over 3 seeds;
+bootstrap B = 10,000. Source: [`main-gtx1080-2026-11-22.md`](main-gtx1080-2026-11-22.md).
+
+| Variant | Score s0 / s1 / s2 | Mean ± std | Final-window completions | Training flags | 1-2 (final checkpoints) |
+|---|---|---|---|---|---|
+| default | 1,147.6 / 980.0 / 926.8 | 1,018.2 ± 115.2 | 1 / 90 | 4 | 448.0 ± 32.5 |
+| shaped | 581.6 / 903.8 / 1,013.1 | 832.8 ± 224.3 | 0 / 90 | 4 | 495.5 ± 158.7 |
+| shaped − default | −566.0 / −76.2 / +86.3 | −185.3, paired CI [−566.0, +86.3] | | | +47.5, CI [−101.5, +157.6] |
+
+No evidence that the shaped reward helps. The gap is −1.15 SD of the difference expected between two
+3-run groups (node σ = 197.0 over 13 runs). No reward hacking was flagged. Both arms are below random
+play on 1-2 (648.2).
+
+## Pilot (PPO, 100k, 2026-11-20)
+
+Pilot experiment record (configs, per-run `metrics.csv` / `eval.csv` / `summary.json`, plots):
 [`../../experiments/stage-3-reward-shaping/2026-11-20_ppo-shaping-pilot-100k/`](../../experiments/stage-3-reward-shaping/2026-11-20_ppo-shaping-pilot-100k/README.md).
 
-## Pilot in one table
+### Pilot in one table
 Mean ± sample std over 3 seeds; eval = 10 episodes per point at 50k and 100k (deterministic + eps
 0.05, stage-2 protocol). Reward-independent metrics only.
 
@@ -21,7 +39,7 @@ Mean ± sample std over 3 seeds; eval = 10 episodes per point at 50k and 100k (d
 | default | 0 / 60 | 523.7 ± 74.2 | 545.3 ± 1.1 | 802.0 ± 52.3 | 720.4 ± 51.6 | 0 / 3 |
 | shaped | 0 / 60 | 461.6 ± 111.0 | 507.5 ± 152.8 | 639.9 ± 320.8 | 562.6 ± 309.4 | 1 / 3 (s2) |
 
-## Key findings (pilot)
+### Key findings (pilot)
 - No difference between the rewards can be claimed at 100k steps: no eval completion, n = 3, the
   seed spread covers any gap. Without the collapsed seed the curves overlap from about 40k steps.
 - `--reward default` is bit-identical to the stage-2 code (default s0 = the stage-2 pilot), so the
@@ -33,7 +51,7 @@ Mean ± sample std over 3 seeds; eval = 10 episodes per point at 50k and 100k (d
 - PPO at reward scale 1.0 is unstable in both variants (KL spikes up to 1.3 vs clip 0.1, value
   loss in the thousands, near-deterministic phases in 5 of 6 runs).
 
-## Open recommendations (proposals, need team decisions)
+### Pilot recommendations (proposals, need team decisions)
 1. Stall term: `stall_penalty = −0.01` (or cap the cumulative stall at `|death_penalty|`); keep
    progress, death, time and completion as they are — stage-3 decision 2.
 2. Scale rewards by 1/15 for both variants — stage-3 decision 4 / stage-2 decision 9.
@@ -43,6 +61,7 @@ Mean ± sample std over 3 seeds; eval = 10 episodes per point at 50k and 100k (d
 Details and the mapping to the final report: [pilot-2026-11-20.md](pilot-2026-11-20.md#recommendations).
 
 ## Still to come (exit criteria)
-Main runs (≥ 3 seeds per variant, 1M steps), the `analyze_runs.py` comparison table and plots,
-qualitative notes from videos, and the limited lr × batch tuning. See the stage-3
+Done: main runs (3 seeds per variant, 1M steps), comparison table and plots. Open: qualitative notes
+from videos, re-tuned hacking thresholds (decision 7), approval of decisions 2 and 4, and the
+limited lr × batch tuning. See the stage-3
 [Exit criteria](../../stages/stage-3-reward-shaping/README.md#exit-criteria).

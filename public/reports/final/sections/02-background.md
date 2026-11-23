@@ -32,10 +32,9 @@ It runs a few epochs of minibatch updates on rollouts from parallel environments
 [@mnih2016]. Because PPO's results depend on implementation details [@engstrom2020; @huang2022],
 we use a maintained library [@raffin2021] with the RL Zoo Atari settings [@raffin2020].
 
-**Why these two.** They represent the two families of the course, off-policy value learning and
-on-policy policy optimisation, and both are standard for discrete actions from pixels. DQN reuses
-each transition many times but steps one environment and needs an exploration schedule; PPO
-discards data quickly but parallelises naturally and explores through its own stochastic policy.
+**Why these two.** They represent off-policy value learning and on-policy policy optimisation,
+both standard for discrete actions from pixels: DQN reuses data but needs an exploration schedule;
+PPO discards data quickly but parallelises and explores through its stochastic policy.
 
 ## Reward shaping and generalization {#sec:bg-shaping}
 @ng1999 proved that **potential-based** shaping, $F = \gamma \Phi(s') - \Phi(s)$, leaves the
@@ -53,10 +52,9 @@ observations. `gym-super-mario-bros` [@kauten2018], now on Gymnasium [@towers202
 NES game's 32 levels, and was used to study curiosity-driven exploration [@pathak2017; @burda2019].
 The usual practical starting point is the PyTorch tutorial [@feng2020]: Double DQN, actions
 {right, right+A}, the Nature CNN, a 100k replay buffer, $\gamma = 0.9$ and $\varepsilon$
-multiplied by 0.99999975 per step. Its source shows three things. It uses version 7.4.0, whose
-reward is not comparable with 9.x. Its printed run lasts 7,554 agent steps, below the 10,000-step
-burn-in, so its "mean reward ≈ 670" comes from a policy that never trained. And its $\varepsilon$
-is still 0.78 after 1M steps. It reports no learning curve or completion rate, so there is no
-published number on our setup to reproduce.
+multiplied by 0.99999975 per step. It uses version 7.4.0, whose reward differs from 9.x; its
+printed run (7,554 agent steps) ends before the 10,000-step burn-in, so its "mean reward ≈ 670"
+comes from an untrained policy; and its $\varepsilon$ is still 0.78 after 1M steps. It reports no
+learning curve or completion rate, so there is no published number on our setup.
 <!-- src: reports/stage-1-baseline/pytorch-tutorial-reference.md (7,554 steps, 670.425) and
 baselines-and-pilot.md (epsilon table: 0.779 at 1M) -->

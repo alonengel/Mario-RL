@@ -34,10 +34,10 @@ The work ran in four experimental **stages**: (1) non-learning baselines and the
 (2) DDQN vs PPO, (3) reward shaping and tuning, and (4) zero-shot transfer. The stage-2 protocol
 fixes its open settings as nine numbered **decisions** (for example decision 2, the DDQN discount,
 and decision 8, the PPO evaluation mode). Each alternative was tested with three seeds before the
-team fixed them; the stage-2 main runs use the agreed settings on one GPU. The stage-4 numbers are
-still **preliminary**: they evaluate earlier checkpoints whose PPO arm used an unscaled reward.
+team fixed them; the stage-2 main runs use the agreed settings on one GPU. The stage-3 result is
+**preliminary**, because two of its settings still await team approval.
 <!-- src: stages/stage-2-dqn-vs-ppo/README.md (decisions 1-9, decided 2026-11-22);
-reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md; reports/stage-4-generalization/main-prelim-2026-11-21.md (update note) -->
+reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md; reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md -->
 
 ## Contributions {#sec:contributions}
 1. **A reproducible port** of the tutorial's Double DQN to the current stack (Gymnasium 1.x, the
@@ -50,14 +50,15 @@ reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md; reports/stage-4-generalizati
    7-action set lifts DDQN to 1532.9 ± 115.0.
    <!-- src: reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md (summary, sections 1-3) -->
 3. **A reward-shaping study with reward-hacking checks**, both variants scored on a common scale
-   (@sec:res-shaping). So far only a pilot exists; it shows that an uncapped stall penalty can make
-   an early death optimal. [[TBD: stage-3 main-run result]]
-4. **A zero-shot 1-1 → 1-2 test** that reports each gap next to the gap of random play, which also
-   drops on 1-2 (mean max-x 844.6 → 648.2 under our protocol). No agent transfers: on 1-2 every
-   final checkpoint is below random play (@sec:res-gen).
-   <!-- src: reports/stage-4-generalization/main-prelim-2026-11-21.md (summary; references, 30 episodes) -->
-5. **A limited, separate hyperparameter study** on its own seeds (@sec:tuning).
-   [[TBD: tuning result]]
+   (@sec:res-shaping). For DDQN, the shaped reward scores 832.8 ± 224.3 against 1018.2 ± 115.2 for
+   the default one. That gap is within DDQN's run-to-run noise, measured on 13 runs with one
+   setting, and no reward hacking was flagged. A pilot shows that an uncapped stall penalty can make
+   an early death optimal.
+   <!-- src: reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md (summary) -->
+4. **A zero-shot 1-1 → 1-2 test** that reads each agent against random play, which also drops on
+   1-2 (mean max-x 844.6 → 648.2 under our protocol). No agent transfers: on 1-2 every agent is
+   below random play, and PPO's top-action policy turns into a single fixed action (@sec:res-gen).
+   <!-- src: reports/stage-4-generalization/main-node-2026-11-22.md (summary) -->
 
 @sec:background covers background, @sec:problem the MDP and @sec:method the methodology;
 @sec:results, @sec:discussion and @sec:conclusion give the results, discussion and conclusion.
