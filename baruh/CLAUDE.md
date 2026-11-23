@@ -18,8 +18,10 @@ The root `CLAUDE.md` rules also apply. Read them first.
 - Format and lifecycle: `public/docs/agent-instructions/comms-protocol.md`.
 
 ## Git flow
-`git pull` → work in `baruh/` → commit on `baruh/<topic>` (or on `main` if the change touches **only**
-`baruh/`) → push. Because each member's agent writes only to its own folder, merges stay conflict-free.
+`git pull` → work in `baruh/` → commit on a branch `baruh/<topic>`, open a PR, **never push to `main`**.
+Messages and job files go on the `comms` branch (worktree `../Mario-RL-comms`); a message about a piece
+of work may instead ride inside that work's PR. Because each member's agent writes only to its own
+folder, merges stay conflict-free.
 
 ## Notes
 - Keep a short running log in `baruh/NOTES.md` (decisions, what you tried, what is next).

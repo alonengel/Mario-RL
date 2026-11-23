@@ -1,36 +1,35 @@
-# 7. Conclusion
+# Conclusion {#sec:conclusion}
 
-> **Skeleton (2026-11-20, updated 2026-11-21, Baruh's agent).** Target length 0.5 page (outline §3.6). One sentence per
-> research question, the most important lesson, future work. Fill only from Sections 5–6; every
-> `[[TBD]]` must be resolved by the main runs.
+<!-- Rewritten 2026-11-22 (Baruh's agent); updated the same day to the agreed stage-2 settings and the
+node main runs. Numbers from @sec:results (S2 = reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md, S4). -->
 
-**Task recap (1–2 sentences).** We trained agents to play Super Mario Bros. level 1-1 from pixels
-(4 stacked 84 × 84 grayscale frames, actions {right, right+A}, gym-super-mario-bros 9.1.0) with
-Double DQN and PPO under the same budget of [[TBD: 1M]] agent steps and 3 seeds each, compared the
-default reward with a shaped reward, and tested the agents zero-shot on level 1-2.
+We trained Double DQN and PPO from pixels on Super Mario Bros. 1-1 with a budget of 1M agent
+steps, 3 seeds each and a shared evaluation protocol, after testing every open setting with three
+seeds. We then tested final checkpoints zero-shot on 1-2; that test is still preliminary, because
+it used earlier checkpoints whose PPO arm had an unscaled reward.
 
-**RQ1 — Double DQN vs PPO (stage 2).** [[TBD: one sentence: which algorithm reached the higher final
-evaluation max x / completion rate on 1-1, by how much (mean ± std over 3 seeds), and how they
-compare with the random reference under the same protocol.]] *State at drafting time (do not
-submit as is):* PPO, 3 seeds: final evaluation max x 641.7 ± 105.9, no completion, below the random
-reference under the same protocol (828.7); Double DQN, 1 seed: 1,147.6, 1 completion in 30. With 8
-environments PPO trains 8–10× faster per wall-clock hour on our hardware (Table 5.3), so the
-per-step and per-hour rankings may differ.
+**RQ1, algorithms.** Double DQN reached a final mean max-x of 1175.9 ± 91.8, against 793.2 ± 207.7
+for PPO (difference +382.7, seed-bootstrap CI [+153.1, +570.2]), and every DDQN seed beat every PPO
+seed. The order holds with sampled PPO actions, at both PPO reward scales and on a second GPU.
+Neither algorithm completes 1-1 in evaluation, and PPO is at the level of random play. Scaling
+PPO's reward by 1/15 removed a policy collapse that hit every seed at the default scale. A 7-action
+set lifted DDQN to 1532.9 ± 115.0, a larger effect than the choice of algorithm. PPO is about 4×
+cheaper in wall-clock time.
+<!-- src: S2 summary and sections 1-4 -->
 
-**RQ2 — Reward shaping (stage 3).** [[TBD: one sentence: did the shaped reward reach x = 1000 / the
-flag in fewer agent steps than the default reward, and did the hacking checks find any exploit.]]
+**RQ2, reward shaping.** Only a 100k-step pilot exists. It does not rank the two rewards. It does
+show that an uncapped stall penalty can make an early death the best option for the agent.
+[[TBD: stage-3 main-run result.]]
 
-**RQ3 — Generalization to 1-2 (stage 4).** [[TBD: one sentence: zero-shot max x on 1-2 relative to
-1-1 and to the random reference gap (random: 828.7 → 652.1 under the evaluation protocol).]]
+**RQ3, generalization.** No agent transfers. On 1-2, every final checkpoint tested is below random
+play. DDQN keeps 45% of its 1-1 progress and random play keeps 77%. Most failures happen at the first
+Goomba pair. For those checkpoints, the DDQN–PPO order on 1-2 depends on the PPO evaluation mode.
+<!-- src: S4 summary -->
 
-**Main lesson (draft, from what is already measured).** Evaluation design mattered as much as the
-algorithm: the deterministic emulator makes greedy evaluation a single sample, PPO's deterministic
-policy scored below random play in all three seeds while its sampled training-time policy was well
-above it, and the unscaled 9.1.0 reward made PPO's first updates collapse in every seed (all
-recovered at 1M steps; one shaped 100k pilot did not). [[TBD: confirm or replace once the DDQN
-seeds and the stage-3/4 results are in.]]
+**Main lesson.** Evaluation design and setup details mattered as much as the choice of algorithm.
+In a deterministic emulator, the perturbation and a protocol-matched random reference decide
+whether an agent looks like it learned anything, and a reward scale or an action set moved the
+scores as much as the algorithm did.
 
-**Future work.** Longer training (the literature uses 10× more frames); a larger action set
-(`SIMPLE_MOVEMENT`, with NOOP and left); sticky actions for evaluation (Machado et al., 2018);
-prioritized replay for the DQN; a curriculum over several levels to improve transfer; reward and
-value normalisation for PPO as a tuned option. [[TBD: trim to the 2–3 items the results motivate.]]
+**Future work.** A common discount for both algorithms; PPO with the 7-action set; training on
+several levels with a control level such as 1-3; a larger budget and sticky actions.

@@ -1,26 +1,45 @@
 # Final talk — 15 minutes, slide by slide
 
-Stage: stage-5-report · Author: Baruh (agent) · Date: 2026-11-20 · Status: **draft, main results
-missing** · Plan: [`../../final-report-outline.md`](../../final-report-outline.md) §8 · How to turn
-this into a deck: [`README.md`](README.md)
+Stage: stage-5-report · Author: Baruh (agent) · First draft 2026-11-20, numbers aligned with the
+report draft 2026-11-22 (stage 2 updated to the agreed decisions and the node main runs the same
+day) · Status: **draft; stage-2 decisions 1–9 agreed and main result final; stage-4 results
+PRELIMINARY (GTX 1080 checkpoints, PPO at reward 1.0; PPO 1/15 checkpoints pending); stage-3 main
+runs and tuning missing** · Plan:
+[`../../final-report-outline.md`](../../final-report-outline.md) §8 · How to turn this into a deck:
+[`README.md`](README.md)
 
 Rules for this file:
-- Every number comes from a committed record or report, named in the slide's **Source** line.
-  Anything not yet measured is a visible `[[TBD: ...]]`. Pilot numbers (≤ 100k steps) are marked
-  "pilot" on the slide itself, never presented as results.
-- Figures use the report's IDs (F1–F8, T1–T8 in the outline §5). Planned PNGs go to
-  `public/reports/final/figures/` and are made by one plotting script from committed
-  `metrics.csv` / `eval.csv` files (stage-5 README); until then the slide says which record it needs.
+- Every number comes from a committed record or report, named in the slide's **Source** line, and
+  matches the report sections (`../sections/05-results.md`, `06-discussion.md`). Anything not yet
+  measured is a visible `[[TBD: ...]]`. Pilot numbers (≤ 100k steps) are marked "pilot" on the
+  slide itself, never presented as results.
+- Stage-2 decisions 1–9 were agreed on 2026-11-22 (Baruh + Alon). The stage-4 slide carries the
+  word **preliminary** until the PPO 1/15 main checkpoints are evaluated on 1-2. PPO's score is its
+  top action; sampled actions are shown as a second line.
+- Figures are the report's files in `public/reports/final/figures/` (made by
+  `public/project/scripts/make_figures.py`), so the deck and the report show the same plots:
+  `fig_baselines.png`, `fig_eval_curves.png`, `fig_learning_curves.png`, `fig_ppo_stability.png`,
+  `fig_shaping.png`, `fig_generalization.png` (GTX 1080 runs), plus `fig_stage2_node.png` (stage-2
+  main result; made by the node record's `analysis/node_stats.py`, not by `make_figures.py`). Frames
+  and diagrams still to be made are marked TBD.
 - Videos are **not in git** ([ASSETS.md](../../../stages/stage-0-environment/ASSETS.md)): clips are
   recorded from checkpoints into `runs/<stage>/<run-name>/videos/` on the producing machine and
   copied next to the deck on the presentation laptop. No live training and no live emulator.
-- Citations are author-year; the list is at the end. Check every entry against the source before
-  the talk (outline §6).
+- Citations are author-year with the report's keys (`../references.md`); check every entry against
+  the source before the talk (outline §6).
 - The final deck goes to `public/submissions/` only after Baruh or Michel approves (🔒).
 
 Speakers: four (Baruh, Michel, Alon, Ori), switching at section boundaries. Who presents which
 block is not decided (roles are "proposed, not final"); the plan below uses blocks A–D.
 Rehearse to **14:00** to keep a one-minute buffer.
+
+Sources used below (short names, all under `public/`):
+- **S1** `reports/stage-1-baseline/baselines-and-pilot.md`
+- **S2** `reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md` (+ record `experiments/stage-2-dqn-vs-ppo/2026-11-22_node-decisions/`; main result, agreed settings)
+- **S2g** `reports/stage-2-dqn-vs-ppo/main-gtx1080-prelim-2026-11-21.md` (+ record `experiments/stage-2-dqn-vs-ppo/2026-11-21_main-gtx1080-prelim/`; GTX 1080 replication)
+- **S3** `reports/stage-3-reward-shaping/pilot-2026-11-20.md`
+- **S4** `reports/stage-4-generalization/main-prelim-2026-11-21.md` (+ record `experiments/stage-4-generalization/2026-11-21_main-prelim/`)
+- **FM** `reports/final/figures/figures_manifest.json`
 
 ## Time budget
 
@@ -41,7 +60,7 @@ Rehearse to **14:00** to keep a one-minute buffer.
 | 13 | Discussion and limitations | D | 1.00 | 14.50 |
 | 14 | Conclusion | D | 0.50 | 15.00 |
 | | **Total** | | **15.00** | |
-| B1–B6 | Backup slides (questions only, not timed) | — | 0 | |
+| B1–B7 | Backup slides (questions only, not timed) | — | 0 | |
 
 Differences from the outline §8 plan: a separate demo slot (slide 12, 1 min) replaces the clips
 that were spread over slides 2, 9 and 10; tuning moves next to reward shaping (both are stage 3);
@@ -59,12 +78,12 @@ reward shaping 2.0 → 1.5 min and generalization 1.5 → 1.25 min pay for the d
   and does it carry over to 1-2?*
 - Repo + commit of the final run set: [[TBD: final commit hash]]
 
-**Figure:** one 1-1 frame (raw 240×256 screen), from F1.
+**Figure:** one 1-1 frame (raw 240×256 screen) [[TBD: frame]].
 
 **Speaker notes:** Name the three questions in one breath: algorithm, reward, generalization.
 Say up front that success means reaching the flag and getting far, not collecting reward points.
 
-**Source:** project-background.md (title, team, course).
+**Source:** project-background.md (title, team, course); `../meta.yaml`.
 
 ---
 
@@ -76,19 +95,19 @@ Say up front that success means reaching the flag and getting far, not collectin
 - Same mechanics, new levels → a clean generalization test.
 - 5-second clip of 1-1 (any agent; random play is fine here).
 
-**Figure:** clip `intro_1-1.mp4` (see slide 12 for the asset list); fallback: F1 frame strip.
+**Figure:** clip `intro_1-1.mp4` (see slide 12 for the asset list).
 
-**Speaker notes:** This is the motivation from the report's §1. Mention the Atari line of work
+**Speaker notes:** This is the motivation of the report's Overview. Mention the Atari line of work
 (Bellemare et al., 2013; Mnih et al., 2015) in one sentence: Mario has the same properties and adds
 level-to-level transfer (Cobbe et al., 2019).
 
-**Source:** stage-3 README (≈ 3,100 progress points for a whole level); stage-1 report
-(termination on the first death).
+**Source:** stage-3 README (≈ 3,100 progress points for a whole level); S1 (termination on the
+first death).
 
 ---
 
 ## Slide 3 — Problem formulation: the MDP (1:30)
-**On the slide** (T1, compressed)
+**On the slide** (report table "The MDP as implemented", compressed)
 
 | | |
 |---|---|
@@ -96,15 +115,15 @@ level-to-level transfer (Cobbe et al., 2019).
 | Actions | {right, right+A}, each held for 4 emulator frames |
 | Reward | sum over 4 frames of the 9.1.0 default (7 terms, **clipped to ±15 per frame**) — or our shaped reward (slide 9) |
 | Dynamics | deterministic NES emulator, deterministic reset |
-| Episode end | first death or flag (terminated); optional step cap (truncated, still bootstraps) |
-| γ | DDQN 0.9 (tutorial), PPO 0.99 [[TBD: team decision 2, DDQN gamma]] |
+| Episode end | first death or flag (terminated); evaluation cap 2,000 steps (truncated, still bootstraps) |
+| γ | DDQN 0.9 (tutorial, horizon ≈ 10 steps), PPO 0.99 (≈ 100) — decision 2; DDQN at 0.99 scored lower (753 vs 1,176) |
 | Train / test | 1-1 / 1-2, never tuned on 1-2 |
 
 - Strictly a POMDP (hidden enemy timers, clock, sub-pixel position); the 4-frame stack makes speed
   and direction observable.
-- **Return ≠ success:** we score by completion and max x-progress.
+- **Return ≠ success:** we score by completion and max x-progress (max-x).
 
-**Figure:** F1 (preprocessing pipeline: RGB → gray → 84×84 → stack of 4).
+**Figure:** preprocessing pipeline (RGB → gray → 84×84 → stack of 4) [[TBD: diagram]].
 
 **Speaker notes:** Two points the graders look for. (1) Determinism: a deterministic policy
 replays one identical episode, so evaluation needs perturbation (slide 6). (2) The ±15 clip: the
@@ -113,9 +132,8 @@ to ≈ 3,100 progress points per level, so the default reward barely tells the a
 finishing matter. That is the motivation for slide 9. With two actions, holding A gives one jump
 only; the agent controls jumps by alternating the actions.
 
-**Source:** final-report-outline.md §3 "2. Problem formulation" and T1;
-`public/project/src/baseline_ddqn/env.py`; stage-3 README (default reward terms, clip);
-stage-1 report (one jump per held A).
+**Source:** report section "Problem formulation"; `public/project/src/baseline_ddqn/env.py`;
+stage-3 README (default reward terms, clip); S1 (one jump per held A).
 
 ---
 
@@ -131,7 +149,7 @@ stage-1 report (one jump per held A).
 - Why these two: one value-based and one policy-gradient method from the syllabus, both standard
   for discrete-action pixel control — the comparison is the core experiment.
 
-**Figure:** F2 (network diagrams, shared trunk, two heads).
+**Figure:** network diagram, shared trunk, two heads [[TBD: diagram]].
 
 **Speaker notes:** Fairness in one sentence: same env, observation, action set, network shape,
 step budget and evaluation; each algorithm keeps its own standard hyperparameters, so we compare
@@ -148,90 +166,98 @@ step budget and evaluation; each algorithm keeps its own standard hyperparameter
   comparable).
 - One env builder for both algorithms (`baseline_ddqn.env.make_env`), one evaluator
   (`mario_common.evaluate`), one reward wrapper (`shaping`).
-- Every run: one `python <script>.py --out <dir>` call, writes `metrics.csv` + `summary.json`
-  (config, commit, versions), stops cleanly on a `STOP` file.
-- Self-tests per package + `repro_check.py`: a clean clone runs every self-test, replays the
-  stage-1 floor and a committed DDQN record to the digit. [[TBD: final repro_check result on the
-  final commit]]
-- Compute: GTX 1080 PC (DDQN ≈ 80.8 steps/s, PPO pilot ≈ 735 training steps/s) and Alon's
-  RX 7900 XTX node.
+- Every run: one `python <script>.py --out <dir>` call, writes `metrics.csv` + `eval.csv` +
+  `summary.json` (config, commit, versions), stops cleanly on a `STOP` file.
+- Self-tests per package + `repro_check.py`: a clean worktree runs every self-test and replays the
+  stage-1 floor and a committed DDQN record to the digit (PASS on `0a9ef5d`).
+  [[TBD: repro_check on the final commit, on a machine that did not produce the runs]]
+- Compute (main runs, RX 7900 XTX, FP32): DDQN 123–130 agent steps/s (2.2–2.3 h per run, up to
+  three side by side), PPO 479–731 training steps/s (26–40 min per run). Replication on a GTX 1080:
+  DDQN 77–80, PPO 535–788 steps/s.
 
 **Figure:** none (or a one-line pipeline diagram: env → wrappers → agent → `--out`).
 
 **Speaker notes:** This slide answers "implementation quality". Keep it to the three habits:
 one code path, one command per run, self-checks from a clean clone.
 
-**Source:** stage-1 report (80.8 steps/s); stage-2 README (PPO pilot 734.9 steps/s, SB3 version);
-stage-1 RUN.md (listener outputs, STOP); stage-5 README (repro check).
+**Source:** S2 record `scores.csv` (node throughput, wall time 7,891–8,397 s DDQN, 1,548–2,384 s PPO); S2g §5; stage-5 README "Result on the committed code" (repro check);
+stage-1 RUN.md (outputs, STOP).
 
 ---
 
 ## Slide 6 — Protocol and metrics (1:00)
 **On the slide**
-- Budget: **1M agent steps** per run (fallback 500k for all runs), seeds 0, 1, 2 per algorithm
-  [[TBD: confirm the budget the main runs used]].
+- Budget: **1M agent steps** per run (PPO 1,000,448 = 977 × 1,024), seeds 0, 1, 2 per algorithm.
 - DDQN exploration: linear ε 1.0 → 0.05 over the first 10 % of the budget (the tutorial's decay is
-  still 0.78 after 1M steps) [[TBD: team decision 1]].
+  still 0.78 after 1M steps) — decision 1; three alternative schedules scored lower with every
+  seed (658–982 vs 1,176).
+- PPO reward × 1/15 (decision 9): at the unscaled reward every PPO seed collapsed.
 - Evaluation every 50k steps, 10 episodes, ε = 0.05 + random start of 0–30 steps, fixed eval seed
   1000 — because a greedy policy on a deterministic emulator is one episode.
-- Final number = mean of the last 3 evaluation points (not the best point).
-- Metrics: completion rate, max x (mean, median, share past x = 296 / 1,000 / 2,000), steps to
-  first reach x = 1,000 and to the first flag, all 3 seed values + mean ± std; return only
-  secondary.
+- Final number = mean of the last 3 evaluation points (30 episodes), fixed in advance (not the best
+  point). PPO scored with its top action; sampled actions as a second line (decision 8).
+- Metrics: completion rate, max-x (mean, median, share past 1,000), steps until the eval mean
+  max-x first reaches 1,000 and until the first flag; all 3 seed values + mean ± std +
+  seed-bootstrap 95% CI; return only secondary.
 
 **Figure:** none; optional small timeline (train → eval every 50k).
 
 **Speaker notes:** Stress "reward ≠ success" and "tuning never touches 1-2". If asked why
 ε = 0.05 at evaluation: it is the Mnih et al. (2015) evaluation setting, and here it is also the
-main source of episode diversity.
+main source of episode diversity (Machado et al., 2018). With n = 3 the bootstrap CI is crude; the
+robust statement is the seed-by-seed ordering (Agarwal et al., 2021).
 
-**Source:** stage-2 README §1, §3, §4 (all protocol values; marked PROPOSAL there until the team
-decides); stage-1 report (ε at 1M = 0.779).
+**Source:** stage-2 README §1, §3, §4 and "Decisions for the team" (decided 2026-11-22); S2 setup
+table and §2 (alternatives); S1 (ε at 1M = 0.779).
 
 ---
 
 ## Slide 7 — The floor: what "no learning" scores (0:30)
-**On the slide** (T3, compressed; 1-1, stage-1 evaluator)
+**On the slide** (1-1, mean max-x; no non-learning policy completes the level)
 
-| Policy | Completion | Mean max_x | Mean return |
-|---|---|---|---|
-| Always-Right | 0 | 296 (dies at the first Goomba, every time) | 231.0 |
-| Random (90 episodes, 3 seeds) | 0 | 661.7 | 572.8 |
+| Policy | Plain episodes (stage 1) | Under the evaluation protocol (30 episodes) |
+|---|---|---|
+| Always-Right | 296 (dies at the first Goomba, every time) | 309.4 |
+| Random | 661.7 (90 episodes, 3 seeds) | **844.6** |
 
-- Random gets past the first Goomba in 62 % of episodes and past x = 1,000 in 17 %.
+- The protocol's ε-actions and random starts raise random play by 183 → learned agents are always
+  compared with the floor measured under the **same** protocol.
 
-**Figure:** T3 as a table; the two floor values reappear as horizontal lines on F3.
+**Figure:** `fig_baselines.png` (stage-1 floor); the protocol values reappear as reference lines in
+`fig_eval_curves.png`.
 
-**Speaker notes:** Every learned number later is read against these lines. Note that the stage-2
-evaluator perturbs episodes, so the floor is re-measured with it [[TBD: random floor under the
-final evaluation protocol]] (the stage-4 tooling check measured 828.7 on 1-1 with 10 episodes,
-eval seed 1000 — a tooling number, not the final floor).
+**Speaker notes:** Every learned number later is read against the 844.6 line, not 661.7. Under the
+plain floor, deterministic PPO would look like it had learned something; under the matched floor it
+does not.
 
-**Source:** stage-1 report `baselines-and-pilot.md` (T3);
-`experiments/stage-1-baseline/2026-11-19_baselines-1-1/`; stage-4 `evaluator-check-2026-11-20.md`.
+**Source:** S1 (661.7, 296); S2g §4 (844.6, 309.4, eval seed 1000).
 
 ---
 
 ## Slide 8 — Result 1: DQN vs PPO (2:00)
-**On the slide**
-- F3: evaluation mean max_x and completion rate vs agent steps, seed mean + min–max band, both
-  algorithms, floor lines. [[TBD: stage-2 main runs, 3 seeds × 2 algorithms]]
-- T4 (headline row per algorithm): completion rate, mean max_x, share past 1,000 / 2,000, steps to
-  x = 1,000, steps to first flag, seed std. [[TBD: stage-2 main runs]]
-- One-sentence answer to question 1. [[TBD: stage-2 report]]
+**On the slide** (same GPU, agreed settings, 3 seeds × 1M steps)
+- Score (last 3 eval points, mean max-x ± std over 3 seeds): **DDQN 1175.9 ± 91.8** vs
+  **PPO (reward × 1/15) 793.2 ± 207.7**; difference +382.7 [95% CI +153.1, +570.2]. Every DDQN seed
+  (1077–1259) is above every PPO seed (636–1029).
+- PPO with sampled actions (second line): 758.4 ± 107.0; DDQN still ahead by +417.5. Against random
+  play under the same protocol (844.6): DDQN +331, PPO −51.
+- Neither completes 1-1 in evaluation (0 of 90 episodes per arm).
+- Extra result: DDQN with 7 actions (`SIMPLE_MOVEMENT`) **1532.9 ± 115.0**, +357 over 2 actions,
+  the only evaluation completions (2 of 90).
+- Reward scale: PPO at the unscaled reward collapsed in 3 of 3 seeds (max approx-KL 0.49–1.08,
+  entropy → 0) and scored 637.5; at 1/15 no collapse.
+- Replication (GTX 1080; PPO unscaled): DDQN 1018.2, PPO 641.7 — same order.
 
-**Figure:** F3 (`figures/F3_dqn_vs_ppo.png`, from `public/experiments/stage-2-dqn-vs-ppo/`
-[[TBD: records not committed yet]]).
+**Figure:** `fig_stage2_node.png` (a: eval mean max-x vs steps, seed mean + min–max band; b:
+training max-x), with PPO ×1 and DDQN 7 actions as thin lines.
 
-**Speaker notes:** Lead with completion and max x, then sample efficiency, then variance across
-seeds; return last. Show all three seed values, not only means. If the main runs are late, this
-slide falls back to the pilots, labelled "pilot, 1 seed, ≤ 100k steps": DDQN last-100 training
-episodes mean max_x 832.5 vs random floor 661.7 (+171, 95 % CI +66 to +276, but not clearly above
-its own burn-in, +98, CI −29 to +226); PPO pilot pooled eval mean max_x 585.5. Those numbers do
-**not** answer question 1.
+**Speaker notes:** Lead with max-x and the seed ordering; then "the evaluation mode and the reward
+scale do not change the order"; then the 7-action result as the biggest effect; cost last (PPO ≈ 4×
+cheaper per run on this GPU). Every alternative of the nine protocol decisions was run with 3
+seeds before the settings were fixed (backup B7). The cross-GPU DDQN gap (1,018 vs 1,176) is most
+likely seed-level variation (not tested): same-seed DDQN runs drift apart even on one GPU.
 
-**Source:** stage-2 README exit criteria 4–5 (main runs); stage-1 report (DDQN pilot); stage-2
-README (PPO pilot).
+**Source:** S2 summary, §1 (scores), §2 (alternatives), §3 (collapse), §4 (replication).
 
 ---
 
@@ -240,56 +266,64 @@ README (PPO pilot).
 - Shaped reward **replaces** the default, per frame: signed progress (clip 5 px), +500 at the flag,
   −100 once at death, −0.1 per frame while stalled > 240 frames, −0.01 time cost; no clip.
 - Example (scripted Always-Right, seed 0): default return 231.0, shaped 154.4 — same episode,
-  different scale, which is why variants are compared on max x, completion and the default return,
+  different scale, which is why variants are compared on max-x, completion and the default return,
   never on their own return.
-- F4: default vs shaped curves, same algorithm, 3 seeds. [[TBD: stage-3 main runs]]
-- Reward-hacking check (F5): stall share, jump share, score/coin gain, heuristic flags.
-  [[TBD: stage-3 hacking table]]
+- **Pilot (PPO, 100k steps, 3 seeds per variant):** cannot rank the rewards — pooled eval max-x
+  523.7 ± 74.2 (default) vs 461.6 ± 111.0 (shaped), no completions.
+- Its one finding: shaped seed 2 collapsed for good into "run right, never jump, die at x = 296"
+  (entropy 0.000 from 19.5k steps). The uncapped stall term makes an early death (+154) pay more
+  than progressing and then stalling (≈ −200). The hacking heuristics did **not** flag it.
+- Main runs: [[TBD: stage-3 main runs, default vs shaped, 3 seeds, 1M steps]]
 
-**Figure:** F4 + a small F5 inset (`figures/F4_shaping.png`, `figures/F5_hacking.png`)
-[[TBD: stage-3 records]].
+**Figure:** `fig_shaping.png` (pilot, labelled "pilot"); [[TBD: main-run figure]].
 
 **Speaker notes:** Explain why the default reward needs help (slide 3: the ±15 clip hides death
-and completion). Name the risks we watched: stalling, jump spam, suicide when stuck, over-caution,
-score farming. If a hacking example exists, show its clip in slide 12.
+and completion). The pilot's lesson: a non-potential-based term (Ng et al., 1999) can make giving
+up optimal, and heuristics that look for *gaming* the reward miss *giving up*.
 
-**Source:** stage-3 README (shaped terms and defaults, scenario table, hacking-risk table).
+**Source:** stage-3 README (shaped terms); S3 (variant table, collapse table, scenario returns).
 
 ---
 
 ## Slide 10 — Hyperparameter tuning (0:45)
 **On the slide**
-- Limited tuning of the better algorithm only: learning rate and batch size (and DDQN γ 0.99 as one
-  variant if DDQN wins), on separate seeds, 1-1 only, reported apart from the main table.
-- F6: final mean max_x vs learning rate / batch size. [[TBD: stage-3 tuning runs]]
-- Chosen setting and how much it moved the result. [[TBD]]
+- Plan: the better algorithm and reward only, 1-1 only, separate seeds 10–12: learning rate
+  {1, 2.5, 5}×10⁻⁴ × minibatch size, 6 configurations including the default; screen on one seed,
+  confirm the winner and the default on three.
+- Result: [[TBD: stage-3 tuning runs]]
 
-**Figure:** F6 (`figures/F6_tuning.png`) [[TBD]].
+**Figure:** [[TBD: tuning figure]].
 
 **Speaker notes:** The guideline explicitly rewards hyperparameter exploration; say the selection
-metric (mean max x on 1-1) and that no choice looked at 1-2.
+metric (final completion rate, then mean max-x on 1-1) and that no choice looked at 1-2.
 
-**Source:** stage-3 README protocol step 7; stage-2 README §5 (fixed vs tuned).
+**Source:** stage-3 README "Limited tuning plan".
 
 ---
 
-## Slide 11 — Result 3: generalization 1-1 → 1-2 (1:15)
+## Slide 11 — Result 3: generalization 1-1 → 1-2 (1:15) — preliminary
 **On the slide**
-- 1-2 is underground: under our grayscale conversion the sky-gray background (≈ 135) becomes
-  black (mean ≈ 26, 72 % of pixels below 40); brick ceiling; first Goomba pair at x ≈ 180.
-- Even chance play drops: random mean max_x 828.7 on 1-1 vs 652.1 on 1-2 (stage-4 evaluator check,
-  10 episodes) → always read the gap next to the random gap.
-- T6: final checkpoints of every main configuration on 1-1 and 1-2: gap, ratio, above-random on
-  1-2. [[TBD: stage-4 run on the stage-2/3 final checkpoints]]
+- 1-2 is underground: under our grayscale conversion the background becomes black (72 % of pixels
+  below gray level 40); first Goomba pair at x ≈ 180.
+- Even chance play drops: random mean max-x **844.6 on 1-1 → 648.2 on 1-2** (30 episodes each) →
+  always read the gap next to the random gap.
+- Final checkpoints on 1-2 (mean max-x, 3 seeds): DDQN 448.0, PPO deterministic 359.1, PPO sampled
+  519.4, random 648.2. **No agent beats random play on 1-2**; 0 of 360 agent episodes finish.
+- DDQN keeps 45 % of its 1-1 progress, random play 77 %. 43 % of DDQN and 54 % of deterministic-PPO
+  episodes die before x = 200 (random 23 %).
+- The DDQN–PPO order on 1-2 **depends on the PPO mode**: sampled PPO is ahead of DDQN (DDQN − PPO
+  = −71.5, CI −117.9 to −24.4); deterministic PPO is behind (+88.8).
 
-**Figure:** side-by-side 1-1 / 1-2 preprocessed frames + T6; F7 frame strip of a typical 1-2
-failure [[TBD]].
+**Figure:** `fig_generalization.png` (1-1 vs 1-2 bars, error bars = std over seeds, dashed line =
+random on 1-2); [[TBD: 1-1 / 1-2 preprocessed frames]].
 
-**Speaker notes:** The point is not "it fails", it is *why*: the visual shift (palette) vs the
-layout shift. PPO is reported both deterministic and sampled (the pilot showed deterministic
-evaluation under-rates PPO). Never say a number was tuned on 1-2.
+**Speaker notes:** The point is not "it fails", it is *how*: the trained policies behave like
+near-constant action patterns that die at the first Goomba pair, between random and Always-Right.
+The dark-background explanation is a hypothesis, untested (a control level such as 1-3 would
+separate palette from layout). Never say a number was tuned on 1-2.
 
-**Source:** stage-4 README §1–2; `reports/stage-4-generalization/evaluator-check-2026-11-20.md`.
+**Source:** S4 summary, §2 (table, between-algorithm CIs), §3 (failure positions), §5 (72 %);
+stage-4 README §1.
 
 ---
 
@@ -299,13 +333,12 @@ evaluation under-rates PPO). Never say a number was tuned on 1-2.
 | Clip | What it shows | Recorded from | Status |
 |---|---|---|---|
 | `intro_1-1.mp4` (5 s, used on slide 2) | the task | any agent on 1-1 | [[TBD: record]] |
-| `best_1-1.mp4` | the best final agent on 1-1 (furthest or a flag) | stage-2/3 final checkpoint, eval seed 1000 | [[TBD: record]] |
-| `hacking.mp4` | a reward-hacking or hesitation episode, if one exists | stage-3 run | [[TBD]] |
-| `fail_1-2.mp4` | the same agent zero-shot on 1-2 | stage-4 evaluation | [[TBD: record]] |
+| `best_1-1.mp4` | the best final agent on 1-1 (DDQN s0 reached the flag once in evaluation) | stage-2 checkpoint, eval seed 1000 | [[TBD: record]] |
+| `collapse.mp4` | the shaped-s2 "run right and die at x = 296" collapse | stage-3 pilot checkpoint | [[TBD: record]] |
+| `fail_1-2.mp4` | a DDQN final agent zero-shot on 1-2, dying at the Goomba pair (x ≈ 180) | stage-4 evaluation | [[TBD: record]] |
 
-**Backup:** if video playback fails on the room's machine, switch to the frame-strip slide B6
-(F7/F8 frame strips, static PNGs in the deck). Keep the MP4 files in the same folder as the deck
-on a USB stick as well.
+**Backup:** if video playback fails on the room's machine, switch to the frame-strip slide B6.
+Keep the MP4 files in the same folder as the deck on a USB stick as well.
 
 **Speaker notes:** Narrate what the agent does at each obstacle (first Goomba at x = 296, the first
 pipe, the pits). No live emulator and no live training.
@@ -318,92 +351,135 @@ Recording needs `render_mode="rgb_array"` and a writer, not implemented yet (sta
 
 ## Slide 13 — Discussion and limitations (1:00)
 **On the slide**
-- Versus existing work: the PyTorch tutorial (Feng et al., n.d.) ran on gym-super-mario-bros 7.x
-  with a different reward and 3 lives, so it is not directly comparable; the Atari results train
-  far longer: DQN 50M frames (Mnih et al., 2015), PPO 10M timesteps = 40M frames (Schulman et
-  al., 2017), vs our ≤ 1M agent steps = 4M frames. [[TBD: our interpretation after stage 2]]
-- Why one algorithm won: sample reuse (replay) vs on-policy stability and parallel envs.
-  [[TBD: stage-2 report]]
-- Limitations: ≤ 1M steps; 3 seeds; deterministic emulator (diversity only from ε and random
-  starts); one life per episode; 2-action set; tuning on short runs; mixed hardware (CUDA / ROCm)
-  if any.
+- Why PPO underperforms here: not the evaluation mode (sampled −35, within noise); not only the
+  reward scale (1/15 fixes the collapse, +156, DDQN still +383); remaining candidates: γ 0.9 vs 0.99
+  (DDQN at 0.99 lost 422) and data reuse at a small budget (DDQN replays each transition ≈ 10×).
+- Versus existing work: no published number on our setup (the tutorial uses gym-super-mario-bros
+  7.x and reports no completion rate); the Atari results train far longer: DQN 50M frames (Mnih et
+  al., 2015), PPO 40M frames (Schulman et al., 2017), vs our 1M agent steps = 4M frames.
+- Limitations: 3 seeds (crude CIs); same-seed runs not reproducible across or within GPUs;
+  stage 4 still on the earlier checkpoints; deterministic emulator (diversity only from ε and
+  random starts, one eval seed); one training and one test level; 2 actions in the main comparison;
+  one life; neither agent masters 1-1, so the transfer test mostly measures how agents fail.
 
-**Figure:** F8 (where agents die on 1-1: histogram of final x) [[TBD]].
+**Figure:** none; S2 §3 table (approx-KL, entropy per seed at both scales) if asked about decision 9.
 
 **Speaker notes:** Be honest about the budget gap with the literature; it is the main reason our
-absolute numbers are low. Mention the PPO pilot finding as an example of what short runs show:
-at the default reward scale the policy collapsed early (approx_kl 0.52, clip fraction 0.75,
-entropy from ≈ 0.68 to 0.03–0.07 within two updates) [[TBD: whether the main runs changed the
-reward scale, decision 9]].
+absolute numbers are low. Overfitting to one level is the expected outcome (Zhang et al., 2018;
+Cobbe et al., 2019).
 
-**Source:** final-report-outline.md §3 "5. Discussion"; stage-2 README (PPO pilot collapse).
+**Source:** report section "Discussion"; S2 §2–4; S4 §5.
 
 ---
 
 ## Slide 14 — Conclusion (0:30)
-**On the slide**
-- Q1 algorithm: [[TBD: one sentence from the stage-2 result]]
-- Q2 reward: [[TBD: one sentence from the stage-3 result]]
-- Q3 generalization: [[TBD: one sentence from the stage-4 result]]
-- The lesson: measure success by progress and completion, against a non-learning floor, with
-  perturbed evaluation and several seeds — reward and a single greedy episode both mislead.
-- Future work: prioritized replay, curriculum over levels, larger action set, longer budgets.
+**On the slide** (Q3 preliminary)
+- Q1 algorithm: with the agreed settings, Double DQN gets further than PPO on 1-1 (1,176 vs 793
+  mean max-x, every seed), in both PPO modes and at both PPO reward scales — ≈ 330 above random
+  play, but neither completes the level. 7 actions: 1,533. PPO is ≈ 4× cheaper per run.
+- Q2 reward: pilot only — no ranking yet; an uncapped stall penalty can make an early death optimal.
+  [[TBD: stage-3 main-run result]]
+- Q3 generalization: no transfer; on 1-2 every agent is below random play, and the DDQN–PPO order
+  depends on the PPO evaluation mode.
+- The lesson: evaluation design mattered as much as the algorithm — perturbed episodes, a
+  protocol-matched random floor, a final window fixed in advance, every seed.
+- Future work: a common γ for both algorithms; PPO with 7 actions; train on several levels with a
+  control level such as 1-3; larger budget and sticky actions.
 
 **Figure:** none; repo link + commit hash.
 
 **Speaker notes:** End on the lesson, then "questions". Backup slides follow.
 
+**Source:** report section "Conclusion"; S2, S3, S4 summaries.
+
 ---
 
 ## Backup slides (not timed; for questions)
 
-### B1 — The default reward in full (T2)
+### B1 — The default reward in full
 Per frame: progress (new best x only, ≤ 5 px), time (clock change), death −25, score/100, 5 per
 coin, 5 × power-up change, +50 at the flag; sum clipped to [−15, 15] by nes-py; the agent step sums
 4 frames. **Source:** stage-3 README "default" table.
 
-### B2 — Full hyperparameters (T7)
+### B2 — Full hyperparameters
 DDQN: lr 2.5e-4, Adam, SmoothL1, batch 32, learn every 3, sync 10k, buffer 100k, burn-in 10k,
-γ 0.9, linear ε. PPO: 8 envs, n_steps 128, batch 256, 4 epochs, lr 2.5e-4 linear decay, clip 0.1,
-ent 0.01, vf 0.5, max grad norm 0.5, γ 0.99, λ 0.95. **Source:** stage-2 README §2.
-[[TBD: final values if any decision changes them]]
+γ 0.9, linear ε 1.0 → 0.05 over 100k steps. PPO: 8 envs, n_steps 128, batch 256, 4 epochs, lr
+2.5e-4 linear decay, clip 0.1, ent 0.01, vf 0.5, max grad norm 0.5, γ 0.99, λ 0.95, reward scale
+1/15. **Source:** S2 setup table; main-run `summary.json` (`alt9_ppo_rs15_s*`: reward_scale 0.0667).
 
 ### B3 — Why perturbed evaluation
 Always-Right reached the first Goomba in the same state 10 of 10 times even with a random
 2-action prefix; the "mixed" start (NOOP / right / right+A) plus ε 0.05 gives distinct episodes.
 **Source:** stage-2 README §3; `mario_common/evaluate.py` docstring.
 
-### B4 — PPO: deterministic vs sampled evaluation (pilot)
-Pilot final checkpoint, same eval seed: deterministic mean max_x 545.7 vs ≈ 1104 with sampled
-actions (a scratch check). Stage 4 therefore reports both modes. **Source:** stage-2 README
-(decision 8). [[TBD: final-run comparison]]
+### B4 — PPO: deterministic vs sampled evaluation (decision 8)
+Main runs (node, reward 1/15, last 3 eval points): top action 636.3 / 1028.7 / 714.6, sampled
+709.5 / 881.1 / 684.6 (S2 §2). GTX 1080 final checkpoints (reward 1.0), 30 episodes, same eval
+seed, mean max-x per seed (s0 / s1 / s2):
 
-### B5 — Compute and throughput (T8)
-GTX 1080: DDQN 80.8 steps/s overall, 5.6 GB peak host RAM with the 100k buffer; PPO pilot 734.9
-training steps/s, ≈ 5.7 GB working set. Node estimates in stage-2 README §6. **Source:** stage-1
-report; stage-2 README. [[TBD: measured node throughput of the main runs]]
+| | 1-1 | 1-2 |
+|---|---|---|
+| PPO deterministic | 543.2 / 600.6 / 964.8 | 416.6 / 274.2 / 386.7 |
+| PPO sampled | 895.9 / 874.1 / 745.9 | 530.7 / 555.3 / 472.4 |
+| Sampled − deterministic | +352.7 / +273.4 / −218.8 | +114.1 / +281.1 / +85.7 |
+
+Sampling helps 2 of 3 seeds on 1-1 and all 3 on 1-2. On 1-2, deterministic PPO runs into the
+2,000-step cap in 11 of 90 episodes, sampled PPO in none. **Source:** S2 §2; S2g §2; S4 §2–3.
+
+### B5 — Compute and throughput
+| | Wall time per run (s) | Training steps/s |
+|---|---|---|
+| DDQN, RX 7900 XTX (main) | 8,397 / 7,891 / 7,962 | 122.8 / 130.0 / 130.0 |
+| PPO 1/15, RX 7900 XTX (main) | 1,548 / 1,561 / 2,384 | 726.3 / 731.0 / 479.3 |
+| DDQN, GTX 1080 (replication) | 13,156.8 ± 324.6 | 78.2 ± 1.8 |
+| PPO 1.0, GTX 1080 (replication) | 1,882.6 ± 374.9 | 657.1 ± 126.8 |
+
+Two DDQN runs side by side on the GTX 1080 cost only ≈ 4 % per-run throughput. **Source:** S2
+record `scores.csv`; S2g §5. [[TBD: node throughput if stage 3 runs on the RX 7900 XTX]]
+
+### B7 — All nine stage-2 decisions (3 seeds × 1M each, node; score = last-3 mean max-x)
+| # | Agreed | Alternatives |
+|---|---|---|
+| 1 DDQN ε | linear → 0.05 by 100k: 1,176 | 0.1 at 200k 982; 0.1 at 100k 772; tutorial 658 |
+| 2 DDQN γ | 0.9: 1,176 | 0.99: 753 |
+| 3 actions | 2 (main) | 7 actions: 1,533 (extra result) |
+| 4 budget | 1M | — |
+| 5 eval | mixed starts, ε 0.05 | 2-action starts DDQN 1,246 / PPO 620; sticky DDQN 1,044 / PPO 611 |
+| 6 PPO | 8 envs, tutorial CNN: 638 | 16 envs 656; NatureCNN 681 |
+| 7 node | 3 DDQN runs at once, compact buffer | one at a time |
+| 8 PPO eval | top action: 793 | sampled 758 |
+| 9 PPO reward | × 1/15: 793 | × 1: 638 (collapse 3/3) |
+
+**Source:** S2 §2; record `analysis/groups.csv`.
 
 ### B6 — Frame strips (video fallback)
-F7 (1-2 failure) and F8 (1-1 deaths) as static PNGs. [[TBD: figures]]
+1-2 failure at the Goomba pair and the shaped-s2 collapse as static PNGs. [[TBD: figures]]
 
 ---
 
-## References (author-year; full list with the report)
-- Bellemare, M. G., Naddaf, Y., Veness, J., and Bowling, M. (2013). The Arcade Learning
+## References (author-year; same keys and entries as `../references.md`)
+- Agarwal, R., Schwarzer, M., Castro, P. S., Courville, A., & Bellemare, M. G. (2021). Deep
+  reinforcement learning at the edge of the statistical precipice. *NeurIPS 34*.
+- Bellemare, M. G., Naddaf, Y., Veness, J., & Bowling, M. (2013). The Arcade Learning
   Environment: An evaluation platform for general agents. *JAIR* 47, 253–279.
-- Cobbe, K., Klimov, O., Hesse, C., Kim, T., and Schulman, J. (2019). Quantifying generalization
+- Cobbe, K., Klimov, O., Hesse, C., Kim, T., & Schulman, J. (2019). Quantifying generalization
   in reinforcement learning. *ICML 2019*.
-- Feng, Y., Subramanian, S., Wang, H., and Guo, S. (n.d.). Train a Mario-playing RL agent. PyTorch
+- Feng, Y., Subramanian, S., Wang, H., & Guo, S. (n.d.). Train a Mario-playing RL agent. PyTorch
   tutorials. https://docs.pytorch.org/tutorials/intermediate/mario_rl_tutorial.html
-- Kauten, C. (2018). Super Mario Bros. for OpenAI Gym (gym-super-mario-bros), used at version
-  9.1.0. https://github.com/Kautenja/gym-super-mario-bros
+- Kauten, C. (2018). Super Mario Bros for OpenAI Gym (gym-super-mario-bros), version 9.1.0.
+  https://github.com/Kautenja/gym-super-mario-bros
+- Machado, M. C., Bellemare, M. G., Talvitie, E., Veness, J., Hausknecht, M., & Bowling, M.
+  (2018). Revisiting the Arcade Learning Environment: Evaluation protocols and open problems for
+  general agents. *JAIR* 61, 523–562.
 - Mnih, V., et al. (2015). Human-level control through deep reinforcement learning. *Nature* 518,
   529–533.
-- Raffin, A., Hill, A., Gleave, A., Kanervisto, A., Ernestus, M., and Dormann, N. (2021).
+- Ng, A. Y., Harada, D., & Russell, S. (1999). Policy invariance under reward transformations:
+  Theory and application to reward shaping. *ICML 1999*.
+- Raffin, A., Hill, A., Gleave, A., Kanervisto, A., Ernestus, M., & Dormann, N. (2021).
   Stable-Baselines3: Reliable reinforcement learning implementations. *JMLR* 22(268), 1–8.
-- Schulman, J., Wolski, F., Dhariwal, P., Radford, A., and Klimov, O. (2017). Proximal policy
+- Schulman, J., Wolski, F., Dhariwal, P., Radford, A., & Klimov, O. (2017). Proximal policy
   optimization algorithms. arXiv:1707.06347.
-- van Hasselt, H., Guez, A., and Silver, D. (2016). Deep reinforcement learning with double
+- van Hasselt, H., Guez, A., & Silver, D. (2016). Deep reinforcement learning with double
   Q-learning. *AAAI 2016*. arXiv:1509.06461.
-
-Keep this list consistent with the report's `references.md` once it exists.
+- Zhang, C., Vinyals, O., Munos, R., & Bengio, S. (2018). A study on overfitting in deep
+  reinforcement learning. arXiv:1804.06893.

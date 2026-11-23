@@ -160,6 +160,41 @@ self-test PASS, `make_figures --help` PASS, and one hygiene WARN — the docstri
 with a relative placeholder before committing. Fixed 2026-11-21 (now `--runs-root <runs folder
 outside the repo, e.g. ../runs>`).
 
+## Draft status (2026-11-22)
+- Sections 05 Results, 06 Discussion and 07 Conclusion were rewritten on the final **preliminary**
+  data: 3 DDQN + 3 PPO seeds (stage-2 record `2026-11-21_main-gtx1080-prelim`), PPO in both eval
+  modes, and stage 4 on the final checkpoints (record `2026-11-21_main-prelim`). Each number has a
+  `<!-- src: -->` comment. Word counts (whitespace tokens, excluding comments, including tables): 05 ≈ 1,450,
+  06 ≈ 975, 07 ≈ 265.
+- Figures were regenerated with `make_figures.py --runs-root <runs>`. The curves include all 6 main runs.
+  The new `fig_generalization` (1-1 vs 1-2 grouped bars for DDQN final, PPO deterministic,
+  PPO sampled, random and always-right, error bars = std over seeds) is drawn from the stage-4
+  record's `eval_levels.csv` and checked against its `summary.json`. The eval-curve random reference
+  is now the 30-episode value (844.6), not the 10-episode evaluator check (828.7).
+- Build (Word COM): body 18 pages (guideline 8–20). The remaining `[[TBD]]` markers are team
+  decisions 1–9, the stage-3 main runs and tuning, the title-page IDs, and sections 01/03/04.
+- **Coherence pass (2026-11-22, later the same day).** All seven sections were read as one draft:
+  - 01 Overview now gives the stage-2 and stage-4 headline results and the random reference
+    844.6 → 648.2 (30 episodes; the old 828.7 → 652.1 was the 10-episode tooling check). It also
+    defines "stages" and the numbered stage-2 "decisions" once, so later sections can name them.
+  - Duplication removed: the shaped-seed collapse is told in 05 only (03 points to it), the
+    bootstrap definition lives in 04 (05 points to it), and 06 refers to the PPO stability numbers
+    in 05 instead of repeating them. The stall cost reads "up to about −780" (full clock-out, 03)
+    vs "about −700" (clock-out at the first pipe, 05), two different scenarios from the stage-3 sources.
+  - 04 now uses all six main runs for compute (DDQN 77.1–80.2 steps/s, 3.6–3.7 h) and describes the
+    30-episode final-checkpoint evaluation with PPO in both modes, instead of the pilot number.
+  - Checks: no hand-written section numbers (the build numbers headings); all cross-references
+    resolve; 3 figures and 7 tables, each referenced in the text; 37 references cited = 37 in
+    `references.md` = 37 in `references.bib`; build warnings: none.
+  - Build (Word COM, also exported to PDF): **body 18 pages** (pages 2–19), 23 pages in total;
+    5,750 body words. LibreOffice is not installed on this PC, so the count is Word's.
+  - `talk/slides.md` numbers aligned with sections 05–07 (slides 5–9, 11, 13, 14, B2, B4, B5);
+    the remaining slide TBDs are team decisions, stage 3, tuning, clips, the talk date and the commit.
+- Still to do: team approval of stage-2 decisions 1–9 (or reruns), stage-3 main runs and the
+  tuning grid (about 1–2 pages of room left under the 20-page limit), title-page IDs, final commit.
+  The stage-2 records hold only `eval.csv`/`summary.json`, so the training curves and PPO stability
+  numbers come from the raw run folders (exit criterion: figures from `public/experiments/`).
+
 ## 🔒 `public/submissions/` is locked
 Only the final report and slide deck go to `public/submissions/`, and only through a PR approved
 by **Baruh or Michel**. Agents ask before **every** write there, even a typo fix

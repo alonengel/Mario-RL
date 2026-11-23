@@ -1,10 +1,12 @@
 # Stage 2 — DQN vs PPO: the protocol
 
-Status: **draft protocol, not approved** (Baruh's agent, 2026-11-20, branch `baruh/stages-0-1`).
-Everything marked **PROPOSAL** needs the team's agreement before the main runs start; the list is
-in [Decisions for the team](#decisions-for-the-team). No main run has been made. What has run on
-the GTX 1080: the self-checks, a 30k-step DDQN check and a 100k-step PPO pilot (numbers below;
-outputs under `runs/stage-2-dqn-vs-ppo/`, outside the repo).
+Status: **protocol agreed** (Baruh + Alon, 2026-11-22). All nine decisions are decided; see
+[Decisions for the team](#decisions-for-the-team) for the choice and the evidence. The sections
+below were written as the 2026-11-20 proposal; where a decision changed it (PPO reward scale 1/15,
+decision 9) the decision table wins. **Main runs done** on Alon's node (3 seeds × 2 algorithms, 1M
+steps): [`reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md`](../../reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md).
+Earlier GTX 1080 runs (replication, PPO at scale 1.0):
+[`main-gtx1080-prelim-2026-11-21.md`](../../reports/stage-2-dqn-vs-ppo/main-gtx1080-prelim-2026-11-21.md).
 
 Goal (from [the stage roadmap](../README.md#stage-2--dqn-vs-ppo)): a fair comparison of Double DQN
 and PPO under the same step budget on 1-1. Background and metrics:
@@ -169,19 +171,26 @@ stage-1 report). A short pilot on the node replaces them before the full plan is
    limitations (one level, default reward, 2 actions, deterministic emulator).
 
 ## Decisions for the team
-Each needs an explicit yes/no (comms or PR review) before the main runs.
+**All decided on 2026-11-22 (Baruh + Alon)**, on Alon's node tests: every alternative with 3 seeds ×
+1M steps, one change at a time. Score = mean max_x over the last 3 eval points (30 episodes),
+mean over seeds 0–2. Data and recomputation:
+[`experiments/stage-2-dqn-vs-ppo/2026-11-22_node-decisions/`](../../experiments/stage-2-dqn-vs-ppo/2026-11-22_node-decisions/README.md);
+alternatives table: [main-node report, section 2](../../reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md).
 
-| # | Decision | Proposal | Alternatives |
+| # | Decision | Decided (2026-11-22) | Evidence (one line) |
 |---|---|---|---|
-| 1 | DDQN epsilon schedule | **Linear 1.0 → 0.05 over the first 10% of the budget**, then 0.05 | reach 0.1 at a fixed 100k/200k steps; keep the tutorial schedule as one labelled reference run only (still 0.78 at 1M) |
-| 2 | DDQN gamma | **0.9 (tutorial) in stage 2**, 0.99 as a stage-3 tuning candidate | 0.99 for DDQN already in stage 2. Note: PPO uses 0.99, so with 0.9 the two algorithms optimise different horizons (≈ 10 vs ≈ 100 agent steps); we must state this in the report, or pick 0.99 for both |
-| 3 | Action set | **2 actions `[[right], [right, A]]`** for all of stage 2 | `SIMPLE_MOVEMENT` (7 actions, includes NOOP/left) as a later variant on the better algorithm; never mixed into the main comparison |
-| 4 | Budget | **1M**; 500k for all runs if the node estimate (section 6) does not hold after the pilot | |
-| 5 | Evaluation protocol | eps 0.05 + `mixed` random starts 0–30, 10 episodes every 50k, fixed eval seed 1000, final = mean of the last 3 points | `start_mode="actions"` (literal 2-action prefix; measured to add almost no diversity); sticky actions (not implemented) |
-| 6 | PPO details | 8 envs, constant clip 0.1, lr linear decay, tutorial CNN as the extractor | 16 envs (Alon's timed setup, faster, but a different rollout size); `NatureCNN` from SB3 (same shape, other code path) |
-| 7 | DDQN runs side by side on the node | ask Alon after the pilot | one at a time (current node rule) |
-| 8 | PPO evaluation mode | `deterministic=True` + eps 0.05 (as implemented) and report it | sampled actions with a seeded torch generator (not implemented; the pilot's checkpoint scored ≈ 2× higher this way); or report both |
-| 9 | PPO reward scale | default 1.0 (the unscaled 9.1.0 reward, same as DDQN) | `--reward-scale 1/15` (rl-zoo's Atari settings assume ±1 rewards; avoided the pilot's collapse). Either way the report must argue fairness vs DDQN (raw reward, SmoothL1 loss) |
+| 1 | DDQN epsilon schedule | **Linear 1.0 → 0.05 over the first 100k steps** (10% of 1M), then 0.05 | 1175.9 vs 982.4 (0.1 at 200k), 771.6 (0.1 at 100k), 657.7 (tutorial); every agreed seed above every alternative seed |
+| 2 | DDQN gamma | **0.9**; the report states the horizon difference (≈ 10 vs ≈ 100 agent steps for PPO's 0.99) | γ 0.99 scored 753.4 vs 1175.9, lower for all 3 seeds |
+| 3 | Action set | **2 actions `[[right], [right, A]]`** for the main comparison; `SIMPLE_MOVEMENT` (7) DDQN reported as an **extra result** | 7 actions: 1532.9 ± 115.0, the biggest effect found, the only eval completions (2 of 90) |
+| 4 | Budget | **1M** agent steps | every node run fit (wall time per run: DDQN 6,757–9,810 s, PPO 1,070–2,384 s) |
+| 5 | Evaluation protocol | **ε 0.05 + mixed random starts 0–30, 10 episodes every 50k, eval seed 1000, final = mean of the last 3 points**; sticky actions as an optional robustness line | `start_mode=actions` lowers episode variety (DDQN 1246.5 / PPO 619.9); sticky p 0.25: DDQN 1043.6 / PPO 1.0 610.5 |
+| 6 | PPO details | **8 envs, constant clip 0.1, lr linear decay, tutorial CNN** | 16 envs 656.2, NatureCNN 680.9 vs 637.5 (scale 1.0): within noise, neither prevents the collapse |
+| 7 | DDQN runs side by side on the node | **3 at once with Alon's compact replay buffer** (Alon's call) | byte-identical batches; ≤ 2.3 GB RAM per run (Alon) |
+| 8 | PPO evaluation mode | **top action (`deterministic=True`) + ε 0.05 is the score**; sampled actions reported as a second line | 1/15: top 793.2 vs sampled 758.4 (−34.8, CI [−262.1, +161.5]) |
+| 9 | PPO reward scale | **1/15** (`--reward-scale 0.0666667`); the three `alt9_ppo_rs15` node runs are the PPO main runs; scale 1.0 is an ablation | scale 1.0 collapsed 3/3 seeds (largest approx_kl 0.49–1.08, s1 never recovered), 1/15 none (≤ 0.037); 793.2 vs 637.5 |
+
+Fairness of decision 9 (to state in the report): the score is max_x, which the scale does not
+touch; the scale bounds PPO's value loss the way SmoothL1 bounds DDQN's TD errors.
 
 ## Shared code for stage-2 scripts
 `public/project/src/mario_common/` (check: `python -m mario_common.selfcheck` from

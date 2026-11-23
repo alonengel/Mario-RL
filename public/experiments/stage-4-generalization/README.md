@@ -7,4 +7,4 @@ protocol: [`../../stages/stage-4-generalization/README.md`](../../stages/stage-4
 |---|---|
 | [`2026-11-20_evaluator-check/`](2026-11-20_evaluator-check/README.md) | Tooling check of the zero-shot evaluator on the stage-1/2 **pilot** checkpoints (not a result) |
 
-No main-run record yet: its inputs are the final checkpoints of the stage-2 main runs.
+Main-run record: [`2026-11-21_main-prelim/`](2026-11-21_main-prelim/README.md): zero-shot 1-1 vs 1-2 eval of the 6 stage-2 main checkpoints (PRELIMINARY).

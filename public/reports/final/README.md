@@ -6,13 +6,42 @@ instructions: [`../../stages/stage-5-report/`](../../stages/stage-5-report/READM
 This folder is the **source of the report draft**. The submitted report goes to
 `public/submissions/` only with Baruh's or Michel's approval (🔒). Never build into it.
 
+## Status (2026-11-22, stage-2 decisions agreed)
+Build: Word COM page count, **body 19 pages** (pages 2–20; guideline 8–20 excluding references),
+1 title page, 4 pages of references; 6,174 body words, 2 figures, 8 tables, 37 references (all
+cited; same 37 keys in `references.md` and `references.bib`), no build warnings. Stage-2 numbers are
+the **main result with the agreed settings** (decisions 1–9 agreed 2026-11-22; DDQN vs PPO at reward
+1/15, both on the RX 7900 XTX; source `reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md`). Stage-4
+numbers are still **PRELIMINARY** (GTX 1080 checkpoints, PPO at reward 1.0; the PPO 1/15 checkpoints
+are on the node, pending Alon).
+
+| Section | State | Open `[[TBD]]` |
+|---|---|---|
+| 01 Overview | headline results (stage 2 node main result, stage 4 preliminary) | stage-3 main result, tuning result |
+| 02 Background | done | — |
+| 03 Problem formulation | done; decision 2 stated (DDQN γ 0.99 scored lower) | — |
+| 04 Methodology (incl. tuning plan) | agreed settings (PPO reward 1/15, top-action score + sampled line), node compute | tuning grid; compute log stages 3–4; final commit |
+| 05 Results | stage 2: node main table, decision-alternatives table, reward-scale collapse, GTX 1080 replication, node figure; stage 4 preliminary | stage-3 main runs + tuning; stage 4 for the PPO 1/15 checkpoints |
+| 06 Discussion | updated: eval mode and reward scale ruled out as the sole cause of the PPO gap | — |
+| 07 Conclusion | updated | stage-3 main result |
+| `meta.yaml` | title page | student IDs, DRAFT banner |
+| `talk/slides.md` | numbers aligned with 05–07; backup B7 = all nine decisions | stage 3, tuning, clips, diagrams, date, commit, node throughput for stage 3 |
+
+Figures embedded: `fig_stage2_node` (stage 2, two panels; made by
+`public/experiments/stage-2-dqn-vs-ppo/2026-11-22_node-decisions/analysis/node_stats.py` from the
+node runs' `eval.csv` / `metrics.csv.gz` and copied here, because `make_figures.py` does not read
+those folders; it is therefore not in `figures_manifest.json`), `fig_generalization`. Made by
+`make_figures.py` but not embedded (page budget, or GTX 1080 runs): `fig_eval_curves`,
+`fig_learning_curves`, `fig_baselines`, `fig_ddqn_pilot`, `fig_ppo_stability`, `fig_shaping`.
+Room left: about 1 page for the stage-3 main results; more needs cuts elsewhere.
+
 ## Layout
 | Path | What |
 |---|---|
 | `meta.yaml` | title page (title, team, course, lecturer, date, repo, commit) + format settings |
 | `sections/NN-name.md` | the report body, one file per section, assembled in file-name order (`00-abstract.md`, `10-overview.md`, `20-problem.md`, ...). Files starting with `_` are skipped (scratch). Files from `90-` on go **after** the references as the appendix (`meta.appendix_from`). |
 | `references.md` | the reference list (author-year), one entry per line: `- [key] Surname, A., & Other, B. (2016). Title. *Venue*.` |
-| `figures/` | PNGs used by the sections (< 1 MB each, made by `public/project/scripts/make_figures.py` from committed `metrics.csv`) |
+| `figures/` | PNGs used by the sections (< 1 MB each, made by `public/project/scripts/make_figures.py` from committed `metrics.csv`; `fig_stage2_node.png` by the stage-2 node record's `analysis/node_stats.py`) |
 | `build/` | build output (`report-draft.docx`, optional `.pdf`, `build-summary.json`); git-ignored |
 
 ## Build
