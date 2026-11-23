@@ -2,6 +2,21 @@
 
 Running log: decisions, what was tried, what is next. Newest on top.
 
+## 2026-11-23
+- **The DDQN drift is fixed.** `--deterministic` did not stop it: all three same-seed pairs of 1M
+  runs split, at steps 88k–148k. The cause is the batch-1 action pass. MIOpen times its kernels per
+  process, so different processes rounded differently, by up to 1e-4. A run split wherever two
+  Q-values almost tied. With `MIOPEN_FIND_MODE=FAST` (set by `mario_common/gpu_repro.py`) all
+  three pairs are bit-identical over 1M, at the same speed. A PPO pair at 200k is identical too.
+  Scripts in `compute/repro/`.
+- **Stage 4 on the node** (2026-11-22 night) for the 9 main checkpoints:
+  - every agent is below random play on 1-2;
+  - PPO 1/15 with the top action plays "always right + jump" there;
+  - results to Baruh on `comms`.
+- **`comms` branch** created; docs PR #10 (comms protocol, review points 3–6 and 8).
+- **Same-seed reruns before the fix are independent samples.** Proposal DDQN on the node: 13
+  distinct runs, final 1,014 on average. The 3 FAST runs scored 818, 939 and 789.
+
 ## 2026-11-22
 - **Every alternative of Baruh's 9 stage-2 decisions ran on the node:** 3 seeds × 1M steps each,
   one change at a time, plus re-evaluations of the saved checkpoints for decisions 5 and 8.
