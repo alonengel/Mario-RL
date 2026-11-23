@@ -17,6 +17,7 @@ Check: python -m mario_common.selfcheck   (from public/project/src; a few second
    or: python public/project/src/mario_common/selfcheck.py   (as a file, from the repo root)
 """
 
+from . import gpu_repro  # noqa: F401  (first: fixes MIOpen's kernel choice before any convolution)
 from .run_io import (
     MetricsWriter,
     git_commit,
