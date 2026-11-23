@@ -106,6 +106,11 @@ class MetricsWriter:
         for row in rows:
             self.write(row)
 
+    def nbytes(self) -> int:
+        """Bytes on disk after a flush (snapshot point; mario_common.snapshot.truncate_logs)."""
+        self._f.flush()
+        return os.fstat(self._f.fileno()).st_size
+
     def close(self) -> None:
         if not self._f.closed:
             self._f.close()

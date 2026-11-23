@@ -156,6 +156,11 @@ stage-1 report). A short pilot on the node replaces them before the full plan is
   `metrics.csv`, `eval.csv`, `summary.json` come back through the result.
 - Pilots and debugging first on the GTX 1080 (≤ 100k steps), as in `compute.md`'s routing table.
   The GTX 1080 can also run a DDQN seed itself (≈ 3.5 h) if the node queue is long.
+- Local runs (GTX 1080) can be queued and made resumable: the same job files go into the local
+  queue (`public/project/scripts/run_queue.py`, set `status: open`, `gpu: cuda`), which adds
+  `--snapshot-every` and relaunches a crashed or rebooted run with `--resume` (bit-identical on
+  CPU or with `--deterministic`; on CUDA without it, as close as any rerun). The node job rule
+  above is unchanged. Guide: [stage-0 RUNNING.md](../stage-0-environment/RUNNING.md).
 
 ## 7. Exit criteria
 1. The team has decided every item in [Decisions for the team](#decisions-for-the-team).
