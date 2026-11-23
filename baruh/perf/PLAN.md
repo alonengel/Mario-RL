@@ -243,4 +243,65 @@ team wants it.
    for stage 2 and accept ~85 steps/s (1M steps ≈ 3.3 h per seed clean, longer under load)?
 5. **C4 PPO n_envs**: stay at 8 (protocol draft) or move to 16 for all PPO runs?
 6. **Eval** (A5): move to a separate process, or keep in-process and accept the cost?
-7. Fix the stale `env.py` docstring ("opencv not installed on the GTX 1080 venv": it is installed now).
+7. ~~Fix the stale `env.py` docstring~~ done on baruh/perf-a3-a7 (§8).
+
+## 8. Implemented on baruh/perf-a3-a7
+
+Branch `baruh/perf-a3-a7` (from `d855fff`), 2026-11-21. Rule: **defaults unchanged**. Timings are
+**under load** (other agent workflows running; `nvidia-smi` listed ~20 compute processes), single
+process, paired/interleaved; use ratios, not absolutes.
+
+### 8.1 What changed
+| Item | Change | Flag / default | Files |
+|---|---|---|---|
+| A3a grayscale | `LumaGrayscaleObservation`: a 2²⁴-entry uint8 lookup table (16 MiB, built in ~0.03 s per process). Entry = exact integer floor `(2125r + 7154g + 721b) // 10000`, except the 1,722 colours where that is an exact integer: there gymnasium's float64 sum can land just below, so the entry is gymnasium's own result (63 of them are one level lower). Faster than a direct integer version with tie fix-up (199 vs 330 µs; gymnasium 895 µs per 240×256 frame) | always on, **bit-identical** to gymnasium's `GrayscaleObservation` | `baseline_ddqn/env.py` |
+| A3a shared pipeline | `add_preprocessing()` (grayscale → resize → stack) used by `make_env` and `shaping.make_shaped_env`, so the two can no longer drift | — | `env.py`, `shaping/rewards.py` |
+| A3b lazy torch | `env.py` imports torch only inside `TorchResizeObservation`. `make_env(resize_backend="cv2")` builds and steps without importing torch (selftest check 5, fresh interpreter) | default resize stays **torch** | `env.py` |
+| A3b cv2 backend | `--resize-backend cv2` already existed in both trainers and `evaluate_baselines`; added to `generalization.evaluate_levels` and as `resize_backend=` in `mario_common.evaluate` (default env only; recorded in its protocol). Trainers record it in `summary.json` `config.env.resize_backend` | default `torch`; **cv2 = separate labelled config** | `evaluate.py`, `evaluate_levels.py` |
+| A7 DDQN syncs | `learn()` returns detached device tensors and adds `[loss, mean Q]` to a float64 device accumulator; `pop_learn_stats()` reads it once per episode (`.tolist()`, one sync). `train.py` uses it for `mean_loss` / `mean_q` | always on, logging only | `agent.py`, `train.py` |
+| A1 threads | `--torch-threads N` → `torch.set_num_threads(N)` (DDQN, PPO main process, evaluate_levels already had it). PPO workers keep `--worker-threads` (default 1). `OMP_NUM_THREADS` / `MKL_NUM_THREADS` env vars documented; recorded in `config.cpu` | default 0 = torch default | `mario_common/cpu.py`, both trainers |
+| A2 fast cores | `mario_common.cpu.keep_on_fast_cores()` (port of Alon's `mario_smoke_test.py`; Windows only, returns False elsewhere). `--fast-cores` in DDQN, PPO (main **and** each worker via `make_worker_env`), evaluate_levels; result in `config.cpu.fast_cores` | default off | same |
+| docs | `env.py` / `baseline_ddqn/__init__.py` docstrings fixed: opencv **is** installed in mario-cu126; gymnasium grayscale **truncates** (`.astype(np.uint8)` on the float64 sum), it does not round. §7 item 7 is done | — | — |
+
+### 8.2 Evidence
+| Check | Result |
+|---|---|
+| Table vs gymnasium expression, all 2²⁴ colours (`baseline_ddqn.selftest`) | 0 mismatches |
+| `baruh/perf/check_a3.py`: old pipeline (gymnasium Grayscale + torch resize) vs new `make_env`, lock-step, 400 steps 1-1 + 200 steps 1-2 (600 raw screens) | grayscale 0 mismatched px, obs 0 mismatched px, 0 desyncs |
+| Same, new cv2 vs torch (newest frame) | 1-1: mean \|Δ\| 1.84, max 55, 8.4 % px > 8; 1-2: mean 2.84, max 70, 12.7 % px > 8 |
+| Same-seed DDQN, base `d855fff` vs branch (`--total-steps 1500 --burnin 200 --deterministic --device cuda --max-steps-per-episode 300`) | `metrics.csv` identical with `wall_time` dropped (6 episodes, 434 updates, incl. mean_loss / mean_q), `checkpoint_final.pt` weights `torch.equal` |
+| `pop_learn_stats` vs mean of per-update values (selftest check 6, cpu + cuda, 33 updates) | max rel diff 0.0; documented tolerance ≤ ~1e-13 rel (float64 summation order only), far below the 6 significant digits in metrics.csv |
+| All selftests (`baseline_ddqn.selftest`, `mario_common.selfcheck`, `shaping.selfcheck`, `ppo_sb3.selftest`, `generalization/selfcheck.py`) | pass |
+| Flag smoke runs (PPO subproc 2 envs + DDQN, `--resize-backend cv2 --fast-cores --torch-threads N`) | finished; `config.cpu` and `resize_backend` recorded; `fast_cores: true` on this PC |
+
+Timings, **under load**:
+| Measurement | Result |
+|---|---|
+| per env step, 1-1 (`check_a3.py`, interleaved) | old 23.3 ms, new torch 18.3 ms (**1.28×**), new cv2 6.2 ms (**3.8×**) |
+| per env step, 1-2 | old 30.3, new torch 30.8 (no gain visible), new cv2 6.1 ms |
+| DDQN `learn()` at batch 32 on the 1080 (`learn_every 1`, 10 interleaved blocks of 100 updates) | 3.38 → 2.99 ms per update (−0.38 ms, −11 %) without the 2 `.item()` |
+
+The torch-resize step is very noisy under load (20 torch threads competing with other processes; see
+A1); the cv2 path avoids it entirely, which is why its gain is much larger here than the 1.25× of §1.6.
+Re-measure on an idle PC (§6) before quoting numbers.
+
+### 8.3 What remains / findings
+- **PPO workers still import torch with cv2 (A3c).** Probe (`env_method` on a wrapper that reports
+  `"torch" in sys.modules` at the start of the env factory): with SB3 `SubprocVecEnv`, torch is already
+  loaded **before** the factory runs, also for a factory that never touches `ppo_sb3`. Cause: the
+  spawned worker unpickles `stable_baselines3.common.vec_env.subproc_vec_env._worker`, which runs
+  `stable_baselines3/__init__.py` (imports A2C, PPO, … → torch); on top, spawn re-imports the main
+  module (`ppo_sb3.train` / `train_ppo.py`, torch + SB3 at the top). With gymnasium `AsyncVectorEnv`
+  (spawn) and `resize_backend="cv2"` the worker stays torch-free (checked); with `"torch"` it loads it.
+  So today A3 saves the grayscale/resize CPU time per worker but **not** the ~1.7 GB commit per worker.
+  Getting that needs a small VecEnv adapter around a torch-free worker (gymnasium `AsyncVectorEnv` +
+  an SB3 `VecEnv` facade), a separate change.
+- **Remaining syncs in the DDQN update path:** none of `.item()` / `float()` / `.cpu()` on a device
+  tensor. The grep hits left are `done.float()` and `(...).float()` in `td_target` (device dtype casts,
+  no sync), and `.tolist()` in `pop_learn_stats` (once per episode, by design). One implicit sync per
+  update remains: `ReplayBuffer.sample` copies 5 **pageable** numpy arrays with `.to(device,
+  non_blocking=True)`; CUDA stages pageable H2D copies synchronously w.r.t. the stream. Fixing that is
+  A6 (pinned staging buffer). The `.item()` in `greedy_action` (act) stays: the action is needed on the
+  host.
+- Not done here: A4, A5, A6, any C item. `baruh/perf/fast_env.py` stays a prototype (its Q16 grayscale
+  is not exact; the public env now has an exact, faster one).

@@ -14,6 +14,9 @@ Differences:
   --max-steps-per-episode cap) is not a real end of the game, so it still bootstraps.
 - learn() also waits until the buffer holds at least one batch (only matters for tiny burnin).
 - A dedicated numpy Generator (seeded) replaces the global np.random of the tutorial.
+- learn() does no device->host sync (perf PLAN A7): loss and mean Q stay on the device and are
+  summed in float64 there; train.py reads the per-episode means once with pop_learn_stats().
+  The only sync per agent step is the argmax .item() in greedy_action(), which act() needs.
 
 Stage-2 option (off by default, so stage-1 runs replay bit for bit):
 - eps_schedule="linear": epsilon falls linearly from eps_start to eps_min over the first
@@ -132,6 +135,8 @@ class DDQNAgent:
         self.curr_step = 0
         self.n_updates = 0
         self.n_syncs = 0
+        self._stat_sums: torch.Tensor | None = None  # float64 [sum loss, sum q] on the device (A7)
+        self._stat_n = 0
 
     # --- acting --------------------------------------------------------------------------
     def act(self, state: np.ndarray) -> int:
@@ -171,19 +176,26 @@ class DDQNAgent:
         next_q = self.net(next_state, model="target").gather(1, best_action).squeeze(1)
         return (reward + (1.0 - done.float()) * self.cfg.gamma * next_q).float()
 
-    def update_q_online(self, td_est: torch.Tensor, td_tgt: torch.Tensor) -> float:
+    def update_q_online(self, td_est: torch.Tensor, td_tgt: torch.Tensor) -> torch.Tensor:
+        """One Adam step on SmoothL1(td_est, td_tgt). Returns the loss as a detached 0-dim tensor
+        on the agent's device (no host sync; float() it only when you need the number)."""
         loss = self.loss_fn(td_est, td_tgt)
         self.optimizer.zero_grad(set_to_none=True)
         loss.backward()
         self.optimizer.step()
-        return float(loss.item())
+        return loss.detach()
 
     def sync_q_target(self) -> None:
         self.net.sync_target()
         self.n_syncs += 1
 
-    def learn(self) -> tuple[float | None, float | None]:
-        """Returns (mean Q estimate, loss), or (None, None) when no update happened this step."""
+    def learn(self) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+        """Returns (mean Q estimate, loss) as detached 0-dim device tensors, or (None, None) when no
+        update happened this step.
+
+        No host sync here (perf PLAN A7): both values are also added to float64 running sums on the
+        device; pop_learn_stats() reads them once (one sync), e.g. at the end of an episode.
+        """
         cfg = self.cfg
         if self.curr_step % cfg.sync_every == 0:
             self.sync_q_target()
@@ -195,8 +207,34 @@ class DDQNAgent:
         td_est = self.td_estimate(state, action)
         td_tgt = self.td_target(reward, next_state, done)
         loss = self.update_q_online(td_est, td_tgt)
+        q = td_est.detach().mean()  # float32 mean: the value the old td_est.mean().item() returned
         self.n_updates += 1
-        return float(td_est.mean().item()), loss
+        self._accumulate(loss, q)
+        return q, loss
+
+    # --- logging without per-update syncs (perf PLAN A7) -----------------------------------
+    def _accumulate(self, loss: torch.Tensor, q: torch.Tensor) -> None:
+        if self._stat_sums is None:
+            self._stat_sums = torch.zeros(2, dtype=torch.float64, device=loss.device)
+        # float32 -> float64 is exact, so each term is the old per-update value
+        self._stat_sums.add_(torch.stack((loss, q)).to(torch.float64))
+        self._stat_n += 1
+
+    def pop_learn_stats(self) -> tuple[float | None, float | None]:
+        """(mean loss, mean Q estimate) over the updates since the last call, then reset the sums.
+
+        (None, None) if there was no update. One device->host sync. Equals the old
+        np.mean(list of per-update .item() floats) up to the float64 summation order (sequential
+        here, pairwise in numpy): |relative difference| <= ~1e-13 for any episode length, far below
+        the 6 significant digits written to metrics.csv.
+        """
+        if not self._stat_n:
+            return None, None
+        loss_sum, q_sum = self._stat_sums.tolist()
+        n = self._stat_n
+        self._stat_sums.zero_()
+        self._stat_n = 0
+        return loss_sum / n, q_sum / n
 
     # --- checkpoint ----------------------------------------------------------------------
     def checkpoint(self) -> dict:
