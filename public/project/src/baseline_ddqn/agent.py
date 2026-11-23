@@ -113,6 +113,43 @@ class ReplayBuffer:
         to = lambda a: torch.from_numpy(a).to(device, non_blocking=True)  # noqa: E731
         return to(states), to(next_states), to(self.actions[idx]), to(self.rewards[idx]), to(self.dones[idx])
 
+    # --- snapshot (resume) -----------------------------------------------------------------
+    def meta(self) -> dict:
+        return {"capacity": self.capacity, "state_shape": list(self.state_shape), "chunk": self.CHUNK,
+                "pos": self.pos, "size": self.size, "n_chunks": len(self._states)}
+
+    def save(self, folder) -> dict:
+        """Write the buffer as plain .npy files (uint8 frames, no pickle) into `folder`, fsync'ed.
+
+        The sampling RNG is NOT saved here: it is the agent's Generator (DDQNAgent.state_dict()).
+        """
+        from pathlib import Path
+
+        from mario_common.snapshot import save_npy
+
+        folder = Path(folder)
+        save_npy(folder / "replay_actions.npy", self.actions)
+        save_npy(folder / "replay_rewards.npy", self.rewards)
+        save_npy(folder / "replay_dones.npy", self.dones)
+        for c, (s, nf) in enumerate(zip(self._states, self._next_frames)):
+            save_npy(folder / f"replay_states_{c:03d}.npy", s)
+            save_npy(folder / f"replay_next_{c:03d}.npy", nf)
+        return self.meta()
+
+    def load(self, folder, meta: dict) -> None:
+        from pathlib import Path
+
+        folder = Path(folder)
+        if (meta["capacity"], tuple(meta["state_shape"]), meta["chunk"]) != (self.capacity, self.state_shape,
+                                                                             self.CHUNK):
+            raise ValueError(f"replay buffer layout differs: snapshot {meta}, now {self.meta()}")
+        self.actions = np.load(folder / "replay_actions.npy")
+        self.rewards = np.load(folder / "replay_rewards.npy")
+        self.dones = np.load(folder / "replay_dones.npy")
+        self._states = [np.load(folder / f"replay_states_{c:03d}.npy") for c in range(meta["n_chunks"])]
+        self._next_frames = [np.load(folder / f"replay_next_{c:03d}.npy") for c in range(meta["n_chunks"])]
+        self.pos, self.size = int(meta["pos"]), int(meta["size"])
+
 
 class DDQNAgent:
     def __init__(self, state_dim: tuple[int, int, int], n_actions: int, config: DDQNConfig,
@@ -248,3 +285,27 @@ class DDQNAgent:
             "state_dim": self.state_dim,
             "n_actions": self.n_actions,
         }
+
+    def state_dict(self) -> dict:
+        """Everything but the replay buffer's contents, for a resumable snapshot (train.py)."""
+        return {
+            "model": self.net.state_dict(),
+            "optimizer": self.optimizer.state_dict(),
+            "exploration_rate": self.exploration_rate,
+            "curr_step": self.curr_step,
+            "n_updates": self.n_updates,
+            "n_syncs": self.n_syncs,
+            "rng": self.rng.bit_generator.state,  # also the replay buffer's sampling RNG (same object)
+            "config": self.cfg.to_dict(),
+        }
+
+    def load_state_dict(self, state: dict) -> None:
+        if state["config"] != self.cfg.to_dict():
+            raise ValueError(f"agent config differs: snapshot {state['config']}, now {self.cfg.to_dict()}")
+        self.net.load_state_dict(state["model"])
+        self.optimizer.load_state_dict(state["optimizer"])
+        self.exploration_rate = state["exploration_rate"]
+        self.curr_step = state["curr_step"]
+        self.n_updates = state["n_updates"]
+        self.n_syncs = state["n_syncs"]
+        self.rng.bit_generator.state = state["rng"]
