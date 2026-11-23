@@ -8,8 +8,10 @@ Pipeline (same order as the PyTorch tutorial):
     TorchResizeObservation(84, 84)      (84, 84) uint8     (see note below)
     FrameStackObservation(4)            (4, 84, 84) uint8  (gymnasium 1.x)
 
-Reward: the 9.1.0 default reward (progress only at a new best x, plus score/coin/power-up
-terms, clipped to +-15; components in info["reward_components"]). We do not reshape it here.
+Reward: the 9.1.0 default reward, per emulator frame: progress only at a new best x, the clock
+penalty, score/coin/power-up terms, death -25 and flag +50, the sum clipped to +-15 per frame, so
+-60..+60 per agent step after SkipFrame(4). Components in info["reward_components"], details in
+shaping/rewards.py. We do not reshape it here.
 
 Notes on differences from the tutorial:
 - Grayscale: gymnasium uses luma weights (0.2125, 0.7154, 0.0721) and rounds to uint8; the

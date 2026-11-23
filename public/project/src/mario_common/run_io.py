@@ -165,12 +165,14 @@ def git_commit() -> dict:
     """{"commit", "branch", "source"} without starting git (the node forbids subprocesses).
 
     MARIO_COMMIT (set by the listener) wins; otherwise .git is read as plain text from the
-    nearest parent folder of this file (worktrees and packed-refs are handled).
+    nearest parent folder of this file (worktrees and packed-refs are handled), up to the repo
+    root this file belongs to (<root>/public/project/src/mario_common/run_io.py) and no further:
+    a copy of the code without .git must not report the commit of a repo it happens to sit in.
     """
     if os.environ.get("MARIO_COMMIT"):
         return {"commit": os.environ["MARIO_COMMIT"], "branch": None, "source": "MARIO_COMMIT"}
     try:
-        for parent in Path(__file__).resolve().parents:
+        for parent in Path(__file__).resolve().parents[:5]:
             git = parent / ".git"
             if git.is_file():  # worktree: the file says "gitdir: <path>"
                 git = Path(git.read_text(encoding="utf-8").split(":", 1)[1].strip())
