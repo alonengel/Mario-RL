@@ -47,7 +47,9 @@ variables. The wrapper script puts `public/project/src` on the import path itsel
 ```text
 python public/project/scripts/train_baseline_ddqn.py --out {out} --episodes 2 --max-steps-per-episode 300 --burnin 100 --seed 0
 ```
-`{out}` is the node's placeholder for the run's output folder. If `--out` is not given, the
+`{out}` is the node's placeholder for the run's output folder. When you run a command yourself,
+replace it with a folder, e.g. `runs/stage1-smoke`: pasted into PowerShell as it is, `{out}` is a
+script block, not a path. If `--out` is not given, the
 script uses the environment variable `MARIO_OUT`. On the RX 7900 XTX add `--fast-layers`
 (and optionally `--fused-adam`). See section 5.
 

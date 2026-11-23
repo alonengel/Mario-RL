@@ -27,8 +27,13 @@ Then do this:
    of the stage-0 guide (GTX 10xx -> requirements-cu126.txt and never torch 2.15+; AMD 7900 XTX ->
    requirements-rocm.txt, Python 3.13 or 3.14, FP32; otherwise CPU-only). Ask me before installing
    Python or a GPU driver.
-2. Create the venv OUTSIDE the repo (e.g. ../../venvs/mario-<backend> relative to <you>/) and install
-   the matching public/project/requirements-*.txt with that venv's python -m pip.
+2. Create the venv OUTSIDE the repo (e.g. ../../venvs/mario-<backend> relative to <you>/) with
+   Python 3.13 (the pinned version; 3.14 also works on AMD), and install exactly one requirements file with that venv's python -m pip:
+   public/project/requirements-cu126.txt (NVIDIA) or public/project/requirements-rocm.txt (AMD).
+   Both pull in requirements-common.txt. CPU only: requirements-common.txt plus the CPU torch
+   command from section 2 of the stage-0 guide.
+   If this machine is the team's training node (Alon's PC), stop here: its environment already
+   exists (D:\mario-node\venv) and is never changed by an agent.
 3. Verify torch: version, backend, torch.cuda.is_available(), arch list (sm_61 for a GTX 1080).
 4. From the repo root, run: <venv python> public/project/scripts/smoke_test.py . Keep the full output.
 5. Check the exit criteria checklist in the stage-0 guide and say which pass.

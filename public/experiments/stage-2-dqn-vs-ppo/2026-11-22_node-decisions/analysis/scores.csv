@@ -1,0 +1,55 @@
+decision,variant,label,run,seed,commit,device,eval_points,final_steps,score_last3_mean_max_x,median_max_x,completions_of_30,completion_rate,share_x_gt_1000,distinct_of_30,first_eval_point_mean_ge_1000,eval_flags_all_points,summary_final_eval_max_x_mean,train_flag_gets,train_steps_per_s,wall_time_s,ppo_max_approx_kl,ppo_min_entropy,ppo_updates_entropy_lt_0.1
+main,ddqn_main,"DDQN, agreed settings (2 actions)",stage2_ddqn_s0,0,0a9ef5d,AMD Radeon RX 7900 XTX,21,900000 950000 1000000,1191.8,1138.0,0,0.0,0.8,30,650000,0,,7,122.8,8397.14,,,
+main,ddqn_main,"DDQN, agreed settings (2 actions)",stage2_ddqn_s1,1,0a9ef5d+alon-compact-replay,AMD Radeon RX 7900 XTX,21,900000 950000 1000000,1077.2,1138.0,0,0.0,0.633,30,450000,0,,4,130.0,7891.38,,,
+main,ddqn_main,"DDQN, agreed settings (2 actions)",stage2_ddqn_s2,2,0a9ef5d+alon-compact-replay,AMD Radeon RX 7900 XTX,21,900000 950000 1000000,1258.7,1413.0,0,0.0,0.7,29,650000,0,,3,130.0,7962.19,,,
+main/9,ppo_main_rs15,"PPO, reward scale 1/15 (agreed)",alt9_ppo_rs15_s0,0,0a9ef5d,AMD Radeon RX 7900 XTX,20,900096 950272 1000448,636.3,488.0,0,0.0,0.2,15,>1000448,0,636.3,3,726.3,1548.47,0.0155,0.3496,0
+main/9,ppo_main_rs15,"PPO, reward scale 1/15 (agreed)",alt9_ppo_rs15_s1,1,0a9ef5d,AMD Radeon RX 7900 XTX,20,900096 950272 1000448,1028.7,898.0,0,0.0,0.433,15,950272,0,1028.73,5,731.0,1560.82,0.0373,0.455,0
+main/9,ppo_main_rs15,"PPO, reward scale 1/15 (agreed)",alt9_ppo_rs15_s2,2,0a9ef5d,AMD Radeon RX 7900 XTX,20,900096 950272 1000448,714.6,488.5,0,0.0,0.4,15,>1000448,0,714.63,4,479.3,2383.65,0.0136,0.3838,0
+9,ppo_rs1,"PPO, reward scale 1.0 (ablation)",stage2_ppo_s0,0,0a9ef5d,AMD Radeon RX 7900 XTX,20,900096 950272 1000448,800.6,705.0,0,0.0,0.233,18,>1000448,0,800.6,0,761.3,1530.65,0.8732,0.0,34
+9,ppo_rs1,"PPO, reward scale 1.0 (ablation)",stage2_ppo_s1,1,0a9ef5d,AMD Radeon RX 7900 XTX,20,900096 950272 1000448,589.6,595.0,0,0.0,0.0,14,>1000448,0,589.63,0,738.5,2288.32,1.0828,0.0,955
+9,ppo_rs1,"PPO, reward scale 1.0 (ablation)",stage2_ppo_s2,2,0a9ef5d,AMD Radeon RX 7900 XTX,20,900096 950272 1000448,522.3,297.0,0,0.0,0.167,12,>1000448,0,522.27,1,670.0,1712.93,0.4932,0.0059,20
+1,ddqn_eps01_100k,DDQN eps linear to 0.1 at 100k,alt1_ddqn_e01at100k_s0,0,0a9ef5d+alon-compact-replay,AMD Radeon RX 7900 XTX,21,900000 950000 1000000,607.9,499.5,0,0.0,0.2,24,>1000000,0,,0,137.7,7475.55,,,
+1,ddqn_eps01_100k,DDQN eps linear to 0.1 at 100k,alt1_ddqn_e01at100k_s1,1,0a9ef5d+alon-compact-replay,AMD Radeon RX 7900 XTX,21,900000 950000 1000000,898.5,822.5,0,0.0,0.333,29,>1000000,0,,0,137.9,7462.99,,,
+1,ddqn_eps01_100k,DDQN eps linear to 0.1 at 100k,alt1_ddqn_e01at100k_s2,2,0a9ef5d+alon-compact-replay,AMD Radeon RX 7900 XTX,21,900000 950000 1000000,808.5,704.0,0,0.0,0.233,28,750000,0,,0,138.3,7443.97,,,
+1,ddqn_eps01_200k,DDQN eps linear to 0.1 at 200k,alt1_ddqn_e01at200k_s0,0,0a9ef5d+alon-compact-replay,AMD Radeon RX 7900 XTX,21,900000 950000 1000000,844.4,891.5,0,0.0,0.433,28,>1000000,0,,1,140.1,7378.07,,,
+1,ddqn_eps01_200k,DDQN eps linear to 0.1 at 200k,alt1_ddqn_e01at200k_s1,1,0a9ef5d+alon-compact-replay,AMD Radeon RX 7900 XTX,21,900000 950000 1000000,1066.5,1012.0,0,0.0,0.5,28,550000,0,,3,139.2,7479.55,,,
+1,ddqn_eps01_200k,DDQN eps linear to 0.1 at 200k,alt1_ddqn_e01at200k_s2,2,0a9ef5d+alon-compact-replay,AMD Radeon RX 7900 XTX,21,900000 950000 1000000,1036.4,1137.0,0,0.0,0.633,29,800000,0,,2,139.3,7344.06,,,
+1,ddqn_eps_tutorial,DDQN eps tutorial (x0.99999975/step),alt1_ddqn_tutorial_s0,0,0a9ef5d+alon-compact-replay,AMD Radeon RX 7900 XTX,21,900000 950000 1000000,494.8,297.0,0,0.0,0.067,22,>1000000,0,,1,152.4,6964.01,,,
+1,ddqn_eps_tutorial,DDQN eps tutorial (x0.99999975/step),alt1_ddqn_tutorial_s1,1,0a9ef5d+alon-compact-replay,AMD Radeon RX 7900 XTX,21,900000 950000 1000000,743.9,704.5,0,0.0,0.2,29,>1000000,0,,4,152.6,6757.41,,,
+1,ddqn_eps_tutorial,DDQN eps tutorial (x0.99999975/step),alt1_ddqn_tutorial_s2,2,0a9ef5d+alon-compact-replay,AMD Radeon RX 7900 XTX,21,900000 950000 1000000,734.3,704.5,0,0.0,0.133,26,>1000000,0,,1,153.3,6849.53,,,
+2,ddqn_gamma099,DDQN gamma 0.99,alt2_ddqn_g099_s0,0,0a9ef5d+alon-compact-replay,AMD Radeon RX 7900 XTX,21,900000 950000 1000000,790.1,705.0,0,0.0,0.333,27,300000,0,,0,106.3,9810.36,,,
+2,ddqn_gamma099,DDQN gamma 0.99,alt2_ddqn_g099_s1,1,0a9ef5d+alon-compact-replay,AMD Radeon RX 7900 XTX,21,900000 950000 1000000,510.3,297.0,0,0.0,0.1,23,>1000000,0,,0,105.5,9738.53,,,
+2,ddqn_gamma099,DDQN gamma 0.99,alt2_ddqn_g099_s2,2,0a9ef5d+alon-compact-replay,AMD Radeon RX 7900 XTX,21,900000 950000 1000000,959.7,884.5,0,0.0,0.467,29,650000,0,,0,105.4,9751.95,,,
+3,ddqn_7actions,DDQN SIMPLE_MOVEMENT (7 actions),alt3_ddqn_7act_s0_r2,0,0a9ef5d+alon-compact-replay+7actions,AMD Radeon RX 7900 XTX,21,900000 950000 1000000,1624.8,1598.0,1,0.0333,0.7,30,150000,1,,30,121.3,8540.46,,,
+3,ddqn_7actions,DDQN SIMPLE_MOVEMENT (7 actions),alt3_ddqn_7act_s1_r2,1,0a9ef5d+alon-compact-replay+7actions,AMD Radeon RX 7900 XTX,21,900000 950000 1000000,1569.9,1433.5,1,0.0333,0.767,30,150000,1,,73,120.7,8563.12,,,
+3,ddqn_7actions,DDQN SIMPLE_MOVEMENT (7 actions),alt3_ddqn_7act_s2_r2,2,0a9ef5d+alon-compact-replay+7actions,AMD Radeon RX 7900 XTX,21,900000 950000 1000000,1403.9,1433.0,0,0.0,0.7,30,250000,0,,29,120.9,8519.67,,,
+6,ppo_16env,PPO 16 envs (scale 1.0),alt6_ppo_16env_s0,0,0a9ef5d,AMD Radeon RX 7900 XTX,20,901120 950272 1001472,778.2,706.0,0,0.0,0.167,22,>1001472,0,778.2,0,682.4,1901.45,1.1667,0.056,7
+6,ppo_16env,PPO 16 envs (scale 1.0),alt6_ppo_16env_s1,1,0a9ef5d,AMD Radeon RX 7900 XTX,20,901120 950272 1001472,612.6,297.0,0,0.0,0.233,13,>1001472,0,612.6,0,1121.9,1144.57,1.0019,0.0002,29
+6,ppo_16env,PPO 16 envs (scale 1.0),alt6_ppo_16env_s2,2,0a9ef5d,AMD Radeon RX 7900 XTX,20,901120 950272 1001472,577.9,679.0,0,0.0,0.067,14,>1001472,0,577.87,0,1132.0,1069.8,0.3021,0.0023,12
+6,ppo_naturecnn,PPO SB3 NatureCNN (scale 1.0),alt6_ppo_naturecnn_s0,0,0a9ef5d+alon-naturecnn,AMD Radeon RX 7900 XTX,20,900096 950272 1000448,594.9,483.5,0,0.0,0.167,15,>1000448,0,594.87,1,522.9,2075.83,0.3481,0.0005,60
+6,ppo_naturecnn,PPO SB3 NatureCNN (scale 1.0),alt6_ppo_naturecnn_s1,1,0a9ef5d+alon-naturecnn,AMD Radeon RX 7900 XTX,20,900096 950272 1000448,661.8,683.0,0,0.0,0.167,15,>1000448,0,661.8,1,522.4,2086.72,1.5688,0.0001,67
+6,ppo_naturecnn,PPO SB3 NatureCNN (scale 1.0),alt6_ppo_naturecnn_s2,2,0a9ef5d+alon-naturecnn,AMD Radeon RX 7900 XTX,20,900096 950272 1000448,785.9,722.0,0,0.0,0.267,22,>1000448,0,785.9,0,522.6,2112.97,1.491,0.0029,20
+replication,gtx_ddqn,"DDQN, GTX 1080 (same settings)",ddqn_default_1-1_s0,0,0a9ef5de005341e3fab595b60908b114932eaeee,NVIDIA GeForce GTX 1080,21,900000 950000 1000000,1147.6,1127.5,1,0.0333,0.633,29,250000,1,,2,80.2,12783.07,,,
+replication,gtx_ddqn,"DDQN, GTX 1080 (same settings)",ddqn_default_1-1_s1,1,0a9ef5de005341e3fab595b60908b114932eaeee,NVIDIA GeForce GTX 1080,21,900000 950000 1000000,980.0,816.5,0,0.0,0.467,25,650000,0,,2,77.2,13318.92,,,
+replication,gtx_ddqn,"DDQN, GTX 1080 (same settings)",ddqn_default_1-1_s2,2,0a9ef5de005341e3fab595b60908b114932eaeee,NVIDIA GeForce GTX 1080,21,900000 950000 1000000,926.8,898.0,0,0.0,0.433,28,750000,0,,0,77.1,13368.51,,,
+replication,gtx_ppo_rs1,"PPO scale 1.0, GTX 1080",ppo_default_1-1_s0,0,cd85c1416c53a6e7376480c1ff6a5c0962f510b1,NVIDIA GeForce GTX 1080,20,900096 950272 1000448,545.7,297.0,0,0.0,0.1,15,>1000448,0,545.7,1,535.1,2270.91,,,
+replication,gtx_ppo_rs1,"PPO scale 1.0, GTX 1080",ppo_default_1-1_s1,1,cd85c1416c53a6e7376480c1ff6a5c0962f510b1,NVIDIA GeForce GTX 1080,20,900096 950272 1000448,624.0,679.0,0,0.0,0.133,15,>1000448,0,624.03,0,647.9,1854.29,,,
+replication,gtx_ppo_rs1,"PPO scale 1.0, GTX 1080",ppo_default_1-1_s2,2,0a9ef5de005341e3fab595b60908b114932eaeee,NVIDIA GeForce GTX 1080,20,900096 950272 1000448,755.3,827.5,0,0.0,0.333,24,>1000448,0,755.27,0,788.2,1522.74,,,
+5,ddqn_eval_starts_actions,"DDQN, start_mode=actions",stage2_ddqn_s0,0,public/project/src at 0a9ef5d,,21,900000 950000 1000000,1434.6,1317.5,1,0.0333,0.833,28,,1,,,,,,,
+5,ddqn_eval_starts_actions,"DDQN, start_mode=actions",stage2_ddqn_s1,1,public/project/src at 0a9ef5d,,21,900000 950000 1000000,1104.4,1138.0,0,0.0,0.667,22,,0,,,,,,,
+5,ddqn_eval_starts_actions,"DDQN, start_mode=actions",stage2_ddqn_s2,2,public/project/src at 0a9ef5d,,21,900000 950000 1000000,1200.4,1410.0,0,0.0,0.7,25,,0,,,,,,,
+5,ddqn_eval_sticky,"DDQN, sticky actions p=0.25",stage2_ddqn_s0,0,public/project/src at 0a9ef5d,,21,900000 950000 1000000,958.1,1127.0,0,0.0,0.567,28,,0,,,,,,,
+5,ddqn_eval_sticky,"DDQN, sticky actions p=0.25",stage2_ddqn_s1,1,public/project/src at 0a9ef5d,,21,900000 950000 1000000,1012.7,1137.0,0,0.0,0.633,29,,0,,,,,,,
+5,ddqn_eval_sticky,"DDQN, sticky actions p=0.25",stage2_ddqn_s2,2,public/project/src at 0a9ef5d,,21,900000 950000 1000000,1159.9,1403.0,0,0.0,0.733,30,,0,,,,,,,
+5,ppo_rs1_eval_starts_actions,"PPO 1.0, start_mode=actions",stage2_ppo_s0,0,public/project/src at 0a9ef5d,,20,900096 950272 1000448,883.0,704.0,0,0.0,0.233,19,,0,,,,,,,
+5,ppo_rs1_eval_starts_actions,"PPO 1.0, start_mode=actions",stage2_ppo_s1,1,public/project/src at 0a9ef5d,,20,900096 950272 1000448,474.5,445.0,0,0.0,0.0,5,,0,,,,,,,
+5,ppo_rs1_eval_starts_actions,"PPO 1.0, start_mode=actions",stage2_ppo_s2,2,public/project/src at 0a9ef5d,,20,900096 950272 1000448,502.3,296.0,0,0.0,0.067,14,,0,,,,,,,
+5,ppo_rs1_eval_sticky,"PPO 1.0, sticky actions p=0.25",stage2_ppo_s0,0,public/project/src at 0a9ef5d,,20,900096 950272 1000448,735.6,694.0,0,0.0,0.1,19,,0,,,,,,,
+5,ppo_rs1_eval_sticky,"PPO 1.0, sticky actions p=0.25",stage2_ppo_s1,1,public/project/src at 0a9ef5d,,20,900096 950272 1000448,596.5,688.5,0,0.0,0.0,17,,0,,,,,,,
+5,ppo_rs1_eval_sticky,"PPO 1.0, sticky actions p=0.25",stage2_ppo_s2,2,public/project/src at 0a9ef5d,,20,900096 950272 1000448,499.5,296.0,0,0.0,0.1,11,,0,,,,,,,
+8,ppo_rs1_eval_sampled,"PPO 1.0, sampled actions",stage2_ppo_s0,0,public/project/src at 0a9ef5d,,20,900096 950272 1000448,855.0,722.0,0,0.0,0.3,24,,0,,,,,,,
+8,ppo_rs1_eval_sampled,"PPO 1.0, sampled actions",stage2_ppo_s1,1,public/project/src at 0a9ef5d,,20,900096 950272 1000448,468.3,445.5,0,0.0,0.0,15,,0,,,,,,,
+8,ppo_rs1_eval_sampled,"PPO 1.0, sampled actions",stage2_ppo_s2,2,public/project/src at 0a9ef5d,,20,900096 950272 1000448,730.7,700.0,0,0.0,0.333,26,,0,,,,,,,
+8,ppo_main_rs15_eval_sampled,"PPO 1/15, sampled actions",alt9_ppo_rs15_s0,0,public/project/src at 0a9ef5d,,20,900096 950272 1000448,709.5,674.5,0,0.0,0.333,18,,0,,,,,,,
+8,ppo_main_rs15_eval_sampled,"PPO 1/15, sampled actions",alt9_ppo_rs15_s1,1,public/project/src at 0a9ef5d,,20,900096 950272 1000448,881.1,833.0,0,0.0,0.267,20,,0,,,,,,,
+8,ppo_main_rs15_eval_sampled,"PPO 1/15, sampled actions",alt9_ppo_rs15_s2,2,public/project/src at 0a9ef5d,,20,900096 950272 1000448,684.6,684.0,0,0.0,0.2,18,,0,,,,,,,

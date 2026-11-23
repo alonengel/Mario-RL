@@ -5,9 +5,11 @@ Source: https://docs.pytorch.org/tutorials/intermediate/mario_rl_tutorial.html
 
 What changed against the tutorial, and why:
 - gym-super-mario-bros 9.1.0 / Gymnasium 1.x API (5-tuple step, reset(seed=...)).
-- Gymnasium's own GrayscaleObservation / FrameStackObservation wrappers; the resize is a small
-  torch wrapper here because gymnasium's ResizeObservation needs opencv, which is not installed on
-  every venv yet (e.g. the GTX 1080 one), so one resize gives the same frames everywhere.
+- Gymnasium's grayscale function (computed bit-identically by env.LumaGrayscaleObservation, a
+  lookup table) and FrameStackObservation; the default resize is a small torch wrapper (chosen when
+  opencv was missing on the GTX 1080 venv; it is installed in mario-cu126 now, but torch stays the
+  default so existing runs keep their pixels). --resize-backend cv2 (gymnasium ResizeObservation,
+  INTER_AREA) is a separate, labelled config with slightly different pixels.
 - A plain numpy replay buffer instead of torchrl/tensordict (no extra dependencies).
 - Observations stay uint8 until they reach the network (the tutorial stores floats in [0, 1]).
 - Everything is written under one output folder (Alon's listener rules), with metrics.csv,

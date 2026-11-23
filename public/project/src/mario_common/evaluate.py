@@ -108,12 +108,14 @@ def evaluate(
     stop_check_every: int = 50,
     on_episode_start: Callable[[], None] | None = None,
     shaping_config: Any = None,
+    resize_backend: str = "torch",
 ) -> dict[str, Any]:
     """Play `episodes` perturbed episodes and return {"rows", "aggregate", "protocol", ...}.
 
     policy_fn          obs (stack, 84, 84) uint8 -> action index. Should be the policy's
                        deterministic/greedy action; this function adds the exploration.
-    make_env_fn        () -> env. Default: make_env(level=level). One env is built and reused,
+    make_env_fn        () -> env. Default: make_env(level=level, resize_backend=resize_backend).
+                       One env is built and reused,
                        closed at the end. Must contain nes_py's JoypadSpace unless start_mode is
                        "actions" or random_start_max is 0.
     episodes, seed     episode i uses np.random.default_rng([seed, i]) for its start length, its
@@ -126,6 +128,8 @@ def evaluate(
                        kept in rows but left out of the aggregate) and evaluation returns early.
     on_episode_start   optional hook for stateful policies (called after each random start).
     shaping_config     the run's ShapingConfig (shaped runs only), used by the hack_flags column.
+    resize_backend     only for the default env (no make_env_fn): "torch" (default) or "cv2" (a
+                       separate config; evaluate a policy with the backend it was trained on).
 
     Returns a dict:
         rows       list of per-episode dicts with the keys in EVAL_COLUMNS
@@ -145,7 +149,7 @@ def evaluate(
         raise ValueError(f"start_mode must be one of {START_MODES}, got {start_mode!r}")
 
     t0 = time.perf_counter()
-    env = make_env_fn() if make_env_fn is not None else make_env(level=level)
+    env = make_env_fn() if make_env_fn is not None else make_env(level=level, resize_backend=resize_backend)
     n_actions = int(env.action_space.n)
     if random_start_max > 0 and start_mode != "actions":
         _register_noop(env)
@@ -207,6 +211,7 @@ def evaluate(
         "protocol": {"episodes": episodes, "seed": seed, "eps": eps, "random_start_max": random_start_max,
                      "start_mode": start_mode, "max_steps_per_episode": max_steps_per_episode,
                      "level": level if make_env_fn is None else "custom make_env_fn",
+                     **({"resize_backend": resize_backend} if make_env_fn is None else {}),
                      "n_actions": n_actions, "episode_rng": "np.random.default_rng([seed, episode])"},
         "stopped": stopped,
         "steps": total_steps,

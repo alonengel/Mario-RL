@@ -1,0 +1,29 @@
+Full length, 1M steps (earlier stage-2 run vs #5 + fixes):
+
+== DDQN seed 1, --fast-cores
+   A = stage2_ddqn_s1
+   B = p5full_ddqn_s1_fc
+   metrics.csv: first difference at row 4028 (step 549357) in ['jump_frac']
+   eval.csv: first difference at row 120 (step 600000) in ['eps_actions', 'return', 'length', 'max_x', 'default_return', 'stall_frac']
+   speed train_steps_per_s: A 130.0  B 144.7  (B/A 1.11x); wall_time_s A 7891.38 B 7069.88
+   B summary actions: [['right'], ['right', 'A']]
+   final score (pooled last 3 eval points): A 1077.2  B 917.4
+
+== DDQN seed 2, --fast-cores --torch-threads 1
+   A = stage2_ddqn_s2
+   B = p5full_ddqn_s2_fc_tt1
+   metrics.csv: first difference at row 427 (step 88008) in ['jump_frac']
+   eval.csv: first difference at row 20 (step 100000) in ['eps_actions', 'return', 'length', 'max_x', 'default_return', 'stall_frac']
+   speed train_steps_per_s: A 130.0  B 146.5  (B/A 1.13x); wall_time_s A 7962.19 B 7020.2
+   B summary actions: [['right'], ['right', 'A']]
+   final score (pooled last 3 eval points): A 1258.7  B 1324.4
+
+== PPO seed 0, --fast-cores
+   A = stage2_ppo_s0
+   B = p5full_ppo_s0_fc
+   progress.csv: identical (977 rows)
+   metrics.csv: identical (6395 rows)
+   eval.csv: identical (200 rows)
+   speed train_steps_per_s: A 761.3  B 887.7  (B/A 1.17x); wall_time_s A 1530.65 B 1312.44
+   B summary actions: [['right'], ['right', 'A']]
+   final score (pooled last 3 eval points): A 800.6  B 800.6

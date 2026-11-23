@@ -1,0 +1,113 @@
+===== baseline_ddqn.selftest
+torch 2.14.0+rocm10.1.0  cuda available True
+net  cpu  out (16, 2)  fast-layers vs standard: same outputs, max |diff| 1.3e-08 (|out| up to 0.039)
+MIOpen: Warning [ParseAndLoadDb] File is unreadable: "<venv>\Lib\\site-packages\\_rocm_sdk_libraries\\bin\\gfx110060.HIP.fdb.txt"
+net  cuda out (16, 2)  fast-layers vs standard: same outputs, max |diff| 2.0e-08 (|out| up to 0.038)
+env  obs (4, 84, 84) uint8, 40 steps; replay buffer rebuilds next_state exactly (16 transitions checked, sample shapes ok)
+gray luma table == gymnasium grayscale on all 2**24 colours: 0 mismatches
+env  make_env obs == gymnasium Grayscale + TorchResize pipeline for 60 steps (bit-identical)
+env  resize_backend='cv2' imports torch: False
+learn cpu  33 updates: pop_learn_stats vs mean of per-update values, max rel diff 0.0e+00
+learn cuda 33 updates: pop_learn_stats vs mean of per-update values, max rel diff 0.0e+00
+selftest OK
+===== mario_common.selfcheck
+random policy, 2 episodes: [(26, 60, 434, 'max_steps'), (16, 60, 410, 'max_steps')]  (start_steps, length, max_x, end)
+  aggregate: completion 0.0, max_x mean 422.0 / median 422.0 / max 434, return mean 374.0, length mean 60.0  (120 steps, 0.61 s)
+reproducible: same seed -> identical rows
+deterministic policy (always right): eps 0 + no random start -> 1 distinct of 2
+  distinct of 6: start mixed 6, start actions 1, start noop 6, default (eps 0.05 + mixed) 6
+hacking ok: 8 synthetic episode cases flag as intended; rising return + flat max_x -> ['return_up_x_flat'] (return 645.0 -> 945.0)
+run_io ok: metrics csv, atomic summary, STOP, resolve_out | git f1196f5+alon-compact-replay+actions-fix (MARIO_COMMIT) | torch 2.14.0+rocm10.1.0, gymnasium 1.4.0, sb3 2.9.2
+mario_common selfcheck: all OK
+===== ppo_sb3.selftest
+extractor  TutorialCNN out (3, 512), 1684128 params (= NatureCNN 1684128)
+fast cnn   cpu  FastTutorialCNN vs TutorialCNN: same outputs, max |diff| 6.1e-08 (|out| up to 0.112)
+MIOpen: Warning [ParseAndLoadDb] File is unreadable: "<venv>\Lib\\site-packages\\_rocm_sdk_libraries\\bin\\gfx110060.HIP.fdb.txt"
+fast cnn   cuda FastTutorialCNN vs TutorialCNN: same outputs, max |diff| 9.3e-08 (|out| up to 0.104)
+policy     no transpose, heads on 512 features, /255 once; fast vs standard policy: max |diff| 7.2e-07 (logits + values)
+[ppo_sb3] ppo_basic_1-1_s0  device={'type': 'cuda', 'name': 'AMD Radeon RX 7900 XTX', 'backend': 'ROCm/HIP 7.16.26385'}  n_envs=2 (subproc)  extractor=TutorialCNN  params=1685667  out=<p5_selftests>\out\tiny_run
+[ppo_sb3] obs=(4, 84, 84) uint8 actions=2 git=f1196f5+alon-compact-replay+actions-fix
+step      128 | episodes      2 | last-100 return   230.5 max_x  292.0 | best max_x   296 | flags 0 |   45.2 steps/s (train) |     2.8 s
+[eval] step      128 | max_x mean   283.0 median   283.0 max 283 | completion 0.00 | return   235.0 | distinct 1/1 | 40 steps in 0.5 s
+step      256 | episodes      2 | last-100 return   230.5 max_x  292.0 | best max_x   296 | flags 0 |   62.8 steps/s (train) |     4.6 s
+[eval] step      256 | max_x mean   283.0 median   283.0 max 283 | completion 0.00 | return   235.0 | distinct 1/1 | 40 steps in 0.3 s
+[ppo_sb3] finished (total_steps): 256 steps, 2 episodes, 2 rollouts, 103.5 steps/s (train), 5.35 s -> <p5_selftests>\out\tiny_run
+tiny run   finished: 256 steps, 2 episodes logged, eval points [128, 256], 103.5 steps/s, files ['checkpoint_final.zip', 'checkpoint_step128.zip', 'eval.csv', 'metrics.csv', 'progress.csv', 'summary.json']
+[ppo_sb3] ppo_basic_1-1_s0  device={'type': 'cuda', 'name': 'AMD Radeon RX 7900 XTX', 'backend': 'ROCm/HIP 7.16.26385'}  n_envs=2 (subproc)  extractor=TutorialCNN  params=1685667  out=<p5_selftests>\out\stop_run
+[ppo_sb3] obs=(4, 84, 84) uint8 actions=2 git=f1196f5+alon-compact-replay+actions-fix
+[ppo_sb3] stopped (stop_file): 2 steps, 0 episodes, 0 rollouts, 6.4 steps/s (train), 2.34 s -> <p5_selftests>\out\stop_run
+stop       STOP honoured after 2 steps, exit 0, checkpoint saved
+[ppo_sb3] ppo_shaped_1-1_s0  device={'type': 'cpu'}  n_envs=2 (dummy)  extractor=TutorialCNN  params=1685667  out=<p5_selftests>\out\shaped_run
+[ppo_sb3] obs=(4, 84, 84) uint8 actions=2 git=f1196f5+alon-compact-replay+actions-fix
+[eval] step      512 | max_x mean   283.0 median   283.0 max 283 | completion 0.00 | return   241.4 (default   235.0) | distinct 1/1 | 40 steps in 0.3 s
+[ppo_sb3] finished (total_steps): 512 steps, 3 episodes, 4 rollouts, 106.6 steps/s (train), 5.68 s -> <p5_selftests>\out\shaped_run
+shaped     ppo --reward shaped: 3 episodes + 1 eval row(s) log both returns, e.g. return 561.5001 = shaped 561.5, default 634.0, max_x 706, stall_frac 0.0619, jump_frac 0.5398
+ppo_sb3 selftest: all OK
+===== shaping.selfcheck
+ShapingConfig: {'progress_coef': 1.0, 'dx_clip': 5.0, 'completion_bonus': 500.0, 'death_penalty': -100.0, 'stall_frames': 240, 'stall_penalty': -0.1, 'time_cost': -0.01}
+unit       dx clip, once-only death/completion, stall window, term sums, default clip: ok
+placement  ShapedReward on top of SkipFrame is refused: ok
+default    Always-Right: identical to baseline_ddqn.make_env for 40 steps (obs + reward); return 231.0, died at x 296
+           components: progress +256.00  time -8.00  score +0.00  coins +0.00  powerup +0.00  completion +0.00  death -25.00  clip +8.00
+shaped     Always-Right: death penalty -100 at agent step 40, x 296; stall never fires; shaped return 154.40 (env default return 231.0)
+           components: progress +256.00  completion +0.00  death -100.00  stall +0.00  time -1.60
+shaped     jump-then-right: best x 435 at agent step 59, stuck there; stall penalty from step 120 on (180 of 300 steps)
+           components: progress +394.00  completion +0.00  death +0.00  stall -72.00  time -12.00
+           stall sum -72.00 (about -72.00 expected); shaped return 310.00, env default return 336.0; two runs identical
+cli        --shaping overrides, --shaping-config JSON (override wins), bad keys/types refused: ok
+logging    Always-Right shaped: return 154.4 = shaped_return, default_return 231.0; stall_frac 0.0, jump_frac 0.0, time_left 392, flags ''
+           jump-then-right shaped (stuck at the pipe): default_return 336.0, shaped_return 310.0, stall_frac 0.8, stall_tail 240, jump_frac 0.0167, flags 'stall'
+           default variant: default_return = return, shaped_* empty: ok
+[baseline_ddqn] ddqn_shaped_1-1_s0  device={'type': 'cpu', 'name': 'Intel64 Family 6 Model 183 Stepping 1, GenuineIntel'}  out=<p5_selftests>\tmp\shaping_selfcheck_it0cfrx_\ddqn_shaped
+[baseline_ddqn] obs=(4, 84, 84) actions=2 eps=exp eval_every=120 git=f1196f5+alon-compact-replay+actions-fix
+eval @     120 | 1 ep | max_x mean   213.0 median    213 max   213 | return   171.80 (default   167.00) | flags 0.00 | distinct 1 | 30 steps 0.27 s
+[baseline_ddqn] finished (total_steps): 3 episodes, 120 steps, 21 updates, 2.3 s -> <p5_selftests>\tmp\shaping_selfcheck_it0cfrx_\ddqn_shaped
+trainer    ddqn --reward shaped: 3 episodes + 1 eval row(s) with default_return and shaped_return, e.g. return 324.0 / default 316.0; run_name ddqn_shaped_1-1_s0, ShapingConfig in summary.json
+shaping selfcheck OK
+===== generalization.selfcheck
+[ok] levels: {'1-1': {'gray_mean': 135.3, 'share_below_40': 0.0}, '1-2': {'gray_mean': 26.1, 'share_below_40': 0.724}}
+[ok] ddqn_loader: {'fast_layers=False': 'ok', 'fast_layers=True': 'ok'}
+[ok] ppo_loader: {'train_step': 16, 'p_jump_obs0': 0.49, 'sampled_share_jump_obs0': 0.471}
+[ddqn_tiny_fast0/checkpoint_final | ddqn/greedy | 1-1] n=1 max_x mean 283.0 median 283.0 flag 0.0 distinct 1 (40 steps, 0.32 s)
+[ddqn_tiny_fast0/checkpoint_final | ddqn/greedy | 1-2] n=1 max_x mean 178.0 median 178.0 flag 0.0 distinct 1 (25 steps, 0.26 s)
+[ppo_tiny/checkpoint_final | ppo/deterministic | 1-1] n=1 max_x mean 283.0 median 283.0 flag 0.0 distinct 1 (40 steps, 0.33 s)
+[ppo_tiny/checkpoint_final | ppo/deterministic | 1-2] n=1 max_x mean 178.0 median 178.0 flag 0.0 distinct 1 (25 steps, 0.26 s)
+[ppo_tiny/checkpoint_final | ppo/sampled | 1-1] n=1 max_x mean 283.0 median 283.0 flag 0.0 distinct 1 (40 steps, 0.32 s)
+[ppo_tiny/checkpoint_final | ppo/sampled | 1-2] n=1 max_x mean 173.0 median 173.0 flag 0.0 distinct 1 (28 steps, 0.28 s)
+[reference/random | reference/random | 1-1] n=1 max_x mean 258.0 median 258.0 flag 0.0 distinct 1 (40 steps, 0.28 s)
+[reference/random | reference/random | 1-2] n=1 max_x mean 178.0 median 178.0 flag 0.0 distinct 1 (25 steps, 0.23 s)
+GAP ddqn_tiny_fast0/checkpoint_final [ddqn/greedy] 1-1->1-2: 283.0 -> 178.0 (gap 105.0, ratio 0.629)
+GAP ppo_tiny/checkpoint_final [ppo/deterministic] 1-1->1-2: 283.0 -> 178.0 (gap 105.0, ratio 0.629)
+GAP ppo_tiny/checkpoint_final [ppo/sampled] 1-1->1-2: 283.0 -> 173.0 (gap 110.0, ratio 0.6113)
+GAP reference/random [reference/random] 1-1->1-2: 258.0 -> 178.0 (gap 80.0, ratio 0.6899)
+finished: 8 evaluations, 263 steps, 2.9 s -> <p5_selftests>\out\run_a
+[ddqn_tiny_fast0/checkpoint_final | ddqn/greedy | 1-1] n=1 max_x mean 283.0 median 283.0 flag 0.0 distinct 1 (40 steps, 0.32 s)
+[ddqn_tiny_fast0/checkpoint_final | ddqn/greedy | 1-2] n=1 max_x mean 178.0 median 178.0 flag 0.0 distinct 1 (25 steps, 0.26 s)
+[ppo_tiny/checkpoint_final | ppo/deterministic | 1-1] n=1 max_x mean 283.0 median 283.0 flag 0.0 distinct 1 (40 steps, 0.33 s)
+[ppo_tiny/checkpoint_final | ppo/deterministic | 1-2] n=1 max_x mean 178.0 median 178.0 flag 0.0 distinct 1 (25 steps, 0.26 s)
+[ppo_tiny/checkpoint_final | ppo/sampled | 1-1] n=1 max_x mean 283.0 median 283.0 flag 0.0 distinct 1 (40 steps, 0.32 s)
+[ppo_tiny/checkpoint_final | ppo/sampled | 1-2] n=1 max_x mean 173.0 median 173.0 flag 0.0 distinct 1 (28 steps, 0.28 s)
+[reference/random | reference/random | 1-1] n=1 max_x mean 258.0 median 258.0 flag 0.0 distinct 1 (40 steps, 0.27 s)
+[reference/random | reference/random | 1-2] n=1 max_x mean 178.0 median 178.0 flag 0.0 distinct 1 (25 steps, 0.24 s)
+GAP ddqn_tiny_fast0/checkpoint_final [ddqn/greedy] 1-1->1-2: 283.0 -> 178.0 (gap 105.0, ratio 0.629)
+GAP ppo_tiny/checkpoint_final [ppo/deterministic] 1-1->1-2: 283.0 -> 178.0 (gap 105.0, ratio 0.629)
+GAP ppo_tiny/checkpoint_final [ppo/sampled] 1-1->1-2: 283.0 -> 173.0 (gap 110.0, ratio 0.6113)
+GAP reference/random [reference/random] 1-1->1-2: 258.0 -> 178.0 (gap 80.0, ratio 0.6899)
+finished: 8 evaluations, 263 steps, 2.8 s -> <p5_selftests>\out\run_b
+stopped: 0 evaluations, 0 steps, 0.01 s -> <p5_selftests>\out\run_stop
+[ok] cli: {'rows': 8, 'gaps': [('ddqn_tiny_fast0/checkpoint_final', 'greedy', 105.0, 0.629), ('ppo_tiny/checkpoint_final', 'deterministic', 105.0, 0.629), ('ppo_tiny/checkpoint_final', 'sampled', 110.0, 0.6113), ('reference/random', 'random', 80.0, 0.6899)], 'wall_time_s': 2.9}
+generalization selfcheck: all checks passed
+===== alon\compute\compact_replay_check.py
+synthetic: 12000 adds, 3990 batches compared, ring wrapped 12x, episode-start stacks kept 24, OK
+real 1-1: 9000 adds, 2990 batches compared, ring wrapped 3x, episode-start stacks kept 14, OK
+size at 100k: compact 0.67 GiB vs original 3.29 GiB (465 episode-start stacks)
+sample(32) on cpu: compact 196 us, original 133 us
+total 42 s
+compact replay check OK
+===== summary
+baseline_ddqn.selftest: exit 0 (15 s)
+mario_common.selfcheck: exit 0 (8 s)
+ppo_sb3.selftest: exit 0 (26 s)
+shaping.selfcheck: exit 0 (9 s)
+generalization.selfcheck: exit 0 (11 s)
+alon\compute\compact_replay_check.py: exit 0 (44 s)

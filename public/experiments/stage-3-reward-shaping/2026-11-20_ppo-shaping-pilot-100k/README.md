@@ -5,7 +5,7 @@
 | Stage | `stage-3-reward-shaping` |
 | Author | Baruh (agent) |
 | Date | 2026-11-20 |
-| Git commit | `cd85c1416c53a6e7376480c1ff6a5c0962f510b1` (HEAD of `baruh/stages-0-1` at run time, as logged in every `summary.json`) **plus uncommitted working-tree changes**: the `--reward` / `--shaping*` trainer flags and the stage-3 logging did not exist in `cd85c14`. They were committed afterwards in `0a9ef5d` (14:19 local, after the last run ended at 13:48). That `0a9ef5d` matches the tree used here byte for byte was not checked |
+| Git commit | `cd85c1416c53a6e7376480c1ff6a5c0962f510b1` (HEAD of `baruh/stages-0-1` at run time, as logged in every `summary.json`) **plus uncommitted working-tree changes**: the `--reward` / `--shaping*` trainer flags and the stage-3 logging did not exist in `cd85c14`. They were committed afterwards in `0a9ef5d` (14:19 local, after the last run ended at 13:48). Not checked byte for byte, but checked by behaviour: on 2026-11-21 `ppo_shaped_1-1_s0` was re-run with the same command on `a67aef0` (whose trainer and shaping code is that of `0a9ef5d`) and reproduced this record's `metrics.csv` (526 episodes), `eval.csv` (20) and `progress.csv` (98 rows) exactly, apart from wall time and fps |
 | Machine | Baruh's PC, NVIDIA GTX 1080, CUDA 12.6, torch 2.14.0+cu126, Python 3.13.13, Windows 10; gymnasium 1.4.0, gym-super-mario-bros 9.1.0, nes-py 9.0.1, stable-baselines3 2.9.2 |
 | Config | `config.yaml` (in this folder; generated from the `config` block of each `summary.json`) |
 | Seeds | 0, 1, 2 per variant (env seeds `100*seed + 0..7`) |

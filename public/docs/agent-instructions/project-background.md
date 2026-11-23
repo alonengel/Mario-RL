@@ -68,8 +68,9 @@ lr 2.5e-4, SmoothL1, γ 0.9, ε decay 0.99999975 to 0.1, burn-in 1e4, learn ever
 
 ⚠️ **gym-super-mario-bros 9.x changed things** (June 2026):
 - Gymnasium API: `reset()` returns `(obs, info)` and `step()` returns 5 values.
-- New default reward: progress counts only at a new best x, plus score/coin/power-up terms, still
-  clipped to ±15. Breakdown is in `info["reward_components"]`.
+- New default reward: progress counts only at a new best x, plus the clock penalty, score/coin/
+  power-up terms, death −25 and flag +50. The sum is still clipped to ±15, per emulator frame, so
+  one agent step (4 frames) ranges from −60 to +60. Breakdown is in `info["reward_components"]`.
 - Random-stage environments were removed.
 
 Results from 7.x and 9.x are **not comparable**, so the whole team uses the pinned 9.x stack.

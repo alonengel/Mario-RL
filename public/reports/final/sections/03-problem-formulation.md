@@ -73,14 +73,14 @@ Table: Shaped reward terms per emulator frame (`ShapingConfig` defaults). {#tbl:
 With $\Phi = x$ the progress term is $\Phi(s') - \Phi(s)$ while the clip is inactive, so it is
 potential-based for $\gamma = 1$ [@ng1999]. The other terms deliberately change the incentives,
 so the variant is a *different* MDP. It rules out score farming and oscillation but creates a new
-risk, **suicide when stuck**: stalling until the clock runs out costs about −780, far more than
-dying. In a 100k-step PPO pilot one of three shaped seeds collapsed into running right and dying
-at x = 296, consistent with this risk [[TBD: check in the stage-3 main runs]].
-<!-- src: stage-3 README risk table (-780 over a clock-out); reports/stage-3-reward-shaping/pilot-2026-11-20.md (shaped s2) -->
+risk, **suicide when stuck**: the stall term is uncapped, so stalling until the clock runs out
+costs up to about −780, far more than dying (−100). @sec:res-shaping shows a pilot seed that fell
+into exactly this trap.
+<!-- src: stage-3 README risk table (-780 over a full clock-out, ~8,000 frames) -->
 
 ## Dynamics and episode end {#sec:dynamics}
 The emulator is **deterministic**, $s_{t+1} = f(s_t, a_t)$, and so is the reset; all randomness
-comes from the agent. In stage 1 each fixed policy produced 1 distinct episode out of 30, as any
+comes from the agent. In the stage-1 baselines each fixed policy produced 1 distinct episode out of 30, as any
 deterministic policy, such as a greedy DQN, would.
 <!-- src: reports/stage-1-baseline/baselines-and-pilot.md (Distinct episodes 1/30) -->
 
@@ -94,6 +94,8 @@ $y = r + (1 - terminated) \, \gamma \, Q_{\theta^-}(s', \arg\max_{a'} Q_\theta(s
 Each algorithm keeps its standard discount: $\gamma = 0.9$ for DDQN (the tutorial value, an
 effective horizon of 10 agent steps) and 0.99 for PPO (about 100). They optimise different
 horizons, a limitation we accept to compare the algorithms "as commonly configured"
-[[TBD: team decision 2 on DDQN gamma]]. Each agent maximises the discounted return of its own
+(decision 2; @sec:disc-ppo). DDQN with $\gamma = 0.99$ scored lower for every seed (@tbl:alts).
+<!-- src: reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md section 2 (753.4 vs 1175.9) -->
+Each agent maximises the discounted return of its own
 reward, but our **measure of success** is reward-independent: the completion rate and the maximum
 x-position per episode (max-x), on 1-1 and, zero-shot, on 1-2.

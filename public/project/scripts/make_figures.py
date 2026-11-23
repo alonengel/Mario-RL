@@ -23,7 +23,9 @@ Figures (PNG, 300 dpi, single column = 8.5 cm wide, Arial-like 7.5 pt; one share
   fig_eval_curves      stage 2 main runs: evaluation mean max_x vs agent steps
   fig_ppo_stability    stage 2 main PPO runs: policy entropy and approx-KL vs steps (collapse check)
   fig_shaping          stage 3: default vs shaped reward (training max_x + final eval per seed)
-  fig_generalization   stage 4: 1-1 vs 1-2 eval max_x per configuration with the random floors
+  fig_generalization   stage 4: 1-1 vs 1-2 eval max_x, grouped bars for DDQN final, PPO
+                       deterministic, PPO sampled, random, always-right (error bars = std over
+                       seeds), from the stage-4 record's eval_levels.csv (checked against summary.json)
 A figure without data is not drawn; it is listed in the manifest as "pending" with the reason.
 
 Outputs under --out: <figure>.png and figures_manifest.json (inputs, status, the numbers each
@@ -478,18 +480,28 @@ def fig_learning_curves(F: Figures, mains: list[Run], floor: dict, window: int):
 
 
 def eval_reference(runs: list[Run]) -> dict:
-    """Random / always-right under the stage-2 evaluation protocol, from a stage-4 summary."""
+    """Random / always-right under the stage-2 evaluation protocol, from a stage-4 summary.
+
+    When several finished evaluations measured the same reference, the one with the most episodes
+    wins (ties: committed record before raw folder), so the 30-episode main-checkpoint run replaces
+    the 10-episode evaluator check."""
     ref = {}
     for r in runs:
-        if r.kind != "generalization":
+        if r.kind != "generalization" or r.status not in (None, "finished"):
             continue
         for row in r.summary.get("results", []) or []:
             lab = next((n for n in ("always_right", "random")
                         if n in (row.get("policy_mode"), row.get("algo"))
                         or str(row.get("label", "")).endswith("/" + n)), None)
-            if lab:
-                agg = row.get("aggregate") or {}
-                ref.setdefault((lab, row.get("level")), (agg.get("max_x_mean"), agg.get("n_episodes"), r))
+            if not lab:
+                continue
+            agg = row.get("aggregate") or {}
+            key, n = (lab, row.get("level")), agg.get("n_episodes") or 0
+            old = ref.get(key)
+            better = old is None or n > (old[1] or 0) or (
+                n == (old[1] or 0) and r.source == "record" and old[2].source != "record")
+            if better:
+                ref[key] = (agg.get("max_x_mean"), n, r)
     return ref
 
 
@@ -520,7 +532,8 @@ def fig_eval_curves(F: Figures, mains: list[Run], floor: dict, refs: dict, final
         if not pts:
             continue
         c = ENTITY_COLOR[algo]
-        lab = algo_label(algo, rs)
+        lab = algo_label(algo, rs).replace(" seeds)", " seeds, " + ("greedy)" if algo == "ddqn"
+                                                                  else "deterministic)"))
         if len(pts) == 1:
             ax.plot(pts[0]["train_step"], pts[0]["max_x_mean"], color=c, lw=1.2, marker="o", ms=2.8,
                     label=lab)
@@ -528,7 +541,7 @@ def fig_eval_curves(F: Figures, mains: list[Run], floor: dict, refs: dict, final
             series = [(p["train_step"].to_numpy(float), p["max_x_mean"].to_numpy(float)) for p in pts]
             g, mu, lo, hi = band_on_grid(series, n=200)
             ax.fill_between(g, lo, hi, color=c, alpha=0.18, lw=0)
-            ax.plot(g, mu, color=c, lw=1.2, label=lab + ", mean, min-max band")
+            ax.plot(g, mu, color=c, lw=1.2, label=lab)  # caption: line = seed mean, band = min-max
     rr = refs.get(("random", "1-1"))
     if rr and rr[0] is not None:
         ref_line(ax, rr[0], f"random, eval protocol {rr[0]:.0f} (n={rr[1]})")
@@ -701,48 +714,99 @@ def fig_shaping(F: Figures, runs: list[Run], window: int, final_points: int, inc
 
 
 # ---- stage 4 -----------------------------------------------------------------------------------
+# Bar groups of fig_generalization: (axis label, algo, policy_mode, label filter). Only FINAL
+# checkpoints enter the figure (the protocol's headline rule); the supplementary "best-on-1-1"
+# DDQN checkpoints stay in the stage-4 report.
+GEN_GROUPS = [
+    ("DDQN\nfinal", "ddqn", "greedy", "_final"),
+    ("PPO det.\nfinal", "ppo", "deterministic", "_final"),
+    ("PPO sampled\nfinal", "ppo", "sampled", "_final"),
+    ("Random", "reference", "random", "reference/random"),
+    ("Always-\nright", "reference", "always_right", "reference/always_right"),
+]
+
+
+def pick_generalization_run(runs: list[Run], min_steps: int) -> Run | None:
+    """The stage-4 evaluation of the main checkpoints: finished, has eval_levels.csv and at least one
+    checkpoint with train_step >= min_steps. Prefers a committed record over a raw copy, then the
+    run with the most result rows, then the latest finish."""
+    cands = [r for r in runs if r.kind == "generalization" and r.status == "finished"
+             and (r.path / "eval_levels.csv").exists()
+             and any((g.get("train_step") or 0) >= min_steps for g in r.summary.get("generalization", []))]
+    if not cands:
+        return None
+    return max(cands, key=lambda r: (r.source == "record", len(r.summary.get("results", []) or []),
+                                     str(r.summary.get("finished_at") or "")))
+
+
 def fig_generalization(F: Figures, runs: list[Run], min_steps: int):
-    rows, used = [], []
-    for r in runs:
-        if r.kind != "generalization":
-            continue
-        good = [g for g in r.summary.get("generalization", []) if (g.get("train_step") or 0) >= min_steps]
-        if good:
-            rows += [dict(g, _run=r) for g in good]
-            used.append(r)
-    if not rows:
+    r = pick_generalization_run(runs, min_steps)
+    if r is None:
         return F.pending("fig_generalization",
-                         f"no stage-4 evaluation of a main checkpoint (train_step >= {min_steps}); only "
-                         "the pilot-checkpoint tooling check exists",
-                         "runs/stage-4-generalization/<main-eval>/summary.json ['generalization']")
-    refs = eval_reference(used)
-    groups: dict[str, list[dict]] = {}
-    for g in rows:
-        groups.setdefault(f"{g['algo'].upper()}\n{g['policy_mode']}", []).append(g)
-    fig, ax = plt.subplots(figsize=(COL_W_IN, 2.4), constrained_layout=True)
-    nums = {}
-    for i, (lab, gs) in enumerate(groups.items()):
-        for j, (lvl, key) in enumerate((("1-1", "max_x_mean_base"), ("1-2", "max_x_mean"))):
-            vals = np.array([g[key] for g in gs], float)
-            xpos = i + (j - 0.5) * 0.36
-            ax.bar(xpos, vals.mean(), width=0.32, color=ENTITY_COLOR[lvl], alpha=0.85,
-                   label=lvl if i == 0 else None, zorder=2)
-            if len(vals) > 1:
-                ax.scatter(np.full(len(vals), xpos), vals, s=6, color=INK, zorder=3)
-            nums[f"{lab.replace(chr(10), ' ')} {lvl}"] = {"seeds": len(vals), "mean": rnd(vals.mean()),
-                                                          "values": [rnd(v) for v in vals]}
-    for lvl, style in (("1-1", "--"), ("1-2", ":")):
-        rr = refs.get(("random", lvl))
-        if rr and rr[0] is not None:
-            ref_line(ax, rr[0], f"random {lvl}: {rr[0]:.0f}", style)
-    ax.set_xticks(range(len(groups)), list(groups))
-    ax.set_ylabel("eval mean max x")
-    ax.legend(loc="upper right", ncol=2)
+                         f"no finished stage-4 evaluation of a main checkpoint (train_step >= {min_steps}) "
+                         "with eval_levels.csv",
+                         "experiments/stage-4-generalization/<record>/{eval_levels.csv,summary.json}")
+    ev = read_csv(r.path / "eval_levels.csv")
+    levels = ["1-1", "1-2"]
+    # per checkpoint (label) x mode x level: mean max x over its episodes (= summary aggregate)
+    per = ev.groupby(["label", "algo", "policy_mode", "level"])["max_x"].agg(["mean", "size"]).reset_index()
+    agg_check = {(row["label"], row["policy_mode"], row["level"]): (row.get("aggregate") or {}).get("max_x_mean")
+                 for row in r.summary.get("results", []) or []}
+    fig, ax = plt.subplots(figsize=(COL_W_IN, 2.5), constrained_layout=True)
+    nums, mismatches = {}, []
+    width = 0.36
+    for i, (lab, algo, mode, filt) in enumerate(GEN_GROUPS):
+        sel = per[(per["algo"] == algo) & (per["policy_mode"] == mode)
+                  & (per["label"].str.endswith(filt) if not filt.startswith("reference/")
+                     else per["label"] == filt)]
+        entry = {}
+        for j, lvl in enumerate(levels):
+            s = sel[sel["level"] == lvl].sort_values("label")
+            vals = s["mean"].to_numpy(float)
+            if not len(vals):
+                continue
+            for _, row in s.iterrows():
+                ref = agg_check.get((row["label"], mode, lvl))
+                if ref is not None and abs(ref - row["mean"]) > 0.01:
+                    mismatches.append(f"{row['label']} {mode} {lvl}: csv {row['mean']:.2f} vs summary {ref}")
+            mu = vals.mean()
+            sd = vals.std(ddof=1) if len(vals) > 1 else None
+            xpos = i + (j - 0.5) * width
+            ax.bar(xpos, mu, width=width * 0.92, color=ENTITY_COLOR[lvl],
+                   alpha=0.9 if algo != "reference" else 0.45, edgecolor="none",
+                   label=(f"level {lvl}" + (" (training)" if lvl == "1-1" else " (unseen)")) if i == 0 else None,
+                   zorder=2)
+            if sd is not None:
+                ax.errorbar(xpos, mu, yerr=sd, color=INK, lw=0.8, capsize=1.8, capthick=0.8, zorder=3)
+            entry[lvl] = {"n": int(len(vals)), "episodes_each": int(s["size"].iloc[0]),
+                          "mean": rnd(mu), "std_over_seeds": rnd(sd) if sd is not None else None,
+                          "values": [rnd(v) for v in vals], "labels": list(s["label"])}
+        if "1-1" in entry and "1-2" in entry:
+            entry["ratio_of_means"] = rnd(entry["1-2"]["mean"] / entry["1-1"]["mean"], 3)
+        nums[lab.replace("\n", " ")] = entry
+    rr = nums.get("Random", {}).get("1-2")
+    if rr:
+        ax.axhline(rr["mean"], color=REF_COLOR, lw=0.8, ls="--", zorder=1)
+        # right end: above the always-right bars, where no bar reaches the line
+        ax.annotate(f"random on 1-2: {rr['mean']:.0f}", xy=(1.0, rr["mean"]),
+                    xycoords=("axes fraction", "data"), xytext=(-2, 2), textcoords="offset points",
+                    ha="right", va="bottom", fontsize=6, color=INK2, zorder=6)
+    ax.axvline(2.5, color=GRID, lw=0.8, zorder=0)
+    ax.set_xticks(range(len(GEN_GROUPS)), [g[0] for g in GEN_GROUPS])
+    ax.set_ylabel("eval mean max x (30 episodes)")
+    ax.set_ylim(0, 1200)
+    ax.legend(loc="upper right", ncol=1, handlelength=1.0)
     ax.grid(axis="x", visible=False)
+    n_seeds = {k: v.get("1-1", {}).get("n") for k, v in nums.items()}
     F.save(fig, "fig_generalization",
-           "Stage 4: zero-shot transfer. Evaluation mean max x on the training level 1-1 and the "
-           "unseen 1-2 (same protocol, eval seed 1000), bars = seed mean, dots = seeds; dashed/dotted "
-           "lines = random policy on each level.", used, nums)
+           "Stage 4, zero-shot transfer of the final stage-2 checkpoints (preliminary settings): "
+           "evaluation mean max x on the training level 1-1 and the unseen level 1-2 (30 episodes per "
+           "checkpoint, mode and level; eps 0.05, random start 0-30, eval seed 1000). Agent bars = mean "
+           "over 3 seeds, error bars = sample std over seeds; reference bars = one 30-episode run. "
+           "Dashed line: random play on 1-2.",
+           [r], nums, notes=[f"seeds per group: {n_seeds}"] + (["MISMATCH " + m for m in mismatches]
+                                                                if mismatches else
+                                                                ["per-checkpoint means match summary.json aggregates"]))
 
 
 # ---- main --------------------------------------------------------------------------------------

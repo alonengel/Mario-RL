@@ -46,16 +46,9 @@ pip install "torch==2.14.0+cu126" "torchvision==0.29.0+cu126" --index-url https:
 - **2.14 is the last release with cu126 wheels.** Never upgrade these machines to torch 2.15+.
 - Check with `torch.cuda.get_arch_list()`.
 
-## SSH to Alon's PC — superseded
-**Not used (Alon, 2026-11-17): no SSH and no Tailscale on the node. Jobs go through the listener.**
-The notes below are kept only for reference.
-- Windows OpenSSH Server with key-based auth. Admin accounts read keys from
-  `C:\ProgramData\ssh\administrators_authorized_keys`, **not** `~\.ssh\authorized_keys`. The other
-  option is a non-admin `team` account. Full steps are in `alon/SETUP-FOR-ALON.md`.
-- Off-LAN access goes over **Tailscale**: `ssh <user>@<alon-pc-tailnet-name>`. No port 22 is opened
-  to the internet.
-- Run long jobs detached so they survive SSH disconnects, e.g. `Start-Process` with redirected
-  logs, or `tmux` inside WSL.
+## Access to Alon's PC
+No SSH and no Tailscale (Alon, 2026-11-17). Jobs reach the node only as job files on the `comms`
+branch ([comms-protocol.md](comms-protocol.md)).
 
 ## Routing jobs
 | Job | Where |
@@ -72,7 +65,7 @@ tools. A shell `cp`/`mv` or a Codex agent bypasses them, so the written rules in
 AMD ROCm 10.1 release notes and PyTorch install page (rocm.docs.amd.com); AMD Radeon WSL and Windows
 compatibility matrices; PyTorch HIP notes (docs.pytorch.org/docs/2.15/notes/hip.html); PyTorch
 dev-discuss notices on dropping Pascal in cu128+ and ending cu126 after 2.14; PyPI nes-py 9.0.1 and
-gym-super-mario-bros 9.1.0 with their CHANGELOGs; Microsoft OpenSSH key-management docs; Tailscale KB.
+gym-super-mario-bros 9.1.0 with their CHANGELOGs.
 
 ## Measured results
 | Machine | Date | torch | Env steps/s (1 env) | DQN updates/s CPU / GPU / GPU+AMP | Notes |
@@ -105,3 +98,17 @@ From `alon/comms/to-baruh/2026-11-17T1354_setup-status.md` and `alon/compute/har
   `MARIO_OUT`, produce `metrics.csv` + `summary.json`, and stop when a `STOP` file appears; no
   downloads or `pip install` inside jobs. Node venv: requirements-rocm + stable-baselines3 2.9.2 +
   opencv-python-headless (PyYAML not installed yet).
+
+## Perf flags (branch baruh/perf-a3-a7; all off by default)
+Details and measurements: `baruh/perf/PLAN.md` ("Implemented on baruh/perf-a3-a7"). Default runs are
+bit-identical to before (same obs, same metrics, same weights on a same-seed DDQN check).
+| Flag | Where | Effect | Comparability |
+|---|---|---|---|
+| `--torch-threads N` | `baseline_ddqn.train`, `ppo_sb3.train` (main process; PPO workers keep `--worker-threads`), `generalization.evaluate_levels` | `torch.set_num_threads(N)`; or set `$env:OMP_NUM_THREADS` / `MKL_NUM_THREADS` before launch | Same algorithm; CPU float reductions can round differently, so compare runs at one setting |
+| `--fast-cores` | both trainers (PPO: main + every worker), `evaluate_levels` | Windows: opt out of power throttling so the process is not moved to E-cores (`mario_common.cpu.keep_on_fast_cores`, from Alon's smoke test). No-op elsewhere | None (scheduling only) |
+| `--resize-backend cv2` | both trainers, `evaluate_baselines`, `evaluate_levels` | gymnasium `ResizeObservation` (cv2 INTER_AREA) instead of the torch resize; the env then never imports torch | **Different pixels** (mean \|diff\| ~1.8 levels on 1-1, ~2.8 on 1-2): a separate, labelled config. Never compare with, or resume from, torch-resize runs. Recorded in `summary.json` `config.env.resize_backend` |
+Always on (no flag, no behaviour change): the grayscale is a lookup table bit-identical to gymnasium's
+(~4.5× faster), torch is imported lazily in `baseline_ddqn/env.py`, and the DDQN learn loop does no
+per-update host sync (loss/Q summed on the GPU, read once per episode). SB3 `SubprocVecEnv` workers
+still import torch even with cv2 (SB3's worker module imports it), so the "~0.3 GB per env" RAM note
+above still applies to PPO.

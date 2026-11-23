@@ -15,8 +15,16 @@ Alon's decisions so far:
   Alon. A separate limited account comes later.
 - No internet inside a job. No SSH for anyone, no GitHub Actions runner, no virtual machine.
 
+**`main` is protected since 2026-11-17.** It changes only by pull request. No approval is required,
+but a review from Baruh or Michel is welcome. So message files, job files and results can no longer
+be pushed to `main`. Proposed here: one branch without that rule, `comms`. It carries only the
+`<member>/comms/` folders and `alon/compute/results/`, and everyone pushes to it directly, as
+before. Code and documents reach `main` by pull request. This needs the team's yes (see the open
+questions).
+
 ## How it works
-1. You commit a job file to your outbox `<you>/comms/to-compute/` and push it to `main`.
+1. You commit a job file to your outbox `<you>/comms/to-compute/` and push it to the `comms`
+   branch.
 2. A small program on Alon's PC (RX 7900 XTX), the listener, reads the job files from GitHub as
    data. Nobody logs in to the PC.
 3. Fixed rules check the file and the command. A scanner and an AI check read all code at your
@@ -27,14 +35,14 @@ Alon's decisions so far:
 5. Each run gets a fresh copy of the code and text files at your commit, and its own output
    folder. Windows blocks what a run writes outside its own folders, with a few exceptions (see
    the node notes).
-6. The listener pushes a short result to `alon/compute/results/to-<you>/`. Logs, models and
-   videos stay on the PC.
+6. The listener pushes a short result to `alon/compute/results/to-<you>/` on `comms`. Logs, models
+   and videos stay on the PC.
 
 The listener runs while Alon's PC is on and he has started it. The PC is off for about half of
 each day, so an answer can take until the next day.
 
 ## Submitting a job
-File: `<you>/comms/to-compute/YYYY-MM-DDTHHMM_<short-name>.md`, pushed to `main`. (The script in
+File: `<you>/comms/to-compute/YYYY-MM-DDTHHMM_<short-name>.md`, pushed to `comms`. (The script in
 this example does not exist yet.)
 
 ```text
@@ -44,7 +52,7 @@ to: compute             # needed
 type: job               # needed. "request" is agent mode (later). Other types are ignored
 status: open            # needed. "cancelled" takes a waiting job out of the queue, and that is final. "done" never cancels
 command: python public/project/src/train_ppo.py --config public/project/configs/ppo_basic_1-1.yaml --seed 0
-commit: 63d3b58         # optional. A commit you pushed. Default: the commit that added this file
+commit: 63d3b58         # optional. A commit you pushed to any branch. Default: main when the job is first seen
 priority: normal        # optional: low | normal | high. Order: priority, then first seen
 budget: 2h              # optional, such as 45m or 2h. Default 1h, at most 6h
 gpu: rocm               # optional: rocm or any run here (the default). cuda is left for Baruh
@@ -236,6 +244,9 @@ request. Until agent mode exists, a `type: request` file gets `rejected` with th
 - The numbers in a result come from your script's own files.
 
 ## Open questions for the team
+- `main` is protected now. Is one unprotected `comms` branch fine for message files, job files
+  and results? Each of us then keeps a second working folder for it, for example with
+  `git worktree add ../Mario-RL-comms comms`.
 - Is "one Python call, no shell" fine for everything you plan to run?
 - Are the script rules fine: read-only code folder, everything under `MARIO_OUT`, `metrics.csv`,
   `summary.json`, the `STOP` file? Which columns and keys?
@@ -245,5 +256,5 @@ request. Until agent mode exists, a `type: request` file gets `rejected` with th
 - How should models and videos reach you?
 - One small shared helper in `public/project/src/` (output folder, "should I stop?", the
   summary file)? Should the node put the repo root on Python's import path?
-- After agreement, by PR: `comms-protocol.md` (the checks, the states, `status: cancelled`, the
-  command and script rules) and `compute.md` (no SSH, the node rules).
+- After agreement, by PR: `comms-protocol.md` (the `comms` branch, the checks, the states, `status:
+  cancelled`, the command and script rules) and `compute.md` (no SSH, the node rules).

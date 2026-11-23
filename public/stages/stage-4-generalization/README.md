@@ -93,8 +93,8 @@ typically minutes. Fits one job; runs on any machine (CPU is fine).
 
 ## 5. Exit criteria (from the roadmap)
 - [x] Evaluator + self-check (this folder, `generalization/`).
-- [ ] Stage-2 main runs finished (their final checkpoints are the inputs).
-- [ ] One `eval_generalization.py` run over every main configuration → `eval_levels.csv` +
+- [x] Stage-2 main runs finished (their final checkpoints are the inputs). GTX 1080, 2026-11-21.
+- [x] One `eval_generalization.py` run over every main configuration ([preliminary report](../../reports/stage-4-generalization/main-prelim-2026-11-21.md)) → `eval_levels.csv` +
       `metrics.csv` + `summary.json`; write-up in `public/reports/stage-4-generalization/`.
 - [ ] Success/failure videos on 1-2 (kept off git, see ASSETS.md). Not implemented yet: a
       recorder needs `render_mode="rgb_array"` and a video writer; planned as a separate script.

@@ -2,7 +2,72 @@
 
 Running log: decisions, what was tried, what is next. Newest on top.
 
+## 2026-11-23
+- **The DDQN drift is fixed.** `--deterministic` did not stop it: all three same-seed pairs of 1M
+  runs split, at steps 88k–148k. The cause is the batch-1 action pass. MIOpen times its kernels per
+  process, so different processes rounded differently, by up to 1e-4. A run split wherever two
+  Q-values almost tied. With `MIOPEN_FIND_MODE=FAST` (set by `mario_common/gpu_repro.py`) all
+  three pairs are bit-identical over 1M, at the same speed. A PPO pair at 200k is identical too.
+  Scripts in `compute/repro/`.
+- **Stage 4 on the node** (2026-11-22 night) for the 9 main checkpoints:
+  - every agent is below random play on 1-2;
+  - PPO 1/15 with the top action plays "always right + jump" there;
+  - results to Baruh on `comms`.
+- **`comms` branch** created; docs PR #10 (comms protocol, review points 3–6 and 8).
+- **Same-seed reruns before the fix are independent samples.** Proposal DDQN on the node: 13
+  distinct runs, final 1,014 on average. The 3 FAST runs scored 818, 939 and 789.
+
+## 2026-11-22
+- **Every alternative of Baruh's 9 stage-2 decisions ran on the node:** 3 seeds × 1M steps each,
+  one change at a time, plus re-evaluations of the saved checkpoints for decisions 5 and 8.
+  Biggest effects: DDQN with 7 actions (mean 1,533 vs 1,176) and PPO reward × 1/15 (793 vs 638,
+  no collapse). Decision 7 (ours): three DDQN runs at once with the compact buffer. Results to
+  Baruh in `comms/to-baruh/` and `compute/results/to-baruh/2026-11-22_stage2-decisions/`.
+- **#5 tested on the node:** bit-identical to the old code, 11–17% faster.
+- **Drift:** DDQN on this card isn't always bit-repeatable with the same seed. 4 of 5 same-seed
+  pairs past 500k drifted apart, between 76k and 549k. `--deterministic` costs about 2.5% and
+  changes no numbers; whether it prevents the drift is still open.
+- **#7 resume works with the compact buffer.** The buffer got #7's `meta()` / `save()` /
+  `load()`. Code PR `alon/compact-replay`, to be updated once #5 and #7 merge.
+- **PC crash at 09:38** (blue screen 0x7F while switching the USB switch between laptop and PC)
+  killed the 7-action batch at 587k; re-run under `_r2` tags.
+- **My mistake:** #7's `resume_check.py --device cpu` takes the whole CPU. Running it beside GPU
+  jobs slowed them to 2–3 steps/s for an hour. CPU-training checks don't run beside other jobs.
+
+## 2026-11-21
+- **Three 1M-step DDQN seeds of PR #4 ran overnight on the node,** with Baruh's job-draft flags,
+  through the restricted start: 2 h 12 min to 2 h 20 min each, 123 to 130 steps/s while training.
+  The eval mean max_x of the three rose from 406 at 10k steps to 1,135 at 1M (best 1,293 at 850k).
+  No eval reached the flag; training runs did 3 to 7 times. They count for stage 2 only if the team
+  keeps Baruh's proposed settings and #4 merges unchanged.
+- **Built and checked: a replay buffer that stores each frame once**
+  ([compute/compact_replay.py](compute/compact_replay.py)). Baruh's stores each frame about five
+  times. Same batches byte for byte (checked by
+  [compute/compact_replay_check.py](compute/compact_replay_check.py)), 0.72 GB in place of 3.53 GB,
+  so a DDQN run reserves about 2.2 GB in place of 4.9 GB. Seeds 1 and 2 used it.
+- **Tested: DDQN runs side by side cost no speed.** Three at once ran at 127 steps/s each, the same
+  as one alone. With the new buffer, three fit next to my other programs. Proposed for #4.
+- **Three 1M-step PPO seeds of #4 ran the same afternoon,** one after another: 26 to 38 min each,
+  about 7.9 GB of RAM plus page file per run, so PPO runs one at a time. Eval mean max_x at 1M:
+  614, against DDQN's 1,135. Seed 1 collapsed at its second update and mostly stood still; that is
+  the case of Baruh's decision 9 (reward scale). Seed 2 ran on the slow cores 45% of the time, so
+  the listener must keep every job on the fast cores.
+
+## 2026-11-20
+- **Moved: the repo is now `D:\Mario-RL`** (was on the Desktop; D: has more free space for runs).
+- **Moved: the training Python left the repo folder.** It is now `D:\mario-node\venv`, outside every
+  git folder (the decision of 2026-11-14). Same packages, nothing downloaded; only its small helper
+  programs were rebuilt with pip's own tool, because they store the Python path. Checked after the
+  move: `pip check` clean, the GPU found, and Baruh's stage-1 `selftest` and tiny check from `main`
+  (8f5b53e) give the same results as before the move, also through the node's restricted start.
+
 ## 2026-11-17
+- **Decision: `main` is protected.** It changes only by pull request. Since 2026-11-19 no approval
+  is required: GitHub never lets an author approve their own pull request, and an exception for
+  Baruh works only for organization repos on the paid GitHub Team plan. My own work goes on a branch
+  `alon/<topic>`. My first commit went to `main` by mistake; `main` was reset and the work is pull
+  request #1. The code-owners line is pull request #2. Open with the team: where message files, job
+  files and listener results travel now. Proposed: one unprotected branch, `comms`.
 - **Three decisions on the listener.** They change the entry of 2026-11-16 below.
   - **Starts.** While the listener is running, it starts checked jobs by itself, also when I am
     away. No yes from me per start.

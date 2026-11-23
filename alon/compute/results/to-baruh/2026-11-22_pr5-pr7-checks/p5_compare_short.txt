@@ -1,0 +1,90 @@
+DDQN, seed 1, 30k steps, 4 side by side (p5d):
+
+== control: old code twice
+   A = p5id_ddqn_old_compact
+   B = p5id_ddqn_old_compact_b
+   metrics.csv: identical (272 rows)
+   eval.csv: identical (30 rows)
+   checkpoint_final.pt: 50/50 tensors identical
+   checkpoint_step10000.pt: 20/20 tensors identical
+   checkpoint_step20000.pt: 50/50 tensors identical
+   checkpoint_step30000.pt: 50/50 tensors identical
+   speed train_steps_per_s: A 134.6  B 133.0  (B/A 0.99x); wall_time_s A 244.96 B 247.62
+
+== #5 + our fixes vs old code
+   A = p5id_ddqn_old_compact
+   B = p5id_ddqn_pr5fix
+   metrics.csv: identical (272 rows)
+   eval.csv: identical (30 rows)
+   checkpoint_final.pt: 50/50 tensors identical
+   checkpoint_step10000.pt: 20/20 tensors identical
+   checkpoint_step20000.pt: 50/50 tensors identical
+   checkpoint_step30000.pt: 50/50 tensors identical
+   speed train_steps_per_s: A 134.6  B 153.9  (B/A 1.14x); wall_time_s A 244.96 B 213.81
+
+== #5 + fixes with --fast-cores --torch-threads 1 vs #5 + fixes
+   A = p5id_ddqn_pr5fix
+   B = p5id_ddqn_pr5fix_fc_tt1
+   metrics.csv: identical (272 rows)
+   eval.csv: identical (30 rows)
+   checkpoint_final.pt: 50/50 tensors identical
+   checkpoint_step10000.pt: 20/20 tensors identical
+   checkpoint_step20000.pt: 50/50 tensors identical
+   checkpoint_step30000.pt: 50/50 tensors identical
+   speed train_steps_per_s: A 153.9  B 154.1  (B/A 1.00x); wall_time_s A 213.81 B 213.22
+
+DDQN, seed 1, 30k steps, alone (p5e), original ReplayBuffer:
+
+== #5 exactly as written vs old code (both pure buffer)
+   A = p5id_ddqn_old_pure
+   B = p5id_ddqn_pr5_pure
+   metrics.csv: identical (272 rows)
+   eval.csv: identical (30 rows)
+   checkpoint_final.pt: 50/50 tensors identical
+   checkpoint_step10000.pt: 20/20 tensors identical
+   checkpoint_step20000.pt: 50/50 tensors identical
+   checkpoint_step30000.pt: 50/50 tensors identical
+   speed train_steps_per_s: A 135.8  B 155.1  (B/A 1.14x); wall_time_s A 242.87 B 211.99
+
+== our compact buffer vs pure buffer (old code)
+   A = p5id_ddqn_old_pure
+   B = p5id_ddqn_old_compact
+   metrics.csv: identical (272 rows)
+   eval.csv: identical (30 rows)
+   checkpoint_final.pt: 50/50 tensors identical
+   checkpoint_step10000.pt: 20/20 tensors identical
+   checkpoint_step20000.pt: 50/50 tensors identical
+   checkpoint_step30000.pt: 50/50 tensors identical
+   speed train_steps_per_s: A 135.8  B 134.6  (B/A 0.99x); wall_time_s A 242.87 B 244.96
+
+PPO, seed 0, 50k steps, alone (p5f):
+
+== control: old code twice
+   A = p5id_ppo_old_a
+   B = p5id_ppo_old_b
+   progress.csv: identical (49 rows)
+   metrics.csv: identical (260 rows)
+   eval.csv: identical (20 rows)
+   checkpoint_final.zip: 64/64 tensors identical
+   checkpoint_step25600.zip: 64/64 tensors identical
+   speed train_steps_per_s: A 700.8  B 703.3  (B/A 1.00x); wall_time_s A 82.53 B 82.15
+
+== #5 + fixes vs old code
+   A = p5id_ppo_old_a
+   B = p5id_ppo_pr5fix
+   progress.csv: identical (49 rows)
+   metrics.csv: identical (260 rows)
+   eval.csv: identical (20 rows)
+   checkpoint_final.zip: 64/64 tensors identical
+   checkpoint_step25600.zip: 64/64 tensors identical
+   speed train_steps_per_s: A 700.8  B 805.8  (B/A 1.15x); wall_time_s A 82.53 B 72.09
+
+== #5 + fixes with --fast-cores vs #5 + fixes
+   A = p5id_ppo_pr5fix
+   B = p5id_ppo_pr5fix_fc
+   progress.csv: identical (49 rows)
+   metrics.csv: identical (260 rows)
+   eval.csv: identical (20 rows)
+   checkpoint_final.zip: 64/64 tensors identical
+   checkpoint_step25600.zip: 64/64 tensors identical
+   speed train_steps_per_s: A 805.8  B 803.7  (B/A 1.00x); wall_time_s A 72.09 B 72.28

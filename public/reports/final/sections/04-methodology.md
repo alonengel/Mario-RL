@@ -4,8 +4,11 @@
 as-run configs 2026-11-21. Sources: public/stages/stage-2-dqn-vs-ppo/README.md (protocol),
 public/stages/stage-3-reward-shaping/README.md (tuning plan), public/stages/stage-4-generalization/README.md,
 public/docs/agent-instructions/compute.md, reports/stage-1-baseline/*.md, and the summary.json of
-runs/stage-2-dqn-vs-ppo/main-gtx1080/{ppo_default_1-1_s0,s1,s2, ddqn_default_1-1_s0} (outside the
-repo, read 2026-11-21; DDQN s1/s2 still running). -->
+runs/stage-2-dqn-vs-ppo/main-gtx1080/{ppo,ddqn}_default_1-1_s{0,1,2} (outside the repo; all six
+finished, numbers also in reports/stage-2-dqn-vs-ppo/main-gtx1080-prelim-2026-11-21.md section 5).
+Coherence pass 2026-11-22. Updated 2026-11-22 to the agreed stage-2 decisions and the node main runs:
+experiments/stage-2-dqn-vs-ppo/2026-11-22_node-decisions/ (summary.json of stage2_ddqn_s0-2 and
+alt9_ppo_rs15_s0-2 in alon/compute/results/to-baruh/). -->
 
 ## Environment pipeline {#sec:pipeline}
 Agents and baselines build every environment with one function, `baseline_ddqn.env.make_env`:
@@ -20,7 +23,8 @@ unshaped code.
 target of @sec:bg-ddqn, a SmoothL1 loss and Adam [@kingma2015]. Unlike the tutorial, truncations
 bootstrap, the replay buffer stores uint8 frames, and all randomness is seeded. We replaced its
 exploration schedule, which would leave a 1M-step run mostly random (@sec:bg-mario), with a linear
-decay over the first 10% of the budget, as in SB3's DQN [[TBD: team approval of decisions 1–2]].
+decay over the first 10% of the budget, as in SB3's DQN (decision 1). Three alternative schedules
+and $\gamma$ = 0.99 (decision 2) scored lower with every seed (@tbl:alts).
 <!-- src: reports/stage-1-baseline/pytorch-tutorial-reference.md (parameters); ddqn_default_1-1_s0/summary.json (config.agent) -->
 
 **PPO** uses Stable-Baselines3 2.9.2 [@raffin2021] with the RL Zoo Atari settings [@raffin2020].
@@ -38,11 +42,15 @@ Table: Hyperparameters of the main runs (from `summary.json`). {#tbl:hp}
 | replay buffer; burn-in | 100k; 10k steps | entropy; value coef.; grad clip | 0.01; 0.5; 0.5 |
 | $\varepsilon$ | 1.0 → 0.05 over 100k steps | GAE $\lambda$ | 0.95 |
 | $\gamma$ | 0.9 | $\gamma$ | 0.99 |
+| reward | default, unscaled | reward | default × 1/15 |
 
-PPO uses the unscaled reward that DDQN sees. A 100k-step pilot was unstable at this scale
-(approx-KL 0.52, entropy collapsing within two updates), but a 1/15 scale did not evaluate
-better [[TBD: team decision 9]].
-<!-- src: stages/stage-2-dqn-vs-ppo/README.md (PPO pilot findings) -->
+PPO's reward is scaled by 1/15 (decision 9). At the unscaled reward, which DDQN sees, every PPO
+seed collapsed to a near-deterministic policy early in training (@sec:res-stage2). The RL Zoo
+settings assume rewards clipped to ±1, and the scale plays the role for PPO's value loss that the
+Huber loss plays for DDQN's TD errors. Our score, max-x, does not depend on the reward scale, and
+PPO logs the unscaled return. The unscaled runs are kept as an ablation.
+<!-- src: stages/stage-2-dqn-vs-ppo/README.md decision 9; reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md section 3;
+alt9_ppo_rs15_s*/summary.json config.run.reward_scale = 0.0667 -->
 
 ## Fairness rules {#sec:fairness}
 Both algorithms share the budget unit (agent steps; PPO counts steps summed over its
@@ -57,40 +65,47 @@ Because a deterministic policy replays one episode (@sec:dynamics), the evaluato
 episode: a **random start** of 0–30 steps from {NOOP, right, right+A}, then **$\varepsilon$ =
 0.05** [@mnih2015]. Both depend only on (evaluation seed, episode), so episode *i* is perturbed
 identically for every checkpoint and algorithm, which pairs the comparisons (@tbl:eval). Sticky
-actions [@machado2018] are not implemented.
+actions [@machado2018] (p = 0.25) were tested on saved checkpoints as a robustness line only
+(decision 5, @tbl:alts).
 
 Table: Evaluation settings. {#tbl:eval}
 
 | Setting | Value |
 |---|---|
 | When; episodes | every 50k steps and at the end; 10 episodes, cap 2,000 steps, seed 1000 |
-| Policy | DDQN argmax $Q_\theta$; PPO deterministic (stage 4 adds sampled) |
+| Policy | DDQN greedy (argmax $Q_\theta$); PPO top action (argmax $\pi_\theta$); PPO sampled as a second line |
 | Final number | mean over the **last 3** points (30 episodes), fixed in advance |
-| Generalization | **final** checkpoint of every run on 1-1 and 1-2, plus the baselines |
+| Stage 4 | final checkpoints, 30 episodes on 1-1 and on 1-2, same seed; PPO **also sampled**; plus the baselines |
 
-Taking the best point instead would tune on the evaluation. PPO's mode matters (a pilot
-checkpoint: mean max-x about 1,104 sampled vs 545.7 deterministic) [[TBD: team decision 8]].
-<!-- src: stages/stage-2-dqn-vs-ppo/README.md (pilot re-evaluation) -->
+Taking the best point instead would tune on the evaluation. PPO is trained with sampled actions,
+so its evaluation mode could matter (decision 8). Its score uses the top action, like DDQN's greedy
+policy; the same checkpoints re-evaluated with sampled actions are reported next to it.
+<!-- src: stages/stage-2-dqn-vs-ppo/README.md (decision 8, decided 2026-11-22) -->
 
 **Metrics.** Success is the completion rate and max-x (mean, median, share past x = 296, 1,000
 and 2,000); return is secondary. Sample efficiency is the steps until the evaluation mean max-x
 first reaches 1,000 and until the first flag, censored at the budget. All three seed values are
-reported with mean and sample standard deviation [@agarwal2021]. The generalization gap
+reported with mean ± sample standard deviation and a seed-bootstrap 95% CI of the mean
+(B = 20,000) [@agarwal2021]; with n = 3 such an interval cannot be wider than the seed range, so
+the seed-by-seed ordering is the more robust statement. The generalization gap
 max-x(1-1) − max-x(1-2) is shown next to the baselines' gap. Reward-hacking flags (stalling,
 clock-outs, jump spam, score farming, return rising while max-x is flat) are heuristics that
 point to curves and videos.
 
 ## Compute {#sec:compute}
 The emulator runs on the CPU at about 1,300 steps/s per environment, so both algorithms are
-environment-bound. All stage-2 runs used an **NVIDIA GTX 1080** in FP32 (AMP is slower without
-tensor cores): PPO trained at 535–788 agent steps/s (25–38 minutes per run), DDQN at 80.2 steps/s
-(3.6 hours). On the team's **AMD RX 7900 XTX** (ROCm), a teammate's **BlockConv** rewrite of the
-strided convolutions (pixel blocks as channels, then a 2×2 stride-1 convolution, same weights and
-function) replaces slow MIOpen kernels and raises DQN updates from about 160 to 780 per second.
-Runs with and without it are never mixed in one comparison [[TBD: compute log for stages 3–4]].
-<!-- src: compute.md (1,332 / 1,297 env steps/s; AMP; BlockConv 160 -> 780 upd/s at batch 32);
+environment-bound. The stage-2 main runs and all alternatives used one **AMD RX 7900 XTX** (ROCm,
+FP32) with a teammate's **BlockConv** rewrite of the strided convolutions (same function; DQN
+updates about 160 → 780 per second): PPO trained at 479–731 agent steps/s, DDQN at 123–130, up to
+three DDQN runs side by side with a compact replay buffer (byte-identical batches). The replication
+used an **NVIDIA GTX 1080** (PPO 535–788, DDQN 77.1–80.2 steps/s). Runs on different GPUs are never
+mixed in one comparison [[TBD: compute log for stages 3–4]].
+<!-- src: node: experiments/stage-2-dqn-vs-ppo/2026-11-22_node-decisions/analysis/scores.csv train_steps_per_s
+(DDQN 122.8 / 130.0 / 130.0; PPO 1/15 726.3 / 731.0 / 479.3), summary.json config fast_layers = true;
+compact buffer: alon/comms/to-baruh/2026-11-22T1900_re-status-review-and-node-runs.md point 1.
+compute.md (1,332 / 1,297 env steps/s; AMP; BlockConv 160 -> 780 upd/s at batch 32);
 main-gtx1080 summary.json totals: PPO train_steps_per_s 535.1 / 647.9 / 788.2, wall 2,270.9 /
-1,854.3 / 1,522.7 s; DDQN s0 train_steps_per_s 80.2, wall_time_s 12,783 -->
+1,854.3 / 1,522.7 s; DDQN train_steps_per_s 80.2 / 77.2 / 77.1, wall 12,783.1 / 13,318.9 / 13,368.5 s -->
 
 ## Hyperparameter tuning {#sec:tuning}
 Tuning follows the main comparison and is kept apart from it: the better algorithm and reward
