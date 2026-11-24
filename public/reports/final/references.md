@@ -8,7 +8,11 @@ build_report.py prefers these entries over references.bib (same keys in both fil
 about unknown keys and entries never cited.
 Rule: only works cited in sections/*.md (37 entries, checked 2026-11-21), only real, verifiable
 works; a detail that could not be confirmed (some page ranges, the tutorial's date) is left out
-rather than guessed. Check every author list, year and venue against the original before
+rather than guessed.
+Verified 2026-11-23: feng2020 date from the tutorial page ("Created On: Dec 17, 2020") and the first
+commit of pytorch/tutorials intermediate_source/mario_rl_tutorial.py (PR #1281, 2020-12-18 UTC);
+kirk2023 pages/DOI from the JAIR article page (jair.org/index.php/jair/article/view/14174) and the
+PDF header ("JAIR 76 (2023) 201-264, published 01/2023"); arXiv id from arxiv.org/abs/2111.09794. Check every author list, year and venue against the original before
 submission. If a later section (results, discussion) cites a new work, add it here AND in
 references.bib with the same key.
 -->
@@ -21,7 +25,7 @@ references.bib with the same key.
 - [cobbe2020] Cobbe, K., Hesse, C., Hilton, J., & Schulman, J. (2020). Leveraging procedural generation to benchmark reinforcement learning. In *Proceedings of the 37th International Conference on Machine Learning (ICML)*, PMLR 119.
 - [cobbe2019] Cobbe, K., Klimov, O., Hesse, C., Kim, T., & Schulman, J. (2019). Quantifying generalization in reinforcement learning. In *Proceedings of the 36th International Conference on Machine Learning (ICML)*, PMLR 97.
 - [engstrom2020] Engstrom, L., Ilyas, A., Santurkar, S., Tsipras, D., Janoos, F., Rudolph, L., & Madry, A. (2020). Implementation matters in deep policy gradients: A case study on PPO and TRPO. In *International Conference on Learning Representations (ICLR)*.
-- [feng2020] Feng, Y., Subramanian, S., Wang, H., & Guo, S. (n.d.). Train a Mario-playing RL agent. *PyTorch Tutorials*. Retrieved November 19, 2026, from https://docs.pytorch.org/tutorials/intermediate/mario_rl_tutorial.html
+- [feng2020] Feng, Y., Subramanian, S., Wang, H., & Guo, S. (2020, December 17). Train a Mario-playing RL agent. *PyTorch Tutorials*. Retrieved November 19, 2026, from https://docs.pytorch.org/tutorials/intermediate/mario_rl_tutorial.html
 - [vanhasselt2010] van Hasselt, H. (2010). Double Q-learning. In *Advances in Neural Information Processing Systems 23 (NIPS 2010)*.
 - [vanhasselt2016] van Hasselt, H., Guez, A., & Silver, D. (2016). Deep reinforcement learning with double Q-learning. In *Proceedings of the Thirtieth AAAI Conference on Artificial Intelligence (AAAI-16)*. arXiv:1509.06461
 - [henderson2018] Henderson, P., Islam, R., Bachman, P., Pineau, J., Precup, D., & Meger, D. (2018). Deep reinforcement learning that matters. In *Proceedings of the Thirty-Second AAAI Conference on Artificial Intelligence (AAAI-18)*.
@@ -30,7 +34,7 @@ references.bib with the same key.
 - [karakovskiy2012] Karakovskiy, S., & Togelius, J. (2012). The Mario AI benchmark and competitions. *IEEE Transactions on Computational Intelligence and AI in Games*, 4(1), 55–67.
 - [kauten2018] Kauten, C. (2018). *Super Mario Bros for OpenAI Gym* (gym-super-mario-bros; version 9.1.0 used, with nes-py 9.0.1) [Computer software]. https://github.com/Kautenja/gym-super-mario-bros
 - [kingma2015] Kingma, D. P., & Ba, J. (2015). Adam: A method for stochastic optimization. In *International Conference on Learning Representations (ICLR)*.
-- [kirk2023] Kirk, R., Zhang, A., Grefenstette, E., & Rocktäschel, T. (2023). A survey of zero-shot generalisation in deep reinforcement learning. *Journal of Artificial Intelligence Research*, 76.
+- [kirk2023] Kirk, R., Zhang, A., Grefenstette, E., & Rocktäschel, T. (2023). A survey of zero-shot generalisation in deep reinforcement learning. *Journal of Artificial Intelligence Research*, 76, 201–264. https://doi.org/10.1613/jair.1.14174 (arXiv:2111.09794)
 - [lin1992] Lin, L.-J. (1992). Self-improving reactive agents based on reinforcement learning, planning and teaching. *Machine Learning*, 8(3–4), 293–321.
 - [machado2018] Machado, M. C., Bellemare, M. G., Talvitie, E., Veness, J., Hausknecht, M., & Bowling, M. (2018). Revisiting the Arcade Learning Environment: Evaluation protocols and open problems for general agents. *Journal of Artificial Intelligence Research*, 61, 523–562.
 - [mnih2016] Mnih, V., Badia, A. P., Mirza, M., Graves, A., Lillicrap, T., Harley, T., Silver, D., & Kavukcuoglu, K. (2016). Asynchronous methods for deep reinforcement learning. In *Proceedings of the 33rd International Conference on Machine Learning (ICML)*, PMLR 48.

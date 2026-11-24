@@ -15,6 +15,8 @@
    --ppo-mode both, --reference random -> 8 CSV rows, 8 results, a gap row per (label, mode),
    status "finished"; the same call again gives identical rows; a STOP file -> status "stopped"
    and no new rows.
+5. video: generalization.video's taps leave observations and evaluate() rows unchanged; a recorded
+   episode is an MP4 with one frame per emulator frame, plus a contact-sheet PNG.
 Writes only under --out (default MARIO_OUT; else a temporary folder that is removed at the end).
 """
 from __future__ import annotations
@@ -197,6 +199,46 @@ def check_cli(tmp: Path) -> dict:
             "wall_time_s": summ["wall_time_s"]}
 
 
+def check_video(tmp: Path) -> dict:
+    """generalization.video: the recording taps change nothing (same observations, same evaluate()
+    rows as without recording) and the selected episode becomes a readable MP4 + contact sheet."""
+    import cv2
+
+    from baseline_ddqn.env import make_env
+    from generalization.loaders import make_reference
+    from generalization.video import EpisodeRecorder, contact_sheet, make_recording_env, record_episodes
+    from mario_common.evaluate import evaluate
+
+    # 1. the tapped env gives bit-identical observations / rewards / infos
+    plain, tapped = make_env(level="1-2"), make_recording_env("1-2", EpisodeRecorder({}, "t", "1-2"))
+    o1, _ = plain.reset(seed=3)
+    o2, _ = tapped.reset(seed=3)
+    assert np.array_equal(o1, o2)
+    for i in range(30):
+        s1, s2 = plain.step(i % 2), tapped.step(i % 2)
+        assert np.array_equal(s1[0], s2[0]) and s1[1:4] == s2[1:4] and s1[4]["x_pos"] == s2[4]["x_pos"], i
+    plain.close()
+    tapped.close()
+    # 2. recording episode 1 of 2 leaves evaluate()'s rows unchanged
+    kw = {"seed": 1000, "eps": 0.05, "random_start_max": 30, "start_mode": "mixed",
+          "max_steps_per_episode": SHORT}
+    pol = make_reference("random")
+    pol.begin_eval(kw["seed"])
+    base = evaluate(pol, episodes=2, level="1-1", on_episode_start=pol.on_episode_start, **kw)["rows"]
+    mp4 = tmp / "video" / "1-1_ep1.mp4"
+    res, rec = record_episodes(make_reference("random"), "1-1", {1: mp4}, "selfcheck", kw)
+    assert res["rows"] == base, "recording changed the evaluation rows"
+    vid = rec.done[1]
+    cap = cv2.VideoCapture(str(mp4))
+    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    cap.release()
+    # every emulator frame of the episode + the reset frame (SkipFrame(4) per agent step, fewer at a death)
+    assert n == vid.frames and base[1]["length"] * 4 + 1 >= vid.frames > base[1]["length"], (n, vid.frames)
+    png = contact_sheet(vid, "selfcheck", "1-1", mp4.with_suffix(".png"))
+    assert png.is_file() and cv2.imread(str(png)) is not None
+    return {"frames": vid.frames, "length": base[1]["length"], "mp4_bytes": mp4.stat().st_size}
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="stage-4 evaluator self-check")
     p.add_argument("--out", default=None, help="output folder (default MARIO_OUT; else a temp folder)")
@@ -208,7 +250,8 @@ def main(argv=None) -> int:
     report = {}
     try:
         for name, fn in (("levels", check_levels), ("ddqn_loader", lambda: check_ddqn(tmp)),
-                         ("ppo_loader", lambda: check_ppo(tmp)), ("cli", lambda: check_cli(tmp))):
+                         ("ppo_loader", lambda: check_ppo(tmp)), ("cli", lambda: check_cli(tmp)),
+                         ("video", lambda: check_video(tmp))):
             report[name] = fn()
             print(f"[ok] {name}: {report[name]}", flush=True)
         (tmp / "selfcheck.json").write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
