@@ -1,9 +1,11 @@
 # Lecture & course materials — Prof. Teddy Lazebnik
 
-Generated 2026-11-13 from the course page data. Course page: teddylazebnik.com → Teaching → RL 2027 (password-protected, the team has the link).
+Generated 2026-11-13 from the course page data. **Site checked 2026-11-23:** all files byte-identical to the repo; only new item is the Lesson 5 recording (lessons 6–10 recordings still empty on the site). Course page: teddylazebnik.com → Teaching → RL 2027 (password-protected, the team has the link).
 
 Slides and course docs are committed in `slides/` and `course/`. Videos and podcasts are **not** in git:
-run `python download_materials.py` to fetch them into `media/` (git-ignored). Zoom recordings are links only.
+run `python download_materials.py` to fetch them into `media/` (git-ignored). Zoom recordings are links on the site;
+`python download_materials.py --zoom` downloads them into `media/zoom/L<NN>_recording.mp4` with yt-dlp (`pip install yt-dlp`
+in a separate venv or the user site, not the training venv). `--check` reports site items missing from this index.
 
 > Note: Teddy's file numbers skip 4, 11–13 (e.g. *Lesson 4* is `5.pdf`). The local names follow the lesson numbers.
 
@@ -55,7 +57,7 @@ In the second part, we will study different methods for evaluation of agent's ac
 | Lesson 4: Model-free prediction | slides | [`slides/L04_model-free-prediction.pdf`](slides/L04_model-free-prediction.pdf) · [online](https://teddylazebnik.com/files/rl_course/5.pdf) |
 | Lesson 4: recording | video | [online](https://us02web.zoom.us/rec/share/GSbMsikIyQxriIDD2BkaJrhHey6F7qF18q9teB536os2NChFinWrs-qaW8wSFk2E.IQxWVZoDyuLtiCf8) |
 | Lesson 5: Model-free control | slides | [`slides/L05_model-free-control.pdf`](slides/L05_model-free-control.pdf) · [online](https://teddylazebnik.com/files/rl_course/6.pdf) |
-| Lesson 5: recording | video | not posted yet |
+| Lesson 5: recording | video | [online](https://us02web.zoom.us/rec/share/3q4ghOITVdJpEx0NpNWWUw06BYxrDucsfuS8TtDOJm1MNT-mQadTZIAN24cgwX5Z.J58nWS6CLlUBcnwv) |
 | Lesson 6: Function approximation | slides | [`slides/L06_function-approximation.pdf`](slides/L06_function-approximation.pdf) · [online](https://teddylazebnik.com/files/rl_course/7.pdf) |
 | Lesson 6: recording | video | not posted yet |
 

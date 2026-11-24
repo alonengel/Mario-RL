@@ -5,10 +5,12 @@
 > vs default 1,018.2 ± 115.2 (paired CI of the difference [−566.0, +86.3]), within run-to-run noise;
 > no reward hacking flagged; no better transfer to 1-2.
 > [Record](../../experiments/stage-3-reward-shaping/2026-11-22_main-gtx1080/README.md),
-> [report](../../reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md). Still open: approval of
-> decisions 2 and 4 (the runs used the `ShapingConfig` defaults, DDQN reward unscaled), videos,
-> re-tuned hacking thresholds (decision 7), the limited tuning grid. The "PPO is the provisional
-> candidate" line below predates stage-2 decision 1.
+> [report](../../reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md). Decisions 1–4 decided
+> by Baruh 2026-11-23 ([table](#decisions-for-the-team)): stage 3 on both algorithms; PPO `shaped`
+> at reward scale 1/15, 3 seeds, queued on Alon's node. Videos of the GTX checkpoints:
+> [VIDEOS.md](VIDEOS.md) (node checkpoints not recorded yet). Still open: decisions 5–8 (tuning
+> grid, re-tuned hacking thresholds, ablations). The "PPO is the provisional candidate" lines below
+> predate stage-2 decision 1 and stage-3 decision 1.
 >
 > Earlier status: piloted on branch (Baruh's agent, 2026-11-20, branch `baruh/stages-0-1`).
 > 100k-step PPO pilot, default vs shaped, 3 seeds each:
@@ -295,18 +297,19 @@ mean `max_x` 585.5 and 544.5, matching the stage-2 README) and on shaped test ru
 7. This README's status set to done in [`../README.md`](../README.md).
 
 ## Decisions for the team
-Each needs an explicit yes/no (comms or PR review) before the stage-3 jobs are sent.
+**2026-11-23: decisions 1–4 DECIDED by Baruh** (he is the decision-maker for this stage; no team
+vote). Decisions 5–8 are still open **PROPOSALS**.
 
-| # | Decision | Proposal | Alternatives |
-|---|---|---|---|
-| 1 | Algorithm | **the better stage-2 algorithm; PPO provisionally** (≈ 8× faster here), switch to DDQN if stage 2 says so | run stage 3 on both (doubles the cost; DDQN ≈ 3.5 h per run on the GTX 1080) |
-| 2 | Shaping coefficients | **the `ShapingConfig` defaults**: progress 1.0 / dx clip 5 px, completion +500, death −100, stall −0.1 per frame after 240 frames, time −0.01 per frame. Fixed before the first run, never changed after looking at results | a weaker completion bonus (e.g. +100) if the reward scale (#4) stays 1.0; death −50 |
-| 3 | Reuse of stage-2 runs as the `default` arm | **yes**, if flags, budget, machine type and eval protocol match (bit-identical code path, checked) | rerun 3 default runs with the stage-3 commit (+3 runs) |
-| 4 | Reward scale for PPO | **the same as decided in stage 2 (decision 9), for both variants**. Note: the shaped reward has a one-step +500 / −100, larger than anything the default reward pays (±15 per step), and the default scale already caused one value-loss blow-up / policy collapse in the stage-2 pilot | `--reward-scale 1/15` for both variants; or a smaller completion bonus (#2) |
-| 5 | Tuning grid size | **lr {1e-4, 2.5e-4, 5e-4} × batch {128, 256} (PPO) / {32, 64} (DDQN) = 6 configs, 1-seed screen (seed 10), then best + default on seeds 10–12** | 3 configs (lr only, batch fixed); a 2-seed screen (12 runs); add DDQN gamma 0.99 (stage-2 decision 2) |
-| 6 | Tuned on which variant | **the better variant of the main comparison** | always on `shaped` (the screen could then start in parallel with the main runs) |
-| 7 | Hacking thresholds | **re-tune once after the first 3 shaped runs, then freeze** | keep the current heuristics unchanged |
-| 8 | Ablations (stall off, death −25) | **only if node time is left**, 1 seed each, exploratory | 3 seeds each; skip |
+| # | Decision | Status | Decided / proposed | Alternatives |
+|---|---|---|---|---|
+| 1 | Algorithm | ✅ **DECIDED 2026-11-23, decided by Baruh** | **run stage 3 on BOTH algorithms.** DDQN: done (3 + 3 seeds × 1M on the GTX 1080, main comparison above). PPO: `shaped` at reward scale 1/15, 3 seeds, on Alon's node (queued); its `default` arm = the stage-2 runs `alt9_ppo_rs15_s0`–`s2` (decision 3) | (earlier proposal: only the better stage-2 algorithm, PPO provisionally) |
+| 2 | Shaping coefficients | ✅ **DECIDED 2026-11-23, decided by Baruh** | **the `ShapingConfig` defaults, as run**: progress 1.0 / dx clip 5 px, completion +500, death −100, stall −0.1 per frame after 240 frames, time −0.01 per frame. Fixed before the first run, never changed after looking at results | a weaker completion bonus (e.g. +100); death −50 |
+| 3 | Reuse of stage-2 runs as the `default` arm | ✅ **DECIDED 2026-11-23, decided by Baruh** | **yes**, when flags, budget, machine type and eval protocol match (bit-identical code path, checked). PPO default arm = `alt9_ppo_rs15_s0`–`s2` | rerun 3 default runs with the stage-3 commit (+3 runs) |
+| 4 | Reward scale for PPO | ✅ **DECIDED 2026-11-23, decided by Baruh** | **`--reward-scale 1/15` for both PPO variants** (= stage-2 decision 9). The shaped reward's one-step +500 / −100 is far larger than anything the default reward pays (±15 per step), and the unscaled default already caused a value-loss blow-up / policy collapse in the stage-2 pilot. DDQN reward stays unscaled (as run) | a smaller completion bonus (#2) |
+| 5 | Tuning grid size | ⏳ open (PROPOSAL) | **lr {1e-4, 2.5e-4, 5e-4} × batch {128, 256} (PPO) / {32, 64} (DDQN) = 6 configs, 1-seed screen (seed 10), then best + default on seeds 10–12** | 3 configs (lr only, batch fixed); a 2-seed screen (12 runs); add DDQN gamma 0.99 (stage-2 decision 2) |
+| 6 | Tuned on which variant | ⏳ open (PROPOSAL) | **the better variant of the main comparison** | always on `shaped` (the screen could then start in parallel with the main runs) |
+| 7 | Hacking thresholds | ⏳ open (PROPOSAL) | **re-tune once after the first 3 shaped runs, then freeze** | keep the current heuristics unchanged |
+| 8 | Ablations (stall off, death −25) | ⏳ open (PROPOSAL) | **only if node time is left**, 1 seed each, exploratory | 3 seeds each; skip |
 
 ## Check
 ```
