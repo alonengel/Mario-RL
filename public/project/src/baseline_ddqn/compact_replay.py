@@ -1,0 +1,188 @@
+"""Compact replay buffer for the DDQN baseline: each game frame is stored once.
+
+Drop-in for `baseline_ddqn.agent.ReplayBuffer`, which `DDQNAgent` used before: same constructor, `add()`,
+`sample()`, `len()`, `pos` and `size`, and the same single call on the shared numpy Generator per
+`sample()`. So a run with this buffer draws the same batches, bit for bit, as a run with the
+original (checked by `compact_replay_check.py`).
+
+Why: a state is a stack of k frames, and consecutive transitions share k-1 of them. The original
+stores k+1 frames per transition (35 KB, 3.5 GB at 100k transitions). This one stores the newest
+frame of `next_state` once per transition, plus the whole state stack only at the first transition
+of an episode: about 7 KB per transition, 0.71 GB at 100k.
+
+How:
+- A transition continues the previous one when its `state` equals the previous `next_state`.
+  The comparison is exact, so nothing is assumed about wrappers or reset padding.
+- For transition t of an episode whose first transition is s, the state is the last k frames of
+  `starts[s] + frame[s], ..., frame[t-1]`, and `next_state` is `state[1:] + frame[t]`.
+- Frames live in a ring of capacity + k slots, so the k frames before the oldest live transition
+  are still there. Episode-start stacks are dropped once no live transition needs them.
+- Frame storage is allocated in chunks as it fills, like the original.
+"""
+from __future__ import annotations
+
+from collections import deque
+
+import numpy as np
+import torch
+
+
+class CompactReplayBuffer:
+    CHUNK = 8192
+
+    def __init__(self, capacity: int, state_shape: tuple[int, int, int], rng: np.random.Generator) -> None:
+        self.capacity = int(capacity)
+        self.state_shape = tuple(state_shape)
+        self.k = int(self.state_shape[0])
+        self.frame_shape = tuple(self.state_shape[1:])
+        self.rng = rng
+        self.n_frames = self.capacity + self.k            # ring of next_state[-1] frames
+        self._frames: list[np.ndarray] = []               # chunks of (CHUNK, H, W) uint8
+        self.actions = np.zeros(self.capacity, dtype=np.int64)
+        self.rewards = np.zeros(self.capacity, dtype=np.float32)
+        self.dones = np.zeros(self.capacity, dtype=np.bool_)
+        self.start_of = np.zeros(self.capacity, dtype=np.int64)  # episode's first transition (absolute)
+        self._starts: dict[int, np.ndarray] = {}          # absolute index -> state stack at episode start
+        self._start_keys: deque[int] = deque()
+        self._prev_next: np.ndarray | None = None
+        self._cur_start = 0
+        self.n_added = 0                                  # transitions added so far (absolute index)
+        self.pos = 0
+        self.size = 0
+
+    def __len__(self) -> int:
+        return self.size
+
+    # --- storage ---------------------------------------------------------------------------------
+    def _frame_slot(self, t: int) -> tuple[int, int]:
+        return divmod(t % self.n_frames, self.CHUNK)
+
+    def _frame(self, t: int) -> np.ndarray:
+        c, r = self._frame_slot(t)
+        return self._frames[c][r]
+
+    def add(self, state: np.ndarray, action: int, reward: float, next_state: np.ndarray, done: bool) -> None:
+        state = np.asarray(state, dtype=np.uint8)
+        next_state = np.asarray(next_state, dtype=np.uint8)
+        if not np.array_equal(state[1:], next_state[:-1]):
+            raise ValueError("next_state is not state shifted by one frame; frame-stack assumption broken")
+        t = self.n_added
+        if self._prev_next is None or not np.array_equal(state, self._prev_next):
+            self._cur_start = t
+            self._starts[t] = state.copy()
+            self._start_keys.append(t)
+        c, r = self._frame_slot(t)
+        while c >= len(self._frames):  # grow lazily
+            n = min(self.CHUNK, self.n_frames - len(self._frames) * self.CHUNK)
+            self._frames.append(np.zeros((n, *self.frame_shape), dtype=np.uint8))
+        self._frames[c][r] = next_state[-1]
+        self.start_of[self.pos] = self._cur_start
+        self.actions[self.pos] = action
+        self.rewards[self.pos] = reward
+        self.dones[self.pos] = done
+        self._prev_next = next_state.copy()
+        self.n_added = t + 1
+        self.pos = (self.pos + 1) % self.capacity
+        self.size = min(self.size + 1, self.capacity)
+        # drop episode-start stacks that no live transition needs any more
+        need = int(self.start_of[(self.n_added - self.size) % self.capacity])
+        while self._start_keys and self._start_keys[0] < need:
+            del self._starts[self._start_keys.popleft()]
+
+    # --- reading ---------------------------------------------------------------------------------
+    def _abs(self, slot: int) -> int:
+        """Absolute index of the transition stored in `slot`."""
+        n = self.n_added
+        return n - 1 - ((n - 1 - slot) % self.capacity)
+
+    def _state_into(self, t: int, out: np.ndarray) -> None:
+        s = int(self.start_of[t % self.capacity])
+        j, k = t - s, self.k
+        if j >= k:
+            for m in range(k):
+                out[m] = self._frame(t - k + m)
+        else:
+            out[:k - j] = self._starts[s][j:]
+            for m in range(j):
+                out[k - j + m] = self._frame(s + m)
+
+    def get(self, slot: int) -> tuple[np.ndarray, np.ndarray]:
+        """(state, next_state) stored in `slot` (for checks)."""
+        t = self._abs(slot)
+        state = np.empty(self.state_shape, dtype=np.uint8)
+        self._state_into(t, state)
+        return state, np.concatenate([state[1:], self._frame(t)[None]], axis=0)
+
+    def sample(self, batch_size: int, device: torch.device):
+        idx = self.rng.integers(0, self.size, size=batch_size)
+        states = np.empty((batch_size, *self.state_shape), dtype=np.uint8)
+        nframes = np.empty((batch_size, *self.frame_shape), dtype=np.uint8)
+        for j, i in enumerate(idx):
+            t = self._abs(int(i))
+            self._state_into(t, states[j])
+            nframes[j] = self._frame(t)
+        next_states = np.concatenate([states[:, 1:], nframes[:, None]], axis=1)
+        to = lambda a: torch.from_numpy(a).to(device, non_blocking=True)  # noqa: E731
+        return to(states), to(next_states), to(self.actions[idx]), to(self.rewards[idx]), to(self.dones[idx])
+
+    def nbytes(self) -> int:
+        """Bytes held in numpy arrays (frames, episode-start stacks, per-transition fields)."""
+        return (sum(f.nbytes for f in self._frames) + sum(s.nbytes for s in self._starts.values())
+                + self.actions.nbytes + self.rewards.nbytes + self.dones.nbytes + self.start_of.nbytes)
+
+    # --- snapshot (resume): the interface of PR #7's ReplayBuffer (meta / save / load) ------------
+    # A snapshot holds everything add() and sample() read, so a loaded buffer continues bit for bit.
+    # The sampling RNG is not saved here: it is the agent's Generator, restored in place by
+    # DDQNAgent.load_state_dict(), and this buffer holds that same object.
+    def meta(self) -> dict:
+        return {"kind": "compact", "capacity": self.capacity, "state_shape": list(self.state_shape),
+                "chunk": self.CHUNK, "pos": self.pos, "size": self.size, "n_added": self.n_added,
+                "cur_start": self._cur_start, "n_chunks": len(self._frames),
+                "n_starts": len(self._start_keys), "has_prev_next": self._prev_next is not None}
+
+    def save(self, folder) -> dict:
+        """Write the buffer as plain .npy files (uint8 frames, no pickle) into `folder`, fsync'ed."""
+        from pathlib import Path
+
+        from mario_common.snapshot import save_npy
+
+        folder = Path(folder)
+        save_npy(folder / "replay_actions.npy", self.actions)
+        save_npy(folder / "replay_rewards.npy", self.rewards)
+        save_npy(folder / "replay_dones.npy", self.dones)
+        save_npy(folder / "replay_start_of.npy", self.start_of)
+        keys = np.array(list(self._start_keys), dtype=np.int64)
+        stacks = (np.stack([self._starts[int(t)] for t in keys]) if len(keys)
+                  else np.zeros((0, *self.state_shape), dtype=np.uint8))
+        save_npy(folder / "replay_start_keys.npy", keys)
+        save_npy(folder / "replay_start_stacks.npy", stacks)
+        if self._prev_next is not None:
+            save_npy(folder / "replay_prev_next.npy", self._prev_next)
+        for c, f in enumerate(self._frames):
+            save_npy(folder / f"replay_frames_{c:03d}.npy", f)
+        return self.meta()
+
+    def load(self, folder, meta: dict) -> None:
+        from pathlib import Path
+
+        folder = Path(folder)
+        if meta.get("kind") != "compact":
+            raise ValueError("this snapshot holds the original ReplayBuffer, not a CompactReplayBuffer; "
+                             "resume with the buffer the run started with")
+        if (meta["capacity"], tuple(meta["state_shape"]), meta["chunk"]) != (self.capacity, self.state_shape,
+                                                                             self.CHUNK):
+            raise ValueError(f"replay buffer layout differs: snapshot {meta}, now {self.meta()}")
+        load = lambda name: np.load(folder / name, allow_pickle=False)  # noqa: E731
+        self.actions = load("replay_actions.npy")
+        self.rewards = load("replay_rewards.npy")
+        self.dones = load("replay_dones.npy")
+        self.start_of = load("replay_start_of.npy")
+        keys, stacks = load("replay_start_keys.npy"), load("replay_start_stacks.npy")
+        self._start_keys = deque(int(t) for t in keys)
+        self._starts = {int(t): stacks[i] for i, t in enumerate(keys)}
+        self._prev_next = load("replay_prev_next.npy") if meta["has_prev_next"] else None
+        self._frames = [load(f"replay_frames_{c:03d}.npy") for c in range(meta["n_chunks"])]
+        self.pos, self.size = int(meta["pos"]), int(meta["size"])
+        self.n_added, self._cur_start = int(meta["n_added"]), int(meta["cur_start"])
+        if len(self._start_keys) != meta["n_starts"]:
+            raise ValueError("replay snapshot is incomplete (episode-start stacks)")
