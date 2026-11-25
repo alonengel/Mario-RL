@@ -222,8 +222,9 @@ How to read it:
   7.6 M agent steps ≈ 6.3 h of pure env time per seed on one core. **Measured, a whole training step
   is about 4× slower:** the stage-1 pilot trained at about 80 agent steps/s on the GTX 1080, and the
   stage-2 runs at 120–130 on the RX 7900 XTX. So 7.6 M steps take about 26 h (GTX 1080) or 17 h
-  (7900 XTX) per seed. The emulator is about a quarter of a training step; the rest is the agent
-  (action selection, replay buffer, updates).
+  (7900 XTX) per seed. The emulator is about a quarter of a training step on the GTX 1080 and about
+  40% on the 7900 XTX (Alon, comms 2026-11-24T1110); the rest is the agent (action selection, replay
+  buffer, updates).
 
 ## 11. Known caveats and bugs
 

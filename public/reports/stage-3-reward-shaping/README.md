@@ -1,19 +1,25 @@
 # reports/stage-3-reward-shaping/ — default vs shaped reward
 
 Findings of [stage 3](../../stages/stage-3-reward-shaping/README.md): the env default reward vs our
-shaped reward, reward-hacking checks, limited tuning. Status: **main comparison done on
-the GTX 1080 (DDQN, 3 + 3 seeds, 1M steps; PRELIMINARY until decisions 2 and 4 are approved); videos,
-threshold re-tuning and the tuning grid open.**
+shaped reward, reward-hacking checks, limited tuning. Status (2026-11-24): **main comparison
+complete on both algorithms**: DDQN on the GTX 1080 and PPO (reward scale 1/15) on Alon's node, 3 + 3
+seeds × 1M steps each. Shaping gives **no detectable gain with 3 seeds** on either. Decisions 1–4
+decided by Baruh 2026-11-23. Open: videos, threshold re-tuning, and the tuning (decision 5, in
+progress: DDQN grid on the GTX 1080, PPO screen on the node).
 
 ## Files
 | File | What it is |
 |---|---|
-| [`main-gtx1080-2026-11-22.md`](main-gtx1080-2026-11-22.md) | **Main result.** DDQN shaped vs default reward on one machine (GTX 1080), 3 seeds each, 1M steps; noise check against 13 node DDQN runs; node runs as a second comparison (caveat); shaped models zero-shot on 1-2; reproducibility note (MIOpen fix) |
+| [`ppo-node-2026-11-24.md`](ppo-node-2026-11-24.md) | **Main result, PPO arm.** PPO at reward scale 1/15, shaped vs default, 3 seeds each, 1M steps, on the node; stability (entropy, KL), hacking flags, shaped PPO zero-shot on 1-2 (top action and sampled) |
+| [`main-gtx1080-2026-11-22.md`](main-gtx1080-2026-11-22.md) | **Main result, DDQN arm.** DDQN shaped vs default reward on one machine (GTX 1080), 3 seeds each, 1M steps; noise check against 13 node DDQN runs; node runs as a second comparison (caveat); shaped models zero-shot on 1-2; reproducibility note (MIOpen fix) |
 | [`pilot-2026-11-20.md`](pilot-2026-11-20.md) | PPO, 1-1, 100k steps, default vs shaped, seeds 0–2. Pipeline and stability check, **not** a ranking of the rewards |
 
-## Main result in one table (DDQN, GTX 1080, 1M steps)
+## Main result in one table (both algorithms, 1M steps)
 Score = mean max_x over the last 3 eval points (30 episodes per run); mean ± sample std over 3 seeds;
-bootstrap B = 10,000. Source: [`main-gtx1080-2026-11-22.md`](main-gtx1080-2026-11-22.md).
+bootstrap B = 10,000. Sources: [`main-gtx1080-2026-11-22.md`](main-gtx1080-2026-11-22.md) (DDQN, GTX 1080),
+[`ppo-node-2026-11-24.md`](ppo-node-2026-11-24.md) (PPO 1/15, node). Each arm pair ran on one machine.
+
+**DDQN, GTX 1080**
 
 | Variant | Score s0 / s1 / s2 | Mean ± std | Final-window completions | Training flags | 1-2 (final checkpoints) |
 |---|---|---|---|---|---|
@@ -21,9 +27,18 @@ bootstrap B = 10,000. Source: [`main-gtx1080-2026-11-22.md`](main-gtx1080-2026-1
 | shaped | 581.6 / 903.8 / 1,013.1 | 832.8 ± 224.3 | 0 / 90 | 4 | 495.5 ± 158.7 |
 | shaped − default | −566.0 / −76.2 / +86.3 | −185.3, paired CI [−566.0, +86.3] | | | +47.5, CI [−101.5, +157.6] |
 
-No evidence that the shaped reward helps. The gap is −1.15 SD of the difference expected between two
-3-run groups (node σ = 197.0 over 13 runs). No reward hacking was flagged. Both arms are below random
-play on 1-2 (648.2).
+**PPO, reward scale 1/15, node** (1-2 = top action + ε / sampled)
+
+| Variant | Score s0 / s1 / s2 | Mean ± std | Final-window completions | Training flags | 1-2 (final checkpoints) |
+|---|---|---|---|---|---|
+| default | 636.3 / 1,028.7 / 714.6 | 793.2 ± 207.7 | 0 / 90 | 12 | 390.4 ± 0.4 / 573.5 ± 66.1 |
+| shaped | 1,008.4 / 669.2 / 666.2 | 781.3 ± 196.7 | 0 / 90 | 25 | 388.3 ± 11.3 / 558.2 ± 54.9 |
+| shaped − default | +372.1 / −359.5 / −48.4 | −11.9, paired CI [−359.5, +372.1] | | | −2.1 / −15.3 |
+
+No detectable difference with 3 seeds on either algorithm. The DDQN gap is −1.15 SD of the difference
+expected between two 3-run groups (node σ = 197.0 over 13 runs), the PPO gap −0.07 SD (pooled
+within-arm SD 202.3). No reward hacking was flagged and no PPO run collapsed (entropy ≥ 0.31). Every
+arm is below random play on 1-2 (648.2).
 
 ## Pilot (PPO, 100k, 2026-11-20)
 
@@ -40,7 +55,7 @@ Mean ± sample std over 3 seeds; eval = 10 episodes per point at 50k and 100k (d
 | shaped | 0 / 60 | 461.6 ± 111.0 | 507.5 ± 152.8 | 639.9 ± 320.8 | 562.6 ± 309.4 | 1 / 3 (s2) |
 
 ### Key findings (pilot)
-- No difference between the rewards can be claimed at 100k steps: no eval completion, n = 3, the
+- No detectable difference between the rewards at 100k steps: no eval completion, n = 3, the
   seed spread covers any gap. Without the collapsed seed the curves overlap from about 40k steps.
 - `--reward default` is bit-identical to the stage-2 code (default s0 = the stage-2 pilot), so the
   stage-2 main runs can serve as the default arm.
@@ -61,7 +76,7 @@ Mean ± sample std over 3 seeds; eval = 10 episodes per point at 50k and 100k (d
 Details and the mapping to the final report: [pilot-2026-11-20.md](pilot-2026-11-20.md#recommendations).
 
 ## Still to come (exit criteria)
-Done: main runs (3 seeds per variant, 1M steps), comparison table and plots. Open: qualitative notes
-from videos, re-tuned hacking thresholds (decision 7), approval of decisions 2 and 4, and the
-limited lr × batch tuning. See the stage-3
+Done: main runs on both algorithms (3 seeds per variant, 1M steps), comparison tables and plots,
+decisions 1–4. Open: qualitative notes from videos, re-tuned hacking thresholds (decision 7), and the
+limited lr × batch tuning (decision 5, in progress: DDQN grid on the GTX 1080, PPO screen on the node). See the stage-3
 [Exit criteria](../../stages/stage-3-reward-shaping/README.md#exit-criteria).

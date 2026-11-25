@@ -157,7 +157,8 @@ def parse_references(path: Path) -> tuple[list[Reference], list[str]]:
             entries[-1][1] += " " + raw.strip()
     refs = []
     for i, (key, body, ln) in enumerate(entries):
-        m = re.match(r"^(.*?)\s*\((\d{4}[a-z]?|n\.d\.)\)", body)
+        # APA year, optionally with a date for web sources: "(2015)", "(2020, December 17)", "(n.d.)"
+        m = re.match(r"^(.*?)\s*\((\d{4}[a-z]?|n\.d\.)(?:,[^)]*)?\)", body)
         if m:
             authors, year = _intext_authors(m.group(1)), m.group(2)
         else:

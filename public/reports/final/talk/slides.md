@@ -258,19 +258,22 @@ scale do not change the order"; then the 7-action result as the biggest effect; 
 cheaper per run on this GPU). Every alternative of the nine protocol decisions was run with 3
 seeds before the settings were fixed (backup B7). The cross-GPU DDQN gap (1,018 vs 1,176) is within
 DDQN's run-to-run spread: 13 distinct node runs with one setting give 1,014 ± 197 (694–1,324).
-Before the MIOpen fix (PR #11), same-seed reruns on the 7900 XTX were independent samples; after it
-they are bit-identical (backup B5).
+Before the MIOpen fix (PR #11), same-seed reruns on the 7900 XTX were reruns that share a seed and
+their early training, with different results (ICC ≈ 0 over the 13 runs, which 3 seeds cannot rule
+out); after it they are bit-identical (backup B5).
 
 **Source:** S2 summary, §1 (scores), §2 (alternatives), §3 (collapse), §4 (replication).
 
 ---
 
-## Slide 9 — Result 2: reward shaping and reward hacking (1:30) — preliminary
+## Slide 9 — Result 2: reward shaping and reward hacking (1:30)
 **On the slide**
 - Shaped reward **replaces** the default, per frame: signed progress (clip 5 px), +500 at the flag,
   −100 once at death, −0.1 per frame while stalled > 240 frames, −0.01 time cost; no clip.
 - Main comparison (DDQN, same GPU = GTX 1080, 3 seeds × 1M each): **shaped 833 ± 224 vs default
   1,018 ± 115** mean max-x; difference −185, paired CI [−566, +86]; shaped ahead on 1 of 3 seeds.
+- PPO arm (reward 1/15, RX 7900 XTX, 3 seeds × 1M each): **shaped 781 ± 197 vs default 793 ± 208**;
+  difference −12, paired CI [−360, +372]; no collapse (entropy ≥ 0.31 nats), no hacking flagged.
 - **Within noise:** 13 DDQN runs with one setting spread σ = 197, so two 3-run means differ by
   SD 161; −185 is −1.15 SD. Effects < ≈ 240–320 are undetectable with 3 seeds.
 - Completion: 0 vs 1 of 90 final-window episodes; training flags 4 vs 4. **No reward hacking
@@ -368,8 +371,8 @@ Recording needs `render_mode="rgb_array"` and a writer, not implemented yet (sta
   7.x and reports no completion rate); the Atari results train far longer: DQN 50M frames (Mnih et
   al., 2015), PPO 40M frames (Schulman et al., 2017), vs our 1M agent steps = 4M frames.
 - Limitations: 3 seeds (crude CIs; DDQN run-to-run σ ≈ 197 hides effects < ≈ 240–320); before
-  the MIOpen fix, same-seed reruns on the 7900 XTX were independent samples (bit-identical since
-  PR #11); stage-3 default arm reused from stage 2; deterministic emulator (diversity only from ε
+  the MIOpen fix, same-seed reruns on the 7900 XTX were reruns that share a seed and their early
+  training, not identical (bit-identical since PR #11); stage-3 default arm reused from stage 2; deterministic emulator (diversity only from ε
   and random starts, one eval seed); one training and one test level; 2 actions; one life; neither
   agent masters 1-1, so the transfer test mostly measures how agents fail.
 
@@ -388,8 +391,8 @@ Cobbe et al., 2019).
 - Q1 algorithm: with the agreed settings, Double DQN gets further than PPO on 1-1 (1,176 vs 793
   mean max-x, every seed), in both PPO modes and at both PPO reward scales — ≈ 330 above random
   play, but neither completes the level. 7 actions: 1,533. PPO is ≈ 4× cheaper per run.
-- Q2 reward (preliminary): no evidence the shaped reward helps DDQN (833 vs 1,018, within
-  run-to-run noise); no reward hacking flagged; the pilot shows an uncapped stall penalty can make
+- Q2 reward: no detectable difference with 3 seeds on either algorithm (DDQN 833 vs 1,018, PPO
+  781 vs 793, within run-to-run noise); no reward hacking flagged; the pilot shows an uncapped stall penalty can make
   an early death optimal.
 - Q3 generalization: no transfer; on 1-2 every agent is below random play, top-action PPO plays a
   fixed action, and the DDQN–PPO order depends on the PPO evaluation mode.
@@ -452,8 +455,8 @@ record `scores.csv`; S2g §5. Stage 3 (DDQN shaped, GTX 1080, 3 side by side): 1
 
 Reproducibility: on the RX 7900 XTX, same-seed DDQN reruns drifted (MIOpen times the batch-1
 action-pass kernel per process; `--deterministic` does not help) until `MIOPEN_FIND_MODE=FAST`
-(PR #11): since then same-seed 1M reruns are bit-identical. The earlier node runs are independent
-samples (13 runs: 1,014 ± 197). On the GTX 1080 (CUDA), killed-and-resumed runs were bit-identical
+(PR #11): since then same-seed 1M reruns are bit-identical. The earlier node runs are reruns that share a seed and
+their early training (13 runs: 1,014 ± 197; intraclass correlation ≈ 0, per Alon, which 3 seeds cannot rule out). On the GTX 1080 (CUDA), killed-and-resumed runs were bit-identical
 to uninterrupted ones in the resume test (with `--deterministic`; the main runs ran without it). **Source:** S3m "Reproducibility"; Alon's comms
 2026-11-23T0420 / T1140.
 
