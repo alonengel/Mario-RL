@@ -42,6 +42,16 @@ Setup (public/stages/stage-2-dqn-vs-ppo/README.md):
   stall_frac, stall_tail, jump_frac, time_left, score_gain, coins_gain, hack_flags; "return"
   stays the (unscaled) reward the agent trained on. summary.json: config.reward (variant + full
   ShapingConfig) and "hacking" (mario_common.hacking.flag_run over the training episodes).
+- stage 6, "why PPO collapses" (public/stages/stage-6-novelty/README.md; all off by default = unchanged
+  runs, and novelty args at their default are left out of the resume config hash):
+  --normalize-reward: SB3 VecNormalize(norm_obs=False, norm_reward=True, gamma=--gamma) above
+  VecMonitor and --reward-scale (logged returns stay raw); its running statistics (ret_rms and the
+  per-env discounted returns) are saved next to every checkpoint (checkpoint_*.vecnormalize.pkl,
+  SB3's VecNormalize.save) and in snapshots. Evaluation always uses the raw env (no VecNormalize:
+  norm_obs is off, so the policy needs no statistics).
+  --no-normalize-advantage: SB3 PPO(normalize_advantage=False). --clip-range-vf X: SB3 clip_range_vf
+  (value-function clipping, in the units of the reward the learner sees; default None = off).
+  summary.json config.ppo_novelty.
 - budget: --total-steps counts agent steps summed over all envs (SB3's num_timesteps). SB3 always
   finishes the current rollout, so a run ends at the first multiple of n_envs*n_steps >= budget
   (100,000 -> 100,352 with 8 envs); summary.json records the exact number.
@@ -77,7 +87,7 @@ from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.logger import CSVOutputFormat, Logger, configure
 from stable_baselines3.common.utils import LinearSchedule
 from stable_baselines3.common.vec_env import (DummyVecEnv, SubprocVecEnv, VecEnvWrapper, VecMonitor,
-                                              VecTransposeImage, is_vecenv_wrapped)
+                                              VecNormalize, VecTransposeImage, is_vecenv_wrapped)
 
 from baseline_ddqn.env import ACTIONS
 from mario_common import (EVAL_COLUMNS, MetricsWriter, aggregate, evaluate, git_commit, resolve_out,
@@ -151,6 +161,14 @@ def parse_args(argv=None) -> argparse.Namespace:
                    help="multiply the reward the LEARNER sees (1.0 = the default reward, the stage-2 "
                         "protocol). metrics.csv and eval.csv always log the unscaled reward")
     add_reward_args(p)  # --reward, --shaping-config, --shaping (stage 3)
+    # stage 6, "why PPO collapses" (all off by default = unchanged runs)
+    g = p.add_argument_group("stage 6: PPO stability (training only; evaluation uses the raw env)")
+    g.add_argument("--normalize-reward", action="store_true",
+                   help="SB3 VecNormalize(norm_obs=False, norm_reward=True, gamma=--gamma) on the training envs")
+    g.add_argument("--no-normalize-advantage", dest="normalize_advantage", action="store_false",
+                   help="SB3 PPO normalize_advantage=False (default: True, SB3's default)")
+    g.add_argument("--clip-range-vf", type=float, default=None,
+                   help="SB3 PPO clip_range_vf (value clipping; default None = off)")
     # evaluation (README section 3, via mario_common.evaluate)
     p.add_argument("--eval-every", type=int, default=50_000, help="agent steps between eval points (0 = off)")
     p.add_argument("--eval-at-start", action="store_true", help="also evaluate the untrained policy")
@@ -181,6 +199,8 @@ def parse_args(argv=None) -> argparse.Namespace:
     if (a.n_envs * a.n_steps) % a.batch_size:
         print(f"[ppo_sb3] warning: n_envs*n_steps = {a.n_envs * a.n_steps} is not a multiple of "
               f"batch_size {a.batch_size}; SB3 will use a smaller last minibatch", flush=True)
+    if a.clip_range_vf is not None and a.clip_range_vf <= 0:
+        p.error("--clip-range-vf must be > 0")
     resolve_reward_args(a, p)  # validates the reward flags now; main() builds the config again
     if a.run_name is None:
         a.run_name = f"ppo_{'basic' if a.reward == 'default' else 'shaped'}_{a.level}_s{a.seed}"
@@ -303,7 +323,42 @@ def build_vec_env(args, variant: str = "default", shaping_config=None, replayabl
     venv = VecMonitor(venv)  # adds info["episode"] = {r, l, t} (unscaled) at every episode end
     if args.reward_scale != 1.0:
         venv = VecScaleReward(venv, args.reward_scale)
+    if getattr(args, "normalize_reward", False):  # stage 6: on top, so it sees the scaled reward
+        venv = VecNormalize(venv, training=True, norm_obs=False, norm_reward=True, gamma=args.gamma)
     return venv
+
+
+def find_vec_normalize(venv) -> VecNormalize | None:
+    v = venv
+    while v is not None:
+        if isinstance(v, VecNormalize):
+            return v
+        v = getattr(v, "venv", None)
+    return None
+
+
+def vec_normalize_state(vn: VecNormalize) -> dict:
+    """Everything VecNormalize needs to continue bit for bit (snapshot; reward side only)."""
+    return {"ret_rms": {"mean": np.array(vn.ret_rms.mean), "var": np.array(vn.ret_rms.var),
+                        "count": vn.ret_rms.count},
+            "returns": np.array(vn.returns), "old_reward": np.array(vn.old_reward),
+            "training": vn.training, "gamma": vn.gamma, "epsilon": vn.epsilon, "clip_reward": vn.clip_reward}
+
+
+def load_vec_normalize_state(vn: VecNormalize, st: dict) -> None:
+    if (st["gamma"], st["epsilon"], st["clip_reward"]) != (vn.gamma, vn.epsilon, vn.clip_reward):
+        raise SystemExit(f"[ppo_sb3] VecNormalize settings differ from the snapshot: {st}")
+    vn.ret_rms.mean, vn.ret_rms.var, vn.ret_rms.count = (np.array(st["ret_rms"]["mean"]),
+                                                         np.array(st["ret_rms"]["var"]), st["ret_rms"]["count"])
+    vn.returns, vn.old_reward, vn.training = np.array(st["returns"]), np.array(st["old_reward"]), st["training"]
+
+
+def save_ppo_checkpoint(model, path: Path) -> None:
+    """model.save(path) plus, with --normalize-reward, the VecNormalize statistics next to it."""
+    model.save(path)
+    vn = find_vec_normalize(model.get_env())
+    if vn is not None:
+        vn.save(str(path.with_suffix(".vecnormalize.pkl")))
 
 
 # --- the callback: per-episode metrics, periodic evaluation, STOP --------------------------
@@ -466,7 +521,7 @@ class MarioCallback(BaseCallback):
         if res["stopped"]:
             self.stopped = True
         if save_checkpoint and a.checkpoints == "eval" and not res["stopped"]:
-            model.save(self.out / f"checkpoint_step{train_step}.zip")
+            save_ppo_checkpoint(model, self.out / f"checkpoint_step{train_step}.zip")
         if self.on_eval is not None:
             self.on_eval()
         return point
@@ -501,6 +556,13 @@ def final_eval(points: list[dict], n_last: int = FINAL_EVAL_POINTS) -> dict | No
 # --- main --------------------------------------------------------------------------------
 # trajectory-irrelevant args: excluded from the resume config hash (mario_common.snapshot)
 HASH_EXCLUDE = ("print_every", "stop_check_every", "checkpoints", "eval_at_start")
+# stage-6 args and their defaults: left out of the resume hash while at the default, so a default
+# run keeps the hash of the code before them (and can resume a snapshot written by it)
+NOVELTY_DEFAULTS = {"normalize_reward": False, "normalize_advantage": True, "clip_range_vf": None}
+
+
+def novelty_hash_exclude(args) -> tuple[str, ...]:
+    return tuple(k for k, v in NOVELTY_DEFAULTS.items() if getattr(args, k) == v)
 
 
 def main(argv=None) -> int:
@@ -531,8 +593,14 @@ def main(argv=None) -> int:
         # SB3's own default for Adam is eps=1e-5; passing optimizer_kwargs replaces it, so repeat it
         policy_kwargs["optimizer_kwargs"] = {"eps": 1e-5, "fused": True}
     lr = LinearSchedule(args.lr, 0.0, 1.0) if args.lr_schedule == "linear" else args.lr
+    # stage 6: only non-default values are passed (the defaults are SB3's own: True / None)
+    novelty_kwargs = {}
+    if not args.normalize_advantage:
+        novelty_kwargs["normalize_advantage"] = False
+    if args.clip_range_vf is not None:
+        novelty_kwargs["clip_range_vf"] = args.clip_range_vf
 
-    model = PPO("CnnPolicy", venv, learning_rate=lr, n_steps=args.n_steps, batch_size=args.batch_size,
+    model = PPO("CnnPolicy", venv, **novelty_kwargs, learning_rate=lr, n_steps=args.n_steps, batch_size=args.batch_size,
                 n_epochs=args.n_epochs, gamma=args.gamma, gae_lambda=args.gae_lambda,
                 clip_range=args.clip_range, ent_coef=args.ent_coef, vf_coef=args.vf_coef,
                 max_grad_norm=args.max_grad_norm, policy_kwargs=policy_kwargs, seed=args.seed,
@@ -563,6 +631,12 @@ def main(argv=None) -> int:
                            else "shaped (shaping.rewards.ShapedReward)",
                            "env_seeds": [args.seed * 100 + i for i in range(args.n_envs)]},
                    "reward": reward_summary(variant, shaping_cfg, args.shaping_config),
+                   "ppo_novelty": {"normalize_reward": (
+                       {"wrapper": "VecNormalize", "norm_obs": False, "norm_reward": True, "gamma": args.gamma,
+                        "clip_reward": find_vec_normalize(venv).clip_reward, "above": "VecMonitor, VecScaleReward",
+                        "evaluation": "raw env"} if args.normalize_reward else None),
+                       "normalize_advantage": model.normalize_advantage,
+                       "clip_range_vf": args.clip_range_vf},
                    "cpu": {"torch_threads": torch_threads, "worker_threads": args.worker_threads,
                            "fast_cores": fast_cores, "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS"),
                            "MKL_NUM_THREADS": os.environ.get("MKL_NUM_THREADS")}},
@@ -575,7 +649,7 @@ def main(argv=None) -> int:
     }
 
     # --- snapshot / resume state (all inert unless --snapshot-every > 0 or a snapshot exists) ---
-    traj_cfg = trajectory_config(args, HASH_EXCLUDE, extra={"device_type": device.type})
+    traj_cfg = trajectory_config(args, HASH_EXCLUDE + novelty_hash_exclude(args), extra={"device_type": device.type})
     traj_hash = config_hash(traj_cfg)
     snap_info = {"every": args.snapshot_every, "keep": args.snapshot_keep, "config_hash": traj_hash,
                  "written": [], "resumes": [], "wall_time_s": 0.0}
@@ -608,6 +682,11 @@ def main(argv=None) -> int:
             replayed = bool(np.array_equal(obs, sb["last_obs"]))
         except Exception as exc:  # noqa: BLE001 (any failure: fall back to fresh episodes below)
             print(f"[ppo_sb3] warning: episode replay failed ({type(exc).__name__}: {exc})", flush=True)
+        vn = find_vec_normalize(venv)
+        if vn is not None:  # stage 6: after the replay (it does not step through VecNormalize, but be safe)
+            load_vec_normalize_state(vn, snap_state["vec_normalize"])
+            if not replayed:
+                vn.returns = np.zeros_like(vn.returns)  # fresh episodes (learn() resets them anyway)
         if replayed:
             model._last_obs = sb["last_obs"]
             model._last_episode_starts = sb["last_episode_starts"]
@@ -719,6 +798,9 @@ def main(argv=None) -> int:
             "wall_elapsed": time.perf_counter() - t_start, "setup_s": setup_s,
             "started_at": summary["started_at"], "snapshot_info": snap_info,
         }
+        vn = find_vec_normalize(venv)
+        if vn is not None:  # stage 6
+            state["vec_normalize"] = vec_normalize_state(vn)
         with SnapshotWriter(out, n, keep=args.snapshot_keep) as w:
             with open(w.dir / "model.zip", "wb") as f:  # policy + optimizer (SB3 format)
                 model.save(f)
@@ -764,7 +846,7 @@ def main(argv=None) -> int:
         venv.close()  # ends the worker processes
         model.logger.close()  # SB3 keeps progress.csv open otherwise (Windows: the folder cannot be removed)
         if status != "failed" and args.checkpoints != "none":
-            model.save(out / "checkpoint_final.zip")
+            save_ppo_checkpoint(model, out / "checkpoint_final.zip")
         snapshot(status, stop_reason)
         # only after summary.json says finished: a kill before this line still has the snapshot to resume
         if status == "finished" and not args.keep_snapshot and (out / "snapshot").exists():
