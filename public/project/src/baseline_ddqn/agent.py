@@ -22,6 +22,11 @@ Stage-2 option (off by default, so stage-1 runs replay bit for bit):
 - eps_schedule="linear": epsilon falls linearly from eps_start to eps_min over the first
   eps_linear_steps agent steps, then stays at eps_min (SB3 DQN's exploration_fraction schedule).
   The default "exp" is the tutorial's multiplicative decay.
+
+Stage-6 option (off by default: `augment` is None and learn() is unchanged):
+- agent.augment = baseline_ddqn.augment.RandomShift(...) (train.py --aug shift): learn() shifts the
+  sampled s and s' with independent draws from the augmentation's own torch.Generator. The
+  replay buffer, its sampling RNG and DDQNConfig are untouched, so it works with either buffer.
 """
 from __future__ import annotations
 
@@ -177,6 +182,7 @@ class DDQNAgent:
         self.n_syncs = 0
         self._stat_sums: torch.Tensor | None = None  # float64 [sum loss, sum q] on the device (A7)
         self._stat_n = 0
+        self.augment = None  # stage 6 (--aug shift): callable on (B, C, H, W) batches; None = off
 
     # --- acting --------------------------------------------------------------------------
     def act(self, state: np.ndarray) -> int:
@@ -244,6 +250,9 @@ class DDQNAgent:
         if self.curr_step % cfg.learn_every != 0:
             return None, None
         state, next_state, action, reward, done = self.memory.sample(cfg.batch_size, self.device)
+        if self.augment is not None:  # stage 6: DrQ, independent shifts for s and s'
+            state = self.augment(state)
+            next_state = self.augment(next_state)
         td_est = self.td_estimate(state, action)
         td_tgt = self.td_target(reward, next_state, done)
         loss = self.update_q_online(td_est, td_tgt)

@@ -39,6 +39,22 @@ Perf flags (baruh/perf/PLAN.md A1/A2/A3; all off by default, so default runs are
 - metrics.csv mean_loss / mean_q are summed on the device and read once per episode (A7): no
   per-update host sync; same values up to float64 summation order (agent.pop_learn_stats).
 
+Stage-6 flags, "train for transfer" (public/stages/stage-6-novelty/README.md; all off by default, so
+the stage-1..4 commands give bit-identical runs, and the resume config hash of a default run is
+the same as before: novelty args at their default are left out of it):
+- --aug shift [--aug-pad 4]: DrQ/RAD random shift (replicate-pad + random crop back to 84x84) of every
+  sampled replay batch, s and s' with independent shifts (baseline_ddqn.augment). Own torch
+  Generator seeded from --seed, saved in snapshots.
+- --train-start-mode mixed [--train-random-start-max 30]: at every training episode reset, the
+  evaluator's random start (mario_common.train_perturb.TrainStarts): 0..N prefix steps that are
+  not agent steps and not stored in replay. Per-episode RNG from (--seed, episode).
+- --train-sticky P: with probability P the previously executed action repeats at each agent step,
+  in TRAINING only (mario_common.train_perturb.StickyActions; Alon's eval_variants.py semantics).
+  Replay stores the chosen action. Per-episode RNG from (--seed, episode).
+Evaluation never uses any of them (it builds its own env; the eval flags are unchanged).
+summary.json: config.train_perturbation; totals train_start_steps / train_start_redraws /
+sticky_repeats / aug_batches when the option is on.
+
 Follows the node rules (alon/compute/listener-spec-proposed.md):
 - writes ONLY under --out (default: env MARIO_OUT): metrics.csv, summary.json, checkpoint_*.pt,
   and eval.csv when evaluation is on
@@ -73,6 +89,7 @@ from mario_common.cpu import keep_on_fast_cores, set_torch_threads
 from mario_common.episode_stats import EPISODE_STAT_COLUMNS, EpisodeTracker
 from mario_common.hacking import flag_run
 from mario_common.run_io import git_commit, set_seeds, utc_now, versions, write_summary
+from mario_common.train_perturb import TRAIN_START_MODES, StickyActions, TrainStarts
 from mario_common.snapshot import (RESUME_ARG_KEYS, SnapshotWriter, add_snapshot_args, capture_rng, check_config,
                                    clear_stale_logs,
                                    check_snapshot_args, config_hash, decide_resume, load_torch, read_manifest,
@@ -81,6 +98,7 @@ from shaping.cli import add_reward_args, reward_summary, resolve_reward_args
 from shaping.rewards import make_shaped_env
 
 from .agent import DDQNAgent, DDQNConfig
+from .augment import RandomShift
 from .env import ACTIONS
 
 METRIC_COLUMNS = [
@@ -155,6 +173,18 @@ def parse_args(argv=None) -> argparse.Namespace:
     add_reward_args(p)  # --reward, --shaping-config, --shaping (stage 3)
     p.add_argument("--run-name", default=None,
                    help="default: ddqn_basic_<level>_s<seed> (--reward default) / ddqn_shaped_<level>_s<seed>")
+    # stage 6, "train for transfer" (all off by default = unchanged runs; never used in evaluation)
+    g = p.add_argument_group("stage 6: train for transfer (training only; evaluation is never changed)")
+    g.add_argument("--aug", choices=["none", "shift"], default="none",
+                   help="shift = DrQ/RAD random shift of sampled replay batches (s and s' independently)")
+    g.add_argument("--aug-pad", type=int, default=4, help="--aug shift: replicate-pad by N pixels, crop back")
+    g.add_argument("--train-start-mode", choices=list(TRAIN_START_MODES), default="none",
+                   help="random start at every TRAINING episode reset, as in evaluation (none = off)")
+    g.add_argument("--train-random-start-max", type=int, default=30,
+                   help="--train-start-mode: prefix of 0..N steps (not agent steps, not in replay)")
+    g.add_argument("--train-sticky", type=float, default=0.0,
+                   help="probability that the previous executed action repeats at each TRAINING agent step "
+                        "(0 = off)")
     # bookkeeping
     p.add_argument("--save-every", type=int, default=500_000,
                    help="also save checkpoint_step<N>.pt every N agent steps (tutorial: 5e5; 0 = off)")
@@ -176,6 +206,8 @@ def parse_args(argv=None) -> argparse.Namespace:
             p.error("--eps-linear-frac must be in (0, 1]")
     if a.eval_every < 0 or a.eval_episodes < 1:
         p.error("--eval-every must be >= 0 and --eval-episodes >= 1")
+    if a.aug_pad < 1 or a.train_random_start_max < 0 or not 0.0 <= a.train_sticky < 1.0:
+        p.error("--aug-pad must be >= 1, --train-random-start-max >= 0, --train-sticky in [0, 1)")
     resolve_reward_args(a, p)  # validates the reward flags now; main() builds the config again
     if a.run_name is None:
         a.run_name = f"ddqn_{'basic' if a.reward == 'default' else 'shaped'}_{a.level}_s{a.seed}"
@@ -305,6 +337,21 @@ def episode_reset_seed(seed: int, episode: int) -> int:
 
 # trajectory-irrelevant args: excluded from the resume config hash (mario_common.snapshot)
 HASH_EXCLUDE = ("print_every", "stop_check_every", "save_every", "save_at_eval")
+# stage-6 args and their defaults: left out of the resume hash while at the default, so a default
+# run keeps the hash of the code before them (and can resume a snapshot written by it)
+NOVELTY_DEFAULTS = {"aug": "none", "aug_pad": 4, "train_start_mode": "none", "train_random_start_max": 30,
+                    "train_sticky": 0.0}
+
+
+def novelty_hash_exclude(args: argparse.Namespace) -> tuple[str, ...]:
+    return tuple(k for k, v in NOVELTY_DEFAULTS.items() if getattr(args, k) == v)
+
+
+def train_perturbation_summary(aug, starts, sticky) -> dict:
+    """summary.json config.train_perturbation (stage 6): what training used; evaluation never does."""
+    return {"aug": aug.describe() if aug else None, "train_starts": starts.describe() if starts else None,
+            "train_sticky": sticky.describe() if sticky else None,
+            "evaluation": "unperturbed: own env and RNGs, eval flags only"}
 
 
 # --- main loop ---------------------------------------------------------------------------
@@ -345,6 +392,12 @@ def main(argv=None) -> int:
                           resize_backend=args.resize_backend)
     state_dim = env.observation_space.shape
     agent = DDQNAgent(state_dim, env.action_space.n, cfg, device, seed=args.seed)
+    # stage 6 (all None by default: nothing is built, no RNG is touched)
+    if args.aug == "shift":
+        agent.augment = RandomShift(args.aug_pad, args.seed, device)
+    starts = (TrainStarts(env, args.seed, args.train_start_mode, args.train_random_start_max)
+              if args.train_start_mode != "none" else None)
+    sticky = StickyActions(args.seed, args.train_sticky) if args.train_sticky > 0 else None
 
     run_name = args.run_name
     summary = {
@@ -360,6 +413,7 @@ def main(argv=None) -> int:
                            "reward": "gym-super-mario-bros 9.1.0 default" if variant == "default"
                            else "shaped (shaping.rewards.ShapedReward)"},
                    "reward": reward_summary(variant, shaping_cfg, args.shaping_config),
+                   "train_perturbation": train_perturbation_summary(agent.augment, starts, sticky),
                    "cpu": {"torch_threads": torch_threads, "fast_cores": fast_cores,
                            "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS"),
                            "MKL_NUM_THREADS": os.environ.get("MKL_NUM_THREADS")}},
@@ -372,9 +426,13 @@ def main(argv=None) -> int:
 
     totals = {"episodes": 0, "steps": 0, "updates": 0, "target_syncs": 0, "flag_gets": 0,
               "best_return": None, "best_max_x": None, "first_flag_step": None}
+    if starts:  # stage 6 (keys only when on, so default summaries are unchanged)
+        totals.update(train_start_steps=0, train_start_redraws=0)
+    if sticky:
+        totals["sticky_repeats"] = 0
     episode_rows: list[dict] = []  # for mario_common.hacking.flag_run at the end
     # --- snapshot / resume state (all inert unless --snapshot-every > 0 or a snapshot exists) ---
-    traj_cfg = trajectory_config(args, HASH_EXCLUDE, extra={"device_type": device.type,
+    traj_cfg = trajectory_config(args, HASH_EXCLUDE + novelty_hash_exclude(args), extra={"device_type": device.type,
                                                             "agent": cfg.to_dict()})
     traj_hash = config_hash(traj_cfg)
     snap_info = {"every": args.snapshot_every, "keep": args.snapshot_keep, "config_hash": traj_hash,
@@ -386,6 +444,8 @@ def main(argv=None) -> int:
         snap_state = load_torch(snap_dir / "state.pt")
         check_config(snap_state["trajectory_config"], traj_cfg, snap_state["config_hash"], traj_hash, snap_dir)
         agent.load_state_dict(snap_state["agent"])
+        if agent.augment is not None:
+            agent.augment.load_state_dict(snap_state["augment"])
         t_load = time.perf_counter()
         agent.memory.load(snap_dir, snap_state["replay"])
         restore_rng(snap_state["rng"])
@@ -448,6 +508,8 @@ def main(argv=None) -> int:
             "wall_elapsed": time.perf_counter() - t_start, "started_at": started_at,
             "snapshot_info": snap_info,
         }
+        if agent.augment is not None:  # stage 6 (train starts / sticky need nothing: per-episode RNGs)
+            state["augment"] = agent.augment.state_dict()
         with SnapshotWriter(out, agent.curr_step, keep=args.snapshot_keep) as w:
             save_torch(w.dir / "state.pt", state)
             agent.memory.save(w.dir)
@@ -464,21 +526,29 @@ def main(argv=None) -> int:
     next_snap = (agent.curr_step // args.snapshot_every + 1) * args.snapshot_every if args.snapshot_every else None
     stop_pending = False  # snapshots on: STOP seen mid-episode, the episode runs to its end, then snapshot + stop
     try:
-        if mode == "resume":
-            state, info = env.reset(seed=episode_reset_seed(args.seed, start_episode))
-        else:
-            state, info = env.reset(seed=args.seed)
+        if starts is None:
+            if mode == "resume":
+                state, info = env.reset(seed=episode_reset_seed(args.seed, start_episode))
+            else:
+                state, info = env.reset(seed=args.seed)
         for episode in range(start_episode, args.episodes):
-            if episode > start_episode:
+            if starts is not None:  # stage 6: the evaluator's random start, seeded by (seed, episode)
+                state, info, k, redraws = starts.reset(episode)
+                totals["train_start_steps"] += k
+                totals["train_start_redraws"] += redraws
+            elif episode > start_episode:
                 state, info = env.reset()
+            if sticky is not None:
+                sticky.begin(episode)
             ep_return, ep_len, max_x, flag = 0.0, 0, int(info.get("x_pos", 0)), False
             tracker.begin(info)
             agent.pop_learn_stats()  # the episode's loss/q sums start at zero (no-op, no sync, normally)
             end_reason = None
             while True:
                 action = agent.act(state)
-                next_state, reward, terminated, truncated, info = env.step(action)
-                tracker.step(action, info)
+                executed = action if sticky is None else sticky(action)  # stage 6: replay keeps `action`
+                next_state, reward, terminated, truncated, info = env.step(executed)
+                tracker.step(executed, info)
                 agent.cache(state, next_state, action, reward, terminated)
                 agent.learn()  # loss and q are summed on the device, read once per episode (A7)
                 ep_return += reward
@@ -529,6 +599,9 @@ def main(argv=None) -> int:
             metrics_f.flush()
             totals["episodes"] += 1
             totals["flag_gets"] += int(flag)
+            if sticky is not None:
+                totals["sticky_repeats"] += sticky.repeats
+                sticky.repeats = 0
             if flag and totals["first_flag_step"] is None:
                 totals["first_flag_step"] = agent.curr_step
             totals["best_return"] = max(ep_return, totals["best_return"] if totals["best_return"] is not None else -1e9)
@@ -569,6 +642,8 @@ def main(argv=None) -> int:
         if status != "failed":
             torch.save(agent.checkpoint(), out / "checkpoint_final.pt")
         eval_wall = evaluator.wall_time_s if evaluator else 0.0
+        if agent.augment is not None:
+            totals["aug_batches"] = agent.augment.calls
         totals.update(steps=agent.curr_step, updates=agent.n_updates, target_syncs=agent.n_syncs,
                       final_epsilon=agent.exploration_rate, wall_time_s=round(wall, 2),
                       steps_per_s=round(agent.curr_step / wall, 1) if wall > 0 else None,
