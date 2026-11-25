@@ -39,10 +39,10 @@ column-width figure with caption is about 1/3–1/2 page; a 6-row table about 1/
 | 5 | Discussion (comparison to existing work, limitations) | 2.5 | stages 2–4, references |
 | 6 | Conclusion | 0.5 | all |
 | | **Total (excluding references)** | **17.0** | |
-| | References, appendix (hyperparameter tables, extra plots) | not counted | |
+| | References (no appendix: decided 2026-11-24, see [`final/PAGE-PLAN.md`](final/PAGE-PLAN.md)) | not counted | |
 
 If the report runs long, cut the related-work paragraph in §1 and move per-seed tables to the
-appendix first; never cut the MDP section or the tuning subsection (both are graded directly).
+linked stage reports first (there is no appendix; the guideline exempts only the reference list); never cut the MDP section or the tuning subsection (both are graded directly).
 
 ## 3. Section-by-section outline
 
@@ -190,7 +190,7 @@ components).
 - **3.5 Hyperparameter tuning (0.5–1 page; graded and explicitly encouraged).** Which
   parameters (learning rate, batch size, γ, ε schedule for DQN; clip range, n_steps,
   entropy coefficient for PPO), the search (small grid, 100k-step pilots, 1–2 seeds), the
-  selection metric (mean max_x on 1-1 only), and the budget. Full grid in the appendix.
+  selection metric (mean max_x on 1-1 only), and the budget. Full grid in the stage-3 report (linked).
 - Evidence: stage-1 code + report; stage-2 config tables; stage-3 tuning runs.
 
 ### 4. Results (5 pages)
@@ -228,9 +228,10 @@ components).
 - Answers to the three research questions in one sentence each; the single most important
   lesson; future work (prioritized replay, curriculum, larger action set, more steps).
 
-### References and appendix (not counted)
-- Reference list (§6 below), full hyperparameter tables per algorithm, per-seed tables, the
-  reproduction commands (or a pointer to the README), the hardware table.
+### References (not counted); no appendix
+- Reference list (§6 below). Decided by Baruh 2026-11-24 from the guideline text: an appendix would
+  count towards the 20 pages, so there is none. Full hyperparameter tables, per-seed tables, the
+  reproduction commands and the hardware table live in the linked stage reports and experiment records.
 
 ## 4. Evidence map (which stage produces what)
 
@@ -263,8 +264,8 @@ components).
 | T4 | DQN vs PPO final metrics (mean ± std over seeds, CIs) | 4.2 | stage 2 |
 | T5 | Reward variants comparison | 4.3 | stage 3 |
 | T6 | Zero-shot metrics on 1-2 | 4.5 | stage 4 |
-| T7 (appendix) | Full hyperparameters per algorithm and the tuning grid | App. | stages 2–3 |
-| T8 (appendix) | Hardware and throughput per machine | App. | stage 1, compute.md |
+| T7 (stage reports) | Full hyperparameters per algorithm and the tuning grid | linked | stages 2–3 |
+| T8 (stage reports) | Hardware and throughput per machine | linked | stage 1, compute.md |
 
 Plots are made from the committed `metrics.csv` files with one shared plotting script, so every
 figure is reproducible from `public/experiments/`.

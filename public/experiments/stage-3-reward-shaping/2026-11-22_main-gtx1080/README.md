@@ -110,7 +110,10 @@ only 10 distinct resampled means, so the CIs are crude.
 
 ### 2. Is it beyond run-to-run noise? (node DDQN proposal runs)
 Alon found (comms, 2026-11-23 04:20 and 11:40) that on the RX 7900 XTX a same-seed DDQN rerun before
-the MIOpen fix is a new sample. **Recomputed from his files:** 12 distinct proposal-DDQN runs with
+the MIOpen fix ends with a different result. Correction (Alon, comms 2026-11-24T1110): these are not
+independent samples but reruns that share a seed and their early training (initial weights and the
+first 88k–549k steps); over the 13 runs he sees no seed effect (intraclass correlation ≈ 0,
+within-seed SD 198), which 3 seeds cannot rule out. **Recomputed from his files:** 12 distinct proposal-DDQN runs with
 `eval.csv` (`stage2_ddqn_s0–2`, `det1m_ddqn_s{0,1,2}_{a,b}`, `fast1m_ddqn_s{0,1,2}_a`; the `_b`
 fast runs have a byte-identical `eval.csv`, checked) give 1,021.9 ± 203.5; adding the 13th,
 `p5full_ddqn_s1_fc` = 917.4 (cited from `2026-11-22_pr5-pr7-checks/p5_compare_full.txt`, its
@@ -121,7 +124,7 @@ and not counted twice.)
 | Yardstick (σ = 197.0, one run) | Value |
 |---|---|
 | SD of a 3-seed mean, σ/√3 | 113.7 |
-| SD of a difference of two independent 3-seed means, σ·√(2/3) | 160.8 |
+| SD of a difference of two 3-seed means, σ·√(2/3) | 160.8 |
 | Observed shaped − default | −185.3 = **−1.15 of that SD** |
 | GTX default scores inside the node range 694–1,324 | 3 of 3 |
 | GTX shaped scores inside it | 2 of 3 (s0, 581.6, is below it) |
@@ -195,7 +198,7 @@ stage-4 GTX record `public/experiments/stage-4-generalization/2026-11-21_main-pr
 - **No checkpoint reaches either flag** in the 1-2 evaluation, and none on 1-1 here (default s0
   best-on-1-1 had 1 of 30 on 1-1).
 - **Final checkpoints on 1-2, shaped − default:** +47.5, per seed +86.4 / +157.6 / −101.5, paired CI
-  [−101.5, +157.6]: no difference. **Every final checkpoint of both arms stays below random play
+  [−101.5, +157.6]: no detectable difference with 3 seeds. **Every final checkpoint of both arms stays below random play
   on 1-2** (shaped s1 is the closest, −5.1). Episode-paired against random (same eval seed): shaped
   finals beat random in 24 of 90 episodes, default finals in 23 of 90.
 - The shaped finals' higher ratio (0.65 vs 0.45) comes mostly from their **lower 1-1 score** (s0:
@@ -226,7 +229,7 @@ stage-4 GTX record `public/experiments/stage-4-generalization/2026-11-21_main-pr
    which is the original code: at episode 32 `mean_q` differs in the 6th digit, and the episodes
    split after that. So the split is CUDA run-to-run nondeterminism (the main runs don't use
    `--deterministic`), not the code change. Like Alon's pre-#11 node runs, the main GTX runs are
-   independent samples of their settings, not exact replays. Outputs:
+   reruns that share a seed and their early training (to step ~10.2k), not exact replays. Outputs:
    `runs\checks\repro-{74af216,0a9ef5d}-default-s0\` (local). Speeds and wall times are not comparable
    in any case.
 4. The default s2 run had no training flag, and shaped s2 the latest eval ≥ 1,000 (950k). Seed order is

@@ -54,3 +54,10 @@ references.bib with the same key.
 - [watkins1992] Watkins, C. J. C. H., & Dayan, P. (1992). Q-learning. *Machine Learning*, 8(3–4), 279–292.
 - [williams1992] Williams, R. J. (1992). Simple statistical gradient-following algorithms for connectionist reinforcement learning. *Machine Learning*, 8(3–4), 229–256.
 - [zhang2018] Zhang, C., Vinyals, O., Munos, R., & Bengio, S. (2018). A study on overfitting in deep reinforcement learning. arXiv:1804.06893
+- [ross2011] Ross, S., Gordon, G., & Bagnell, D. (2011). A reduction of imitation learning and structured prediction to no-regret online learning. In *Proceedings of the Fourteenth International Conference on Artificial Intelligence and Statistics (AISTATS)*, PMLR 15, 627–635.
+- [pomerleau1989] Pomerleau, D. A. (1989). ALVINN: An autonomous land vehicle in a neural network. In *Advances in Neural Information Processing Systems 1 (NIPS 1988)*, 305–313.
+- [ng2000] Ng, A. Y., & Russell, S. (2000). Algorithms for inverse reinforcement learning. In *Proceedings of the Seventeenth International Conference on Machine Learning (ICML)*, 663–670.
+<!-- Added 2026-11-24 at the end of the list (to keep merges with baruh/videos-docs easy; the build sorts).
+Verified: ross2011 at proceedings.mlr.press/v15/ross11a.html (title, authors, AISTATS 2011, PMLR 15, pp. 627-635);
+pomerleau1989 at proceedings.neurips.cc (NIPS 1, 1988 conference, published 1989) and the CMU RI record (pp. 305-313);
+ng2000 at dblp conf/icml/NgR00 (ICML 2000, pp. 663-670). -->

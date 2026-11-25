@@ -6,15 +6,18 @@ instructions: [`../../stages/stage-5-report/`](../../stages/stage-5-report/READM
 This folder is the **source of the report draft**. The submitted report goes to
 `public/submissions/` only with Baruh's or Michel's approval (🔒). Never build into it.
 
-## Status (2026-11-23, stage 3 main result and node stage 4 added)
-Build: Word COM page count, **body 19 pages** (pages 2–20; guideline 8–20 excluding references),
-1 title page, 4 pages of references; 6,351 body words, 3 figures, 9 tables, 37 references (all
-cited), no build warnings. Stage 2 = the agreed node main result
-(`reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md`). Stage 3 = DDQN shaped vs default on the
-GTX 1080, **PRELIMINARY** until stage-3 decisions 2 and 4 are approved
-(`reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md`). Stage 4 = the agreed checkpoints on
+## Status (2026-11-25: stage 3 on both algorithms, tuning section, imitation learning, contributions)
+Build 2026-11-25: Word COM page count, **body 17 pages** (pages 2–18; guideline 8–20 excluding
+references), 1 title page, 4 pages of references; 5,506 body words, 2 figures, 7 tables, 40
+references (all cited), 1 build warning (feng2020 date format, see PAGE-PLAN.md). Page budget and
+the no-appendix decision: [`PAGE-PLAN.md`](PAGE-PLAN.md).
+
+Earlier (2026-11-23): body 19 pages, 6,351 words, 3 figures, 9 tables, 37 references. Stage 2 = the agreed node main result
+(`reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md`). Stage 3 = shaped vs default on both algorithms, complete
+(DDQN on the GTX 1080: `reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md`; PPO 1/15 on the
+node: `reports/stage-3-reward-shaping/ppo-node-2026-11-24.md`). Stage 4 = the agreed checkpoints on
 the node plus the GTX 1080 default and shaped DDQN (`reports/stage-4-generalization/main-node-2026-11-22.md`).
-Reproducibility note (MIOpen fix, 13 independent node runs, CUDA resume) in 04 §Reproducibility.
+Reproducibility note (MIOpen fix, 13 node runs that share seeds and their early training, CUDA resume) in 04 §Reproducibility.
 
 To stay at 19 pages the 2026-11-23 update tightened prose in 02–07: the stage-3 pilot is now one
 paragraph, the stage-4 table merges all groups and drops the gap / best-on-1-1 detail, and some
@@ -23,23 +26,26 @@ their `src` comments.
 
 | Section | State | Open `[[TBD]]` |
 |---|---|---|
-| 01 Overview | stage 2–4 headline results; tuning no longer listed as a contribution | — |
-| 02 Background | done (tightened) | — |
+| 01 Overview | contributions shortened to one line each (2026-11-25) | — |
+| 02 Background | done; imitation-learning paragraph added (BC, DAgger, IRL) | — |
 | 03 Problem formulation | done | — |
-| 04 Methodology | compute log for stages 3–4 filled; reproducibility note added | tuning grid (not run); final commit |
-| 05 Results | stage 2 (node), stage 3 main (@tbl:stage3, @fig:shaping), stage 4 all groups (@tbl:gen, @fig:gen) | — |
+| 04 Methodology | tuning section (sensitivity study + lr × batch screens); reproducibility wording per Alon | final commit |
+| 05 Results | stage 2 (node), tuning (@tbl:alts), stage 3 on both algorithms (@tbl:stage3), stage 4 incl. shaped PPO (@tbl:gen, @fig:gen) | DDQN / PPO screen results, confirmation |
 | 06 Discussion | updated with stage 3 and node stage 4 | — |
-| 07 Conclusion | RQ2 and RQ3 filled | — |
+| 07 Conclusion | RQ2 on both algorithms; imitation learning as future work | — |
+| 08 Contributions | draft (Baruh, Alon from git; option G) | agreed by all four; Michel and Ori lines |
 | `meta.yaml` | title page | student IDs, DRAFT banner |
 | `talk/slides.md` | slides 9, 11, 13, 14, B5 updated | tuning, clips, diagrams, date, commit |
 
 Figures embedded: `fig_stage2_node` (stage 2, by the node record's `analysis/node_stats.py`),
-`fig_stage3_gtx` (stage 3, by `experiments/stage-3-reward-shaping/2026-11-22_main-gtx1080/analysis/stage3_main_stats.py`),
 `fig_stage4_all` (stage 4, by `experiments/stage-4-generalization/2026-11-22_node-stage4/analysis/node_stage4_stats.py`).
-These three are copies made by their records' scripts, not by `make_figures.py`, so they are not in
+These two are copies made by their records' scripts, not by `make_figures.py`, so they are not in
 `figures_manifest.json`. Made by `make_figures.py` but not embedded: `fig_eval_curves`,
 `fig_learning_curves`, `fig_baselines`, `fig_ddqn_pilot`, `fig_ppo_stability`, `fig_shaping`
-(pilot), `fig_generalization` (earlier GTX 1080 checkpoints). Room left: about 0.5 page.
+(pilot), `fig_generalization` (earlier GTX 1080 checkpoints). `fig_stage3_gtx` (by
+`experiments/stage-3-reward-shaping/2026-11-22_main-gtx1080/analysis/stage3_main_stats.py`) is no
+longer embedded; it stays in the stage-3 report. Room left: 3 pages before the pending novelty and
+tuning results, about 0.7 page after them (PAGE-PLAN.md).
 
 ## Layout
 | Path | What |

@@ -1,0 +1,770 @@
+{
+ "score": "mean max_x over the episodes of the last 3 eval points (30 episodes per run)",
+ "bootstrap": {
+  "B": 10000,
+  "rng": "fresh np.random.default_rng(0) per interval",
+  "method": "percentile"
+ },
+ "groups": {
+  "shaped": {
+   "per_seed": [
+    1008.4,
+    669.2,
+    666.2
+   ],
+   "mean": 781.3,
+   "std": 196.7,
+   "ci95": [
+    666.2,
+    1008.4
+   ]
+  },
+  "default": {
+   "per_seed": [
+    636.3,
+    1028.7,
+    714.6
+   ],
+   "mean": 793.2,
+   "std": 207.7,
+   "ci95": [
+    636.3,
+    1028.7
+   ]
+  }
+ },
+ "shaped_minus_default": {
+  "mean": -11.9,
+  "per_seed": [
+   372.1,
+   -359.5,
+   -48.4
+  ],
+  "ci95_paired_by_seed": [
+   -359.5,
+   372.1
+  ],
+  "ci95_unpaired": [
+   -256.8,
+   232.9
+  ],
+  "seeds_ahead": 1
+ },
+ "noise": {
+  "sd_6_runs_pooled": 181.0,
+  "sd_within_arms_pooled": 202.3,
+  "sd_of_difference_of_two_3run_means": 165.2,
+  "observed_diff_in_sd": -0.07
+ },
+ "curves": {
+  "eval_steps": [
+   50176,
+   100352,
+   150528,
+   200704,
+   250880,
+   300032,
+   350208,
+   400384,
+   450560,
+   500736,
+   550912,
+   600064,
+   650240,
+   700416,
+   750592,
+   800768,
+   850944,
+   900096,
+   950272,
+   1000448
+  ],
+  "seed_mean": {
+   "shaped": [
+    498.8,
+    544.5,
+    544.5,
+    544.5,
+    544.3,
+    520.5,
+    557.4,
+    535.0,
+    600.4,
+    593.3,
+    585.3,
+    619.7,
+    585.6,
+    688.1,
+    698.6,
+    649.8,
+    606.1,
+    738.6,
+    811.4,
+    793.9
+   ],
+   "default": [
+    481.7,
+    474.0,
+    475.8,
+    559.6,
+    613.5,
+    437.8,
+    503.2,
+    532.9,
+    608.9,
+    611.9,
+    624.2,
+    645.8,
+    698.5,
+    599.1,
+    750.8,
+    674.8,
+    754.9,
+    759.3,
+    821.8,
+    798.6
+   ]
+  },
+  "points_shaped_ahead": 7,
+  "n_points": 20,
+  "steps_shaped_ahead": [
+   50176,
+   100352,
+   150528,
+   300032,
+   350208,
+   400384,
+   700416
+  ]
+ },
+ "runs": {
+  "shaped": [
+   {
+    "run": "ppo_shaped_rs15_1-1_s0",
+    "commit": "200f1a6",
+    "device": "AMD Radeon RX 7900 XTX",
+    "started_at": "2026-11-23T20:53:12+00:00",
+    "eval_points": 20,
+    "final_steps": [
+     900096,
+     950272,
+     1000448
+    ],
+    "score": 1008.4,
+    "median_max_x": 1017.5,
+    "completions_of_30": 0,
+    "share_x_gt_1000": 0.5,
+    "eval_flags_all_points": 0,
+    "eval_episodes_all": 200,
+    "summary_final_eval_max_x_mean": 1008.4,
+    "train_flag_gets": 11,
+    "first_train_flag_step": 28600,
+    "train_episodes": 6318,
+    "wall_time_s": 1356.29,
+    "train_steps_per_s": 841.8,
+    "ppo_updates_logged": 976,
+    "ppo_min_entropy": 0.3127,
+    "ppo_updates_entropy_lt_0.1": 0,
+    "ppo_max_approx_kl": 0.0199,
+    "hack_run_flags": [],
+    "hack_episode_flag_counts": {
+     "stall": 2,
+     "death_after_stall": 10,
+     "clock_out": 0,
+     "jump_spam": 1,
+     "score_farming": 0,
+     "unexplained_reward": 0,
+     "stall_high_return": 0
+    },
+    "hack_return_rise": 0.165,
+    "hack_max_x_change": 0.1202
+   },
+   {
+    "run": "ppo_shaped_rs15_1-1_s1",
+    "commit": "200f1a6",
+    "device": "AMD Radeon RX 7900 XTX",
+    "started_at": "2026-11-23T21:15:53+00:00",
+    "eval_points": 20,
+    "final_steps": [
+     900096,
+     950272,
+     1000448
+    ],
+    "score": 669.2333333333333,
+    "median_max_x": 488.0,
+    "completions_of_30": 0,
+    "share_x_gt_1000": 0.233,
+    "eval_flags_all_points": 0,
+    "eval_episodes_all": 200,
+    "summary_final_eval_max_x_mean": 669.23,
+    "train_flag_gets": 10,
+    "first_train_flag_step": 40144,
+    "train_episodes": 6210,
+    "wall_time_s": 1338.96,
+    "train_steps_per_s": 841.4,
+    "ppo_updates_logged": 976,
+    "ppo_min_entropy": 0.3524,
+    "ppo_updates_entropy_lt_0.1": 0,
+    "ppo_max_approx_kl": 0.0175,
+    "hack_run_flags": [],
+    "hack_episode_flag_counts": {
+     "stall": 0,
+     "death_after_stall": 6,
+     "clock_out": 0,
+     "jump_spam": 0,
+     "score_farming": 0,
+     "unexplained_reward": 0,
+     "stall_high_return": 0
+    },
+    "hack_return_rise": 0.4436,
+    "hack_max_x_change": 0.3482
+   },
+   {
+    "run": "ppo_shaped_rs15_1-1_s2",
+    "commit": "200f1a6",
+    "device": "AMD Radeon RX 7900 XTX",
+    "started_at": "2026-11-23T21:38:21+00:00",
+    "eval_points": 20,
+    "final_steps": [
+     900096,
+     950272,
+     1000448
+    ],
+    "score": 666.2,
+    "median_max_x": 667.0,
+    "completions_of_30": 0,
+    "share_x_gt_1000": 0.2,
+    "eval_flags_all_points": 0,
+    "eval_episodes_all": 200,
+    "summary_final_eval_max_x_mean": 666.2,
+    "train_flag_gets": 4,
+    "first_train_flag_step": 403552,
+    "train_episodes": 6173,
+    "wall_time_s": 1307.89,
+    "train_steps_per_s": 863.1,
+    "ppo_updates_logged": 976,
+    "ppo_min_entropy": 0.3316,
+    "ppo_updates_entropy_lt_0.1": 0,
+    "ppo_max_approx_kl": 0.013,
+    "hack_run_flags": [],
+    "hack_episode_flag_counts": {
+     "stall": 14,
+     "death_after_stall": 11,
+     "clock_out": 0,
+     "jump_spam": 0,
+     "score_farming": 0,
+     "unexplained_reward": 0,
+     "stall_high_return": 0
+    },
+    "hack_return_rise": 0.5761,
+    "hack_max_x_change": 0.4034
+   }
+  ],
+  "default": [
+   {
+    "run": "alt9_ppo_rs15_s0",
+    "commit": "0a9ef5d",
+    "device": "AMD Radeon RX 7900 XTX",
+    "started_at": "2026-11-21T15:58:07+00:00",
+    "eval_points": 20,
+    "final_steps": [
+     900096,
+     950272,
+     1000448
+    ],
+    "score": 636.3,
+    "median_max_x": 488.0,
+    "completions_of_30": 0,
+    "share_x_gt_1000": 0.2,
+    "eval_flags_all_points": 0,
+    "eval_episodes_all": 200,
+    "summary_final_eval_max_x_mean": 636.3,
+    "train_flag_gets": 3,
+    "first_train_flag_step": 225176,
+    "train_episodes": 6510,
+    "wall_time_s": 1548.47,
+    "train_steps_per_s": 726.3,
+    "ppo_updates_logged": 976,
+    "ppo_min_entropy": 0.3496,
+    "ppo_updates_entropy_lt_0.1": 0,
+    "ppo_max_approx_kl": 0.0155,
+    "hack_run_flags": [],
+    "hack_episode_flag_counts": {
+     "stall": 1,
+     "death_after_stall": 7,
+     "clock_out": 0,
+     "jump_spam": 0,
+     "score_farming": 0,
+     "unexplained_reward": 0,
+     "stall_high_return": 0
+    },
+    "hack_return_rise": 0.1531,
+    "hack_max_x_change": 0.1328
+   },
+   {
+    "run": "alt9_ppo_rs15_s1",
+    "commit": "0a9ef5d",
+    "device": "AMD Radeon RX 7900 XTX",
+    "started_at": "2026-11-21T16:24:02+00:00",
+    "eval_points": 20,
+    "final_steps": [
+     900096,
+     950272,
+     1000448
+    ],
+    "score": 1028.7333333333333,
+    "median_max_x": 898.0,
+    "completions_of_30": 0,
+    "share_x_gt_1000": 0.433,
+    "eval_flags_all_points": 0,
+    "eval_episodes_all": 200,
+    "summary_final_eval_max_x_mean": 1028.73,
+    "train_flag_gets": 5,
+    "first_train_flag_step": 281264,
+    "train_episodes": 6000,
+    "wall_time_s": 1560.82,
+    "train_steps_per_s": 731.0,
+    "ppo_updates_logged": 976,
+    "ppo_min_entropy": 0.455,
+    "ppo_updates_entropy_lt_0.1": 0,
+    "ppo_max_approx_kl": 0.0373,
+    "hack_run_flags": [],
+    "hack_episode_flag_counts": {
+     "stall": 23,
+     "death_after_stall": 24,
+     "clock_out": 0,
+     "jump_spam": 0,
+     "score_farming": 0,
+     "unexplained_reward": 0,
+     "stall_high_return": 0
+    },
+    "hack_return_rise": 0.5857,
+    "hack_max_x_change": 0.5236
+   },
+   {
+    "run": "alt9_ppo_rs15_s2",
+    "commit": "0a9ef5d",
+    "device": "AMD Radeon RX 7900 XTX",
+    "started_at": "2026-11-21T16:50:09+00:00",
+    "eval_points": 20,
+    "final_steps": [
+     900096,
+     950272,
+     1000448
+    ],
+    "score": 714.6333333333333,
+    "median_max_x": 488.5,
+    "completions_of_30": 0,
+    "share_x_gt_1000": 0.4,
+    "eval_flags_all_points": 0,
+    "eval_episodes_all": 200,
+    "summary_final_eval_max_x_mean": 714.63,
+    "train_flag_gets": 4,
+    "first_train_flag_step": 594496,
+    "train_episodes": 6411,
+    "wall_time_s": 2383.65,
+    "train_steps_per_s": 479.3,
+    "ppo_updates_logged": 976,
+    "ppo_min_entropy": 0.3838,
+    "ppo_updates_entropy_lt_0.1": 0,
+    "ppo_max_approx_kl": 0.0136,
+    "hack_run_flags": [],
+    "hack_episode_flag_counts": {
+     "stall": 0,
+     "death_after_stall": 7,
+     "clock_out": 0,
+     "jump_spam": 0,
+     "score_farming": 0,
+     "unexplained_reward": 0,
+     "stall_high_return": 0
+    },
+    "hack_return_rise": 0.3164,
+    "hack_max_x_change": 0.2855
+   }
+  ]
+ },
+ "checks": {
+  "score_equals_summary_final_eval": true
+ },
+ "stage4_random": {
+  "1-1": 844.6,
+  "1-2": 648.2
+ },
+ "stage4_random_identical_to_node_stage4_job": true,
+ "stage4": {
+  "shaped, top action + eps": {
+   "1-1": {
+    "per_seed": [
+     908.4,
+     611.1,
+     595.6
+    ],
+    "mean": 705.0,
+    "std": 176.3,
+    "ci95": [
+     595.6,
+     908.4
+    ]
+   },
+   "1-2": {
+    "per_seed": [
+     398.3,
+     390.6,
+     376.1
+    ],
+    "mean": 388.3,
+    "std": 11.3,
+    "ci95": [
+     376.1,
+     398.3
+    ]
+   },
+   "ratio_of_means": 0.55,
+   "ratio_per_seed": [
+    0.44,
+    0.64,
+    0.63
+   ],
+   "1-2_minus_random": -259.9,
+   "share_x_lt_200_1-2": 0.53,
+   "flags_1-1": [
+    0,
+    0,
+    0
+   ],
+   "arj_1-1": [
+    7,
+    18,
+    19
+   ],
+   "x_lt_200_1-1": [
+    0,
+    0,
+    0
+   ],
+   "cap_2000_1-1": [
+    0,
+    0,
+    0
+   ],
+   "flags_1-2": [
+    0,
+    0,
+    0
+   ],
+   "arj_1-2": [
+    24,
+    30,
+    18
+   ],
+   "x_lt_200_1-2": [
+    16,
+    16,
+    16
+   ],
+   "cap_2000_1-2": [
+    0,
+    0,
+    0
+   ]
+  },
+  "default, top action + eps": {
+   "1-1": {
+    "per_seed": [
+     542.3,
+     1111.3,
+     607.9
+    ],
+    "mean": 753.8,
+    "std": 311.3,
+    "ci95": [
+     542.3,
+     1111.3
+    ]
+   },
+   "1-2": {
+    "per_seed": [
+     390.7,
+     390.6,
+     390.0
+    ],
+    "mean": 390.4,
+    "std": 0.4,
+    "ci95": [
+     390.0,
+     390.7
+    ]
+   },
+   "ratio_of_means": 0.52,
+   "ratio_per_seed": [
+    0.72,
+    0.35,
+    0.64
+   ],
+   "1-2_minus_random": -257.8,
+   "share_x_lt_200_1-2": 0.53,
+   "flags_1-1": [
+    0,
+    0,
+    0
+   ],
+   "arj_1-1": [
+    23,
+    3,
+    18
+   ],
+   "x_lt_200_1-1": [
+    0,
+    0,
+    0
+   ],
+   "cap_2000_1-1": [
+    0,
+    0,
+    0
+   ],
+   "flags_1-2": [
+    0,
+    0,
+    0
+   ],
+   "arj_1-2": [
+    29,
+    30,
+    27
+   ],
+   "x_lt_200_1-2": [
+    16,
+    16,
+    16
+   ],
+   "cap_2000_1-2": [
+    0,
+    0,
+    0
+   ]
+  },
+  "shaped, sampled": {
+   "1-1": {
+    "per_seed": [
+     875.6,
+     799.3,
+     847.5
+    ],
+    "mean": 840.8,
+    "std": 38.6,
+    "ci95": [
+     799.3,
+     875.6
+    ]
+   },
+   "1-2": {
+    "per_seed": [
+     612.4,
+     502.6,
+     559.6
+    ],
+    "mean": 558.2,
+    "std": 54.9,
+    "ci95": [
+     502.6,
+     612.4
+    ]
+   },
+   "ratio_of_means": 0.66,
+   "ratio_per_seed": [
+    0.7,
+    0.63,
+    0.66
+   ],
+   "1-2_minus_random": -90.0,
+   "share_x_lt_200_1-2": 0.34,
+   "flags_1-1": [
+    0,
+    0,
+    0
+   ],
+   "arj_1-1": [
+    4,
+    6,
+    4
+   ],
+   "x_lt_200_1-1": [
+    0,
+    0,
+    0
+   ],
+   "cap_2000_1-1": [
+    0,
+    0,
+    0
+   ],
+   "flags_1-2": [
+    0,
+    0,
+    0
+   ],
+   "arj_1-2": [
+    5,
+    6,
+    5
+   ],
+   "x_lt_200_1-2": [
+    9,
+    12,
+    10
+   ],
+   "cap_2000_1-2": [
+    0,
+    0,
+    0
+   ]
+  },
+  "default, sampled": {
+   "1-1": {
+    "per_seed": [
+     791.0,
+     937.2,
+     831.9
+    ],
+    "mean": 853.4,
+    "std": 75.5,
+    "ci95": [
+     791.0,
+     937.2
+    ]
+   },
+   "1-2": {
+    "per_seed": [
+     636.6,
+     504.7,
+     579.1
+    ],
+    "mean": 573.5,
+    "std": 66.1,
+    "ci95": [
+     504.7,
+     636.6
+    ]
+   },
+   "ratio_of_means": 0.67,
+   "ratio_per_seed": [
+    0.8,
+    0.54,
+    0.7
+   ],
+   "1-2_minus_random": -74.7,
+   "share_x_lt_200_1-2": 0.3,
+   "flags_1-1": [
+    0,
+    0,
+    0
+   ],
+   "arj_1-1": [
+    6,
+    2,
+    6
+   ],
+   "x_lt_200_1-1": [
+    0,
+    0,
+    0
+   ],
+   "cap_2000_1-1": [
+    0,
+    0,
+    0
+   ],
+   "flags_1-2": [
+    0,
+    0,
+    0
+   ],
+   "arj_1-2": [
+    4,
+    9,
+    5
+   ],
+   "x_lt_200_1-2": [
+    7,
+    12,
+    8
+   ],
+   "cap_2000_1-2": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "stage4_differences": {
+  "shaped - default, top action + eps | 1-1": {
+   "mean": -48.8,
+   "per_seed": [
+    366.1,
+    -500.2,
+    -12.3
+   ],
+   "ci95_paired_by_seed": [
+    -500.2,
+    366.1
+   ],
+   "ci95_unpaired": [
+    -406.3,
+    245.1
+   ],
+   "seeds_ahead": 1
+  },
+  "shaped - default, top action + eps | 1-2": {
+   "mean": -2.1,
+   "per_seed": [
+    7.6,
+    0.0,
+    -13.9
+   ],
+   "ci95_paired_by_seed": [
+    -13.9,
+    7.6
+   ],
+   "ci95_unpaired": [
+    -14.1,
+    7.7
+   ],
+   "seeds_ahead": 1
+  },
+  "shaped - default, sampled | 1-1": {
+   "mean": -12.6,
+   "per_seed": [
+    84.6,
+    -137.9,
+    15.6
+   ],
+   "ci95_paired_by_seed": [
+    -137.9,
+    84.6
+   ],
+   "ci95_unpaired": [
+    -96.4,
+    59.2
+   ],
+   "seeds_ahead": 2
+  },
+  "shaped - default, sampled | 1-2": {
+   "mean": -15.3,
+   "per_seed": [
+    -24.2,
+    -2.1,
+    -19.5
+   ],
+   "ci95_paired_by_seed": [
+    -24.2,
+    -2.1
+   ],
+   "ci95_unpaired": [
+    -95.8,
+    65.3
+   ],
+   "seeds_ahead": 0
+  }
+ }
+}
