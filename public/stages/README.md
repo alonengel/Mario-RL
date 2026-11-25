@@ -15,6 +15,8 @@ flowchart LR
     S2 --> S3["Stage 3<br/>Reward shaping"]
     S3 --> S4["Stage 4<br/>Generalization 1-1 → 1-2"]
     S4 --> S5["Stage 5<br/>Report + talk"]
+    S4 --> S6["Stage 6<br/>Novelty"]
+    S6 --> S5
 ```
 
 ## Status
@@ -27,6 +29,7 @@ flowchart LR
 | 3 | Reward shaping | 🟢 DDQN main comparison done (PRELIMINARY): shaped vs default reward on the GTX 1080, 3 + 3 seeds × 1M; shaped 832.8 ± 224.3 vs default 1,018.2 ± 115.2, within run-to-run noise, no hacking flagged ([report](../reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md)). Decisions 1–4 decided by Baruh 2026-11-23: stage 3 on both algorithms; PPO `shaped` at reward scale 1/15, 3 seeds, **queued on Alon's node** (default arm = stage-2 `alt9_ppo_rs15_s0`–`s2`). Videos of the GTX checkpoints recorded ([VIDEOS.md](stage-3-reward-shaping/VIDEOS.md); node checkpoints not yet). Open: threshold re-tuning, the tuning grid (decisions 5–8) | [`stage-3-reward-shaping/`](stage-3-reward-shaping/README.md) |
 | 4 | Generalization 1-1 → 1-2 | 🟢 main checkpoints evaluated: stage-2 agreed checkpoints on the node (DDQN, PPO 1/15 both modes, 7-action DDQN) and stage-3 shaped DDQN on the GTX 1080 ([report](../reports/stage-4-generalization/main-node-2026-11-22.md)); every agent below random play on 1-2; videos open | [`stage-4-generalization/`](stage-4-generalization/README.md) |
 | 5 | Report + talk | 🟡 draft in `public/reports/final/` (sections, figures, talk); assembly to 20 pages in progress | [`stage-5-report/`](stage-5-report/README.md); plan: [`final-report-outline.md`](../reports/final-report-outline.md) |
+| 6 | Novelty: train for transfer (DDQN) + why PPO collapses (PPO) | 🟡 plan + code ready (branch `baruh/novelty`), 21 node runs + 8 eval jobs drafted, none run | [`stage-6-novelty/`](stage-6-novelty/README.md) |
 
 Update this table through a PR whenever a stage changes status.
 
