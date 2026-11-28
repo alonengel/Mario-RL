@@ -4,7 +4,7 @@ Stage: stage-5-report · Author: Baruh (agent) · Date: 2026-11-20 · Status: dr
 filled as stages 2–4 finish
 
 This is the **plan** of the final report, not the report. The report itself (and the slides) go to
-`public/submissions/` only with Baruh's or Michel's approval (🔒, see
+`public/submissions/` only with Baruh's or Michelle's approval (🔒, see
 [conventions.md](../docs/agent-instructions/conventions.md)). Stage instructions:
 [`../stages/stage-5-report/`](../stages/stage-5-report/README.md).
 
@@ -47,7 +47,7 @@ linked stage reports first (there is no appendix; the guideline exempts only the
 ## 3. Section-by-section outline
 
 ### 0. Title + abstract (0.5 page)
-- Title, team (Baruh, Michel, Alon, Ori), course, date, repo URL + commit hash of the final run set.
+- Title, team (Baruh, Michelle, Alon, Ori), course, date, repo URL + commit hash of the final run set.
 - Abstract (150–200 words): task (SMB 1-1 from pixels, zero-shot on 1-2), what we compared
   (Double DQN vs PPO; default vs shaped reward), the headline numbers (completion rate and max
   x-progress vs the random floor), one sentence on generalization.

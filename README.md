@@ -1,7 +1,7 @@
 # Mario-RL
 
 Final project for **Introduction to Reinforcement Learning** (Prof. Teddy Lazebnik, University of Haifa,
-course 214.3704, semester 1 2027). This is a team of four: **Baruh, Michel, Alon, Ori**.
+course 214.3704, semester 1 2027). This is a team of four: **Baruh, Michelle, Alon, Ori**.
 
 Working title: *Learning to Play Super Mario Bros: Comparing RL Algorithms, Reward Functions, and
 Generalization*. The grade is **90% project** (report, code and repo) and **10% in-class presentation**.
@@ -14,7 +14,7 @@ flowchart TD
     ROOT["Mario-RL/"]
     ROOT --> PUB["public/ (shared, changes via PR only)"]
     ROOT --> B["baruh/"]
-    ROOT --> M["michel/"]
+    ROOT --> M["michelle/"]
     ROOT --> A["alon/"]
     ROOT --> O["ori/"]
 
@@ -23,15 +23,15 @@ flowchart TD
     PUB --> STG["stages/ (roadmap, stage 0 setup, stage 1 baseline)"]
     PUB --> EXP["experiments/ (small run records)"]
     PUB --> REP["reports/ (findings per stage)"]
-    PUB --> SUB["submissions/ 🔒 Baruh or Michel approval only"]
+    PUB --> SUB["submissions/ 🔒 Baruh or Michelle approval only"]
     DOCS --> LEC["lectures/ (Teddy's slides + course docs)"]
     DOCS --> AI["agent-instructions/ (rules, background, compute, past chats)"]
 
-    B --> BC["comms/ to-michel, to-alon, to-ori, to-compute"]
+    B --> BC["comms/ to-michelle, to-alon, to-ori, to-compute"]
     M --> MC["comms/ to-baruh, to-alon, to-ori, to-compute"]
-    A --> AC["comms/ to-baruh, to-michel, to-ori, to-compute"]
+    A --> AC["comms/ to-baruh, to-michelle, to-ori, to-compute"]
     A --> COMP["compute/ (Alon's GPU node: hardware, listener)"]
-    O --> OC["comms/ to-baruh, to-michel, to-alon, to-compute"]
+    O --> OC["comms/ to-baruh, to-michelle, to-alon, to-compute"]
 ```
 
 ```
@@ -45,9 +45,9 @@ Mario-RL/
 │   ├── stages/                       ← roadmap + per-stage guides (start: stages/README.md)
 │   ├── experiments/                  ← one small record per run (config, command, metrics)
 │   ├── reports/                      ← findings per stage, feeding the final report
-│   └── submissions/                  ← 🔒 LOCKED: explicit approval from Baruh or Michel required
+│   └── submissions/                  ← 🔒 LOCKED: explicit approval from Baruh or Michelle required
 ├── baruh/   ← Baruh's workspace (CLAUDE.md, comms/)
-├── michel/  ← Michel's workspace (CLAUDE.md + AGENTS.md for Codex/GPT, comms/)
+├── michelle/  ← Michelle's workspace (CLAUDE.md + AGENTS.md for Codex/GPT, comms/)
 ├── alon/    ← Alon's workspace (+ compute/ for the 7900 XTX training node, SETUP-FOR-ALON.md)
 └── ori/     ← Ori's workspace (CLAUDE.md, comms/)
 ```
@@ -67,7 +67,7 @@ flowchart LR
    That keeps pushes and merges conflict-free.
 2. **`public/` is shared.** Change it only through a PR that a teammate reviews.
 3. **`public/submissions/` is locked.** Nothing goes in without explicit approval from **Baruh or
-   Michel**, and agents must ask again right before every write.
+   Michelle**, and agents must ask again right before every write.
 4. **Talk through `comms/`.** Each folder has a single writer. Details:
    [comms-protocol.md](public/docs/agent-instructions/comms-protocol.md).
 5. **Heavy training runs on Alon's RX 7900 XTX** (ROCm). Light jobs run on the GTX 1080s.

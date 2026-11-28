@@ -94,6 +94,6 @@ Update this table through a PR whenever a stage changes status.
 ## Stage 5 — Report + talk
 - **Goal:** the 8–20 page report, a reproducible README, and the 15-minute talk.
 - **Exit criteria:** a reproducibility check from a clean clone, then the final files in
-  `public/submissions/` (🔒 Baruh or Michel approval only, asked before every write).
+  `public/submissions/` (🔒 Baruh or Michelle approval only, asked before every write).
 - **Folder:** [`stage-5-report/`](stage-5-report/README.md) (deliverables + reproducibility
   checklist). Plan: [`../reports/final-report-outline.md`](../reports/final-report-outline.md).

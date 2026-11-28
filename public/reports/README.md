@@ -4,7 +4,7 @@ One folder per stage (`reports/<stage>/`, same names as [`../stages/`](../stages
 summarizes what a stage found, using the experiment records in
 [`../experiments/`](../experiments/README.md) as evidence. These files are the raw material of the
 final report (8–20 pages, see [project-background.md](../docs/agent-instructions/project-background.md)).
-The final report itself goes to `public/submissions/` (🔒 Baruh or Michel approval only).
+The final report itself goes to `public/submissions/` (🔒 Baruh or Michelle approval only).
 
 ## What goes here
 - Short summaries (what we did, what we found, what it means).

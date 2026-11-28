@@ -4,7 +4,7 @@ Stage: stage-5-report · Plan: [`../final-report-outline.md`](../final-report-ou
 instructions: [`../../stages/stage-5-report/`](../../stages/stage-5-report/README.md)
 
 This folder is the **source of the report draft**. The submitted report goes to
-`public/submissions/` only with Baruh's or Michel's approval (🔒). Never build into it.
+`public/submissions/` only with Baruh's or Michelle's approval (🔒). Never build into it.
 
 ## Status (2026-11-25: stage 3 on both algorithms, tuning section, imitation learning, contributions)
 Build 2026-11-25: Word COM page count, **body 17 pages** (pages 2–18; guideline 8–20 excluding
@@ -33,7 +33,7 @@ their `src` comments.
 | 05 Results | stage 2 (node), tuning (@tbl:alts), stage 3 on both algorithms (@tbl:stage3), stage 4 incl. shaped PPO (@tbl:gen, @fig:gen) | DDQN / PPO screen results, confirmation |
 | 06 Discussion | updated with stage 3 and node stage 4 | — |
 | 07 Conclusion | RQ2 on both algorithms; imitation learning as future work | — |
-| 08 Contributions | draft (Baruh, Alon from git; option G) | agreed by all four; Michel and Ori lines |
+| 08 Contributions | draft (Baruh, Alon from git; option G) | agreed by all four; Michelle and Ori lines |
 | `meta.yaml` | title page | student IDs, DRAFT banner |
 | `talk/slides.md` | slides 9, 11, 13, 14, B5 updated | tuning, clips, diagrams, date, commit |
 

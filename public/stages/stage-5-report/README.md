@@ -1,6 +1,6 @@
 # Stage 5 — Report + talk
 
-Status: 🟡 drafting (outline, talk plan and reproducibility checker ready; results wait for stages 2–4) · Owner: everyone writes, Baruh/Michel approve the submission · Plan:
+Status: 🟡 drafting (outline, talk plan and reproducibility checker ready; results wait for stages 2–4) · Owner: everyone writes, Baruh/Michelle approve the submission · Plan:
 [`../../reports/final-report-outline.md`](../../reports/final-report-outline.md)
 
 ## Goal
@@ -43,7 +43,7 @@ Earlier drafts of this table named `reports/stage-5-report/`; the drafts now liv
 - The report is within 8–20 pages (excluding references) in the required format, has one
   heading per required section, and covers every row of the grading map in the outline (§7).
 - The talk is rehearsed to ≤ 14 minutes.
-- The final report and slides are written to `public/submissions/` **only after Baruh or Michel
+- The final report and slides are written to `public/submissions/` **only after Baruh or Michelle
   approves** (see below).
 
 ## Reproducibility checklist (from a clean clone)
@@ -151,7 +151,7 @@ HEAD gave the same table (OVERALL PASS, exit 0; `ppo_sb3` self-test 106 s with t
 So the committed stage 0–4 code reproduces from a clean checkout on this machine, and the
 summaries record the right commit from a worktree (`summary.json` → `git.commit` = `0a9ef5d…`,
 read from the worktree's `.git` file). Still open for the exit criterion: the same check **on a
-machine that did not produce the runs** (e.g. Alon's node or Michel's PC, with its own fresh
+machine that did not produce the runs** (e.g. Alon's node or Michelle's PC, with its own fresh
 venv), and on the final commit once stages 2–5 are committed.
 
 A `--quick` run on the uncommitted working tree the same day (not a clean-clone result): every
@@ -197,7 +197,7 @@ outside the repo, e.g. ../runs>`).
 
 ## 🔒 `public/submissions/` is locked
 Only the final report and slide deck go to `public/submissions/`, and only through a PR approved
-by **Baruh or Michel**. Agents ask before **every** write there, even a typo fix
+by **Baruh or Michelle**. Agents ask before **every** write there, even a typo fix
 ([conventions.md](../../docs/agent-instructions/conventions.md),
 [compute.md](../../docs/agent-instructions/compute.md)). All drafts live in
 `public/reports/final/` until then.

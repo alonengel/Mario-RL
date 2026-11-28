@@ -1,15 +1,15 @@
 # Mario-RL — root rules for every agent
 
-This is a team repo for an RL course final project (Super Mario). There are four members: baruh, michel,
+This is a team repo for an RL course final project (Super Mario). There are four members: baruh, michelle,
 alon and ori. Everything in this repo is written in English.
 
 ## Hard rules
-1. **Work only inside the member folder of the person you work for** (`baruh/`, `michel/`, `alon/`,
+1. **Work only inside the member folder of the person you work for** (`baruh/`, `michelle/`, `alon/`,
    `ori/`). If you were started at the repo root, ask which member you work for, then stay in that folder.
 2. **`public/` is shared.** Don't edit it directly on `main`. Propose changes on a branch
    (`<member>/<topic>`) and open a PR.
 3. **`public/submissions/` is LOCKED.** Never create, edit, move or delete anything there unless Baruh or
-   Michel has explicitly approved it. **Ask again right before every single write**, even if they
+   Michelle has explicitly approved it. **Ask again right before every single write**, even if they
    approved something earlier in the session.
 4. **Never write into another member's folder.** To reach them, write a message in *your* outbox
    `<you>/comms/to-<them>/`, on the `comms` branch or inside the PR of the work it is about (see

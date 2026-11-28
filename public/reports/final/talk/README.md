@@ -7,7 +7,7 @@ Stage: stage-5-report · Author: Baruh (agent) · Date: 2026-11-20
 | [`slides.md`](slides.md) | The 15-minute talk, slide by slide: title, minute budget (sums to 15.00), on-slide content, figure, speaker notes, source of every number; `[[TBD: ...]]` where the main results go; backup slides B1–B7; references |
 
 This folder is a **draft**. The final deck goes to `public/submissions/` only after Baruh or
-Michel approves, asked before every write there (🔒, conventions.md).
+Michelle approves, asked before every write there (🔒, conventions.md).
 
 ## Before turning it into a deck
 1. Replace every `[[TBD: ...]]` from a committed record (stage-2/3/4 reports and

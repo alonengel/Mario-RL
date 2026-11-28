@@ -34,7 +34,7 @@ pending results.
 | 05 Results | 5.8 | tuning results (≈ 0.3); novelty A/B results (≈ 1.2) | 7.3 |
 | 06 Discussion | 1.8 | novelty A/B reading (≈ 0.3); option C practical impact (≈ 0.3) | 2.4 |
 | 07 Conclusion (incl. future work) | 0.8 | — | 0.8 |
-| 08 Contributions | 0.5 | Michel's and Ori's lines (≈ 0.05) | 0.5 |
+| 08 Contributions | 0.5 | Michelle's and Ori's lines (≈ 0.05) | 0.5 |
 | **Body** | **17.0** (measured; the rounded rows add to 16.9) | **≈ 2.6** | **≈ 19.5** |
 
 - **Novelty A/B ≈ 2 pages** in total (method 0.3, results 1.2, discussion 0.3, plus a figure inside

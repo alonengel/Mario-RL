@@ -7,7 +7,7 @@
 | Lecturer | Prof. Teddy Lazebnik (contact details in the syllabus) |
 | Course site | teddylazebnik.com → Teaching (password-protected; the team has the link) |
 | Grade | **90% final project + 10% presentation in class** |
-| Team | Baruh, Michel, Alon, Ori (max group size is 4, and larger groups are expected to deliver more) |
+| Team | Baruh, Michelle, Alon, Ori (max group size is 4, and larger groups are expected to deliver more) |
 | Deadline | ❓ Not published yet. Fill this in when announced |
 
 Syllabus topics: intro and MDPs; tabular planning and policy evaluation; Q-learning; policy gradients and

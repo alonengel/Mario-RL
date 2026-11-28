@@ -14,7 +14,7 @@ Background and sources: [compute.md](../../docs/agent-instructions/compute.md).
 |---|---|---|---|---|
 | Baruh | GTX 1080, Windows 10 | ✅ | 2026-11-13 | Python 3.13.13, torch 2.14.0+cu126, `requirements-cu126.txt` |
 | Alon | RX 7900 XTX, Windows | ✅ | 2026-11-17 | Python 3.14.3, Adrenalin 26.10.1, ROCm 10.1 native Windows, FP32 + fast layers |
-| Michel | ? | ⏳ | — | |
+| Michelle | ? | ⏳ | — | |
 | Ori | ? | ⏳ | — | |
 
 Update your row through a PR once your smoke test passes.

@@ -2,7 +2,7 @@
 
 Copy everything in the box below and paste it into your own agent (Claude Code or Codex), started in
 **your member folder** of a fresh clone (`Mario-RL/<you>/`). Replace `<you>` with your member name
-(`baruh`, `michel`, `alon` or `ori`) before pasting.
+(`baruh`, `michelle`, `alon` or `ori`) before pasting.
 
 ````text
 You are setting up stage 0 (environment) of the Mario-RL team project on my machine. I am <you>.
