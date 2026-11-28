@@ -52,6 +52,12 @@ Setup (public/stages/stage-2-dqn-vs-ppo/README.md):
   --no-normalize-advantage: SB3 PPO(normalize_advantage=False). --clip-range-vf X: SB3 clip_range_vf
   (value-function clipping, in the units of the reward the learner sees; default None = off).
   summary.json config.ppo_novelty.
+- several training levels (course L10 multi-task / generalisation; off by default = unchanged runs,
+  and left out of the resume config hash while unset): --train-levels 1-1,2-1,3-1,4-1 makes training
+  env i play level train_levels[i % len] (so 8 envs on 4 levels = 2 envs each, the same envs every
+  rollout); --level stays the evaluation level (and the default run name). summary.json
+  config.env.train_env_levels lists the level of every training env; metrics.csv's env_id says
+  which env an episode came from. The stage-4 test (eval_generalization.py) is unchanged.
 - budget: --total-steps counts agent steps summed over all envs (SB3's num_timesteps). SB3 always
   finishes the current rollout, so a run ends at the first multiple of n_envs*n_steps >= budget
   (100,000 -> 100,352 with 8 envs); summary.json records the exact number.
@@ -124,6 +130,9 @@ def parse_args(argv=None) -> argparse.Namespace:
                    help="agent steps summed over all envs (SB3 total_timesteps)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--level", default="1-1", help="world-stage, e.g. 1-1")
+    p.add_argument("--train-levels", default=None,
+                   help="comma-separated world-stages for the TRAINING envs, env i gets entry i mod len "
+                        "(e.g. 1-1,2-1,3-1,4-1); default: all train on --level. Evaluation stays on --level")
     p.add_argument("--n-envs", type=int, default=8)
     p.add_argument("--vec-env", choices=["subproc", "dummy"], default="subproc",
                    help="subproc = one process per env (default); dummy = all in this process (debug)")
@@ -201,6 +210,13 @@ def parse_args(argv=None) -> argparse.Namespace:
               f"batch_size {a.batch_size}; SB3 will use a smaller last minibatch", flush=True)
     if a.clip_range_vf is not None and a.clip_range_vf <= 0:
         p.error("--clip-range-vf must be > 0")
+    if a.train_levels is not None:
+        levels = [x.strip() for x in a.train_levels.split(",")]
+        if not levels or any(not (len(x) == 3 and x[0] in "12345678" and x[1] == "-" and x[2] in "1234")
+                             for x in levels):
+            p.error(f"--train-levels must be world-stage pairs like 1-1,2-1 (worlds 1-8, stages 1-4), got "
+                    f"{a.train_levels!r}")
+        a.train_levels = ",".join(levels)
     resolve_reward_args(a, p)  # validates the reward flags now; main() builds the config again
     if a.run_name is None:
         a.run_name = f"ppo_{'basic' if a.reward == 'default' else 'shaped'}_{a.level}_s{a.seed}"
@@ -312,10 +328,17 @@ class VecScaleReward(VecEnvWrapper):
         return obs, rewards * self.scale, dones, infos
 
 
+def train_env_levels(args) -> list[str]:
+    """Level of every training env: --train-levels entry i mod len, or --level for all (default)."""
+    levels = args.train_levels.split(",") if getattr(args, "train_levels", None) else [args.level]
+    return [levels[i % len(levels)] for i in range(args.n_envs)]
+
+
 def build_vec_env(args, variant: str = "default", shaping_config=None, replayable: bool = False):
     """n_envs copies of make_env, env i seeded seed*100 + i (action space now, reset via .seed())."""
     base = args.seed * 100
-    fns = [functools.partial(make_worker_env, args.level, base + i, args.resize_backend, args.worker_threads,
+    levels = train_env_levels(args)
+    fns = [functools.partial(make_worker_env, levels[i], base + i, args.resize_backend, args.worker_threads,
                              variant, shaping_config, args.fast_cores,
                              **({"replay_rank": i} if replayable else {}))
            for i in range(args.n_envs)]
@@ -558,7 +581,8 @@ def final_eval(points: list[dict], n_last: int = FINAL_EVAL_POINTS) -> dict | No
 HASH_EXCLUDE = ("print_every", "stop_check_every", "checkpoints", "eval_at_start")
 # stage-6 args and their defaults: left out of the resume hash while at the default, so a default
 # run keeps the hash of the code before them (and can resume a snapshot written by it)
-NOVELTY_DEFAULTS = {"normalize_reward": False, "normalize_advantage": True, "clip_range_vf": None}
+NOVELTY_DEFAULTS = {"normalize_reward": False, "normalize_advantage": True, "clip_range_vf": None,
+                    "train_levels": None}  # + several training levels (L10), same rule
 
 
 def novelty_hash_exclude(args) -> tuple[str, ...]:
@@ -629,7 +653,9 @@ def main(argv=None) -> int:
                            "grayscale": True, "resize": 84, "stack": 4, "resize_backend": args.resize_backend,
                            "reward": "gym-super-mario-bros 9.1.0 default" if variant == "default"
                            else "shaped (shaping.rewards.ShapedReward)",
-                           "env_seeds": [args.seed * 100 + i for i in range(args.n_envs)]},
+                           "env_seeds": [args.seed * 100 + i for i in range(args.n_envs)],
+                           # several training levels: only when set, so default summaries are unchanged
+                           **({"train_env_levels": train_env_levels(args)} if args.train_levels else {})},
                    "reward": reward_summary(variant, shaping_cfg, args.shaping_config),
                    "ppo_novelty": {"normalize_reward": (
                        {"wrapper": "VecNormalize", "norm_obs": False, "norm_reward": True, "gamma": args.gamma,
