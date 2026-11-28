@@ -29,7 +29,7 @@ Rules for this file:
   the source before the talk (outline §6).
 - The final deck goes to `public/submissions/` only after Baruh or Michel approves (🔒).
 
-Speakers: four (Baruh, Michel, Alon, Ori), switching at section boundaries. Who presents which
+Speakers: four (Baruh, Michelle, Alon, Ori), switching at section boundaries. Who presents which
 block is not decided (roles are "proposed, not final"); the plan below uses blocks A–D.
 Rehearse to **14:00** to keep a one-minute buffer.
 
@@ -74,7 +74,7 @@ reward shaping 2.0 → 1.5 min and generalization 1.5 → 1.25 min pay for the d
 **On the slide**
 - *Learning to Play Super Mario Bros: Comparing RL Algorithms, Reward Functions, and
   Generalization*
-- Baruh, Michel, Alon, Ori · Introduction to Reinforcement Learning (214.3704), University of
+- Baruh, Michelle, Alon, Ori · Introduction to Reinforcement Learning (214.3704), University of
   Haifa · [[TBD: talk date]]
 - One line: *Under one step budget, which algorithm and which reward get Mario furthest on 1-1 —
   and does it carry over to 1-2?*
