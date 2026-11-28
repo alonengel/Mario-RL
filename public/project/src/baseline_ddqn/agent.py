@@ -27,6 +27,13 @@ Stage-6 option (off by default: `augment` is None and learn() is unchanged):
 - agent.augment = baseline_ddqn.augment.RandomShift(...) (train.py --aug shift): learn() shifts the
   sampled s and s' with independent draws from the augmentation's own torch.Generator. The
   replay buffer, its sampling RNG and DDQNConfig are untouched, so it works with either buffer.
+
+Course L09 DQN upgrades (off by default: n_step=1 and dueling=False leave learn(), the network and
+DDQNConfig.to_dict() exactly as before, so default runs, checkpoints and resume hashes are unchanged):
+- n_step=N > 1 (train.py --n-step N): multi-step Double-DQN target
+      R_t^(m) + (1 - terminated) * gamma^m * Q_target(s_{t+m}, argmax_a Q_online(s_{t+m}, a)),  m <= N,
+  built by CompactReplayBuffer.sample_nstep() from the stored transitions (see compact_replay.py).
+- dueling=True (train.py --dueling): MarioNet with the dueling head (net.py).
 """
 from __future__ import annotations
 
@@ -55,9 +62,16 @@ class DDQNConfig:
     eps_linear_steps: int = 0   # linear only: steps from eps_start to eps_min
     fast_layers: bool = False
     fused_adam: bool = False  # Alon: fused Adam helps on AMD; off by default (tutorial = plain Adam)
+    n_step: int = 1           # L09 multi-step target; 1 = the tutorial's one-step target
+    dueling: bool = False     # L09 dueling head; False = the tutorial's single Q head
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        # the L09 fields are left out while at their default, so a default run writes the same config
+        # (summary.json, checkpoints, snapshot check, resume hash) as the code before them
+        return {k: v for k, v in asdict(self).items() if not (k in UPGRADE_DEFAULTS and v == UPGRADE_DEFAULTS[k])}
+
+
+UPGRADE_DEFAULTS = {"n_step": 1, "dueling": False}
 
 
 class ReplayBuffer:
@@ -165,7 +179,10 @@ class DDQNAgent:
         self.cfg = config
         self.device = device
         self.rng = np.random.default_rng(seed)
-        self.net = MarioNet(self.state_dim, self.n_actions, fast_layers=config.fast_layers).float().to(device)
+        if int(config.n_step) < 1:
+            raise ValueError(f"n_step must be >= 1, got {config.n_step}")
+        self.net = MarioNet(self.state_dim, self.n_actions, fast_layers=config.fast_layers,
+                            dueling=config.dueling).float().to(device)
         adam_kwargs = {"fused": True} if (config.fused_adam and device.type == "cuda") else {}
         self.optimizer = torch.optim.Adam(self.net.online.parameters(), lr=config.lr, **adam_kwargs)
         self.loss_fn = torch.nn.SmoothL1Loss()
@@ -217,10 +234,15 @@ class DDQNAgent:
         return q.gather(1, action.view(-1, 1)).squeeze(1)  # Q_online(s, a)
 
     @torch.no_grad()
-    def td_target(self, reward: torch.Tensor, next_state: torch.Tensor, done: torch.Tensor) -> torch.Tensor:
+    def td_target(self, reward: torch.Tensor, next_state: torch.Tensor, done: torch.Tensor,
+                  discount: torch.Tensor | None = None) -> torch.Tensor:
+        """Double-DQN target. `discount` (n-step: gamma^m per sample) replaces gamma when given;
+        None is the tutorial's one-step target, computed exactly as before."""
         best_action = self.net(next_state, model="online").argmax(dim=1, keepdim=True)
         next_q = self.net(next_state, model="target").gather(1, best_action).squeeze(1)
-        return (reward + (1.0 - done.float()) * self.cfg.gamma * next_q).float()
+        if discount is None:
+            return (reward + (1.0 - done.float()) * self.cfg.gamma * next_q).float()
+        return (reward + (1.0 - done.float()) * discount * next_q).float()
 
     def update_q_online(self, td_est: torch.Tensor, td_tgt: torch.Tensor) -> torch.Tensor:
         """One Adam step on SmoothL1(td_est, td_tgt). Returns the loss as a detached 0-dim tensor
@@ -249,12 +271,17 @@ class DDQNAgent:
             return None, None
         if self.curr_step % cfg.learn_every != 0:
             return None, None
-        state, next_state, action, reward, done = self.memory.sample(cfg.batch_size, self.device)
+        discount = None
+        if cfg.n_step > 1:  # L09 multi-step target (same sampled slots as sample(); see compact_replay.py)
+            state, next_state, action, reward, done, discount = self.memory.sample_nstep(
+                cfg.batch_size, self.device, cfg.n_step, cfg.gamma)
+        else:
+            state, next_state, action, reward, done = self.memory.sample(cfg.batch_size, self.device)
         if self.augment is not None:  # stage 6: DrQ, independent shifts for s and s'
             state = self.augment(state)
             next_state = self.augment(next_state)
         td_est = self.td_estimate(state, action)
-        td_tgt = self.td_target(reward, next_state, done)
+        td_tgt = self.td_target(reward, next_state, done, discount)
         loss = self.update_q_online(td_est, td_tgt)
         q = td_est.detach().mean()  # float32 mean: the value the old td_est.mean().item() returned
         self.n_updates += 1

@@ -55,6 +55,14 @@ Evaluation never uses any of them (it builds its own env; the eval flags are unc
 summary.json: config.train_perturbation; totals train_start_steps / train_start_redraws /
 sticky_repeats / aug_batches when the option is on.
 
+Course L09 DQN upgrades (both off by default, so default runs, their summary/checkpoint config and
+their resume hash are unchanged; the args are left out of the hash while at the default):
+- --n-step N (default 1): multi-step Double-DQN target, R^(m) + gamma^m Q(s_{t+m}), m <= N, from the
+  stored transitions (baseline_ddqn.compact_replay.sample_nstep; stops at the episode's end).
+- --dueling: dueling head, Q = V + A - mean(A) (baseline_ddqn.net.DuelingHead). Checkpoints record
+  config.dueling, and generalization.loaders rebuilds the head from the weights.
+Checks: public/project/src/dqn_upgrades_selfcheck.py.
+
 Follows the node rules (alon/compute/listener-spec-proposed.md):
 - writes ONLY under --out (default: env MARIO_OUT): metrics.csv, summary.json, checkpoint_*.pt,
   and eval.csv when evaluation is on
@@ -185,6 +193,11 @@ def parse_args(argv=None) -> argparse.Namespace:
     g.add_argument("--train-sticky", type=float, default=0.0,
                    help="probability that the previous executed action repeats at each TRAINING agent step "
                         "(0 = off)")
+    # course L09 DQN upgrades (all off by default = unchanged runs)
+    u = p.add_argument_group("L09 DQN upgrades (off by default)")
+    u.add_argument("--n-step", type=int, default=d.n_step,
+                   help="multi-step target over up to N stored transitions of the episode (1 = tutorial)")
+    u.add_argument("--dueling", action="store_true", help="dueling head: Q = V + A - mean(A)")
     # bookkeeping
     p.add_argument("--save-every", type=int, default=500_000,
                    help="also save checkpoint_step<N>.pt every N agent steps (tutorial: 5e5; 0 = off)")
@@ -208,6 +221,8 @@ def parse_args(argv=None) -> argparse.Namespace:
         p.error("--eval-every must be >= 0 and --eval-episodes >= 1")
     if a.aug_pad < 1 or a.train_random_start_max < 0 or not 0.0 <= a.train_sticky < 1.0:
         p.error("--aug-pad must be >= 1, --train-random-start-max >= 0, --train-sticky in [0, 1)")
+    if a.n_step < 1:
+        p.error("--n-step must be >= 1")
     resolve_reward_args(a, p)  # validates the reward flags now; main() builds the config again
     if a.run_name is None:
         a.run_name = f"ddqn_{'basic' if a.reward == 'default' else 'shaped'}_{a.level}_s{a.seed}"
@@ -340,7 +355,8 @@ HASH_EXCLUDE = ("print_every", "stop_check_every", "save_every", "save_at_eval")
 # stage-6 args and their defaults: left out of the resume hash while at the default, so a default
 # run keeps the hash of the code before them (and can resume a snapshot written by it)
 NOVELTY_DEFAULTS = {"aug": "none", "aug_pad": 4, "train_start_mode": "none", "train_random_start_max": 30,
-                    "train_sticky": 0.0}
+                    "train_sticky": 0.0,
+                    "n_step": 1, "dueling": False}  # + the course L09 upgrades, same rule
 
 
 def novelty_hash_exclude(args: argparse.Namespace) -> tuple[str, ...]:
@@ -384,7 +400,8 @@ def main(argv=None) -> int:
                      burnin=args.burnin, learn_every=args.learn_every, sync_every=args.sync_every,
                      eps_start=args.eps_start, eps_decay=args.eps_decay, eps_min=args.eps_min,
                      eps_schedule=args.eps_schedule, eps_linear_steps=eps_linear_steps,
-                     fast_layers=args.fast_layers, fused_adam=args.fused_adam)
+                     fast_layers=args.fast_layers, fused_adam=args.fused_adam,
+                     n_step=args.n_step, dueling=args.dueling)
 
     variant, shaping_cfg = resolve_reward_args(args)
     # --reward default: a passthrough, step-for-step identical to env.make_env (shaping.selfcheck)
