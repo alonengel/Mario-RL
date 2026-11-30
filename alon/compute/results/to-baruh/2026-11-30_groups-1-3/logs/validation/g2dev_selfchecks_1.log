@@ -1,0 +1,96 @@
+===== dqn_upgrades_selfcheck
+[dqn_upgrades_selfcheck] nstep: OK {'targets_checked': 3476, 'samples_checked': 288, 'wraps': 8}
+[dqn_upgrades_selfcheck] td_target: OK {'bitwise_equal': True}
+[dqn_upgrades_selfcheck] dueling: OK {'fast_layers_equal': True, 'loader_round_trip': {'plain': False, 'dueling': True}, 'mismatch_refused': True}
+[dqn_upgrades_selfcheck] defaults: OK {'config_keys_unchanged': True, 'default_resume_hash_unchanged': True}
+[baseline_ddqn] ddqn_basic_1-1_s4  device={'type': 'cpu', 'name': 'Intel64 Family 6 Model 183 Stepping 1, GenuineIntel'}  out=<g2dev_selfchecks_1>\out\ddqn_nstep_dueling
+[baseline_ddqn] obs=(4, 84, 84) actions=2 eps=exp eval_every=200 git=d52a6a8+alon-g2-dev
+eval @     100 | 1 ep | max_x mean   394.0 median    394 max   394 | return   342.00 | flags 0.00 | distinct 1 | 60 steps 0.5 s
+eval @     200 | 1 ep | max_x mean   297.0 median    297 max   297 | return   232.00 | flags 0.00 | distinct 1 | 42 steps 0.68 s
+eval @     400 | 1 ep | max_x mean   297.0 median    297 max   297 | return   232.00 | flags 0.00 | distinct 1 | 42 steps 0.64 s
+[baseline_ddqn] finished (total_steps): 3 episodes, 400 steps, 100 updates, 1596.1 s -> <g2dev_selfchecks_1>\out\ddqn_nstep_dueling
+[dqn_upgrades_selfcheck] ddqn_run: OK {'updates': 100, 'final_max_x_mean': 329.33}
+[dqn_upgrades_selfcheck] ALL OK
+===== baseline_ddqn.selftest
+torch 2.14.0+rocm10.1.0  cuda available True
+net  cpu  out (16, 2)  fast-layers vs standard: same outputs, max |diff| 1.3e-08 (|out| up to 0.039)
+MIOpen: Warning [ParseAndLoadDb] File is unreadable: "<venv>\Lib\\site-packages\\_rocm_sdk_libraries\\bin\\gfx110060.HIP.fdb.txt"
+net  cuda out (16, 2)  fast-layers vs standard: same outputs, max |diff| 2.0e-08 (|out| up to 0.038)
+env  obs (4, 84, 84) uint8, 40 steps; replay buffer rebuilds next_state exactly (16 transitions checked, sample shapes ok)
+gray luma table == gymnasium grayscale on all 2**24 colours: 0 mismatches
+env  make_env obs == gymnasium Grayscale + TorchResize pipeline for 60 steps (bit-identical)
+env  resize_backend='cv2' imports torch: False
+learn cpu  33 updates: pop_learn_stats vs mean of per-update values, max rel diff 0.0e+00
+learn cuda 33 updates: pop_learn_stats vs mean of per-update values, max rel diff 0.0e+00
+selftest OK
+===== baseline_ddqn.compact_replay_check
+synthetic: 12000 adds, 3990 batches compared, ring wrapped 12x, episode-start stacks kept 24, OK
+real 1-1: 9000 adds, 2990 batches compared, ring wrapped 3x, episode-start stacks kept 14, OK
+synthetic: save/load at 1 of 4000 adds (ring wrapped 0x before the cut), 1323 later batches compared, OK
+synthetic: save/load at 500 of 4000 adds (ring wrapped 0x before the cut), 1167 later batches compared, OK
+synthetic: save/load at 1700 of 4000 adds (ring wrapped 1x before the cut), 767 later batches compared, OK
+synthetic: save/load at 2951 of 4000 adds (ring wrapped 2x before the cut), 350 later batches compared, OK
+real 1-1: save/load at 1234 of 3000 adds (ring wrapped 1x before the cut), 589 later batches compared, OK
+real 1-1: save/load at 2500 of 3000 adds (ring wrapped 2x before the cut), 167 later batches compared, OK
+size at 100k: compact 0.67 GiB vs original 3.29 GiB (465 episode-start stacks)
+sample(32) on cpu: compact 214 us, original 148 us
+total 102 s
+compact replay check OK
+===== generalization.selfcheck
+[ok] levels: {'1-1': {'gray_mean': 135.3, 'share_below_40': 0.0}, '1-2': {'gray_mean': 26.1, 'share_below_40': 0.724}}
+[ok] ddqn_loader: {'fast_layers=False': 'ok', 'fast_layers=True': 'ok'}
+[ok] ppo_loader: {'train_step': 16, 'p_jump_obs0': 0.49, 'sampled_share_jump_obs0': 0.471}
+[ddqn_tiny_fast0/checkpoint_final | ddqn/greedy | 1-1] n=1 max_x mean 283.0 median 283.0 flag 0.0 distinct 1 (40 steps, 0.35 s)
+[ddqn_tiny_fast0/checkpoint_final | ddqn/greedy | 1-2] n=1 max_x mean 178.0 median 178.0 flag 0.0 distinct 1 (25 steps, 0.27 s)
+[ppo_tiny/checkpoint_final | ppo/deterministic | 1-1] n=1 max_x mean 283.0 median 283.0 flag 0.0 distinct 1 (40 steps, 0.33 s)
+[ppo_tiny/checkpoint_final | ppo/deterministic | 1-2] n=1 max_x mean 178.0 median 178.0 flag 0.0 distinct 1 (25 steps, 0.26 s)
+[ppo_tiny/checkpoint_final | ppo/sampled | 1-1] n=1 max_x mean 283.0 median 283.0 flag 0.0 distinct 1 (40 steps, 0.32 s)
+[ppo_tiny/checkpoint_final | ppo/sampled | 1-2] n=1 max_x mean 173.0 median 173.0 flag 0.0 distinct 1 (28 steps, 0.29 s)
+[reference/random | reference/random | 1-1] n=1 max_x mean 258.0 median 258.0 flag 0.0 distinct 1 (40 steps, 0.29 s)
+[reference/random | reference/random | 1-2] n=1 max_x mean 178.0 median 178.0 flag 0.0 distinct 1 (25 steps, 0.24 s)
+GAP ddqn_tiny_fast0/checkpoint_final [ddqn/greedy] 1-1->1-2: 283.0 -> 178.0 (gap 105.0, ratio 0.629)
+GAP ppo_tiny/checkpoint_final [ppo/deterministic] 1-1->1-2: 283.0 -> 178.0 (gap 105.0, ratio 0.629)
+GAP ppo_tiny/checkpoint_final [ppo/sampled] 1-1->1-2: 283.0 -> 173.0 (gap 110.0, ratio 0.6113)
+GAP reference/random [reference/random] 1-1->1-2: 258.0 -> 178.0 (gap 80.0, ratio 0.6899)
+finished: 8 evaluations, 263 steps, 13.01 s -> <g2dev_selfchecks_1>\out\run_a
+[ddqn_tiny_fast0/checkpoint_final | ddqn/greedy | 1-1] n=1 max_x mean 283.0 median 283.0 flag 0.0 distinct 1 (40 steps, 0.33 s)
+[ddqn_tiny_fast0/checkpoint_final | ddqn/greedy | 1-2] n=1 max_x mean 178.0 median 178.0 flag 0.0 distinct 1 (25 steps, 0.28 s)
+[ppo_tiny/checkpoint_final | ppo/deterministic | 1-1] n=1 max_x mean 283.0 median 283.0 flag 0.0 distinct 1 (40 steps, 0.33 s)
+[ppo_tiny/checkpoint_final | ppo/deterministic | 1-2] n=1 max_x mean 178.0 median 178.0 flag 0.0 distinct 1 (25 steps, 0.27 s)
+[ppo_tiny/checkpoint_final | ppo/sampled | 1-1] n=1 max_x mean 283.0 median 283.0 flag 0.0 distinct 1 (40 steps, 0.33 s)
+[ppo_tiny/checkpoint_final | ppo/sampled | 1-2] n=1 max_x mean 173.0 median 173.0 flag 0.0 distinct 1 (28 steps, 0.28 s)
+[reference/random | reference/random | 1-1] n=1 max_x mean 258.0 median 258.0 flag 0.0 distinct 1 (40 steps, 0.28 s)
+[reference/random | reference/random | 1-2] n=1 max_x mean 178.0 median 178.0 flag 0.0 distinct 1 (25 steps, 0.24 s)
+GAP ddqn_tiny_fast0/checkpoint_final [ddqn/greedy] 1-1->1-2: 283.0 -> 178.0 (gap 105.0, ratio 0.629)
+GAP ppo_tiny/checkpoint_final [ppo/deterministic] 1-1->1-2: 283.0 -> 178.0 (gap 105.0, ratio 0.629)
+GAP ppo_tiny/checkpoint_final [ppo/sampled] 1-1->1-2: 283.0 -> 173.0 (gap 110.0, ratio 0.6113)
+GAP reference/random [reference/random] 1-1->1-2: 258.0 -> 178.0 (gap 80.0, ratio 0.6899)
+finished: 8 evaluations, 263 steps, 10.86 s -> <g2dev_selfchecks_1>\out\run_b
+stopped: 0 evaluations, 0 steps, 0.01 s -> <g2dev_selfchecks_1>\out\run_stop
+[ok] cli: {'rows': 8, 'gaps': [('ddqn_tiny_fast0/checkpoint_final', 'greedy', 105.0, 0.629), ('ppo_tiny/checkpoint_final', 'deterministic', 105.0, 0.629), ('ppo_tiny/checkpoint_final', 'sampled', 110.0, 0.6113), ('reference/random', 'random', 80.0, 0.6899)], 'wall_time_s': 13.01}
+[ok] video: {'frames': 161, 'length': 40, 'mp4_bytes': 1087999}
+generalization selfcheck: all checks passed
+===== novelty_selfcheck
+[novelty_selfcheck] aug: OK {'replicate_pad_crop_equal': True, 'independent_s_next_s': True, 'state_round_trip': True, 'replay_rng_untouched': True}
+[novelty_selfcheck] train_starts: OK {'prefix_lengths_seed0': [9, 1, 18, 3, 22, 20, 20, 15, 2, 20, 1, 10], 'prefix_lengths_seed1': [22, 23, 8, 9, 17, 1, 5, 21, 27, 23, 6, 12]}
+[novelty_selfcheck] sticky: OK {'repeat_rate': 0.245, 'same_as_alon_wrapper': True}
+[baseline_ddqn] ddqn_basic_1-1_s4  device={'type': 'cpu', 'name': 'Intel64 Family 6 Model 183 Stepping 1, GenuineIntel'}  out=<g2dev_selfchecks_1>\out\ddqn_all
+[baseline_ddqn] obs=(4, 84, 84) actions=2 eps=exp eval_every=200 git=d52a6a8+alon-g2-dev
+eval @     100 | 1 ep | max_x mean   297.0 median    297 max   297 | return   232.00 | flags 0.00 | distinct 1 | 42 steps 0.35 s
+eval @     200 | 1 ep | max_x mean   394.0 median    394 max   394 | return   342.00 | flags 0.00 | distinct 1 | 60 steps 0.45 s
+eval @     400 | 1 ep | max_x mean   297.0 median    297 max   297 | return   232.00 | flags 0.00 | distinct 1 | 42 steps 0.35 s
+[baseline_ddqn] finished (total_steps): 2 episodes, 400 steps, 100 updates, 75.7 s -> <g2dev_selfchecks_1>\out\ddqn_all
+[novelty_selfcheck] ddqn_runs: OK {'totals': {'updates': 100, 'aug_batches': 200, 'train_start_steps': 22, 'train_start_redraws': 0, 'sticky_repeats': 95}, 'eval_protocol_default': True, 'default_resume_hash_unchanged': True}
+[ppo_sb3] ppo_basic_1-1_s1  device={'type': 'cpu'}  n_envs=2 (dummy)  extractor=TutorialCNN  params=1685667  out=<g2dev_selfchecks_1>\out\ppo_nov
+[ppo_sb3] obs=(4, 84, 84) uint8 actions=2 git=d52a6a8+alon-g2-dev
+[eval] step      128 | max_x mean   283.0 median   283.0 max 283 | completion 0.00 | return   235.0 | distinct 1/1 | 40 steps in 0.3 s
+[eval] step      256 | max_x mean   283.0 median   283.0 max 283 | completion 0.00 | return   235.0 | distinct 1/1 | 40 steps in 0.3 s
+[ppo_sb3] finished (total_steps): 256 steps, 0 episodes, 2 rollouts, 152.1 steps/s (train), 7.79 s -> <g2dev_selfchecks_1>\out\ppo_nov
+[novelty_selfcheck] ppo_runs: OK {'vecnormalize_count': 256.0, 'eval_protocol_default': True, 'default_resume_hash_unchanged': True}
+[novelty_selfcheck] ALL OK
+===== summary
+dqn_upgrades_selfcheck: exit 0 (1610 s)
+baseline_ddqn.selftest: exit 0 (204 s)
+baseline_ddqn.compact_replay_check: exit 0 (111 s)
+generalization.selfcheck: exit 0 (46 s)
+novelty_selfcheck: exit 0 (95 s)
