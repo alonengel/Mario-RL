@@ -164,6 +164,12 @@ def load_ddqn(path: str | Path, device: torch.device | str = "cpu", label: str |
     if "fast_layers" in config and bool(config["fast_layers"]) != fast_from_keys:
         raise ValueError(f"{path}: config fast_layers={config['fast_layers']} but the weights are "
                          f"{'BlockConv' if fast_from_keys else 'standard conv'}")
+    # dueling head (course L09, train.py --dueling): its weights are online.7.value.* / online.7.advantage.*
+    dueling_from_keys = any(k.startswith("online.") and ".advantage." in k for k in state)
+    if bool(config.get("dueling", False)) != dueling_from_keys:
+        raise ValueError(f"{path}: config dueling={config.get('dueling', False)} but the weights "
+                         f"{'have' if dueling_from_keys else 'do not have'} a dueling head")
+    # the last weight is the Q head's (or, dueling, the advantage stream's) output layer: n_actions rows
     head = [k for k in state if k.startswith("online.") and k.endswith(".weight")][-1]
     n_from_weights = int(state[head].shape[0])
     if n_actions is None:
@@ -173,7 +179,7 @@ def load_ddqn(path: str | Path, device: torch.device | str = "cpu", label: str |
     if int(n_actions) != N_ACTIONS:
         raise ValueError(f"{path}: trained with {n_actions} actions, make_env has {N_ACTIONS}")
 
-    net = MarioNet(state_dim, int(n_actions), fast_layers=fast_from_keys).float().to(device)
+    net = MarioNet(state_dim, int(n_actions), fast_layers=fast_from_keys, dueling=dueling_from_keys).float().to(device)
     net.load_state_dict(state)
     net.eval()
 
@@ -182,7 +188,8 @@ def load_ddqn(path: str | Path, device: torch.device | str = "cpu", label: str |
         s = torch.from_numpy(np.asarray(obs, dtype=np.uint8)).to(device).unsqueeze(0)
         return int(net(s, model="online").argmax(dim=1).item())
 
-    meta = {"train_step": train_step, "fast_layers": fast_from_keys, "n_actions": int(n_actions),
+    meta = {"train_step": train_step, "fast_layers": fast_from_keys, "dueling": dueling_from_keys,
+            "n_actions": int(n_actions),
             "state_dim": list(state_dim), "weights_only_load": weights_only,
             "config": config, **extra}
     pol = LoadedPolicy(label or default_label(path), str(path), "ddqn", "greedy", act, meta)
