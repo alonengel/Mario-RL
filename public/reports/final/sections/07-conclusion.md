@@ -6,18 +6,24 @@ S3m = reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md, S4 = reports/st
 
 **RQ1, algorithms.** Double DQN reached 1175.9 ± 91.8 against 793.2 ± 207.7 for PPO (+382.7, CI
 [+153.1, +570.2]); every DDQN seed beat every PPO seed, in both PPO evaluation modes and at both reward
-scales. Neither completes 1-1 in evaluation; PPO is at the level of random play.
-<!-- src: S2 summary and sections 1-4 -->
+scales. Neither completes 1-1 in evaluation; PPO is at the level of random play. This comparison
+stays as pre-registered, but with adaptive reward normalisation (novelty B) PPO reaches 1863.2 ±
+293.3, the best 1-1 agent of the project. DDQN's learning rate and batch size changed nothing
+detectably; a one-seed PPO screen suggests a higher learning rate with minibatch 128 could raise PPO
+(1266.7 on seed 10, unconfirmed).
+<!-- src: S2 summary and sections 1-4; reports/stage-6-novelty/main-node-2026-11-27.md section 1;
+reports/stage-3-reward-shaping/tuning-2026-11-27.md findings -->
 
 **RQ2, reward shaping.** No detectable difference with 3 seeds on either algorithm: DDQN 832.8 ±
 224.3 vs 1018.2 ± 115.2 (−185.3, paired CI [−566.0, +86.3]), PPO 781.3 ± 196.7 vs 793.2 ± 207.7
 (−11.9, [−359.5, +372.1]), both within the run-to-run noise, with no reward hacking flagged.
 <!-- src: S3m summary; S3p = reports/stage-3-reward-shaping/ppo-node-2026-11-24.md summary; S3 -->
 
-**RQ3, generalization.** No agent transfers: on 1-2 every agent is below random play. DDQN keeps
-40–45% of its 1-1 progress, random play 77%, the best 1-1 agent (7 actions) 23%; top-action PPO
-plays a single fixed action.
-<!-- src: S4 summary -->
+**RQ3, generalization.** No agent transfers: on 1-2 every group mean is below random play. DDQN keeps
+40–45% of its 1-1 progress, random play 77%, the 7-action DDQN 23%; top-action PPO
+plays a single fixed action. Reward-normalised PPO, the best 1-1 agent, keeps 21% and is below random on 1-2 too, and training
+perturbations of 1-1 (novelty A) gave at most a suggestive gain there.
+<!-- src: S4 summary; reports/stage-6-novelty/main-node-2026-11-27.md sections 1 and 2 -->
 
 **Main lesson.** Evaluation design mattered as much as the algorithm: a protocol-matched random
 reference decides whether an agent looks like it learned anything, and with three seeds, run-to-run

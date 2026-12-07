@@ -61,3 +61,7 @@ references.bib with the same key.
 Verified: ross2011 at proceedings.mlr.press/v15/ross11a.html (title, authors, AISTATS 2011, PMLR 15, pp. 627-635);
 pomerleau1989 at proceedings.neurips.cc (NIPS 1, 1988 conference, published 1989) and the CMU RI record (pp. 305-313);
 ng2000 at dblp conf/icml/NgR00 (ICML 2000, pp. 663-670). -->
+- [vanhasselt2016popart] van Hasselt, H., Guez, A., Hessel, M., Mnih, V., & Silver, D. (2016). Learning values across many orders of magnitude. In *Advances in Neural Information Processing Systems 29 (NIPS 2016)*. arXiv:1602.07714
+<!-- Added 2026-11-27 (PopArt, cited in 06 for novelty B; the course's L10 "Adaptive target normalization" slide
+cites it). Not the same paper as [vanhasselt2016] (Double DQN, AAAI-16). Authors, title and venue as given in the
+stage-6 report; check against the NeurIPS proceedings page before submission. -->

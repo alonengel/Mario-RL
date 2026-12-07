@@ -14,7 +14,11 @@ Sources (every number below has a src comment):
   S3p reports/stage-3-reward-shaping/ppo-node-2026-11-24.md ;
       experiments/stage-3-reward-shaping/2026-11-24_node-ppo/analysis/stats.json (PPO arm)
   S4  reports/stage-4-generalization/main-node-2026-11-22.md ;
-      experiments/stage-4-generalization/2026-11-22_node-stage4/analysis/node_stage4_stats.json -->
+      experiments/stage-4-generalization/2026-11-22_node-stage4/analysis/node_stage4_stats.json
+  S3t reports/stage-3-reward-shaping/tuning-2026-11-27.md ;
+      experiments/stage-3-reward-shaping/2026-11-26_tuning-gtx1080/analysis/stats.json (lr x batch tuning)
+  S6  reports/stage-6-novelty/main-node-2026-11-27.md ;
+      experiments/stage-6-novelty/2026-11-26_node/analysis/stats.json (novelty A/B; 1-1 scores from the job logs) -->
 
 All results are max-x (furthest x-position per episode) on 1-1 unless stated, given as
 mean ± sample std over n = 3 seeds with seed-bootstrap 95% CIs in brackets (@sec:eval).
@@ -74,7 +78,7 @@ wall-clock time than a DDQN run (1,831.0 vs 8,083.6 s on the RX 7900 XTX).
 
 Table: Sensitivity study: the nine stage-2 decision tests (score, mean ± std over seeds 0–2; one
 change at a time; decisions 5 and 8 re-evaluate saved checkpoints; decisions 4 and 7 are operational).
-Agreed choice first. {#tbl:alts}
+Agreed choice first. Rows T: the learning-rate × batch tuning on tuning seeds (DDQN 10–12, PPO 10 only). {#tbl:alts}
 
 | # | Setting | Agreed | Alternatives (Δ vs agreed) |
 |---|---|---|---|
@@ -85,8 +89,11 @@ Agreed choice first. {#tbl:alts}
 | 6 | PPO (scale 1.0) | 8 envs, tutorial CNN: 637.5 ± 145.2 | 16 envs: 656.2 (+18.7); NatureCNN: 680.9 (+43.4) |
 | 8 | PPO eval (1/15) | top action: 793.2 ± 207.7 | sampled: 758.4 ± 107.0 (−34.8) |
 | 9 | PPO reward scale | 1/15 | 1.0: 637.5 ± 145.2 (−155.7) |
+| T | DDQN lr × batch (GTX 1080) | 2.5×10⁻⁴ / 32: 932.5 ± 132.3 | five others 812.1–1039.4; best 10⁻⁴ / 64: 1039.4 ± 78.4 (+106.9) |
+| T | PPO lr × minibatch (1 seed) | 2.5×10⁻⁴ / 256: 664.0 | five others 570.4–1266.7; best 5×10⁻⁴ / 128: 1266.7 (+602.7) |
 
-<!-- src: S2 section 2 table (vs agreed = alternative - agreed); groups.csv -->
+<!-- src: S2 section 2 table (vs agreed = alternative - agreed); groups.csv; rows T: S3t sections 1 and 2,
+stats.json ddqn (minus_default), ddqn_summary.range_of_config_means, ppo_screen (minus_anchor) -->
 
 Every agreed-ε seed beats every seed of each other schedule, and $\gamma$ = 0.99 is worse for all
 three DDQN seeds (−422.5 [−655.1, −212.2]). The **action set is the largest effect**: 7 actions add
@@ -94,11 +101,21 @@ three DDQN seeds (−422.5 [−655.1, −212.2]). The **action set is the larges
 the main comparison. PPO's architecture choices move it by less than 50.
 <!-- src: S2 section 2 readings 1-3; seed_stats.json "ddqn_7actions - ddqn_main (decision 3)", "ddqn_main - ddqn_gamma099" (sign flipped) -->
 
-**Learning rate × batch** (one-seed screen, seed 10, 1-1, default reward; @sec:tuning). DDQN on the
-GTX 1080, lr {1, 2.5, 5}×10⁻⁴ × batch {32, 64}: [[TBD: result of the DDQN screen (running)]]. PPO on
-the RX 7900 XTX, lr {1, 2.5, 5}×10⁻⁴ × minibatch {128, 256}: [[TBD: result of the PPO screen (queued)]].
-Confirmation of the best configuration and the default on seeds 11–12: [[TBD: result (planned)]].
-<!-- src: baruh/comms/to-alon/2026-11-24T2000_re-options-decisions.md (option A, node order) -->
+**Learning rate × batch** (rows T). **DDQN is flat:** two 3-run means differ with SD 130.4 (pooled
+within-configuration SD 159.8); the largest gain over the default (+106.9) is 0.82 of that (the
+largest loss, −120.4, is 0.92), every unpaired CI covers 0, and the default itself scored 1018.2 on
+seeds 0–2 but 932.5 on seeds 10–12. The default is kept. (Seed 10 ran an older commit with resumes;
+its six runs average 812.4 vs 934.2 / 977.4 for seeds 11 / 12, and seed, commit and resume cannot be
+separated.) **PPO, one seed:** minibatch 128 leads at every learning rate, but the three gaps share
+that seed and minibatch 128 also doubles the gradient steps per rollout; the best cell is about 2.1 SD
+of a single-run difference above the agreed one, as the best of five comparisons. The planned seeds 11–12 confirmation was not run, so the
+screen is unconfirmed and the agreed setting stays. No tuning run completes 1-1 in its final window.
+<!-- src: S3t section 1 (ddqn_summary sd_within_config_pooled 159.8, sd_of_difference_of_two_3run_means 130.4;
+minus_default 1e-4/64 +106.9 and 5e-4/64 -120.4, ci95_unpaired; seed-10 caveat seed_marginal_mean 812.4 / 934.2 / 977.4,
+seed10_minus_seeds11_12_by_config -4.3 to -482.1) and section 2 (SD of a single-run
+difference ≈ 286 from the stage-3 PPO pooled SD 202.3; +602.7 / 286 ≈ 2.1; mb128 = 8 minibatches x 4 epochs;
+shared seed 10; S3t Findings 2 and Limits, confirmation not run);
+default on seeds 0-2: S3m section 1; completions: S3t summary (DDQN 0 of 540, PPO 0 of 180) -->
 
 ## Reward shaping (stage 3) {#sec:res-shaping}
 **Pilot.** In a 100k-step PPO pilot one shaped seed collapsed into "run right, never jump, die at
@@ -170,10 +187,64 @@ S3p section 3, 2026-11-24_node-ppo/analysis/stats.json stage4 -->
   agent on 1-2, 126.0 [26.7, 236.0] ahead of DDQN, which leads the top action (+57.0 [−52.7, +112.9]):
   the evaluation mode decides the order on 1-2.
   <!-- src: S4 section 2; node_stage4_stats.json episodes_equal_always_right_jump, differences; S3p section 3 -->
-- **More 1-1 skill, less transfer.** The 7-action DDQN is the only agent that reaches the flag on
-  1-1 (4 of 90 episodes), and it keeps only 23% of its progress on 1-2.
+- **More 1-1 skill, less transfer.** The 7-action DDQN is the only agent of @tbl:gen that reaches the
+  flag on 1-1 (4 of 90 episodes), and it keeps only 23% of its progress on 1-2.
   <!-- src: S4 (flags 2 / 1 / 1 of 30 on 1-1) -->
 - **No detectable effect of shaping on transfer, with 3 seeds.** Shaped − default on 1-2 = +47.5
   [−101.5, +157.6] for DDQN, and −2.1 (top action) and −15.3 (sampled) for PPO. The higher DDQN ratio
   comes from the weaker 1-1 score.
   <!-- src: S3m section 4; S4 differences (paired by seed); S3p section 3 -->
+
+## Novelty: training for transfer and PPO's collapse (stage 6) {#sec:res-novelty}
+@tbl:novelty gives the studies of @sec:novelty-method; per-seed detail and a figure are in the stage-6 report.
+
+Table: Novelty experiments (3 seeds × 1M steps, training changed only). "1-1 score" = training-time
+score, mean ± std; Δ = minus the baseline (nearest row above without + or −), unpaired seed-bootstrap
+CI. Stage 4: final checkpoints, 30 episodes per level, DDQN greedy, PPO top action; random play: 648.2 on 1-2. {#tbl:novelty}
+
+| Group | 1-1 score | Δ 1-1 [95% CI] | Stage 4: 1-1 | 1-2 | 1-2 − rand. |
+|---|---|---|---|---|---|
+| DDQN (stage 2) | 1175.9 ± 91.8 | | 1122.1 | 447.5 | −200.7 |
+| + augmentation | 768.2 ± 47.6 | −407.6 [−497.3, −312.6] | 868.3 | 364.3 | −283.9 |
+| + random starts | 862.1 ± 228.5 | −313.8 [−555.7, −102.0] | 835.1 | 475.1 | −173.1 |
+| + sticky 0.25 | 774.0 ± 51.8 | −401.9 [−492.5, −303.2] | 837.4 | 428.8 | −219.4 |
+| + all three | 774.0 ± 58.1 | −401.9 [−500.1, −303.2] | 805.1 | **584.0** | **−64.2** |
+| PPO 1.0 (stage 2) | 637.5 ± 145.2 | | 628.3 | 255.5 | −392.7 |
+| + reward normalisation | **1863.2 ± 293.3** | **+1225.7 [+917.8, +1505.1]** | **1739.6** | 367.6 | −280.6 |
+| − advantage normalisation | 689.2 ± 161.9 | +51.7 [−138.5, +241.9] | 815.0 | 273.1 | −375.1 |
+| PPO 1/15 (main) | 793.2 ± 207.7 | | 753.8 | 390.4 | −257.8 |
+| − advantage normalisation | 930.8 ± 82.3 | +137.6 [−96.4, +316.7] | 874.5 | 410.3 | −237.9 |
+
+<!-- src: S6 sections 1 and 2; stats.json groups (per_seed, mean, std), contrasts_1-1 (ci95_unpaired: A rows,
+H5, H6, H7), stage4 ("| greedy" and "| top action + eps": 1-1 mean, 1-2 mean, 1-2_minus_random);
+random 1-2 = stage4_random -->
+
+**Novelty B: reward normalisation fixes PPO.** At scale 1.0 it turns PPO from the weakest setting into
+the **best 1-1 agent of the project**, ahead of the main PPO (+1070.0 [+739.6, +1378.1]) and the
+stage-2 DDQN (+687.3 [+395.1, +934.5]) on every seed, and the only agent that completes 1-1 regularly
+(23 of 90 final-window episodes). It also leads the 7-action DDQN on the mean (+330.3 [+51.7, +590.6]),
+though not every seed pair. Advantage normalisation has no detectable effect at either scale (H6,
+H7), so the collapse is a reward-scale problem. `VecNormalize` beats our fixed 1/15; whether its
+adaptivity or simply a different effective scale is responsible was not tested. These scores come from job logs (exact to ±0.05; run files not yet pushed, entropy and KL unchecked).
+<!-- src: S6 section 1; stats.json contrasts_1-1 B1, B1', ctx (ci95_unpaired), runs ppo_nr last3_eval_flags
+8 / 12 / 3; ppo_nr per_seed 1964.1 / 2092.7 / 1532.8 vs ddqn_7act 1624.8 / 1569.9 / 1403.9;
+data caveat: experiments/stage-6-novelty/2026-11-26_node/README.md -->
+
+**It does not transfer.** On 1-2 it is below random on every seed with the top action (367.6; −280.6
+[−341.1, −235.3]) and sampled (512.2; −136.0 [−184.2, −61.9]), not detectably different from the
+stage-2 DDQN there (−79.8 [−170.4, +20.8]), and its ratio (0.21 / 0.32) is the lowest we measured.
+<!-- src: S6 section 1 (1-1 -> 1-2); stats.json stage4 "ppo_nr | ..." (1-2_minus_random_ci95, ratio_of_means),
+contrasts_stage4 "B1' ppo_nr top action - ddqn_base | 1-2" (ci95_unpaired) -->
+
+**Novelty A: perturbations cost 1-1 skill.** Every variant lowers DDQN's 1-1 score by 314–408 (all 12
+runs below the lowest baseline seed) and no single change raises 1-2 detectably. All three together
+raise 1-2 on every seed (+136.6; paired CI [+40.4, +224.3], unpaired [−35.4, +307.9]) and form the
+only group not detectably below random there (CI of 1-2 − random [−270.4, +77.6]): suggestive, not
+shown with 3 seeds, and partly a lower-1-1 effect on the ratio (0.73 vs 0.40).
+<!-- src: S6 section 2; stats.json contrasts_1-1 "A ..." (-313.8 to -407.6), runs vs ddqn_base min 1077.2;
+contrasts_stage4 "A ... | 1-2" (-83.1 to +27.7), "A4 ddqn_all - ddqn_base | 1-2"; stage4 "ddqn_all | greedy" -->
+
+**Decision.** The stage-2 comparison stays as pre-registered: changing PPO after seeing the results
+would be unfair, since DDQN received no comparable fix. Reward-normalised PPO is the headline of
+novelty B and the best 1-1 agent, but below random on 1-2, like every group mean, so the transfer conclusion stands.
+<!-- src: S6 summary "Decision (Baruh, 2026-11-27)"; stages/stage-6-novelty/README.md status -->

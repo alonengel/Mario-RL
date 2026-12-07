@@ -1,7 +1,22 @@
 # Stage 6 — Novelty: train for transfer (DDQN) and why PPO collapses (PPO)
 
-Status: **plan + code ready, no run yet** (Baruh's agent, 2026-11-24, branch `baruh/novelty`).
-Baruh's choice: all runs on Alon's node, in the order of the run matrix below.
+Status: **runs done, results recomputed (2026-11-27).**
+- **Runs:** all 21 training runs and 8 stage-4 jobs ran on Alon's node on 2026-11-26 (`bf259b1`), with
+  0 failures.
+- **Record:** [`experiments/stage-6-novelty/2026-11-26_node/`](../../experiments/stage-6-novelty/2026-11-26_node/README.md).
+- **Report:** [`reports/stage-6-novelty/main-node-2026-11-27.md`](../../reports/stage-6-novelty/main-node-2026-11-27.md).
+- **Novelty B (H5 supported):** PPO scale 1.0 + `--normalize-reward` scores 1,863.2 ± 293.3 on 1-1,
+  the best agent of the project, but stays below random on 1-2.
+- **H6 and H7:** no detectable effect of advantage normalisation.
+- **Novelty A:** every variant costs about 300–400 px on 1-1. Only "all three" lifts 1-2 (584.0 vs
+  447.5, on all 3 seeds; suggestive, not significant unpaired).
+- **Decision (Baruh, 2026-11-27):** the stage-2 main comparison stays unchanged. Reward-normalised PPO
+  is the headline of novelty B (linked to L10 adaptive target normalisation / PopArt).
+- **Open:** Alon's `runs/` files (eval.csv, summary.json, progress.csv.gz) were not pushed. The 1-1
+  scores are from the logs, and the entropy/KL checks are pending.
+
+Earlier: plan + code (Baruh's agent, 2026-11-24, branch `baruh/novelty`). Baruh's choice: all runs on
+Alon's node, in the order of the run matrix below.
 Job drafts: [`baruh/jobs-drafts/stage-6/`](../../../baruh/jobs-drafts/stage-6/) (`status: draft`, `commit: TBD`).
 
 Two small, separate contributions on top of the agreed stage-2 protocol. Both change **training

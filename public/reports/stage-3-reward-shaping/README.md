@@ -4,12 +4,15 @@ Findings of [stage 3](../../stages/stage-3-reward-shaping/README.md): the env de
 shaped reward, reward-hacking checks, limited tuning. Status (2026-11-24): **main comparison
 complete on both algorithms**: DDQN on the GTX 1080 and PPO (reward scale 1/15) on Alon's node, 3 + 3
 seeds × 1M steps each. Shaping gives **no detectable gain with 3 seeds** on either. Decisions 1–4
-decided by Baruh 2026-11-23. Open: videos, threshold re-tuning, and the tuning (decision 5, in
-progress: DDQN grid on the GTX 1080, PPO screen on the node).
+decided by Baruh 2026-11-23. Tuning (decision 5, 2026-11-27): the DDQN lr × batch grid (3 seeds)
+is **flat within the noise, the default is kept**; the PPO screen (1 seed) favours lr 5e-4 /
+minibatch 128; its planned seeds 11–12 confirmation was not run, so it stays unconfirmed and the anchor stays ([`tuning-2026-11-27.md`](tuning-2026-11-27.md)).
+Open: videos, threshold re-tuning, the PPO tuning confirmation (not run).
 
 ## Files
 | File | What it is |
 |---|---|
+| [`tuning-2026-11-27.md`](tuning-2026-11-27.md) | **Limited tuning (decision 5).** DDQN lr × batch grid, 6 configs × seeds 10–12, GTX 1080 (flat, default kept); PPO lr × minibatch screen, seed 10, node (5e-4 / 128 ahead on 1 seed, confirmation not run) |
 | [`ppo-node-2026-11-24.md`](ppo-node-2026-11-24.md) | **Main result, PPO arm.** PPO at reward scale 1/15, shaped vs default, 3 seeds each, 1M steps, on the node; stability (entropy, KL), hacking flags, shaped PPO zero-shot on 1-2 (top action and sampled) |
 | [`main-gtx1080-2026-11-22.md`](main-gtx1080-2026-11-22.md) | **Main result, DDQN arm.** DDQN shaped vs default reward on one machine (GTX 1080), 3 seeds each, 1M steps; noise check against 13 node DDQN runs; node runs as a second comparison (caveat); shaped models zero-shot on 1-2; reproducibility note (MIOpen fix) |
 | [`pilot-2026-11-20.md`](pilot-2026-11-20.md) | PPO, 1-1, 100k steps, default vs shaped, seeds 0–2. Pipeline and stability check, **not** a ranking of the rewards |
@@ -77,6 +80,7 @@ Details and the mapping to the final report: [pilot-2026-11-20.md](pilot-2026-11
 
 ## Still to come (exit criteria)
 Done: main runs on both algorithms (3 seeds per variant, 1M steps), comparison tables and plots,
-decisions 1–4. Open: qualitative notes from videos, re-tuned hacking thresholds (decision 7), and the
-limited lr × batch tuning (decision 5, in progress: DDQN grid on the GTX 1080, PPO screen on the node). See the stage-3
+decisions 1–4, the DDQN tuning grid and the PPO tuning screen ([`tuning-2026-11-27.md`](tuning-2026-11-27.md)).
+Open: qualitative notes from videos, re-tuned hacking thresholds (decision 7), and the PPO tuning
+confirmation (best + anchor on seeds 11–12; queued on the node, not run). See the stage-3
 [Exit criteria](../../stages/stage-3-reward-shaping/README.md#exit-criteria).

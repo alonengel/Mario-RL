@@ -13,37 +13,43 @@ Owner: Baruh (agent draft 2026-11-24, applied and measured 2026-11-25). Source o
   `sections/90-*.md` file is created. `build_report.py` reports "references+appendix"; with no
   appendix that number is the reference list only.
 
-## Measured now (build 2026-11-25, after the cuts below)
-Word COM: **22 pages total = 1 title + 17 body (pages 2–18) + 4 references**. 5,506 body words,
-2 figures, 7 tables, 40 references (all cited). Room to 20: **3.0 pages**.
-Build warning (not from this branch): `[feng2020]` has "(2020, December 17)", which the citation
-parser does not read as a year; the in-text citation falls back to the first sentence. The entry
-came from PR #13 and is left as is here; fix it in the reference format or the parser later.
+## Measured now (build 2026-11-27, tuning + novelty A/B results in)
+Word COM: **26 pages total = 1 title + 20 body (pages 2–21) + 5 references**. 6,573 body words,
+2 figures, 8 tables, 41 references (all cited), 0 build warnings. Page 21 is about half full
+(16 of ~31 lines), so the margin is **≈ 0.5 page**: enough for Michel's and Ori's contribution
+lines, not for new content. The word-count estimate says 21.2; the Word count is what counts.
+- Added 2026-11-27: tuning rows T in @tbl:alts + one paragraph (05), the tuning item rewritten and a
+  novelty-method subsection (04), @tbl:novelty + four short paragraphs (05 §Novelty), a novelty
+  subsection in 06, one line each in 01 and 07, the PopArt reference (`vanhasselt2016popart`).
+- **Not embedded, for space:** `fig_stage6.png` (stage-6 per-seed bars). A first build with it and
+  longer prose gave body 21 pages; the figure stays in the stage-6 report
+  ([`../stage-6-novelty/main-node-2026-11-27.md`](../stage-6-novelty/main-node-2026-11-27.md)) and the talk.
+- 2026-11-25 for reference: 22 total = 1 + 17 body + 4 references, 5,506 words, 2 figures, 7 tables.
 
 ## Budget per section
-"Now" = the Word count of 17 body pages split by the build's own estimate (words / 375 + 0.42 per
-figure + 0.045 per table row, scaled by 17 / 15.4 for headings and captions). "Final" adds the
-pending results.
+"Now" = the Word count of 20 body pages split by the build's own estimate (words / 375 + 0.42 per
+figure + 0.045 per table row, comments excluded, scaled by 20 / 21.1). "2026-11-25" = the same split
+of the earlier 17 pages.
 
-| Section | Now | Pending additions | Final budget |
+| Section | 2026-11-25 | Now (2026-11-27) | Still pending |
 |---|---|---|---|
-| 01 Overview | 1.1 | — | 1.1 |
-| 02 Background (incl. imitation learning) | 1.9 | option C: longer "why these two", PG-pitfall link (≈ 0.2) | 2.1 |
-| 03 Problem formulation (MDP) | 2.1 | — (never cut: graded directly) | 2.1 |
-| 04 Methodology (incl. tuning, reproducibility) | 2.9 | novelty A/B method (≈ 0.3) | 3.2 |
-| 05 Results | 5.8 | tuning results (≈ 0.3); novelty A/B results (≈ 1.2) | 7.3 |
-| 06 Discussion | 1.8 | novelty A/B reading (≈ 0.3); option C practical impact (≈ 0.3) | 2.4 |
-| 07 Conclusion (incl. future work) | 0.8 | — | 0.8 |
-| 08 Contributions | 0.5 | Michel's and Ori's lines (≈ 0.05) | 0.5 |
-| **Body** | **17.0** (measured; the rounded rows add to 16.9) | **≈ 2.6** | **≈ 19.5** |
+| 01 Overview | 1.1 | 1.0 | — |
+| 02 Background (incl. imitation learning) | 1.9 | 1.6 | option C (≈ 0.2): no room unless something is cut |
+| 03 Problem formulation (MDP) | 2.1 | 2.3 | — (never cut: graded directly) |
+| 04 Methodology (incl. tuning, novelty method, reproducibility) | 2.9 | 3.2 | final commit hash |
+| 05 Results (incl. tuning rows T, @tbl:novelty) | 5.8 | 8.5 | — |
+| 06 Discussion (incl. novelty reading) | 1.8 | 2.0 | option C practical impact (≈ 0.3): no room |
+| 07 Conclusion (incl. future work) | 0.8 | 0.9 | — |
+| 08 Contributions | 0.5 | 0.4 | Michel's and Ori's lines (≈ 0.05) |
+| **Body** | **17.0** | **20** (measured; the rows add to 19.9) | margin ≈ 0.5 page |
 
-- **Novelty A/B ≈ 2 pages** in total (method 0.3, results 1.2, discussion 0.3, plus a figure inside
-  the results share). Novelty A = "train for transfer" (DDQN, 12 runs), novelty B = "why PPO
-  collapses" (PPO, 9 runs), both queued on the node (Baruh's message 2026-11-24T2000).
-- **Tuning ≈ 1 page** in total: the 04 subsection and @tbl:alts are in already; the DDQN grid,
-  the PPO screen and the confirmation on seeds 11–12 add ≈ 0.3 page of results ([[TBD]] now).
-- **Margin ≈ 0.5 page.** Frame strips F7/F8 (option E, ≈ 0.3 page) go in only if the margin holds
-  after novelty A/B; otherwise they go to the stage-4 report and the talk.
+- **Novelty A/B ≈ 1.8 pages, done 2026-11-27** (method ≈ 0.3, results ≈ 1.1 with @tbl:novelty,
+  discussion ≈ 0.3; no figure). Novelty A = "train for transfer" (DDQN, 12 runs), novelty B = "why
+  PPO collapses" (PPO, 9 runs); record `experiments/stage-6-novelty/2026-11-26_node/`.
+- **Tuning ≈ 1 page, done 2026-11-27:** the 04 subsection, @tbl:alts with rows T (DDQN grid, PPO
+  screen) and one paragraph; record `experiments/stage-3-reward-shaping/2026-11-26_tuning-gtx1080/`.
+- **Margin ≈ 0.5 page.** Frame strips F7/F8 (option E, ≈ 0.3 page) go to the stage-4 report and the
+  talk, not the body, unless something else is cut first.
 
 ## Cuts applied (2026-11-24/25), and where the detail now lives
 About 3 pages were freed against the content we would otherwise carry (the 2026-11-23 body was 19

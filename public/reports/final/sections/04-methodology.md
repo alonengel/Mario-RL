@@ -87,16 +87,34 @@ Tuning is kept apart from the main comparison, in two parts.
 1. **Sensitivity study (done).** Before the main runs, the open stage-2 decisions were tested by
    changing **one setting at a time**, 3 seeds × 1M steps each on the RX 7900 XTX (@tbl:alts); the
    team then fixed @tbl:hp, and only PPO's reward scale changed from the proposal.
-2. **Learning-rate × batch tuning (in progress).** A one-seed screen (seed 10) at the full budget,
-   1-1 and the default reward only: DDQN learning rate {1, 2.5, 5}×10⁻⁴ × batch {32, 64} on the GTX
-   1080, and, as a labelled extra, PPO learning rate {1, 2.5, 5}×10⁻⁴ × minibatch {128, 256} on the
-   RX 7900 XTX; the best configuration and the default are then confirmed on seeds 11–12. Tuning
-   never uses the main seeds 0–2 or level 1-2.
+2. **Learning-rate × batch tuning (done).** At the full budget, on 1-1 with the default reward:
+   DDQN learning rate {1, 2.5, 5}×10⁻⁴ × batch {32, 64} on the GTX 1080 with 3 tuning seeds (10–12)
+   per configuration (18 runs; instead of the planned one-seed screen plus confirmation, every
+   configuration got all three tuning seeds), and,
+   as a labelled extra, PPO (reward × 1/15) learning rate {1, 2.5, 5}×10⁻⁴ × minibatch {128, 256} on
+   the RX 7900 XTX with seed 10 only; its planned seeds 11–12 confirmation of the best cell (5e-4 / 128)
+   and the agreed setting was not run, so the PPO screen is unconfirmed. A configuration would replace the agreed one only if it were
+   ahead beyond the run-to-run noise. Tuning never uses the main seeds 0–2 or level 1-2.
 
 <!-- src: reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md section 2; stages/stage-3-reward-shaping/README.md
-"Limited tuning plan" and decision 5; baruh/comms/to-alon/2026-11-24T2000_re-options-decisions.md (option A:
-PPO screen, 6 jobs, seed 10, default reward 1/15, main 2ffdcb3; follow-up best + anchor 2.5e-4/256 on seeds 11-12;
-DDQN grid running on the GTX 1080) -->
+"Limited tuning plan"; reports/stage-3-reward-shaping/tuning-2026-11-27.md Setup;
+experiments/stage-3-reward-shaping/2026-11-26_tuning-gtx1080/README.md (18 DDQN runs, seed-10 commit 200f1a6,
+seeds 11-12 d52a6a8; PPO screen 2ffdcb3, 6 runs) -->
+
+## Novelty experiments {#sec:novelty-method}
+Two small studies (stage 6) change **training only**; evaluation and stage 4 follow @sec:eval, and
+the stage-2 runs serve as baselines (same node and command, seeds 0–2, 1M steps; 21 new runs; 1-2
+never selects a variant). **Novelty A, training DDQN for transfer:** random-shift augmentation of
+each replay batch (4-pixel padding and a random 84×84 crop, independent for $s$ and $s'$); random
+starts in training (the evaluator's 0–30-step prefix); sticky actions with $p$ = 0.25
+[@machado2018]; and all three together. **Novelty B, why PPO collapses at reward scale 1.0:**
+adaptive reward normalisation (SB3 `VecNormalize`, which divides each reward by a running standard
+deviation of the discounted return; hypothesis H5), no per-batch advantage normalisation at scale
+1.0 (H6), and the same at 1/15 as a control (H7). Each group is compared with its baseline by seed
+bootstrap, paired by seed and unpaired.
+<!-- src: stages/stage-6-novelty/README.md sections 2-4 (hypotheses H1-H7, flags, run matrix);
+experiments/stage-6-novelty/2026-11-26_node/README.md (21 runs + 8 stage-4 jobs, commit bf259b1,
+baselines stage2_ddqn, stage2_ppo, alt9_ppo_rs15 at 0a9ef5d) -->
 
 ## Reproducibility {#sec:repro}
 Every script writes only under `--out` (`metrics.csv`, `eval.csv`, and a `summary.json` with config,
