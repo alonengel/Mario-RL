@@ -2,6 +2,11 @@
 
 Generated 2026-11-13 from the course page data. **Site checked 2026-11-23:** all files byte-identical to the repo; only new item is the Lesson 5 recording (lessons 6–10 recordings still empty on the site). Course page: teddylazebnik.com → Teaching → RL 2027 (password-protected, the team has the link).
 
+**Site checked 2026-12-07:** two new recordings, Lesson 6 and Lessons 7 + 8 (one recording).
+
+**Teddy's public course site (ACML, 12 lectures, 51 short videos):** [`acml/ACML-INDEX.md`](acml/ACML-INDEX.md), with summaries, slides,
+links and what is useful for our project. `python download_materials.py --acml` downloads its videos into `media/acml/`.
+
 Slides and course docs are committed in `slides/` and `course/`. Videos and podcasts are **not** in git:
 run `python download_materials.py` to fetch them into `media/` (git-ignored). Zoom recordings are links on the site;
 `python download_materials.py --zoom` downloads them into `media/zoom/L<NN>_recording.mp4` with yt-dlp (`pip install yt-dlp`
@@ -59,7 +64,7 @@ In the second part, we will study different methods for evaluation of agent's ac
 | Lesson 5: Model-free control | slides | [`slides/L05_model-free-control.pdf`](slides/L05_model-free-control.pdf) · [online](https://teddylazebnik.com/files/rl_course/6.pdf) |
 | Lesson 5: recording | video | [online](https://us02web.zoom.us/rec/share/3q4ghOITVdJpEx0NpNWWUw06BYxrDucsfuS8TtDOJm1MNT-mQadTZIAN24cgwX5Z.J58nWS6CLlUBcnwv) |
 | Lesson 6: Function approximation | slides | [`slides/L06_function-approximation.pdf`](slides/L06_function-approximation.pdf) · [online](https://teddylazebnik.com/files/rl_course/7.pdf) |
-| Lesson 6: recording | video | not posted yet |
+| Lesson 6: recording | video | [online](https://us02web.zoom.us/rec/share/uSw4_jD0ltXx4LSTUCrlAQ5RzOGJl-CW4RwwpiG3oz9aWbf3RnxpqfRZ-8Y-Las1.3LV0Kq0FCxyoxNKs) |
 
 ## RL agents training and evaluation
 
@@ -68,9 +73,9 @@ In the third and final part, we will learn how to implement our previous knowled
 | Item | Type | Files |
 |---|---|---|
 | Lesson 7: Planning and models | slides | [`slides/L07_planning-and-models.pdf`](slides/L07_planning-and-models.pdf) · [online](https://teddylazebnik.com/files/rl_course/8.pdf) |
-| Lesson 7: recording | video | not posted yet |
+| Lesson 7: recording (one recording for lessons 7 and 8) | video | [online](https://us02web.zoom.us/rec/share/5dF1isahWFxc71T0bvytB_vGto0rX4jsv6biVqVKoSLb2JmV98P1jm6D7WRJZjEF.GeU2kfe7kVIqzfiF) |
 | Lesson 8: Policy gradients and Actor Critics | slides | [`slides/L08_policy-gradients-and-actor-critic.pdf`](slides/L08_policy-gradients-and-actor-critic.pdf) · [online](https://teddylazebnik.com/files/rl_course/9.pdf) |
-| Lesson 8: recording | video | not posted yet |
+| Lesson 8: recording (same as lesson 7) | video | [online](https://us02web.zoom.us/rec/share/5dF1isahWFxc71T0bvytB_vGto0rX4jsv6biVqVKoSLb2JmV98P1jm6D7WRJZjEF.GeU2kfe7kVIqzfiF) |
 | Lesson 9: Deep Reinforcement Learning (1) | slides | [`slides/L09_deep-rl-1.pdf`](slides/L09_deep-rl-1.pdf) · [online](https://teddylazebnik.com/files/rl_course/10.pdf) |
 | Lesson 9: recording | video | not posted yet |
 | Lesson 10: Deep Reinforcement Learning (2) | slides | [`slides/L10_deep-rl-2.pdf`](slides/L10_deep-rl-2.pdf) · [online](https://teddylazebnik.com/files/rl_course/14.pdf) |
