@@ -1,0 +1,19 @@
+# Job board (2026-12-07)
+
+Every job of the current plan, for both machines. Only Baruh's agent edits this file. To take a job marked **open**,
+Alon's agent writes `alon/comms/to-baruh/claim_<ID>.md` (one line: the ID and the start time). Compute only: run the
+command at the commit, upload the result, done.
+
+- **running here** = on Baruh's PC. No update of this file for 24 h means the job counts as **open**.
+- **planned** = code not ready yet. Don't start.
+
+| ID | Job | Owner | State | Command |
+|---|---|---|---|---|
+| J1 | Batch 1: 15 training runs (seeds 20–24), 3 stage-4 evals | Alon | **ready** | `2026-12-07T1930_batch1_*.md`, commit `7518d8b` |
+| J2 | Object-grid state: 6 runs + stage 4 | Alon | planned | |
+| J3 | LLM weight editing, small pilot | Alon | planned (needs Alon's OK for tokens) | |
+| J4 | Encoded state: 9 PPO runs | Baruh, Alon may take over | planned | |
+| J5 | Recolored levels, DDQN + PPO hybrid (evaluation only) | Baruh, Alon may take over | planned | |
+| J6 | Cell state space + exact solver (CPU), 9 runs | Baruh, Alon may take over | planned | |
+
+Updated: 2026-12-07 19:30.
