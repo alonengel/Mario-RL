@@ -14,7 +14,7 @@ Owner: Baruh (agent draft 2026-11-24, applied and measured 2026-11-25). Source o
   appendix that number is the reference list only.
 
 ## Update 2026-12-08
-Update 2026-12-08: stage-7 innovation, later settings, practical impact and names added. Word count: **body 20 pages** (the last one has 6 lines, so about 0.8 page is free), 1 figure, 10 tables, 45 references. The longer 23-page text is in the previous commit of this branch. Open: object grid, weight editing, fresh seeds, DDQN-vs-PPO sentence (Baruh).
+Update 2026-12-08: stage-7 innovation, later settings, practical impact and names added. Word count: **body 20 pages** (the last one has 6 lines, so about 0.8 page is free), 1 figure, 10 tables, 45 references. The longer 23-page text is in the previous commit of this branch. Open: object grid, weight editing, fresh seeds.
 
 Cut this time: the stage-4 figure and its shaped rows, two novelty-table rows, and prose in 02 and 04-08. The detail is in the stage reports.
 

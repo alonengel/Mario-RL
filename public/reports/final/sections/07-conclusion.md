@@ -6,7 +6,8 @@ S3m = reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md, S4 = reports/st
 
 **RQ1, algorithms.** With the settings fixed in advance, Double DQN reached 1175.9 ± 91.8 against 793.2 ± 207.7 for
 PPO (+382.7, CI [+153.1, +570.2]), ahead with every seed. With stronger settings PPO reaches 1922.1 and DDQN 1770.9,
-and over 5M steps PPO 1904.7 and DDQN 1707.6 (@tbl:all). [[TBD: one closing sentence on DDQN vs PPO, wording by Baruh]]
+and over 5M steps PPO 1904.7 and DDQN 1707.6 (@tbl:all). Which algorithm is better
+therefore depends on the settings and the training length.
 <!-- src: S2 summary and sections 1-4; reports/stage-6-novelty/main-node-2026-11-27.md section 1;
 reports/stage-3-reward-shaping/tuning-2026-11-27.md findings -->
 
