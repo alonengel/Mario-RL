@@ -48,8 +48,11 @@ import numpy as np
 from gymnasium.spaces import Box
 from gymnasium.wrappers import FrameStackObservation
 
+import action_set
+
 # The tutorial's action set: walk right, jump right.
-ACTIONS = [["right"], ["right", "A"]]
+# --actions simple7 (action_set.py) replaces it.
+ACTIONS = action_set.current()
 RESIZE_BACKENDS = ("torch", "cv2")
 
 # gymnasium 1.x GrayscaleObservation's weights (float64), used only to fill the tie entries.
