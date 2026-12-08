@@ -35,6 +35,7 @@ Outputs (only under --out / MARIO_OUT; node listener rules):
 """
 from __future__ import annotations
 
+import os
 import argparse
 import sys
 import time
@@ -44,6 +45,7 @@ from typing import Any
 
 import torch
 
+from baseline_ddqn.env import ACTIONS
 from mario_common.cpu import keep_on_fast_cores
 from mario_common.evaluate import EVAL_COLUMNS, START_MODES, evaluate
 from mario_common.run_io import (MetricsWriter, git_commit, resolve_out, should_stop, utc_now, versions,
@@ -231,7 +233,8 @@ def main(argv=None) -> int:
                      "resize_backend": args.resize_backend, "levels": args.level_list, "base_level": args.base_level, "episodes": args.episodes,
                      "seed": args.eval_seed, "eps": args.eps, "random_start_max": args.random_start_max,
                      "start_mode": args.start_mode, "max_steps_per_episode": args.max_steps_per_episode,
-                     "ppo_mode": args.ppo_mode, "sample_seed": args.sample_seed, "zero_shot": True},
+                     "ppo_mode": args.ppo_mode, "sample_seed": args.sample_seed, "zero_shot": True,
+                     "actions": ACTIONS, "action_set": os.environ.get("MARIO_ACTIONS", "right2")},
         "device": {"type": device.type, **({"name": torch.cuda.get_device_name(device)}
                                            if device.type == "cuda" else {})},
         "git": git_commit(), "versions": versions(),

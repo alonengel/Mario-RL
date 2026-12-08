@@ -15,6 +15,11 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parents[1] / "src"
 sys.path.insert(0, str(SRC))
 
+import action_set  # noqa: E402
+
+if __name__ == "__main__":   # --actions NAME, before the game is imported (action_set.py)
+    action_set.take_flag(sys.argv)
+
 from innovation_eval import EPISODES, NETWORKS, PROTOCOL, TEST_SEED, cpu_only, find_network, run_jobs  # noqa: E402
 
 RECORD = SRC.parents[1] / "experiments/stage-7-innovation/2026-12-07_b0-recolor"
