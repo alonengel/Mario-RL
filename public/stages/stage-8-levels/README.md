@@ -29,3 +29,5 @@ Nothing is chosen using a test level.
 
 **Known weak points.** 6-4 resembles training level 1-4, so we also report the score without it. Our six-level agent trained on 2-1 and 4-2 and
 5-1 and 6-1 were reserved for another test; neither network is used here. The object grid has been checked by eye only on 1-1, 1-2 and 1-3.
+
+**Added 2026-12-08, before any test score:** one extra run of the picture arm with 12 buttons (`--actions complex12`, seed 0), as a pilot. It does not change the arms above.
