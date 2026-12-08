@@ -155,6 +155,34 @@ class TorchResizeObservation(gym.ObservationWrapper):
         return x[0, 0].round_().clamp_(0, 255).to(torch.uint8).numpy()
 
 
+class ColorResize(gym.ObservationWrapper):
+    """RGB frame (H, W, 3) -> (3, size, size) uint8, area average (cv2)."""
+
+    def __init__(self, env: gym.Env, size: int) -> None:
+        super().__init__(env)
+        import cv2
+
+        self._cv2, self._size = cv2, (size, size)
+        self.observation_space = Box(low=0, high=255, shape=(3, size, size), dtype=np.uint8)
+
+    def observation(self, observation: np.ndarray) -> np.ndarray:
+        small = self._cv2.resize(np.asarray(observation), self._size, interpolation=self._cv2.INTER_AREA)
+        return np.ascontiguousarray(small.transpose(2, 0, 1))
+
+
+class ColorStack(gym.ObservationWrapper):
+    """(frames, 3, H, W) -> (frames * 3, H, W), oldest frame first."""
+
+    def __init__(self, env: gym.Env) -> None:
+        super().__init__(env)
+        f, c, h, w = env.observation_space.shape
+        self._shape = (f * c, h, w)
+        self.observation_space = Box(low=0, high=255, shape=self._shape, dtype=np.uint8)
+
+    def observation(self, observation: np.ndarray) -> np.ndarray:
+        return np.asarray(observation).reshape(self._shape)
+
+
 def add_preprocessing(env: gym.Env, size: int = 84, stack: int = 4, resize_backend: str = "torch",
                       obs_type: str = "pixels") -> gym.Env:
     """grayscale -> resize -> frame stack, on top of SkipFrame (shared by make_env and make_shaped_env).
@@ -165,8 +193,10 @@ def add_preprocessing(env: gym.Env, size: int = 84, stack: int = 4, resize_backe
         from object_grid.grid import ObjectGridObservation
 
         return FrameStackObservation(ObjectGridObservation(env), stack_size=stack)
+    if obs_type == "color":   # stage 8: the same 84x84 frames, but RGB: 4 frames x 3 colors = (12, 84, 84)
+        return ColorStack(FrameStackObservation(ColorResize(env, size), stack_size=stack))
     if obs_type != "pixels":
-        raise ValueError(f"obs_type must be 'pixels' or 'grid', got {obs_type!r}")
+        raise ValueError(f"obs_type must be 'pixels', 'grid' or 'color', got {obs_type!r}")
     if resize_backend not in RESIZE_BACKENDS:
         raise ValueError(f"resize_backend must be 'torch' or 'cv2', got {resize_backend!r}")
     env = LumaGrayscaleObservation(env)
