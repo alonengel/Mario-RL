@@ -1,7 +1,7 @@
 """Which buttons the agent has. Chosen before the game is imported, and inherited by worker processes.
 
 `--actions simple7` on train_ppo.py or eval_generalization.py: the library's SIMPLE_MOVEMENT, which includes
-pressing nothing. Default `right2`: the tutorial's two buttons, unchanged.
+pressing nothing; `complex12` adds left jumps, down and up. Default `right2`: the tutorial's two buttons, unchanged.
 """
 import os
 
@@ -9,6 +9,9 @@ ENV = "MARIO_ACTIONS"
 SETS = {
     "right2": [["right"], ["right", "A"]],
     "simple7": [["NOOP"], ["right"], ["right", "A"], ["right", "B"], ["right", "A", "B"], ["A"], ["left"]],
+    # the library's COMPLEX_MOVEMENT: also jump left, down and up
+    "complex12": [["NOOP"], ["right"], ["right", "A"], ["right", "B"], ["right", "A", "B"], ["A"], ["left"], ["left", "A"], ["left", "B"],
+                  ["left", "A", "B"], ["down"], ["up"]],
 }
 
 
