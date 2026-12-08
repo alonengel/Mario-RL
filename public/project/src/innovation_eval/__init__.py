@@ -13,7 +13,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-NETWORKS = Path("A:/courses/reinforcement learning/project/node-networks/checkpoints")
+NETWORKS = Path(__file__).resolve().parents[5] / "node-networks" / "checkpoints"  # <repo>/../node-networks
 EPISODES = 30
 TEST_SEED = 1000
 TUNE_SEED = 2000           # anything selected or tuned: this seed, on 1-1 only
