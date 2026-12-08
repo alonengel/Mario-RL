@@ -1,0 +1,122 @@
+"""Networks as .npz, checkpoints, the manifest, and the project's own evaluation."""
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import torch
+
+PACKET_FILES = Path(__file__).with_name("packet")
+DEV_SEED, FINAL_SEED, FINAL_EPISODES, LEVEL = 3000, 1000, 30, "1-1"
+
+
+def sha256(path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def load_tool(folder):
+    """Import mario_tool.py from a packet folder (a fresh module each time; leaves no __pycache__ there)."""
+    spec = importlib.util.spec_from_file_location("mario_tool_packet", Path(folder) / "mario_tool.py")
+    mod = importlib.util.module_from_spec(spec)
+    before, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.dont_write_bytecode = before
+    return mod
+
+
+def load_source(path) -> dict:
+    """A pixel DDQN checkpoint; refuses anything else."""
+    ckpt = torch.load(path, map_location="cpu", weights_only=True)
+    if (not isinstance(ckpt, dict) or "model" not in ckpt or tuple(ckpt["state_dim"]) != (4, 84, 84)
+            or ckpt["n_actions"] != 2):
+        raise SystemExit(f"{path}: not a 2-action pixel DDQN checkpoint")
+    return ckpt
+
+
+def to_arrays(ckpt: dict) -> dict[str, np.ndarray]:
+    return {k[len("online."):]: v.numpy().copy() for k, v in ckpt["model"].items() if k.startswith("online.")}
+
+
+def to_checkpoint(ckpt: dict, arrays: dict, note: dict) -> dict:
+    """The source checkpoint with these weights in online and target. No optimizer state: it fits the old weights."""
+    model = {f"{net}.{k}": torch.from_numpy(v.copy()) for net in ("online", "target") for k, v in arrays.items()}
+    if set(model) != set(ckpt["model"]):
+        raise SystemExit("the arrays do not match the source network")
+    keep = ("exploration_rate", "curr_step", "n_updates", "config", "state_dim", "n_actions")
+    return {"model": {k: model[k] for k in ckpt["model"]}, **{k: ckpt[k] for k in keep}, "weight_editing": note}
+
+
+def read_manifest(path) -> tuple[dict, dict, dict]:
+    """(manifest, source checkpoint, original arrays), checked against the recorded checksum."""
+    m = json.loads(Path(path).read_text(encoding="utf-8"))
+    if sha256(m["checkpoint"]) != m["checkpoint_sha256"]:
+        raise SystemExit(f"{m['checkpoint']} is not the network the packet was built from")
+    ckpt = load_source(m["checkpoint"])
+    return m, ckpt, to_arrays(ckpt)
+
+
+def check_files(packet, manifest: dict) -> None:
+    for name, sha in manifest["files"].items():
+        if sha256(Path(packet) / name) != sha:
+            raise SystemExit(f"{Path(packet) / name} was changed after the packet was built")
+
+
+def check_arrays(arrays: dict, base: dict, editable: list[str]) -> None:
+    """The packet's rule again, on our side, against the original checkpoint."""
+    if set(arrays) != set(base):
+        raise SystemExit(f"array names differ from the original: {sorted(set(arrays) ^ set(base))}")
+    for k, b in base.items():
+        a = arrays[k]
+        if a.dtype != np.float32 or a.shape != b.shape or not np.isfinite(a).all():
+            raise SystemExit(f"{k}: not finite float32 {b.shape}")
+        if k not in editable and a.tobytes() != b.tobytes():
+            raise SystemExit(f"{k} is a protected layer and was changed")
+
+
+def read_attempt(packet, manifest: dict, base: dict) -> list[dict]:
+    """The agent's scored edits, oldest first: {call, kind, score, weights, diff}. Checks everything it can:
+    the packet's own files (before running any of them), the ledger chain, every network, the protected arrays."""
+    packet = Path(packet)
+    check_files(packet, manifest)
+    tool = load_tool(packet)
+    try:
+        entries = tool.ledger()
+    except tool.Refused as exc:
+        raise SystemExit(f"{packet}: {exc}") from exc
+    ends = {e["call"]: e for e in entries if e["event"] == "call_end"}
+    out = []
+    for e in entries:
+        if e["event"] != "call_start" or e["call"] not in ends:
+            continue
+        path = packet / "log" / "calls" / f"{e['call']:03d}" / "weights.npz"
+        w = tool.read_npz(path)
+        if tool.weights_sha(w) != e["weights_sha"]:
+            raise SystemExit(f"{path} is not the network that was scored")
+        check_arrays(w, base, manifest["editable"])
+        _, stats = tool.diff_of(w, base)
+        if stats:
+            out.append({"call": e["call"], "kind": e["kind"], "score": ends[e["call"]]["score"], "weights": w,
+                        "diff": stats})
+    return out
+
+
+def evaluate_checkpoint(path, seed: int, episodes: int) -> dict:
+    """The project's evaluator and loader (not the packet's code): level 1-1, eps 0.05, mixed starts, 2000 steps."""
+    from generalization.loaders import load_checkpoint
+    from mario_common.evaluate import evaluate
+
+    torch.set_num_threads(1)
+    return evaluate(load_checkpoint(path, "cpu"), episodes=episodes, seed=seed, eps=0.05, random_start_max=30,
+                    start_mode="mixed", max_steps_per_episode=2000, level=LEVEL)
+
+
+def write_json(path, obj) -> None:
+    tmp = Path(path).with_suffix(".tmp")
+    tmp.write_text(json.dumps(obj, indent=1), encoding="utf-8")
+    tmp.replace(path)

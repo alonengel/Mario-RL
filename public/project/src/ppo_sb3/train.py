@@ -65,6 +65,7 @@ Setup (public/stages/stage-2-dqn-vs-ppo/README.md):
   --resume does, and checks that it is the same one). summary.json config.encoder: path, kind, SHA256,
   and at the end whether its weights are still the ones that were loaded. The encoders were trained on
   extra experience the pixel runs did not have (state_encoder/__init__.py): report it.
+- --init-from PATH: start from a checkpoint's policy weights, fresh optimizer (mario_common.init_from).
 - budget: --total-steps counts agent steps summed over all envs (SB3's num_timesteps). SB3 always
   finishes the current rollout, so a run ends at the first multiple of n_envs*n_steps >= budget
   (100,000 -> 100,352 with 8 envs); summary.json records the exact number.
@@ -108,6 +109,7 @@ from mario_common import (EVAL_COLUMNS, MetricsWriter, aggregate, evaluate, git_
 from mario_common.cpu import keep_on_fast_cores, set_torch_threads
 from mario_common.episode_stats import EPISODE_STAT_COLUMNS, EpisodeTracker
 from mario_common.hacking import flag_run
+from mario_common.init_from import describe as describe_init, init_ppo
 from mario_common.snapshot import (RESUME_ARG_KEYS, SnapshotWriter, add_snapshot_args, capture_rng, check_config,
                                    clear_stale_logs,
                                    check_snapshot_args, config_hash, decide_resume, load_torch, read_manifest,
@@ -194,6 +196,9 @@ def parse_args(argv=None) -> argparse.Namespace:
     g.add_argument("--encoder", default=None, metavar="PATH",
                    help="encoder file (scripts/train_encoder.py): PPO learns from its frozen 32-number code "
                         "instead of the CNN's features (default: off)")
+    p.add_argument("--init-from", default=None, metavar="PATH",
+                   help="start from the policy weights in this PPO checkpoint, with a fresh optimizer "
+                        "(mario_common.init_from; default: off)")
     # evaluation (README section 3, via mario_common.evaluate)
     p.add_argument("--eval-every", type=int, default=50_000, help="agent steps between eval points (0 = off)")
     p.add_argument("--eval-at-start", action="store_true", help="also evaluate the untrained policy")
@@ -231,6 +236,10 @@ def parse_args(argv=None) -> argparse.Namespace:
             p.error("--fast-layers does not apply with --encoder (the convs are frozen, plain layers)")
         if a.obs_type == "grid":
             p.error("--encoder takes pixels; it cannot be used with --obs-type grid")
+    if a.init_from is not None and not Path(a.init_from).is_file():
+        p.error(f"--init-from: no such file: {a.init_from}")
+    if a.init_from is not None and a.encoder is not None:
+        p.error("--init-from cannot be used with --encoder (it would replace the frozen encoder)")
     if a.clip_range_vf is not None and a.clip_range_vf <= 0:
         p.error("--clip-range-vf must be > 0")
     if a.train_levels is not None:
@@ -604,12 +613,13 @@ def final_eval(points: list[dict], n_last: int = FINAL_EVAL_POINTS) -> dict | No
 
 # --- main --------------------------------------------------------------------------------
 # trajectory-irrelevant args: excluded from the resume config hash (mario_common.snapshot)
-# (encoder: the path does not matter, the file's SHA256 does; main() adds it to the hash when set)
-HASH_EXCLUDE = ("print_every", "stop_check_every", "checkpoints", "eval_at_start", "encoder")
+# (encoder, init_from: the path does not matter, the file's SHA256 does; main() adds it to the hash when set)
+HASH_EXCLUDE = ("print_every", "stop_check_every", "checkpoints", "eval_at_start", "encoder", "init_from")
 # stage-6 args and their defaults: left out of the resume hash while at the default, so a default
 # run keeps the hash of the code before them (and can resume a snapshot written by it)
 NOVELTY_DEFAULTS = {"normalize_reward": False, "normalize_advantage": True, "clip_range_vf": None,
                     "train_levels": None,  # + several training levels (L10), same rule
+                    "init_from": None,     # + starting weights, same rule
                     "encoder": None,       # + stage 7's frozen encoder, same rule
                     "obs_type": "pixels"}  # + the stage-7 observation, same rule
 
@@ -685,6 +695,13 @@ def main(argv=None) -> int:
                         "sha256": file_sha256(args.encoder), "weights_sha256": fe.encoder_sha256(),
                         "n_frozen": sum(t.numel() for t in fe.code.buffers()), "frozen": True,
                         "unchanged": None, "meta": blob["meta"]}
+    init_info = describe_init(args.init_from) if args.init_from is not None else None
+    if init_info and mode != "resume":  # a resume takes its weights from the snapshot
+        try:
+            init_ppo(model.policy, args.init_from)
+        except SystemExit:
+            venv.close()  # end the worker processes
+            raise
     if mode != "resume":
         model.set_logger(configure(str(out), ["csv"]))  # SB3's per-update stats -> <out>/progress.csv
 
@@ -716,6 +733,7 @@ def main(argv=None) -> int:
                        "clip_range_vf": args.clip_range_vf},
                    # stage 7: only when set, so default summaries are unchanged
                    **({"encoder": encoder_info} if encoder_info else {}),
+                   **({"init_from": init_info} if init_info else {}),
                    "cpu": {"torch_threads": torch_threads, "worker_threads": args.worker_threads,
                            "fast_cores": fast_cores, "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS"),
                            "MKL_NUM_THREADS": os.environ.get("MKL_NUM_THREADS")}},
@@ -730,7 +748,8 @@ def main(argv=None) -> int:
     # --- snapshot / resume state (all inert unless --snapshot-every > 0 or a snapshot exists) ---
     traj_cfg = trajectory_config(args, HASH_EXCLUDE + novelty_hash_exclude(args),
                                  extra={"device_type": device.type,
-                                        **({"encoder_sha256": encoder_info["sha256"]} if encoder_info else {})})
+                                        **({"encoder_sha256": encoder_info["sha256"]} if encoder_info else {}),
+                                        **({"init_from_sha256": init_info["sha256"]} if init_info else {})})
     traj_hash = config_hash(traj_cfg)
     snap_info = {"every": args.snapshot_every, "keep": args.snapshot_keep, "config_hash": traj_hash,
                  "written": [], "resumes": [], "wall_time_s": 0.0}

@@ -1,0 +1,96 @@
+"""Write the self-contained folder for the editing agent, and our private manifest (which must be elsewhere)."""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+from importlib.metadata import version
+from pathlib import Path
+
+import numpy as np
+
+from .common import PACKET_FILES, load_source, load_tool, sha256, to_arrays
+
+CONVS = """picture (4, 84, 84)
+ -> conv 32 filters 8x8, stride 4 -> ReLU      (32, 20, 20)   protected
+ -> conv 64 filters 4x4, stride 2 -> ReLU      (64, 9, 9)     protected
+ -> conv 64 filters 3x3, stride 1 -> ReLU      (64, 7, 7)     protected
+ -> flatten                                    3136 features: feature c*49 + row*7 + col
+"""
+PLAIN = "```\n" + CONVS + """ -> Linear 7: 512 outputs -> ReLU              "hidden"       editable
+ -> Linear 9: 2 outputs = Q[0], Q[1]                          editable
+```
+Row 0 is the top of the screen and col 0 the left. Hidden unit h adds
+`hidden[h] * (W9[1, h] - W9[0, h])` to Q[1] - Q[0], where W9 is `9.weight`."""
+DUELING = "```\n" + CONVS + """ -> value stream:     Linear 512 -> ReLU -> Linear 1 = V      editable
+ -> advantage stream: Linear 512 -> ReLU -> Linear 2 = A      editable
+Q = V + A - mean(A)
+```
+Row 0 is the top of the screen and col 0 the left. V does not affect which action wins."""
+FAST = """
+
+The first two convolutions are stored in an equivalent form (`0.conv`, `2.conv`): the input's stride x stride
+blocks become channels, then a 2x2 convolution with stride 1. They are protected, so this does not affect you."""
+PACKAGES = ("numpy", "torch", "gymnasium", "gym-super-mario-bros", "nes-py")
+
+
+def build(checkpoint, packet, manifest, episodes: int = 30, max_steps: int = 10, max_calls: int = 20) -> dict:
+    packet, manifest, checkpoint = Path(packet).resolve(), Path(manifest).resolve(), Path(checkpoint).resolve()
+    for path in (packet, manifest):
+        if path.exists():
+            raise SystemExit(f"{path} already exists")
+    repo = next((d for d in packet.parents if (d / ".git").exists()), None)
+    if repo:
+        raise SystemExit(f"{packet} is inside the git repository {repo}; the editing agent must not see one")
+    if packet in manifest.parents:
+        raise SystemExit("the manifest names the source network; it must not be inside the packet")
+    if not 1 <= max_steps <= max_calls or episodes < 1:
+        raise SystemExit("need episodes >= 1 and 1 <= max steps <= max calls")
+    ckpt = load_source(checkpoint)
+    arrays = to_arrays(ckpt)
+    dueling = "9.weight" not in arrays
+    editable = [k for k in arrays if int(k.split(".")[0]) >= 7]  # everything after the convolutions
+
+    (packet / "work").mkdir(parents=True)
+    shutil.copy(PACKET_FILES / "mario_tool.py", packet)
+    np.savez(packet / "base.npz", **arrays)
+    (packet / "requirements.txt").write_text(
+        "".join(f"{p}=={version(p).split('+')[0]}\n" for p in PACKAGES), encoding="utf-8")
+    config = {"base_sha": "", "editable": editable, "episodes": episodes, "max_steps": max_steps,
+              "max_calls": max_calls}
+    (packet / "config.json").write_text(json.dumps(config), encoding="utf-8")  # the tool reads it at import
+    config["base_sha"] = load_tool(packet).weights_sha(arrays)
+    (packet / "config.json").write_text(json.dumps(config, indent=1), encoding="utf-8")
+
+    table = ["| array | shape | editable | mean abs value |", "|---|---|---|---|"]
+    table += [f"| `{k}` | {v.shape} | {'yes' if k in editable else 'no'} | {np.abs(v).mean():.4f} |"
+              for k, v in arrays.items()]
+    text = (PACKET_FILES / "README.md").read_text(encoding="utf-8")
+    for key, value in {
+            "MAX_STEPS": max_steps, "MAX_CALLS": max_calls, "EPISODES": episodes, "GAMMA": ckpt["config"]["gamma"],
+            "EDITABLE": ", ".join(f"`{k}`" for k in editable), "ARRAYS": "\n".join(table), "EXAMPLE": editable[-1],
+            "HIDDEN": "the value stream's 512 activations, then the advantage stream's 512" if dueling
+            else "the 512 activations of Linear 7 after ReLU",
+            "NETWORK": (DUELING if dueling else PLAIN) + (FAST if "0.conv.weight" in arrays else "")}.items():
+        text = text.replace(f"@{key}@", str(value))
+    (packet / "README.md").write_text(text, encoding="utf-8")
+
+    m = {"checkpoint": str(checkpoint), "checkpoint_sha256": sha256(checkpoint), "packet": str(packet), **config,
+         "files": {p.name: sha256(p) for p in sorted(packet.iterdir()) if p.is_file()}}
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    manifest.write_text(json.dumps(m, indent=1), encoding="utf-8")
+    return m
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(prog="weight_editing.py build", description=__doc__)
+    p.add_argument("--checkpoint", required=True, help="pixel DDQN .pt (only read)")
+    p.add_argument("--packet", required=True, help="new folder, outside every git repository")
+    p.add_argument("--manifest", required=True, help="new .json, NOT inside the packet")
+    p.add_argument("--episodes", type=int, default=30)
+    p.add_argument("--max-steps", type=int, default=10)
+    p.add_argument("--max-calls", type=int, default=20, help="all scoring calls: baseline, trials and steps")
+    a = p.parse_args(argv)
+    m = build(a.checkpoint, a.packet, a.manifest, a.episodes, a.max_steps, a.max_calls)
+    print(f"packet {m['packet']}\nmanifest {Path(a.manifest).resolve()}\neditable {m['editable']}")
+    return 0
