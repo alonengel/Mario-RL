@@ -19,4 +19,4 @@ command at the commit, upload the result, done.
 | J8 | 22 training levels: object grid (3) and 1-1 only (3), 10M steps | Alon | **ready**, after J3 | `2026-12-08T1830_j8_*.md`, commit `9778236` |
 | J8 | 22 training levels: picture (3), 10M steps | Baruh | **running here** | |
 
-Updated: 2026-12-08 18:30.
+Updated: 2026-12-08 19:30.
