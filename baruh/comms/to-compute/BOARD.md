@@ -14,6 +14,6 @@ command at the commit, upload the result, done.
 | J3 | LLM weight editing, small pilot | Alon | **ready** | `to-alon/2026-12-08T1320_j3-weight-editing-pilot.md`, commit `d173def` |
 | J4 | Encoded state: 9 PPO runs + 3 pixel runs | Baruh | **done**, being evaluated | |
 | J5 | Recolored levels, DDQN+PPO hybrid | Baruh | **done** (`public/experiments/stage-7-innovation/` on `main`, PR #24) | |
-| J6 | Cell state space + exact solver (CPU), 9 runs | Baruh | **done**, being evaluated | |
+| J6 | Cell state space + exact solver (CPU), 9 runs | Baruh | **done** (`main`, PR #28) | |
 
 Updated: 2026-12-08 13:20.
