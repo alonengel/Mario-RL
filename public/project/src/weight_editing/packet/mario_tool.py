@@ -11,6 +11,7 @@ Every scoring call is written to log/ledger.jsonl BEFORE the game starts, so an 
 Each ledger line contains the SHA256 of the line before it.
 """
 import argparse
+import contextlib
 import hashlib
 import json
 import shutil
@@ -30,6 +31,25 @@ NOOP = -1
 
 class Refused(Exception):
     """The request breaks a rule of the experiment."""
+
+
+@contextlib.contextmanager
+def one_at_a_time():
+    """An operating-system lock: gone as soon as the process ends, also when it is killed."""
+    with open(ROOT / ".lock", "a+b") as f:
+        f.seek(0)
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise Refused("another command is still running; wait for it to finish (nothing was counted)") from None
+        yield
 
 
 # --- the ledger ------------------------------------------------------------------------------
@@ -187,7 +207,7 @@ def random_start(env, rng):
 
 
 def play(w: dict, kind: str) -> dict:
-    """One scoring call: the fixed test, counted and saved in log/calls/NNN. There is no uncounted way to play."""
+    """One scoring call: the fixed test, counted and saved in log/calls/NNN."""
     base = base_weights()
     check_edit(w, base, CONFIG["editable"])
     n = counts(ledger())
@@ -197,7 +217,7 @@ def play(w: dict, kind: str) -> dict:
     arrays, stats = diff_of(w, base)
     append(event="call_start", call=call, kind=kind, weights_sha=weights_sha(w), diff=stats)
     folder = LOG / "calls" / f"{call:03d}"
-    folder.mkdir(parents=True)  # fails if two calls run at once
+    folder.mkdir(parents=True)
     np.savez_compressed(folder / "weights.npz", **w)
     np.savez_compressed(folder / "diff.npz", **arrays)
 
@@ -294,32 +314,37 @@ def main(argv=None) -> int:
     t.add_argument("n", type=tokens_arg)
     a = p.parse_args(argv)
     try:
-        result = None
-        if a.cmd == "baseline":
-            result = play(base_weights(), "baseline")
-        elif a.cmd == "score":
-            result = play(read_npz(a.npz), "score")
-        elif a.cmd == "step":
-            result = step(a.npz, a.reasoning, a.tokens)
-        elif a.cmd == "tokens":
-            if not 1 <= a.step <= counts(ledger())["steps"]:
-                raise Refused(f"there is no step {a.step}")
-            append(event="tokens", step=a.step, tokens=a.n)
-        if result:
-            for r in result["episodes"]:
-                print(f"episode {r['episode']:2d}: reached x {r['max_x']:4d} in {r['length']:4d} decisions, {r['end']}")
-            print(f"SCORE {result['score']} (mean x) | median {result['median']} | best {result['max']} | "
-                  f"finished {result['finished_level']}/{EPISODES} | call {result['call']:03d}")
-        entries = ledger()
-        ends = {e["call"]: e["score"] for e in entries if e["event"] == "call_end"}
-        print(json.dumps(counts(entries)))
-        if a.cmd == "status":
-            for e in entries:
-                if e["event"] == "call_start":
-                    print(f"call {e['call']:03d} {e['kind']:8s} score {ends.get(e['call'], 'interrupted')}")
+        with contextlib.nullcontext() if a.cmd == "status" else one_at_a_time():
+            return run(a)
     except Refused as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return 2
+
+
+def run(a) -> int:
+    result = None
+    if a.cmd == "baseline":
+        result = play(base_weights(), "baseline")
+    elif a.cmd == "score":
+        result = play(read_npz(a.npz), "score")
+    elif a.cmd == "step":
+        result = step(a.npz, a.reasoning, a.tokens)
+    elif a.cmd == "tokens":
+        if not 1 <= a.step <= counts(ledger())["steps"]:
+            raise Refused(f"there is no step {a.step}")
+        append(event="tokens", step=a.step, tokens=a.n)
+    if result:
+        for r in result["episodes"]:
+            print(f"episode {r['episode']:2d}: reached x {r['max_x']:4d} in {r['length']:4d} decisions, {r['end']}")
+        print(f"SCORE {result['score']} (mean x) | median {result['median']} | best {result['max']} | "
+              f"finished {result['finished_level']}/{EPISODES} | call {result['call']:03d}")
+    entries = ledger()
+    ends = {e["call"]: e["score"] for e in entries if e["event"] == "call_end"}
+    print(json.dumps(counts(entries)))
+    if a.cmd == "status":
+        for e in entries:
+            if e["event"] == "call_start":
+                print(f"call {e['call']:03d} {e['kind']:8s} score {ends.get(e['call'], 'interrupted')}")
     return 0
 
 

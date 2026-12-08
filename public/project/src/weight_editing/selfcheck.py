@@ -175,6 +175,19 @@ def check_protected(tmp: Path, networks: list[Path]) -> str:
         n += 1
     assert status()["calls"] == 0, "a refused edit was counted or scored"
 
+    # two commands at once: one is refused and not counted, whichever order they start in
+    pk2 = tmp / "packet2"
+    build(src, pk2, tmp / "m2.json", episodes=1, max_steps=2, max_calls=4)
+    ps = [subprocess.Popen([sys.executable, str(pk2 / "mario_tool.py"), "baseline"], stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, text=True) for _ in range(4)]
+    texts = [q.communicate()[0] for q in ps]
+    rcs = sorted(q.returncode for q in ps)
+    assert set(rcs) <= {0, 2} and 0 in rcs, (rcs, texts)
+    entries = load_tool(pk2).ledger()
+    assert sum(e["event"] == "call_start" for e in entries) == rcs.count(0) == len(list((pk2 / "log/calls").iterdir()))
+    m2, _, base2 = read_manifest(tmp / "m2.json")
+    assert read_attempt(pk2, m2, base2) == []
+
     # an interrupted call counts
     p = subprocess.Popen([str(c) for c in [*cli, "baseline"]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     while not (pk / "log/ledger.jsonl").is_file() and p.poll() is None:
@@ -200,12 +213,17 @@ def check_protected(tmp: Path, networks: list[Path]) -> str:
     assert rc == 2 and "no scoring calls left" in text
     assert call([*cli, "tokens", "1", "77"])[0] == 0
     n += 3
-    assert len(read_attempt(pk, m, base)) == 3  # two steps and a trial; the interrupted baseline is not an edit
+    attempt_now = read_attempt(pk, m, base)  # one network scored 3 times = one edit; the interrupted baseline is none
+    assert len(attempt_now) == 1 and attempt_now[0]["kind"] == "step"
+    assert "over the limit" in refused(read_attempt, pk, {**m, "max_calls": 3}, base)
 
     # tampering is noticed by our side
     led = pk / "log/ledger.jsonl"
     good = led.read_text(encoding="utf-8")
     lines = good.splitlines(keepends=True)
+    last = max(i for i, x in enumerate(lines) if '"call_start"' in x)
+    led.write_text("".join(lines[:last]), encoding="utf-8", newline="\n")  # cut off the end: the chain still holds
+    assert "do not match" in refused(read_attempt, pk, m, base)
     led.write_text("".join(lines[:2] + lines[3:]), encoding="utf-8", newline="\n")
     assert "changed by hand" in refused(read_attempt, pk, m, base)
     led.write_text(good, encoding="utf-8", newline="\n")
@@ -251,6 +269,19 @@ def check_pipeline(tmp: Path, networks: list[Path]) -> str:
         got = r["edit_size"][k]
         assert got["changed"] == d["changed"] and abs(got["l2"] / d["l2"] - 1) < 1e-3, (k, got, d)
     assert random_control.run(tmp / "m.json", pk, tmp / "rand") == s  # resumes without playing
+    s2 = random_control.run(tmp / "m.json", pk, tmp / "rand2", kind="structured")
+    r2 = s2["records"][0]
+    for k, d in r2["agent_edit_size"].items():
+        got = r2["edit_size"][k]
+        assert got["changed"] == d["changed"] and abs(got["l2"] / d["l2"] - 1) < 1e-3, (k, got, d)
+    moved = load_tool(pk).read_npz(tmp / "rand2" / f"try_{r2['call']:03d}.npz")
+    k0 = heads[0]
+    assert (moved[k0] != base[k0]).any(1).sum() == 1  # the edit of one unit is still an edit of one unit
+    stale = json.loads((tmp / "rand/summary.json").read_text(encoding="utf-8"))
+    (tmp / "stale").mkdir()
+    (tmp / "stale/summary.json").write_text(json.dumps({**stale, "agent_shas": ["x"]}), encoding="utf-8")
+    assert "not a control of this attempt" in refused(
+        final_score.main, ["--manifest", str(tmp / "m.json"), "--out", str(tmp / "fs"), "--random", str(tmp / "stale")])
     # final scorer (one episode here instead of 30)
     before, final_score.FINAL_EPISODES = final_score.FINAL_EPISODES, 1
     try:

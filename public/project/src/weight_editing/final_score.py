@@ -1,7 +1,8 @@
 """One arm's final score: 30 games on seed 1000, which neither the agent nor the control ever used.
 
 Converts the network to checkpoint_final.pt (generalization.loaders and --init-from read it), checks it against the
-original (protected layers unchanged) and scores that file. Refuses to score the same --out twice."""
+original (protected layers unchanged) and scores that file. Each arm of a manifest is scored once: the result is also
+noted next to the manifest (<manifest>.final.json). A control must match the packet's current attempt."""
 from __future__ import annotations
 
 import argparse
@@ -30,11 +31,14 @@ def choose(args, m: dict, base: dict) -> tuple[dict, dict]:
     path, note = args.npz, {"arm": "file"}
     if args.random:
         s = json.loads((Path(args.random) / "summary.json").read_text(encoding="utf-8"))
+        attempt = read_attempt(args.attempt or m["packet"], m, base)
+        if (s["source_sha256"] != m["checkpoint_sha256"] or s["agent_shas"] != [a["weights_sha"] for a in attempt]):
+            raise SystemExit(f"{args.random} is not a control of this attempt as it is now; run it again")
         path = Path(args.random) / f"try_{s['best_call']:03d}.npz"
         rec = next(r for r in s["records"] if r["call"] == s["best_call"])
         if sha256(path) != rec["npz_sha256"]:
             raise SystemExit(f"{path} is not the network that was scored")
-        note = {"arm": "random", "call": s["best_call"], "dev_score": s["best_score"], "tries": s["tries"],
+        note = {"arm": f"random-{s['kind']}", "call": s["best_call"], "dev_score": s["best_score"], "tries": s["tries"],
                 "seed": s["seed"]}
     with np.load(path, allow_pickle=False) as z:
         return {k: z[k] for k in z.files}, {**note, "npz_sha256": sha256(path)}
@@ -49,12 +53,18 @@ def main(argv=None) -> int:
     g.add_argument("--packet", help="the agent's edit with the best seed-3000 score")
     g.add_argument("--random", help="random_control's --out: its best edit")
     g.add_argument("--npz", help="one given network")
+    p.add_argument("--attempt", help="with --random: the packet, if it is no longer where it was built")
     args = p.parse_args(argv)
     out = Path(args.out)
     if (out / "summary.json").exists():
         raise SystemExit(f"{out} already has a final score; it is measured once")
     m, ckpt, base = read_manifest(args.manifest)
     arrays, note = choose(args, m, base)
+    done_path = Path(args.manifest).with_suffix(".final.json")
+    done = json.loads(done_path.read_text(encoding="utf-8")) if done_path.is_file() else {}
+    key = note["arm"] + (f":{note['npz_sha256']}" if note["arm"] == "file" else "")
+    if key in done:
+        raise SystemExit(f"{key} already has a final score ({done[key]}); it is measured once")
     check_arrays(arrays, base, m["editable"])
     note["source_sha256"] = m["checkpoint_sha256"]
     out.mkdir(parents=True, exist_ok=True)
@@ -69,6 +79,7 @@ def main(argv=None) -> int:
     write_json(out / "summary.json", {**note, "level": LEVEL, "checkpoint_sha256": sha256(pt),
                                       "protocol": res["protocol"], "aggregate": agg,
                                       "fast_layers": bool(ckpt["config"].get("fast_layers"))})
+    write_json(done_path, {**done, key: {"out": str(out.resolve()), "score": agg["max_x_mean"]}})
     print(f"{note['arm']}: mean max_x {agg['max_x_mean']}, median {agg['max_x_median']}, "
           f"finished {agg['completion_rate']:.2f} -> {pt.resolve()}")
     return 0

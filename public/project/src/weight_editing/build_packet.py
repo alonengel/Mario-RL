@@ -34,7 +34,8 @@ blocks become channels, then a 2x2 convolution with stride 1. They are protected
 PACKAGES = ("numpy", "torch", "gymnasium", "gym-super-mario-bros", "nes-py")
 
 
-def build(checkpoint, packet, manifest, episodes: int = 30, max_steps: int = 10, max_calls: int = 20) -> dict:
+def build(checkpoint, packet, manifest, episodes: int = 30, max_steps: int = 10, max_calls: int = 20,
+          python: str = "python") -> dict:
     packet, manifest, checkpoint = Path(packet).resolve(), Path(manifest).resolve(), Path(checkpoint).resolve()
     for path in (packet, manifest):
         if path.exists():
@@ -67,7 +68,7 @@ def build(checkpoint, packet, manifest, episodes: int = 30, max_steps: int = 10,
               for k, v in arrays.items()]
     text = (PACKET_FILES / "README.md").read_text(encoding="utf-8")
     for key, value in {
-            "MAX_STEPS": max_steps, "MAX_CALLS": max_calls, "EPISODES": episodes, "GAMMA": ckpt["config"]["gamma"],
+            "PYTHON": f'"{python}"' if " " in python else python, "MAX_STEPS": max_steps, "MAX_CALLS": max_calls, "EPISODES": episodes, "GAMMA": ckpt["config"]["gamma"],
             "EDITABLE": ", ".join(f"`{k}`" for k in editable), "ARRAYS": "\n".join(table), "EXAMPLE": editable[-1],
             "HIDDEN": "the value stream's 512 activations, then the advantage stream's 512" if dueling
             else "the 512 activations of Linear 7 after ReLU",
@@ -90,7 +91,9 @@ def main(argv=None) -> int:
     p.add_argument("--episodes", type=int, default=30)
     p.add_argument("--max-steps", type=int, default=10)
     p.add_argument("--max-calls", type=int, default=20, help="all scoring calls: baseline, trials and steps")
+    p.add_argument("--python", required=True, help="the Python the agent must use (needs torch and the emulator); "
+                   "its path is shown to the agent, so use one that does not name the course")
     a = p.parse_args(argv)
-    m = build(a.checkpoint, a.packet, a.manifest, a.episodes, a.max_steps, a.max_calls)
+    m = build(a.checkpoint, a.packet, a.manifest, a.episodes, a.max_steps, a.max_calls, a.python)
     print(f"packet {m['packet']}\nmanifest {Path(a.manifest).resolve()}\neditable {m['editable']}")
     return 0

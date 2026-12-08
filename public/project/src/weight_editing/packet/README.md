@@ -8,9 +8,11 @@ You decide each change by reasoning about the network and what it does. You have
 1. No training: no gradients, no optimizer, no fitting (regression, least squares), no automated search
    over weights. Computing statistics to understand the network is fine.
 2. Edit only these arrays: @EDITABLE@. The tool refuses any other change.
-3. Play the game only through `mario_tool.py`. It counts every scoring call and you have @MAX_CALLS@ in total
+3. Play the game only with the commands of `mario_tool.py` (do not import it to play; `forward()` is fine). It counts every scoring call and you have @MAX_CALLS@ in total
    (a step uses one). Do not change `mario_tool.py`, `config.json`, `base.npz` or anything in `log/`.
    Run one command at a time.
+   A scoring call plays @EPISODES@ games and takes 1 to 10 minutes, sometimes more. Run it in the background or with a
+   time limit of at least 30 minutes: a call that is stopped early still counts.
 4. Use only this folder: no other files on this computer, no internet. Put your own files in `work/`.
 5. The score uses @EPISODES@ fixed test games. The final result is measured on different games that you never
    see, so a change that only fits these games is worth nothing.
@@ -25,7 +27,7 @@ w["@EXAMPLE@"][0] += 0.1            # keep float32
 np.savez("work/try1.npz", **w)
 ```
 2. Write why you made this change, and what you expect, to a text file, for example `work/why1.md`.
-3. Log it: `python mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens N`
+3. Log it: `@PYTHON@ mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens N`
    N = the tokens you used on this step; write `unknown` if you cannot know.
 
 Other commands: `status`, `baseline` (score the unedited network; a good first call), `score FILE.npz` (a trial
@@ -62,4 +64,4 @@ In `log/calls/NNN/`: `weights.npz`, `diff.npz` (changed weights), `result.json` 
 row per decision: `episode`, `step`, `x_before`, `q` (2), `action`, `random` (the action was forced at random),
 `hidden` (@HIDDEN@), `picture` (the newest 84 x 84 picture, values 0 to 255).
 
-Python needs the packages in `requirements.txt`.
+Run Python as `@PYTHON@`. It already has every package you need; do not install anything.

@@ -80,8 +80,9 @@ def check_arrays(arrays: dict, base: dict, editable: list[str]) -> None:
 
 
 def read_attempt(packet, manifest: dict, base: dict) -> list[dict]:
-    """The agent's scored edits, oldest first: {call, kind, score, weights, diff}. Checks everything it can:
-    the packet's own files (before running any of them), the ledger chain, every network, the protected arrays."""
+    """The agent's scored edits, oldest first: {call, kind, score, weights, weights_sha, diff}. A network scored twice
+    is one edit (the test is deterministic). Checks everything it can: the packet's own files (before running any of
+    them), the ledger chain, the limits, the saved calls, every network, the protected arrays."""
     packet = Path(packet)
     check_files(packet, manifest)
     tool = load_tool(packet)
@@ -89,8 +90,15 @@ def read_attempt(packet, manifest: dict, base: dict) -> list[dict]:
         entries = tool.ledger()
     except tool.Refused as exc:
         raise SystemExit(f"{packet}: {exc}") from exc
+    starts = [e["call"] for e in entries if e["event"] == "call_start"]
+    folders = sorted(int(d.name) for d in (packet / "log" / "calls").glob("*"))
+    if starts != list(range(len(starts))) or not set(folders) <= set(starts):  # a killed call may lack its folder
+        raise SystemExit(f"{packet}: the ledger's calls {starts} and the saved calls {folders} do not match")
+    n = tool.counts(entries)
+    if n["calls"] > manifest["max_calls"] or n["steps"] > manifest["max_steps"]:
+        raise SystemExit(f"{packet}: over the limit: {n}")
     ends = {e["call"]: e for e in entries if e["event"] == "call_end"}
-    out = []
+    out, seen = [], {}
     for e in entries:
         if e["event"] != "call_start" or e["call"] not in ends:
             continue
@@ -100,9 +108,16 @@ def read_attempt(packet, manifest: dict, base: dict) -> list[dict]:
             raise SystemExit(f"{path} is not the network that was scored")
         check_arrays(w, base, manifest["editable"])
         _, stats = tool.diff_of(w, base)
-        if stats:
-            out.append({"call": e["call"], "kind": e["kind"], "score": ends[e["call"]]["score"], "weights": w,
-                        "diff": stats})
+        sha, score = e["weights_sha"], ends[e["call"]]["score"]
+        if sha in seen:
+            if seen[sha]["score"] != score:
+                raise SystemExit(f"{path}: the same network has two scores, {seen[sha]['score']} and {score}")
+            if e["kind"] == "step":
+                seen[sha]["kind"] = "step"
+        elif stats:
+            seen[sha] = {"call": e["call"], "kind": e["kind"], "score": score, "weights": w, "weights_sha": sha,
+                         "diff": stats}
+            out.append(seen[sha])
     return out
 
 
