@@ -33,3 +33,20 @@ Nothing is chosen using a test level.
 **Added 2026-12-08, before any test score:** one extra run of the picture arm with 12 buttons (`--actions complex12`, seed 0), as a pilot. It does not change the arms above.
 
 **Added 2026-12-08, before any test score:** a fourth arm, **color**: as **many**, but in color (`--obs-type color`: 4 RGB frames, 12 channels), seeds 0-2.
+
+## Comparisons, fixed 2026-12-08 21:45, before any test-level score
+No network has been scored on a test level yet. Only training-time evaluations on 1-1 exist.
+
+1. **Main question: many vs one.** Main score as above, per seed and as the mean of 3 seeds. **Many is better** if each many seed is above
+   each one seed, and the mean difference is larger than the seed SD of one. Otherwise: no detectable difference.
+2. **Against random play.** Main score above 1 for every seed = better than random on unseen levels.
+3. **Secondary**, judged the same way against **many**: grid, color, 12 buttons (1 seed: shown, not judged).
+4. Also reported: the score without 6-4, and each test level on its own. The mean of ratios can be pulled by one level.
+
+**Known differences between arms.** many and color run on Baruh's GTX 1080 (plain conv layers); grid and one run on Alon's RX 7900 XTX
+(`--fast-layers` for one: the same maths, faster layers). The 7- and 12-button runs draw their random test presses from their own buttons,
+so their numbers are not paired with 2-button results. gamma 0.99 with reward normalization: the setting of the comparable public project, and
+our own reward-normalized PPO did about as well at 0.99 on 1-1 (1,740-1,872) as the best gamma-0.9 setting.
+
+**5-1 and 6-1.** Earlier plans kept them unseen for a final check of the 1-1 agents. Here 6-1 is a training level and 5-1 a test level. The
+earlier check still uses only networks that never trained on them.

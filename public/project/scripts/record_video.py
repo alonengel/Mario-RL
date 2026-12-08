@@ -40,6 +40,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+import action_set  # noqa: E402
+
+if __name__ == "__main__":   # --actions NAME, before the game is imported (action_set.py)
+    action_set.take_flag(sys.argv)
+
 import torch  # noqa: E402
 
 from generalization.loaders import detect_algo, load_checkpoint, make_reference, resolve_checkpoint  # noqa: E402

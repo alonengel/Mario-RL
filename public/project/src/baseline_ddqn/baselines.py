@@ -68,8 +68,9 @@ POLICIES = ("random", "always_right", "always_right_jump")
 def make_policy(name: str, seed: int | None = None) -> Policy:
     if name == "random":
         return RandomPolicy(seed)
+    # looked up by buttons: with --actions simple7 / complex12, index 0 is NOOP
     if name == "always_right":
-        return ConstantPolicy(0, name)  # ["right"]
+        return ConstantPolicy(ACTIONS.index(["right"]), name)
     if name == "always_right_jump":
-        return ConstantPolicy(1, name)  # ["right", "A"]
+        return ConstantPolicy(ACTIONS.index(["right", "A"]), name)
     raise ValueError(f"unknown policy {name!r}; choose from {POLICIES}")
