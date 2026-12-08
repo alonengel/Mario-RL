@@ -14,6 +14,6 @@ command at the commit, upload the result, done.
 | J3 | LLM weight editing, small pilot | Alon | planned (needs Alon's OK for tokens) | |
 | J4 | Encoded state: 9 PPO runs | Baruh, Alon may take over | planned | |
 | J5 | Recolored levels, DDQN + PPO hybrid (evaluation only) | Baruh, Alon may take over | planned | |
-| J6 | Cell state space + exact solver (CPU), 9 runs | Baruh, Alon may take over | planned | |
+| J6 | Cell state space + exact solver (CPU), 9 runs | Baruh | **running here** (code: `main`, PR #22) | |
 
-Updated: 2026-12-07 19:30.
+Updated: 2026-12-08 07:00.
