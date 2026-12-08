@@ -230,6 +230,8 @@ def parse_args(argv=None) -> argparse.Namespace:
         p.error("--eval-every must be >= 0 and --eval-episodes >= 1")
     if a.aug_pad < 1 or a.train_random_start_max < 0 or not 0.0 <= a.train_sticky < 1.0:
         p.error("--aug-pad must be >= 1, --train-random-start-max >= 0, --train-sticky in [0, 1)")
+    if a.obs_type == "color":
+        p.error("--obs-type color is only for PPO")
     if a.obs_type == "grid" and a.aug != "none":
         p.error("--aug shift is a pixel augmentation; it cannot be used with --obs-type grid")
     if a.init_from is not None and not Path(a.init_from).is_file():
