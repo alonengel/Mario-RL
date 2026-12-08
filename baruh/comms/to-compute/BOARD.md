@@ -15,5 +15,6 @@ command at the commit, upload the result, done.
 | J4 | Encoded state: 9 PPO runs + 3 pixel runs | Baruh | **done** (`main`, PR #29) | |
 | J5 | Recolored levels, DDQN+PPO hybrid | Baruh | **done** (`public/experiments/stage-7-innovation/` on `main`, PR #24) | |
 | J6 | Cell state space + exact solver (CPU), 9 runs | Baruh | **done** (`main`, PR #28) | |
+| J7 | Encoded state, 2 more encoder seeds: 18 PPO runs | Baruh | **running here** | |
 
-Updated: 2026-12-08 13:50.
+Updated: 2026-12-08 18:00.
