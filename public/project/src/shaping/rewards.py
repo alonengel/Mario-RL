@@ -235,6 +235,7 @@ def make_shaped_env(
     size: int = 84,
     stack: int = 4,
     resize_backend: str = "torch",
+    obs_type: str = "pixels",
 ) -> gym.Env:
     """baseline_ddqn.env.make_env() with ShapedReward inserted after JoypadSpace.
 
@@ -242,7 +243,7 @@ def make_shaped_env(
     plus `variant` / `config`. With variant="default" it is step-for-step identical to make_env
     (checked by shaping.selfcheck). Kept here rather than as a make_env flag so the stage-1 code
     stays untouched while stage 2 runs on it. resize_backend="cv2" is a separate, labelled config
-    (different pixels from the default torch resize; see baseline_ddqn.env).
+    (different pixels from the default torch resize; see baseline_ddqn.env). obs_type as in make_env.
     """
     import gym_super_mario_bros
     from nes_py.wrappers import JoypadSpace
@@ -258,7 +259,7 @@ def make_shaped_env(
     env = JoypadSpace(env, ACTIONS)
     env = ShapedReward(env, variant=variant, config=config)   # per frame, before SkipFrame
     env = SkipFrame(env, skip=skip)
-    env = add_preprocessing(env, size=size, stack=stack, resize_backend=resize_backend)
+    env = add_preprocessing(env, size=size, stack=stack, resize_backend=resize_backend, obs_type=obs_type)
     if seed is not None:
         env.action_space.seed(seed)
     return env

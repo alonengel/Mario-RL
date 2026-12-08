@@ -105,11 +105,12 @@ from mario_common.snapshot import (RESUME_ARG_KEYS, SnapshotWriter, add_snapshot
                                    clear_stale_logs,
                                    check_snapshot_args, config_hash, decide_resume, load_torch, read_manifest,
                                    remove_snapshots, restore_rng, save_torch, trajectory_config, truncate_logs)
+from object_grid.grid import OBS_TYPES, describe_grid
 from shaping.cli import add_reward_args, resolve_reward_args, reward_summary
 from shaping.rewards import make_shaped_env
 
 from .fast_cnn import FastTutorialCNN
-from .features import TutorialCNN
+from .features import GridCNN, TutorialCNN
 
 METRIC_COLUMNS = ["episode", "global_step", "env_id", "return", "length", "max_x", "flag_get",
                   "end_reason", "wall_time",
@@ -142,6 +143,9 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--fast-layers", action="store_true",
                    help="BlockConv instead of the strided convs (faster on AMD/ROCm; Alon)")
     p.add_argument("--fused-adam", action="store_true", help="torch.optim.Adam(fused=True) on GPU")
+    p.add_argument("--obs-type", choices=OBS_TYPES, default="pixels",
+                   help="pixels = (4, 84, 84) frames (default); grid = (4, 13, 16) object grids read from RAM "
+                        "(object_grid, stage 7), with a small CNN on the one-hot classes. Evaluation uses the same")
     p.add_argument("--resize-backend", choices=["torch", "cv2"], default="torch",
                    help="torch = default (bilinear antialias, the stage-1/2 pixels); cv2 = gymnasium "
                         "ResizeObservation (INTER_AREA): faster, slightly different pixels, a SEPARATE "
@@ -219,7 +223,8 @@ def parse_args(argv=None) -> argparse.Namespace:
         a.train_levels = ",".join(levels)
     resolve_reward_args(a, p)  # validates the reward flags now; main() builds the config again
     if a.run_name is None:
-        a.run_name = f"ppo_{'basic' if a.reward == 'default' else 'shaped'}_{a.level}_s{a.seed}"
+        kind = ("grid_" if a.obs_type == "grid" else "") + ("basic" if a.reward == "default" else "shaped")
+        a.run_name = f"ppo_{kind}_{a.level}_s{a.seed}"
     return a
 
 
@@ -241,7 +246,7 @@ def device_info(device: torch.device) -> dict:
 
 def make_worker_env(level: str, seed: int, resize_backend: str, torch_threads: int,
                     variant: str = "default", shaping_config=None, fast_cores: bool = False,
-                    replay_rank: int | None = None):
+                    replay_rank: int | None = None, obs_type: str = "pixels"):
     """Env factory run inside each worker process (module-level, so it pickles for spawn).
 
     shaping.rewards.make_shaped_env: with variant "default" a passthrough, identical to make_env.
@@ -253,7 +258,7 @@ def make_worker_env(level: str, seed: int, resize_backend: str, torch_threads: i
         keep_on_fast_cores()
     torch.set_num_threads(torch_threads)
     env = make_shaped_env(level=level, variant=variant, config=shaping_config, seed=seed,
-                          resize_backend=resize_backend)
+                          resize_backend=resize_backend, obs_type=obs_type)
     return env if replay_rank is None else ActionReplay(env, replay_rank)
 
 
@@ -340,7 +345,8 @@ def build_vec_env(args, variant: str = "default", shaping_config=None, replayabl
     levels = train_env_levels(args)
     fns = [functools.partial(make_worker_env, levels[i], base + i, args.resize_backend, args.worker_threads,
                              variant, shaping_config, args.fast_cores,
-                             **({"replay_rank": i} if replayable else {}))
+                             **({"replay_rank": i} if replayable else {}),
+                             **({"obs_type": args.obs_type} if getattr(args, "obs_type", "pixels") != "pixels" else {}))
            for i in range(args.n_envs)]
     venv = SubprocVecEnv(fns) if args.vec_env == "subproc" else DummyVecEnv(fns)
     venv = VecMonitor(venv)  # adds info["episode"] = {r, l, t} (unscaled) at every episode end
@@ -520,7 +526,8 @@ class MarioCallback(BaseCallback):
         res = evaluate(policy_fn, make_env_fn=functools.partial(make_shaped_env, level=a.level,
                                                                 variant=self.variant,
                                                                 config=self.shaping_config,
-                                                                resize_backend=a.resize_backend),
+                                                                resize_backend=a.resize_backend,
+                                                                obs_type=a.obs_type),
                        shaping_config=self.shaping_config,
                        episodes=a.eval_episodes, seed=a.eval_seed, eps=a.eval_eps,
                        random_start_max=a.eval_start_max, start_mode=a.eval_start_mode,
@@ -582,7 +589,8 @@ HASH_EXCLUDE = ("print_every", "stop_check_every", "checkpoints", "eval_at_start
 # stage-6 args and their defaults: left out of the resume hash while at the default, so a default
 # run keeps the hash of the code before them (and can resume a snapshot written by it)
 NOVELTY_DEFAULTS = {"normalize_reward": False, "normalize_advantage": True, "clip_range_vf": None,
-                    "train_levels": None}  # + several training levels (L10), same rule
+                    "train_levels": None,  # + several training levels (L10), same rule
+                    "obs_type": "pixels"}  # + the stage-7 observation, same rule
 
 
 def novelty_hash_exclude(args) -> tuple[str, ...]:
@@ -606,10 +614,14 @@ def main(argv=None) -> int:
     set_seeds(args.seed, args.deterministic)
     device = pick_device(args.device)
 
+    if args.obs_type == "grid" and args.fast_layers:  # record what runs: the grid net has no such variant
+        print("[ppo_sb3] --fast-layers has no effect with --obs-type grid", flush=True)
+        args.fast_layers = False
+    grid = args.obs_type == "grid"
     variant, shaping_cfg = resolve_reward_args(args)
     venv = build_vec_env(args, variant, shaping_cfg, replayable=snapshots_on)
-    extractor = FastTutorialCNN if args.fast_layers else TutorialCNN
-    policy_kwargs = {"features_extractor_class": extractor, "net_arch": [], "normalize_images": True,
+    extractor = GridCNN if grid else FastTutorialCNN if args.fast_layers else TutorialCNN
+    policy_kwargs = {"features_extractor_class": extractor, "net_arch": [], "normalize_images": not grid,
                      "share_features_extractor": True}
     if args.fused_adam:
         if device.type != "cuda":
@@ -634,8 +646,11 @@ def main(argv=None) -> int:
     model.get_env().seed(args.seed * 100)
     # Image handling (see ppo_sb3.features): channel-first, no transpose, /255 once in the policy.
     assert not is_vecenv_wrapped(model.get_env(), VecTransposeImage), "SB3 transposed a channel-first obs"
-    assert model.observation_space.shape == (4, 84, 84), model.observation_space
-    assert model.policy.normalize_images and model.policy.action_net.in_features == 512
+    # Object grid: class ids, never divided.
+    assert model.observation_space.shape == ((4, 13, 16) if grid else (4, 84, 84)), model.observation_space
+    assert model.policy.normalize_images is not grid and model.policy.action_net.in_features == 512
+    if grid:
+        model.obs_type = "grid"  # model.save() stores attributes: the loaders read it (missing = pixels)
     if mode != "resume":
         model.set_logger(configure(str(out), ["csv"]))  # SB3's per-update stats -> <out>/progress.csv
 
@@ -648,9 +663,11 @@ def main(argv=None) -> int:
         "config": {"run": {k: v for k, v in vars(args).items() if k != "out" and k not in RESUME_ARG_KEYS},
                    "ppo": {"rollout_size": args.n_envs * args.n_steps, "lr_schedule": repr(lr),
                            "policy": "ActorCriticCnnPolicy", "features_extractor": extractor.__name__,
-                           "net_arch": [], "normalize_images": True, "n_params": n_params},
-                   "env": {"id": f"SuperMarioBros-{args.level}-v0", "actions": ACTIONS, "skip": 4,
-                           "grayscale": True, "resize": 84, "stack": 4, "resize_backend": args.resize_backend,
+                           "net_arch": [], "normalize_images": not grid, "n_params": n_params},
+                   "env": {"id": f"SuperMarioBros-{args.level}-v0", "actions": ACTIONS,
+                           **(describe_grid() if grid else
+                              {"skip": 4, "grayscale": True, "resize": 84, "stack": 4,
+                               "resize_backend": args.resize_backend}),
                            "reward": "gym-super-mario-bros 9.1.0 default" if variant == "default"
                            else "shaped (shaping.rewards.ShapedReward)",
                            "env_seeds": [args.seed * 100 + i for i in range(args.n_envs)],

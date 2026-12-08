@@ -259,7 +259,8 @@ def main(argv=None) -> int:
                                    random_start_max=args.random_start_max, start_mode=args.start_mode,
                                    max_steps_per_episode=args.max_steps_per_episode, level=level,
                                    stop_fn=stop_fn, stop_check_every=args.stop_check_every,
-                                   on_episode_start=pol.on_episode_start, resize_backend=args.resize_backend)
+                                   on_episode_start=pol.on_episode_start, resize_backend=args.resize_backend,
+                                   obs_type=pol.obs_type)
                     common = {"label": pol.label, "algo": pol.algo, "policy_mode": pol.mode, "level": level,
                               "train_step": pol.train_step, "checkpoint": pol.path or ""}
                     csv_out.write_many({**common, **row} for row in res["rows"])

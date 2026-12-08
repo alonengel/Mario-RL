@@ -17,6 +17,9 @@ fully connected part with the dueling head of Wang et al. 2016 (course L09, "Due
 two streams on the same conv features, each Linear 3136 -> 512 -> ReLU, ending in V(s) (1 output) and
 A(s, a) (n_actions outputs), combined as Q(s, a) = V(s) + A(s, a) - mean_a A(s, a). The conv layers
 keep their places (0-5), so --fast-layers works the same way; the head is layer 7 of the Sequential.
+
+Input (C, 13, 16) (train.py --obs-type grid): the object-grid network of object_grid.net instead, on
+class ids (no /255). It has no strided 8x8 / 4x4 convs, so fast_layers does nothing there.
 """
 from __future__ import annotations
 
@@ -25,6 +28,8 @@ import copy
 import torch
 import torch.nn.functional as F
 from torch import nn
+
+from object_grid.net import build_grid_net, is_grid_shape
 
 
 class BlockConv(nn.Module):
@@ -114,18 +119,22 @@ class MarioNet(nn.Module):
                  dueling: bool = False) -> None:
         super().__init__()
         c, h, w = input_dim
-        if (h, w) != (84, 84):
-            raise ValueError(f"expecting 84x84 input, got {h}x{w}")
-        online = build_cnn(c, n_actions, dueling=dueling)
-        if fast_layers:
-            online = to_fast_layers(online)
+        self.is_grid = is_grid_shape(input_dim)
+        if self.is_grid:
+            online = build_grid_net(c, n_actions, dueling=dueling)
+        elif (h, w) == (84, 84):
+            online = build_cnn(c, n_actions, dueling=dueling)
+            if fast_layers:
+                online = to_fast_layers(online)
+        else:
+            raise ValueError(f"expecting 84x84 pixels or a 13x16 object grid, got {h}x{w}")
         self.online = online
         self.target = copy.deepcopy(online)
         for p in self.target.parameters():  # Q_target is frozen; only synced from online
             p.requires_grad = False
 
     def forward(self, x: torch.Tensor, model: str = "online") -> torch.Tensor:
-        if x.dtype == torch.uint8:
+        if x.dtype == torch.uint8 and not self.is_grid:
             x = x.float().div_(255.0)  # the tutorial's Normalize(0, 255)
         if model == "online":
             return self.online(x)

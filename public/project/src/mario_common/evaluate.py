@@ -109,6 +109,7 @@ def evaluate(
     on_episode_start: Callable[[], None] | None = None,
     shaping_config: Any = None,
     resize_backend: str = "torch",
+    obs_type: str = "pixels",
 ) -> dict[str, Any]:
     """Play `episodes` perturbed episodes and return {"rows", "aggregate", "protocol", ...}.
 
@@ -130,6 +131,7 @@ def evaluate(
     shaping_config     the run's ShapingConfig (shaped runs only), used by the hack_flags column.
     resize_backend     only for the default env (no make_env_fn): "torch" (default) or "cv2" (a
                        separate config; evaluate a policy with the backend it was trained on).
+    obs_type           only for the default env: "pixels" (default) or "grid" (stage 7, object_grid).
 
     Returns a dict:
         rows       list of per-episode dicts with the keys in EVAL_COLUMNS
@@ -149,7 +151,8 @@ def evaluate(
         raise ValueError(f"start_mode must be one of {START_MODES}, got {start_mode!r}")
 
     t0 = time.perf_counter()
-    env = make_env_fn() if make_env_fn is not None else make_env(level=level, resize_backend=resize_backend)
+    env = (make_env_fn() if make_env_fn is not None
+           else make_env(level=level, resize_backend=resize_backend, obs_type=obs_type))
     n_actions = int(env.action_space.n)
     if random_start_max > 0 and start_mode != "actions":
         _register_noop(env)
@@ -212,6 +215,7 @@ def evaluate(
                      "start_mode": start_mode, "max_steps_per_episode": max_steps_per_episode,
                      "level": level if make_env_fn is None else "custom make_env_fn",
                      **({"resize_backend": resize_backend} if make_env_fn is None else {}),
+                     **({"obs_type": obs_type} if make_env_fn is None and obs_type != "pixels" else {}),
                      "n_actions": n_actions, "episode_rng": "np.random.default_rng([seed, episode])"},
         "stopped": stopped,
         "steps": total_steps,
