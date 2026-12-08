@@ -24,6 +24,7 @@ from stable_baselines3.common.torch_layers import BaseFeaturesExtractor
 from torch import nn
 
 from baseline_ddqn.net import build_cnn
+from state_encoder.models import CODE_DIM, FrozenCode, load_encoder_file, tensors_sha256
 
 FEATURES_DIM = 512  # fixed by the tutorial CNN
 
@@ -43,3 +44,34 @@ class TutorialCNN(BaseFeaturesExtractor):
 
     def forward(self, observations: torch.Tensor) -> torch.Tensor:
         return self.cnn(observations)
+
+
+class FrozenEncoderMLP(BaseFeaturesExtractor):
+    """Stage 7 (B2, train.py --encoder): frozen 32-number state code -> 256 ReLU -> 256 ReLU (features).
+
+    Input: floats in [0, 1], like TutorialCNN. The code (state_encoder.models.FrozenCode) lives in
+    buffers: never in the optimizer, always in the saved checkpoint, so PPO.load needs no encoder file.
+    """
+
+    HIDDEN = 256
+
+    def __init__(self, observation_space: spaces.Box) -> None:
+        if tuple(observation_space.shape) != (4, 84, 84):
+            raise ValueError(f"expecting (4, 84, 84) observations, got {observation_space.shape}")
+        super().__init__(observation_space, self.HIDDEN)
+        self.code = FrozenCode()
+        self.mlp = nn.Sequential(nn.Linear(CODE_DIM, self.HIDDEN), nn.ReLU(),
+                                 nn.Linear(self.HIDDEN, self.HIDDEN), nn.ReLU())
+
+    def load_encoder(self, path) -> dict:
+        """Copy an encoder file into the buffers; returns the file's contents."""
+        blob = load_encoder_file(path)
+        self.code.load(blob)
+        return blob
+
+    def encoder_sha256(self) -> str:
+        """Hash of the frozen weights (encoder + standardisation) as they are now."""
+        return tensors_sha256(self.code.state_dict())
+
+    def forward(self, observations: torch.Tensor) -> torch.Tensor:
+        return self.mlp(self.code(observations))
