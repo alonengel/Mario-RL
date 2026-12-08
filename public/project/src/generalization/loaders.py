@@ -8,6 +8,8 @@
     evaluate(pol, ..., on_episode_start=pol.on_episode_start)
 
 A LoadedPolicy is callable (obs (4, 84, 84) uint8 -> action index), so it is the `policy_fn`.
+pol.obs_type says which env it needs: "pixels", or "grid" (--obs-type grid: (4, 13, 16) object grids).
+Pass it to evaluate(obs_type=...) / make_env(obs_type=...). A checkpoint that records none is pixels.
 
 DDQN (.pt, written by baseline_ddqn.train via DDQNAgent.checkpoint()):
 - the network is rebuilt from the checkpoint itself: state_dim, n_actions and config["fast_layers"].
@@ -81,6 +83,10 @@ class LoadedPolicy:
             self._episode_rng_factory(self._episode)
 
     @property
+    def obs_type(self) -> str:
+        return self.meta.get("obs_type", "pixels")
+
+    @property
     def train_step(self) -> int | None:
         return self.meta.get("train_step")
 
@@ -126,6 +132,16 @@ def load_checkpoint(path: str | Path, device: torch.device | str = "cpu", ppo_mo
                     label=label)
 
 
+OBS_SHAPES = {"pixels": (4, 84, 84), "grid": (4, 13, 16)}
+
+
+def check_obs_type(path, obs_type: str, shape) -> str:
+    """The recorded obs_type must match the network's input shape."""
+    if OBS_SHAPES.get(obs_type) != tuple(shape):
+        raise ValueError(f"{path}: obs_type {obs_type!r} but observations {tuple(shape)}; expected {OBS_SHAPES}")
+    return obs_type
+
+
 # --- DDQN ------------------------------------------------------------------------------------
 def _torch_load(path: Path, device: torch.device, allow_unsafe: bool = False) -> tuple[Any, bool]:
     """Load with weights_only=True. A full-pickle retry (which can run arbitrary code from the file)
@@ -160,10 +176,17 @@ def load_ddqn(path: str | Path, device: torch.device | str = "cpu", label: str |
     else:
         raise ValueError(f"{path}: not a DDQN checkpoint (no 'model' entry and no MarioNet keys)")
 
+    obs_type = check_obs_type(path, config.get("obs_type", "pixels"), state_dim)
     fast_from_keys = "online.0.conv.weight" in state
     if "fast_layers" in config and bool(config["fast_layers"]) != fast_from_keys:
         raise ValueError(f"{path}: config fast_layers={config['fast_layers']} but the weights are "
                          f"{'BlockConv' if fast_from_keys else 'standard conv'}")
+    # dueling head (course L09, train.py --dueling): its weights are online.7.value.* / online.7.advantage.*
+    dueling_from_keys = any(k.startswith("online.") and ".advantage." in k for k in state)
+    if bool(config.get("dueling", False)) != dueling_from_keys:
+        raise ValueError(f"{path}: config dueling={config.get('dueling', False)} but the weights "
+                         f"{'have' if dueling_from_keys else 'do not have'} a dueling head")
+    # the last weight is the Q head's (or, dueling, the advantage stream's) output layer: n_actions rows
     head = [k for k in state if k.startswith("online.") and k.endswith(".weight")][-1]
     n_from_weights = int(state[head].shape[0])
     if n_actions is None:
@@ -173,7 +196,7 @@ def load_ddqn(path: str | Path, device: torch.device | str = "cpu", label: str |
     if int(n_actions) != N_ACTIONS:
         raise ValueError(f"{path}: trained with {n_actions} actions, make_env has {N_ACTIONS}")
 
-    net = MarioNet(state_dim, int(n_actions), fast_layers=fast_from_keys).float().to(device)
+    net = MarioNet(state_dim, int(n_actions), fast_layers=fast_from_keys, dueling=dueling_from_keys).float().to(device)
     net.load_state_dict(state)
     net.eval()
 
@@ -182,7 +205,8 @@ def load_ddqn(path: str | Path, device: torch.device | str = "cpu", label: str |
         s = torch.from_numpy(np.asarray(obs, dtype=np.uint8)).to(device).unsqueeze(0)
         return int(net(s, model="online").argmax(dim=1).item())
 
-    meta = {"train_step": train_step, "fast_layers": fast_from_keys, "n_actions": int(n_actions),
+    meta = {"train_step": train_step, "fast_layers": fast_from_keys, "dueling": dueling_from_keys,
+            "n_actions": int(n_actions), "obs_type": obs_type,
             "state_dim": list(state_dim), "weights_only_load": weights_only,
             "config": config, **extra}
     pol = LoadedPolicy(label or default_label(path), str(path), "ddqn", "greedy", act, meta)
@@ -218,12 +242,11 @@ def load_ppo(path: str | Path, device: torch.device | str = "cpu", deterministic
     n = int(model.action_space.n)
     if n != N_ACTIONS:
         raise ValueError(f"{path}: trained with {n} actions, make_env has {N_ACTIONS}")
-    if tuple(model.observation_space.shape) != (4, 84, 84):
-        raise ValueError(f"{path}: observation space {model.observation_space.shape}, expected (4, 84, 84)")
+    obs_type = check_obs_type(path, getattr(model, "obs_type", "pixels"), model.observation_space.shape)
 
     extractor = type(policy.features_extractor).__name__
     meta = {"train_step": int(model.num_timesteps), "features_extractor": extractor,
-            "fast_layers": extractor == "FastTutorialCNN", "n_actions": n,
+            "fast_layers": extractor == "FastTutorialCNN", "n_actions": n, "obs_type": obs_type,
             "sb3_seed": getattr(model, "seed", None)}
     pol = LoadedPolicy(label or default_label(path), str(path), "ppo",
                        "deterministic" if deterministic else "sampled", lambda obs: 0, meta)

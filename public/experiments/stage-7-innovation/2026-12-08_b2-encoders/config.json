@@ -1,0 +1,1604 @@
+{
+ "ppo-pixel_nr_1-1_s0": {
+  "run": {
+   "run_name": "ppo-pixel_nr_1-1_s0",
+   "total_steps": 1000000,
+   "seed": 0,
+   "level": "1-1",
+   "train_levels": null,
+   "n_envs": 8,
+   "vec_env": "subproc",
+   "worker_threads": 1,
+   "device": "cuda",
+   "fast_layers": false,
+   "fused_adam": false,
+   "resize_backend": "torch",
+   "torch_threads": 0,
+   "fast_cores": false,
+   "n_steps": 128,
+   "batch_size": 256,
+   "n_epochs": 4,
+   "lr": 0.00025,
+   "lr_schedule": "linear",
+   "clip_range": 0.1,
+   "ent_coef": 0.01,
+   "vf_coef": 0.5,
+   "max_grad_norm": 0.5,
+   "gamma": 0.99,
+   "gae_lambda": 0.95,
+   "reward_scale": 1.0,
+   "reward": "default",
+   "shaping_config": null,
+   "shaping": [],
+   "normalize_reward": true,
+   "normalize_advantage": true,
+   "clip_range_vf": null,
+   "encoder": null,
+   "eval_every": 50000,
+   "eval_at_start": false,
+   "eval_episodes": 10,
+   "eval_seed": 1000,
+   "eval_eps": 0.05,
+   "eval_start_max": 30,
+   "eval_start_mode": "mixed",
+   "eval_max_steps": 2000,
+   "checkpoints": "eval",
+   "stop_check_every": 16,
+   "print_every": 10,
+   "deterministic": false
+  },
+  "ppo": {
+   "rollout_size": 1024,
+   "lr_schedule": "LinearSchedule(start=0.00025, end=0.0, end_fraction=1.0)",
+   "policy": "ActorCriticCnnPolicy",
+   "features_extractor": "TutorialCNN",
+   "net_arch": [],
+   "normalize_images": true,
+   "n_params": 1685667
+  },
+  "env": {
+   "id": "SuperMarioBros-1-1-v0",
+   "actions": [
+    [
+     "right"
+    ],
+    [
+     "right",
+     "A"
+    ]
+   ],
+   "skip": 4,
+   "grayscale": true,
+   "resize": 84,
+   "stack": 4,
+   "resize_backend": "torch",
+   "reward": "gym-super-mario-bros 9.1.0 default",
+   "env_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "reward": {
+   "variant": "default",
+   "description": "gym-super-mario-bros 9.1.0 default (clipped to +-15 per frame)",
+   "shaping_config": null,
+   "shaping_config_file": null,
+   "wrapper": "shaping.rewards.make_shaped_env: ShapedReward after JoypadSpace, before SkipFrame",
+   "logged_returns": "metrics.csv/eval.csv: return = the variant's (training) reward; default_return = the 9.1.0 default reward for every episode; shaped_return only for the shaped variant"
+  },
+  "ppo_novelty": {
+   "normalize_reward": {
+    "wrapper": "VecNormalize",
+    "norm_obs": false,
+    "norm_reward": true,
+    "gamma": 0.99,
+    "clip_reward": 10.0,
+    "above": "VecMonitor, VecScaleReward",
+    "evaluation": "raw env"
+   },
+   "normalize_advantage": true,
+   "clip_range_vf": null
+  },
+  "cpu": {
+   "torch_threads": 20,
+   "worker_threads": 1,
+   "fast_cores": null,
+   "OMP_NUM_THREADS": null,
+   "MKL_NUM_THREADS": null
+  }
+ },
+ "ppo-pixel_nr_1-1_s1": {
+  "run": {
+   "run_name": "ppo-pixel_nr_1-1_s1",
+   "total_steps": 1000000,
+   "seed": 1,
+   "level": "1-1",
+   "train_levels": null,
+   "n_envs": 8,
+   "vec_env": "subproc",
+   "worker_threads": 1,
+   "device": "cuda",
+   "fast_layers": false,
+   "fused_adam": false,
+   "resize_backend": "torch",
+   "torch_threads": 0,
+   "fast_cores": false,
+   "n_steps": 128,
+   "batch_size": 256,
+   "n_epochs": 4,
+   "lr": 0.00025,
+   "lr_schedule": "linear",
+   "clip_range": 0.1,
+   "ent_coef": 0.01,
+   "vf_coef": 0.5,
+   "max_grad_norm": 0.5,
+   "gamma": 0.99,
+   "gae_lambda": 0.95,
+   "reward_scale": 1.0,
+   "reward": "default",
+   "shaping_config": null,
+   "shaping": [],
+   "normalize_reward": true,
+   "normalize_advantage": true,
+   "clip_range_vf": null,
+   "encoder": null,
+   "eval_every": 50000,
+   "eval_at_start": false,
+   "eval_episodes": 10,
+   "eval_seed": 1000,
+   "eval_eps": 0.05,
+   "eval_start_max": 30,
+   "eval_start_mode": "mixed",
+   "eval_max_steps": 2000,
+   "checkpoints": "eval",
+   "stop_check_every": 16,
+   "print_every": 10,
+   "deterministic": false
+  },
+  "ppo": {
+   "rollout_size": 1024,
+   "lr_schedule": "LinearSchedule(start=0.00025, end=0.0, end_fraction=1.0)",
+   "policy": "ActorCriticCnnPolicy",
+   "features_extractor": "TutorialCNN",
+   "net_arch": [],
+   "normalize_images": true,
+   "n_params": 1685667
+  },
+  "env": {
+   "id": "SuperMarioBros-1-1-v0",
+   "actions": [
+    [
+     "right"
+    ],
+    [
+     "right",
+     "A"
+    ]
+   ],
+   "skip": 4,
+   "grayscale": true,
+   "resize": 84,
+   "stack": 4,
+   "resize_backend": "torch",
+   "reward": "gym-super-mario-bros 9.1.0 default",
+   "env_seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107
+   ]
+  },
+  "reward": {
+   "variant": "default",
+   "description": "gym-super-mario-bros 9.1.0 default (clipped to +-15 per frame)",
+   "shaping_config": null,
+   "shaping_config_file": null,
+   "wrapper": "shaping.rewards.make_shaped_env: ShapedReward after JoypadSpace, before SkipFrame",
+   "logged_returns": "metrics.csv/eval.csv: return = the variant's (training) reward; default_return = the 9.1.0 default reward for every episode; shaped_return only for the shaped variant"
+  },
+  "ppo_novelty": {
+   "normalize_reward": {
+    "wrapper": "VecNormalize",
+    "norm_obs": false,
+    "norm_reward": true,
+    "gamma": 0.99,
+    "clip_reward": 10.0,
+    "above": "VecMonitor, VecScaleReward",
+    "evaluation": "raw env"
+   },
+   "normalize_advantage": true,
+   "clip_range_vf": null
+  },
+  "cpu": {
+   "torch_threads": 20,
+   "worker_threads": 1,
+   "fast_cores": null,
+   "OMP_NUM_THREADS": null,
+   "MKL_NUM_THREADS": null
+  }
+ },
+ "ppo-pixel_nr_1-1_s2": {
+  "run": {
+   "run_name": "ppo-pixel_nr_1-1_s2",
+   "total_steps": 1000000,
+   "seed": 2,
+   "level": "1-1",
+   "train_levels": null,
+   "n_envs": 8,
+   "vec_env": "subproc",
+   "worker_threads": 1,
+   "device": "cuda",
+   "fast_layers": false,
+   "fused_adam": false,
+   "resize_backend": "torch",
+   "torch_threads": 0,
+   "fast_cores": false,
+   "n_steps": 128,
+   "batch_size": 256,
+   "n_epochs": 4,
+   "lr": 0.00025,
+   "lr_schedule": "linear",
+   "clip_range": 0.1,
+   "ent_coef": 0.01,
+   "vf_coef": 0.5,
+   "max_grad_norm": 0.5,
+   "gamma": 0.99,
+   "gae_lambda": 0.95,
+   "reward_scale": 1.0,
+   "reward": "default",
+   "shaping_config": null,
+   "shaping": [],
+   "normalize_reward": true,
+   "normalize_advantage": true,
+   "clip_range_vf": null,
+   "encoder": null,
+   "eval_every": 50000,
+   "eval_at_start": false,
+   "eval_episodes": 10,
+   "eval_seed": 1000,
+   "eval_eps": 0.05,
+   "eval_start_max": 30,
+   "eval_start_mode": "mixed",
+   "eval_max_steps": 2000,
+   "checkpoints": "eval",
+   "stop_check_every": 16,
+   "print_every": 10,
+   "deterministic": false
+  },
+  "ppo": {
+   "rollout_size": 1024,
+   "lr_schedule": "LinearSchedule(start=0.00025, end=0.0, end_fraction=1.0)",
+   "policy": "ActorCriticCnnPolicy",
+   "features_extractor": "TutorialCNN",
+   "net_arch": [],
+   "normalize_images": true,
+   "n_params": 1685667
+  },
+  "env": {
+   "id": "SuperMarioBros-1-1-v0",
+   "actions": [
+    [
+     "right"
+    ],
+    [
+     "right",
+     "A"
+    ]
+   ],
+   "skip": 4,
+   "grayscale": true,
+   "resize": 84,
+   "stack": 4,
+   "resize_backend": "torch",
+   "reward": "gym-super-mario-bros 9.1.0 default",
+   "env_seeds": [
+    200,
+    201,
+    202,
+    203,
+    204,
+    205,
+    206,
+    207
+   ]
+  },
+  "reward": {
+   "variant": "default",
+   "description": "gym-super-mario-bros 9.1.0 default (clipped to +-15 per frame)",
+   "shaping_config": null,
+   "shaping_config_file": null,
+   "wrapper": "shaping.rewards.make_shaped_env: ShapedReward after JoypadSpace, before SkipFrame",
+   "logged_returns": "metrics.csv/eval.csv: return = the variant's (training) reward; default_return = the 9.1.0 default reward for every episode; shaped_return only for the shaped variant"
+  },
+  "ppo_novelty": {
+   "normalize_reward": {
+    "wrapper": "VecNormalize",
+    "norm_obs": false,
+    "norm_reward": true,
+    "gamma": 0.99,
+    "clip_reward": 10.0,
+    "above": "VecMonitor, VecScaleReward",
+    "evaluation": "raw env"
+   },
+   "normalize_advantage": true,
+   "clip_range_vf": null
+  },
+  "cpu": {
+   "torch_threads": 20,
+   "worker_threads": 1,
+   "fast_cores": null,
+   "OMP_NUM_THREADS": null,
+   "MKL_NUM_THREADS": null
+  }
+ },
+ "ppo-enc-next_nr_1-1_s0": {
+  "run": {
+   "run_name": "ppo-enc-next_nr_1-1_s0",
+   "total_steps": 1000000,
+   "seed": 0,
+   "level": "1-1",
+   "train_levels": null,
+   "n_envs": 8,
+   "vec_env": "subproc",
+   "worker_threads": 1,
+   "device": "cuda",
+   "fast_layers": false,
+   "fused_adam": false,
+   "resize_backend": "torch",
+   "torch_threads": 0,
+   "fast_cores": false,
+   "n_steps": 128,
+   "batch_size": 256,
+   "n_epochs": 4,
+   "lr": 0.00025,
+   "lr_schedule": "linear",
+   "clip_range": 0.1,
+   "ent_coef": 0.01,
+   "vf_coef": 0.5,
+   "max_grad_norm": 0.5,
+   "gamma": 0.99,
+   "gae_lambda": 0.95,
+   "reward_scale": 1.0,
+   "reward": "default",
+   "shaping_config": null,
+   "shaping": [],
+   "normalize_reward": true,
+   "normalize_advantage": true,
+   "clip_range_vf": null,
+   "encoder": "next.pt",
+   "eval_every": 50000,
+   "eval_at_start": false,
+   "eval_episodes": 10,
+   "eval_seed": 1000,
+   "eval_eps": 0.05,
+   "eval_start_max": 30,
+   "eval_start_mode": "mixed",
+   "eval_max_steps": 2000,
+   "checkpoints": "eval",
+   "stop_check_every": 16,
+   "print_every": 10,
+   "deterministic": false
+  },
+  "ppo": {
+   "rollout_size": 1024,
+   "lr_schedule": "LinearSchedule(start=0.00025, end=0.0, end_fraction=1.0)",
+   "policy": "ActorCriticCnnPolicy",
+   "features_extractor": "FrozenEncoderMLP",
+   "net_arch": [],
+   "normalize_images": true,
+   "n_params": 75011
+  },
+  "env": {
+   "id": "SuperMarioBros-1-1-v0",
+   "actions": [
+    [
+     "right"
+    ],
+    [
+     "right",
+     "A"
+    ]
+   ],
+   "skip": 4,
+   "grayscale": true,
+   "resize": 84,
+   "stack": 4,
+   "resize_backend": "torch",
+   "reward": "gym-super-mario-bros 9.1.0 default",
+   "env_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "reward": {
+   "variant": "default",
+   "description": "gym-super-mario-bros 9.1.0 default (clipped to +-15 per frame)",
+   "shaping_config": null,
+   "shaping_config_file": null,
+   "wrapper": "shaping.rewards.make_shaped_env: ShapedReward after JoypadSpace, before SkipFrame",
+   "logged_returns": "metrics.csv/eval.csv: return = the variant's (training) reward; default_return = the 9.1.0 default reward for every episode; shaped_return only for the shaped variant"
+  },
+  "ppo_novelty": {
+   "normalize_reward": {
+    "wrapper": "VecNormalize",
+    "norm_obs": false,
+    "norm_reward": true,
+    "gamma": 0.99,
+    "clip_reward": 10.0,
+    "above": "VecMonitor, VecScaleReward",
+    "evaluation": "raw env"
+   },
+   "normalize_advantage": true,
+   "clip_range_vf": null
+  },
+  "encoder": {
+   "path": "next.pt",
+   "kind": "next",
+   "sha256": "8b50cec4a08f0baca292ce20d40e2132ca7ab2ede8346f91ce75c81b6203c766",
+   "weights_sha256": "3a93a936a74fc9e1d35a064729e796f4e40e936846019b7ac09631bca109325f",
+   "n_frozen": 178432,
+   "frozen": true,
+   "unchanged": true,
+   "meta": {
+    "kind": "next",
+    "seed": 0,
+    "epochs": 30,
+    "lr": 0.0003,
+    "batch": 256,
+    "K": 4,
+    "ema": 0.99,
+    "vicreg": [
+     25.0,
+     25.0,
+     1.0
+    ],
+    "data_transitions": 50000,
+    "created_at": "2026-12-07T17:21:56+00:00",
+    "git": "7518d8bf0a10cee94599e5041049460628a7383a"
+   }
+  },
+  "cpu": {
+   "torch_threads": 20,
+   "worker_threads": 1,
+   "fast_cores": null,
+   "OMP_NUM_THREADS": null,
+   "MKL_NUM_THREADS": null
+  }
+ },
+ "ppo-enc-next_nr_1-1_s1": {
+  "run": {
+   "run_name": "ppo-enc-next_nr_1-1_s1",
+   "total_steps": 1000000,
+   "seed": 1,
+   "level": "1-1",
+   "train_levels": null,
+   "n_envs": 8,
+   "vec_env": "subproc",
+   "worker_threads": 1,
+   "device": "cuda",
+   "fast_layers": false,
+   "fused_adam": false,
+   "resize_backend": "torch",
+   "torch_threads": 0,
+   "fast_cores": false,
+   "n_steps": 128,
+   "batch_size": 256,
+   "n_epochs": 4,
+   "lr": 0.00025,
+   "lr_schedule": "linear",
+   "clip_range": 0.1,
+   "ent_coef": 0.01,
+   "vf_coef": 0.5,
+   "max_grad_norm": 0.5,
+   "gamma": 0.99,
+   "gae_lambda": 0.95,
+   "reward_scale": 1.0,
+   "reward": "default",
+   "shaping_config": null,
+   "shaping": [],
+   "normalize_reward": true,
+   "normalize_advantage": true,
+   "clip_range_vf": null,
+   "encoder": "next.pt",
+   "eval_every": 50000,
+   "eval_at_start": false,
+   "eval_episodes": 10,
+   "eval_seed": 1000,
+   "eval_eps": 0.05,
+   "eval_start_max": 30,
+   "eval_start_mode": "mixed",
+   "eval_max_steps": 2000,
+   "checkpoints": "eval",
+   "stop_check_every": 16,
+   "print_every": 10,
+   "deterministic": false
+  },
+  "ppo": {
+   "rollout_size": 1024,
+   "lr_schedule": "LinearSchedule(start=0.00025, end=0.0, end_fraction=1.0)",
+   "policy": "ActorCriticCnnPolicy",
+   "features_extractor": "FrozenEncoderMLP",
+   "net_arch": [],
+   "normalize_images": true,
+   "n_params": 75011
+  },
+  "env": {
+   "id": "SuperMarioBros-1-1-v0",
+   "actions": [
+    [
+     "right"
+    ],
+    [
+     "right",
+     "A"
+    ]
+   ],
+   "skip": 4,
+   "grayscale": true,
+   "resize": 84,
+   "stack": 4,
+   "resize_backend": "torch",
+   "reward": "gym-super-mario-bros 9.1.0 default",
+   "env_seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107
+   ]
+  },
+  "reward": {
+   "variant": "default",
+   "description": "gym-super-mario-bros 9.1.0 default (clipped to +-15 per frame)",
+   "shaping_config": null,
+   "shaping_config_file": null,
+   "wrapper": "shaping.rewards.make_shaped_env: ShapedReward after JoypadSpace, before SkipFrame",
+   "logged_returns": "metrics.csv/eval.csv: return = the variant's (training) reward; default_return = the 9.1.0 default reward for every episode; shaped_return only for the shaped variant"
+  },
+  "ppo_novelty": {
+   "normalize_reward": {
+    "wrapper": "VecNormalize",
+    "norm_obs": false,
+    "norm_reward": true,
+    "gamma": 0.99,
+    "clip_reward": 10.0,
+    "above": "VecMonitor, VecScaleReward",
+    "evaluation": "raw env"
+   },
+   "normalize_advantage": true,
+   "clip_range_vf": null
+  },
+  "encoder": {
+   "path": "next.pt",
+   "kind": "next",
+   "sha256": "8b50cec4a08f0baca292ce20d40e2132ca7ab2ede8346f91ce75c81b6203c766",
+   "weights_sha256": "3a93a936a74fc9e1d35a064729e796f4e40e936846019b7ac09631bca109325f",
+   "n_frozen": 178432,
+   "frozen": true,
+   "unchanged": true,
+   "meta": {
+    "kind": "next",
+    "seed": 0,
+    "epochs": 30,
+    "lr": 0.0003,
+    "batch": 256,
+    "K": 4,
+    "ema": 0.99,
+    "vicreg": [
+     25.0,
+     25.0,
+     1.0
+    ],
+    "data_transitions": 50000,
+    "created_at": "2026-12-07T17:21:56+00:00",
+    "git": "7518d8bf0a10cee94599e5041049460628a7383a"
+   }
+  },
+  "cpu": {
+   "torch_threads": 20,
+   "worker_threads": 1,
+   "fast_cores": null,
+   "OMP_NUM_THREADS": null,
+   "MKL_NUM_THREADS": null
+  }
+ },
+ "ppo-enc-next_nr_1-1_s2": {
+  "run": {
+   "run_name": "ppo-enc-next_nr_1-1_s2",
+   "total_steps": 1000000,
+   "seed": 2,
+   "level": "1-1",
+   "train_levels": null,
+   "n_envs": 8,
+   "vec_env": "subproc",
+   "worker_threads": 1,
+   "device": "cuda",
+   "fast_layers": false,
+   "fused_adam": false,
+   "resize_backend": "torch",
+   "torch_threads": 0,
+   "fast_cores": false,
+   "n_steps": 128,
+   "batch_size": 256,
+   "n_epochs": 4,
+   "lr": 0.00025,
+   "lr_schedule": "linear",
+   "clip_range": 0.1,
+   "ent_coef": 0.01,
+   "vf_coef": 0.5,
+   "max_grad_norm": 0.5,
+   "gamma": 0.99,
+   "gae_lambda": 0.95,
+   "reward_scale": 1.0,
+   "reward": "default",
+   "shaping_config": null,
+   "shaping": [],
+   "normalize_reward": true,
+   "normalize_advantage": true,
+   "clip_range_vf": null,
+   "encoder": "next.pt",
+   "eval_every": 50000,
+   "eval_at_start": false,
+   "eval_episodes": 10,
+   "eval_seed": 1000,
+   "eval_eps": 0.05,
+   "eval_start_max": 30,
+   "eval_start_mode": "mixed",
+   "eval_max_steps": 2000,
+   "checkpoints": "eval",
+   "stop_check_every": 16,
+   "print_every": 10,
+   "deterministic": false
+  },
+  "ppo": {
+   "rollout_size": 1024,
+   "lr_schedule": "LinearSchedule(start=0.00025, end=0.0, end_fraction=1.0)",
+   "policy": "ActorCriticCnnPolicy",
+   "features_extractor": "FrozenEncoderMLP",
+   "net_arch": [],
+   "normalize_images": true,
+   "n_params": 75011
+  },
+  "env": {
+   "id": "SuperMarioBros-1-1-v0",
+   "actions": [
+    [
+     "right"
+    ],
+    [
+     "right",
+     "A"
+    ]
+   ],
+   "skip": 4,
+   "grayscale": true,
+   "resize": 84,
+   "stack": 4,
+   "resize_backend": "torch",
+   "reward": "gym-super-mario-bros 9.1.0 default",
+   "env_seeds": [
+    200,
+    201,
+    202,
+    203,
+    204,
+    205,
+    206,
+    207
+   ]
+  },
+  "reward": {
+   "variant": "default",
+   "description": "gym-super-mario-bros 9.1.0 default (clipped to +-15 per frame)",
+   "shaping_config": null,
+   "shaping_config_file": null,
+   "wrapper": "shaping.rewards.make_shaped_env: ShapedReward after JoypadSpace, before SkipFrame",
+   "logged_returns": "metrics.csv/eval.csv: return = the variant's (training) reward; default_return = the 9.1.0 default reward for every episode; shaped_return only for the shaped variant"
+  },
+  "ppo_novelty": {
+   "normalize_reward": {
+    "wrapper": "VecNormalize",
+    "norm_obs": false,
+    "norm_reward": true,
+    "gamma": 0.99,
+    "clip_reward": 10.0,
+    "above": "VecMonitor, VecScaleReward",
+    "evaluation": "raw env"
+   },
+   "normalize_advantage": true,
+   "clip_range_vf": null
+  },
+  "encoder": {
+   "path": "next.pt",
+   "kind": "next",
+   "sha256": "8b50cec4a08f0baca292ce20d40e2132ca7ab2ede8346f91ce75c81b6203c766",
+   "weights_sha256": "3a93a936a74fc9e1d35a064729e796f4e40e936846019b7ac09631bca109325f",
+   "n_frozen": 178432,
+   "frozen": true,
+   "unchanged": true,
+   "meta": {
+    "kind": "next",
+    "seed": 0,
+    "epochs": 30,
+    "lr": 0.0003,
+    "batch": 256,
+    "K": 4,
+    "ema": 0.99,
+    "vicreg": [
+     25.0,
+     25.0,
+     1.0
+    ],
+    "data_transitions": 50000,
+    "created_at": "2026-12-07T17:21:56+00:00",
+    "git": "7518d8bf0a10cee94599e5041049460628a7383a"
+   }
+  },
+  "cpu": {
+   "torch_threads": 20,
+   "worker_threads": 1,
+   "fast_cores": null,
+   "OMP_NUM_THREADS": null,
+   "MKL_NUM_THREADS": null
+  }
+ },
+ "ppo-enc-random_nr_1-1_s0": {
+  "run": {
+   "run_name": "ppo-enc-random_nr_1-1_s0",
+   "total_steps": 1000000,
+   "seed": 0,
+   "level": "1-1",
+   "train_levels": null,
+   "n_envs": 8,
+   "vec_env": "subproc",
+   "worker_threads": 1,
+   "device": "cuda",
+   "fast_layers": false,
+   "fused_adam": false,
+   "resize_backend": "torch",
+   "torch_threads": 0,
+   "fast_cores": false,
+   "n_steps": 128,
+   "batch_size": 256,
+   "n_epochs": 4,
+   "lr": 0.00025,
+   "lr_schedule": "linear",
+   "clip_range": 0.1,
+   "ent_coef": 0.01,
+   "vf_coef": 0.5,
+   "max_grad_norm": 0.5,
+   "gamma": 0.99,
+   "gae_lambda": 0.95,
+   "reward_scale": 1.0,
+   "reward": "default",
+   "shaping_config": null,
+   "shaping": [],
+   "normalize_reward": true,
+   "normalize_advantage": true,
+   "clip_range_vf": null,
+   "encoder": "random.pt",
+   "eval_every": 50000,
+   "eval_at_start": false,
+   "eval_episodes": 10,
+   "eval_seed": 1000,
+   "eval_eps": 0.05,
+   "eval_start_max": 30,
+   "eval_start_mode": "mixed",
+   "eval_max_steps": 2000,
+   "checkpoints": "eval",
+   "stop_check_every": 16,
+   "print_every": 10,
+   "deterministic": false
+  },
+  "ppo": {
+   "rollout_size": 1024,
+   "lr_schedule": "LinearSchedule(start=0.00025, end=0.0, end_fraction=1.0)",
+   "policy": "ActorCriticCnnPolicy",
+   "features_extractor": "FrozenEncoderMLP",
+   "net_arch": [],
+   "normalize_images": true,
+   "n_params": 75011
+  },
+  "env": {
+   "id": "SuperMarioBros-1-1-v0",
+   "actions": [
+    [
+     "right"
+    ],
+    [
+     "right",
+     "A"
+    ]
+   ],
+   "skip": 4,
+   "grayscale": true,
+   "resize": 84,
+   "stack": 4,
+   "resize_backend": "torch",
+   "reward": "gym-super-mario-bros 9.1.0 default",
+   "env_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "reward": {
+   "variant": "default",
+   "description": "gym-super-mario-bros 9.1.0 default (clipped to +-15 per frame)",
+   "shaping_config": null,
+   "shaping_config_file": null,
+   "wrapper": "shaping.rewards.make_shaped_env: ShapedReward after JoypadSpace, before SkipFrame",
+   "logged_returns": "metrics.csv/eval.csv: return = the variant's (training) reward; default_return = the 9.1.0 default reward for every episode; shaped_return only for the shaped variant"
+  },
+  "ppo_novelty": {
+   "normalize_reward": {
+    "wrapper": "VecNormalize",
+    "norm_obs": false,
+    "norm_reward": true,
+    "gamma": 0.99,
+    "clip_reward": 10.0,
+    "above": "VecMonitor, VecScaleReward",
+    "evaluation": "raw env"
+   },
+   "normalize_advantage": true,
+   "clip_range_vf": null
+  },
+  "encoder": {
+   "path": "random.pt",
+   "kind": "random",
+   "sha256": "91045272267fda9bdc53a4076cdff90bcf702c35bf466888dc4bdb63c466e062",
+   "weights_sha256": "905997e512850d203b47ab0ac0db652024096890b81db1eb6c8fd4930902b32f",
+   "n_frozen": 178432,
+   "frozen": true,
+   "unchanged": true,
+   "meta": {
+    "kind": "random",
+    "seed": 0,
+    "epochs": 0,
+    "lr": 0.0003,
+    "batch": 256,
+    "K": 4,
+    "ema": 0.99,
+    "vicreg": [
+     25.0,
+     25.0,
+     1.0
+    ],
+    "data_transitions": 50000,
+    "created_at": "2026-12-07T17:21:56+00:00",
+    "git": "7518d8bf0a10cee94599e5041049460628a7383a"
+   }
+  },
+  "cpu": {
+   "torch_threads": 20,
+   "worker_threads": 1,
+   "fast_cores": null,
+   "OMP_NUM_THREADS": null,
+   "MKL_NUM_THREADS": null
+  }
+ },
+ "ppo-enc-random_nr_1-1_s1": {
+  "run": {
+   "run_name": "ppo-enc-random_nr_1-1_s1",
+   "total_steps": 1000000,
+   "seed": 1,
+   "level": "1-1",
+   "train_levels": null,
+   "n_envs": 8,
+   "vec_env": "subproc",
+   "worker_threads": 1,
+   "device": "cuda",
+   "fast_layers": false,
+   "fused_adam": false,
+   "resize_backend": "torch",
+   "torch_threads": 0,
+   "fast_cores": false,
+   "n_steps": 128,
+   "batch_size": 256,
+   "n_epochs": 4,
+   "lr": 0.00025,
+   "lr_schedule": "linear",
+   "clip_range": 0.1,
+   "ent_coef": 0.01,
+   "vf_coef": 0.5,
+   "max_grad_norm": 0.5,
+   "gamma": 0.99,
+   "gae_lambda": 0.95,
+   "reward_scale": 1.0,
+   "reward": "default",
+   "shaping_config": null,
+   "shaping": [],
+   "normalize_reward": true,
+   "normalize_advantage": true,
+   "clip_range_vf": null,
+   "encoder": "random.pt",
+   "eval_every": 50000,
+   "eval_at_start": false,
+   "eval_episodes": 10,
+   "eval_seed": 1000,
+   "eval_eps": 0.05,
+   "eval_start_max": 30,
+   "eval_start_mode": "mixed",
+   "eval_max_steps": 2000,
+   "checkpoints": "eval",
+   "stop_check_every": 16,
+   "print_every": 10,
+   "deterministic": false
+  },
+  "ppo": {
+   "rollout_size": 1024,
+   "lr_schedule": "LinearSchedule(start=0.00025, end=0.0, end_fraction=1.0)",
+   "policy": "ActorCriticCnnPolicy",
+   "features_extractor": "FrozenEncoderMLP",
+   "net_arch": [],
+   "normalize_images": true,
+   "n_params": 75011
+  },
+  "env": {
+   "id": "SuperMarioBros-1-1-v0",
+   "actions": [
+    [
+     "right"
+    ],
+    [
+     "right",
+     "A"
+    ]
+   ],
+   "skip": 4,
+   "grayscale": true,
+   "resize": 84,
+   "stack": 4,
+   "resize_backend": "torch",
+   "reward": "gym-super-mario-bros 9.1.0 default",
+   "env_seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107
+   ]
+  },
+  "reward": {
+   "variant": "default",
+   "description": "gym-super-mario-bros 9.1.0 default (clipped to +-15 per frame)",
+   "shaping_config": null,
+   "shaping_config_file": null,
+   "wrapper": "shaping.rewards.make_shaped_env: ShapedReward after JoypadSpace, before SkipFrame",
+   "logged_returns": "metrics.csv/eval.csv: return = the variant's (training) reward; default_return = the 9.1.0 default reward for every episode; shaped_return only for the shaped variant"
+  },
+  "ppo_novelty": {
+   "normalize_reward": {
+    "wrapper": "VecNormalize",
+    "norm_obs": false,
+    "norm_reward": true,
+    "gamma": 0.99,
+    "clip_reward": 10.0,
+    "above": "VecMonitor, VecScaleReward",
+    "evaluation": "raw env"
+   },
+   "normalize_advantage": true,
+   "clip_range_vf": null
+  },
+  "encoder": {
+   "path": "random.pt",
+   "kind": "random",
+   "sha256": "91045272267fda9bdc53a4076cdff90bcf702c35bf466888dc4bdb63c466e062",
+   "weights_sha256": "905997e512850d203b47ab0ac0db652024096890b81db1eb6c8fd4930902b32f",
+   "n_frozen": 178432,
+   "frozen": true,
+   "unchanged": true,
+   "meta": {
+    "kind": "random",
+    "seed": 0,
+    "epochs": 0,
+    "lr": 0.0003,
+    "batch": 256,
+    "K": 4,
+    "ema": 0.99,
+    "vicreg": [
+     25.0,
+     25.0,
+     1.0
+    ],
+    "data_transitions": 50000,
+    "created_at": "2026-12-07T17:21:56+00:00",
+    "git": "7518d8bf0a10cee94599e5041049460628a7383a"
+   }
+  },
+  "cpu": {
+   "torch_threads": 20,
+   "worker_threads": 1,
+   "fast_cores": null,
+   "OMP_NUM_THREADS": null,
+   "MKL_NUM_THREADS": null
+  }
+ },
+ "ppo-enc-random_nr_1-1_s2": {
+  "run": {
+   "run_name": "ppo-enc-random_nr_1-1_s2",
+   "total_steps": 1000000,
+   "seed": 2,
+   "level": "1-1",
+   "train_levels": null,
+   "n_envs": 8,
+   "vec_env": "subproc",
+   "worker_threads": 1,
+   "device": "cuda",
+   "fast_layers": false,
+   "fused_adam": false,
+   "resize_backend": "torch",
+   "torch_threads": 0,
+   "fast_cores": false,
+   "n_steps": 128,
+   "batch_size": 256,
+   "n_epochs": 4,
+   "lr": 0.00025,
+   "lr_schedule": "linear",
+   "clip_range": 0.1,
+   "ent_coef": 0.01,
+   "vf_coef": 0.5,
+   "max_grad_norm": 0.5,
+   "gamma": 0.99,
+   "gae_lambda": 0.95,
+   "reward_scale": 1.0,
+   "reward": "default",
+   "shaping_config": null,
+   "shaping": [],
+   "normalize_reward": true,
+   "normalize_advantage": true,
+   "clip_range_vf": null,
+   "encoder": "random.pt",
+   "eval_every": 50000,
+   "eval_at_start": false,
+   "eval_episodes": 10,
+   "eval_seed": 1000,
+   "eval_eps": 0.05,
+   "eval_start_max": 30,
+   "eval_start_mode": "mixed",
+   "eval_max_steps": 2000,
+   "checkpoints": "eval",
+   "stop_check_every": 16,
+   "print_every": 10,
+   "deterministic": false
+  },
+  "ppo": {
+   "rollout_size": 1024,
+   "lr_schedule": "LinearSchedule(start=0.00025, end=0.0, end_fraction=1.0)",
+   "policy": "ActorCriticCnnPolicy",
+   "features_extractor": "FrozenEncoderMLP",
+   "net_arch": [],
+   "normalize_images": true,
+   "n_params": 75011
+  },
+  "env": {
+   "id": "SuperMarioBros-1-1-v0",
+   "actions": [
+    [
+     "right"
+    ],
+    [
+     "right",
+     "A"
+    ]
+   ],
+   "skip": 4,
+   "grayscale": true,
+   "resize": 84,
+   "stack": 4,
+   "resize_backend": "torch",
+   "reward": "gym-super-mario-bros 9.1.0 default",
+   "env_seeds": [
+    200,
+    201,
+    202,
+    203,
+    204,
+    205,
+    206,
+    207
+   ]
+  },
+  "reward": {
+   "variant": "default",
+   "description": "gym-super-mario-bros 9.1.0 default (clipped to +-15 per frame)",
+   "shaping_config": null,
+   "shaping_config_file": null,
+   "wrapper": "shaping.rewards.make_shaped_env: ShapedReward after JoypadSpace, before SkipFrame",
+   "logged_returns": "metrics.csv/eval.csv: return = the variant's (training) reward; default_return = the 9.1.0 default reward for every episode; shaped_return only for the shaped variant"
+  },
+  "ppo_novelty": {
+   "normalize_reward": {
+    "wrapper": "VecNormalize",
+    "norm_obs": false,
+    "norm_reward": true,
+    "gamma": 0.99,
+    "clip_reward": 10.0,
+    "above": "VecMonitor, VecScaleReward",
+    "evaluation": "raw env"
+   },
+   "normalize_advantage": true,
+   "clip_range_vf": null
+  },
+  "encoder": {
+   "path": "random.pt",
+   "kind": "random",
+   "sha256": "91045272267fda9bdc53a4076cdff90bcf702c35bf466888dc4bdb63c466e062",
+   "weights_sha256": "905997e512850d203b47ab0ac0db652024096890b81db1eb6c8fd4930902b32f",
+   "n_frozen": 178432,
+   "frozen": true,
+   "unchanged": true,
+   "meta": {
+    "kind": "random",
+    "seed": 0,
+    "epochs": 0,
+    "lr": 0.0003,
+    "batch": 256,
+    "K": 4,
+    "ema": 0.99,
+    "vicreg": [
+     25.0,
+     25.0,
+     1.0
+    ],
+    "data_transitions": 50000,
+    "created_at": "2026-12-07T17:21:56+00:00",
+    "git": "7518d8bf0a10cee94599e5041049460628a7383a"
+   }
+  },
+  "cpu": {
+   "torch_threads": 20,
+   "worker_threads": 1,
+   "fast_cores": null,
+   "OMP_NUM_THREADS": null,
+   "MKL_NUM_THREADS": null
+  }
+ },
+ "ppo-enc-autoencoder_nr_1-1_s0": {
+  "run": {
+   "run_name": "ppo-enc-autoencoder_nr_1-1_s0",
+   "total_steps": 1000000,
+   "seed": 0,
+   "level": "1-1",
+   "train_levels": null,
+   "n_envs": 8,
+   "vec_env": "subproc",
+   "worker_threads": 1,
+   "device": "cuda",
+   "fast_layers": false,
+   "fused_adam": false,
+   "resize_backend": "torch",
+   "torch_threads": 0,
+   "fast_cores": false,
+   "n_steps": 128,
+   "batch_size": 256,
+   "n_epochs": 4,
+   "lr": 0.00025,
+   "lr_schedule": "linear",
+   "clip_range": 0.1,
+   "ent_coef": 0.01,
+   "vf_coef": 0.5,
+   "max_grad_norm": 0.5,
+   "gamma": 0.99,
+   "gae_lambda": 0.95,
+   "reward_scale": 1.0,
+   "reward": "default",
+   "shaping_config": null,
+   "shaping": [],
+   "normalize_reward": true,
+   "normalize_advantage": true,
+   "clip_range_vf": null,
+   "encoder": "autoencoder.pt",
+   "eval_every": 50000,
+   "eval_at_start": false,
+   "eval_episodes": 10,
+   "eval_seed": 1000,
+   "eval_eps": 0.05,
+   "eval_start_max": 30,
+   "eval_start_mode": "mixed",
+   "eval_max_steps": 2000,
+   "checkpoints": "eval",
+   "stop_check_every": 16,
+   "print_every": 10,
+   "deterministic": false
+  },
+  "ppo": {
+   "rollout_size": 1024,
+   "lr_schedule": "LinearSchedule(start=0.00025, end=0.0, end_fraction=1.0)",
+   "policy": "ActorCriticCnnPolicy",
+   "features_extractor": "FrozenEncoderMLP",
+   "net_arch": [],
+   "normalize_images": true,
+   "n_params": 75011
+  },
+  "env": {
+   "id": "SuperMarioBros-1-1-v0",
+   "actions": [
+    [
+     "right"
+    ],
+    [
+     "right",
+     "A"
+    ]
+   ],
+   "skip": 4,
+   "grayscale": true,
+   "resize": 84,
+   "stack": 4,
+   "resize_backend": "torch",
+   "reward": "gym-super-mario-bros 9.1.0 default",
+   "env_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "reward": {
+   "variant": "default",
+   "description": "gym-super-mario-bros 9.1.0 default (clipped to +-15 per frame)",
+   "shaping_config": null,
+   "shaping_config_file": null,
+   "wrapper": "shaping.rewards.make_shaped_env: ShapedReward after JoypadSpace, before SkipFrame",
+   "logged_returns": "metrics.csv/eval.csv: return = the variant's (training) reward; default_return = the 9.1.0 default reward for every episode; shaped_return only for the shaped variant"
+  },
+  "ppo_novelty": {
+   "normalize_reward": {
+    "wrapper": "VecNormalize",
+    "norm_obs": false,
+    "norm_reward": true,
+    "gamma": 0.99,
+    "clip_reward": 10.0,
+    "above": "VecMonitor, VecScaleReward",
+    "evaluation": "raw env"
+   },
+   "normalize_advantage": true,
+   "clip_range_vf": null
+  },
+  "encoder": {
+   "path": "autoencoder.pt",
+   "kind": "autoencoder",
+   "sha256": "55dd993f794edd42c5cf6038ec8183f4e9181b8f9813983e083173d30c027a46",
+   "weights_sha256": "1fce9cba6fa7b51dddf591c925470d13b9be718ef3eaa3e89b5eacecf762945b",
+   "n_frozen": 178432,
+   "frozen": true,
+   "unchanged": true,
+   "meta": {
+    "kind": "autoencoder",
+    "seed": 0,
+    "epochs": 30,
+    "lr": 0.0003,
+    "batch": 256,
+    "K": 4,
+    "ema": 0.99,
+    "vicreg": [
+     25.0,
+     25.0,
+     1.0
+    ],
+    "data_transitions": 50000,
+    "created_at": "2026-12-07T17:20:22+00:00",
+    "git": "7518d8bf0a10cee94599e5041049460628a7383a"
+   }
+  },
+  "cpu": {
+   "torch_threads": 20,
+   "worker_threads": 1,
+   "fast_cores": null,
+   "OMP_NUM_THREADS": null,
+   "MKL_NUM_THREADS": null
+  }
+ },
+ "ppo-enc-autoencoder_nr_1-1_s1": {
+  "run": {
+   "run_name": "ppo-enc-autoencoder_nr_1-1_s1",
+   "total_steps": 1000000,
+   "seed": 1,
+   "level": "1-1",
+   "train_levels": null,
+   "n_envs": 8,
+   "vec_env": "subproc",
+   "worker_threads": 1,
+   "device": "cuda",
+   "fast_layers": false,
+   "fused_adam": false,
+   "resize_backend": "torch",
+   "torch_threads": 0,
+   "fast_cores": false,
+   "n_steps": 128,
+   "batch_size": 256,
+   "n_epochs": 4,
+   "lr": 0.00025,
+   "lr_schedule": "linear",
+   "clip_range": 0.1,
+   "ent_coef": 0.01,
+   "vf_coef": 0.5,
+   "max_grad_norm": 0.5,
+   "gamma": 0.99,
+   "gae_lambda": 0.95,
+   "reward_scale": 1.0,
+   "reward": "default",
+   "shaping_config": null,
+   "shaping": [],
+   "normalize_reward": true,
+   "normalize_advantage": true,
+   "clip_range_vf": null,
+   "encoder": "autoencoder.pt",
+   "eval_every": 50000,
+   "eval_at_start": false,
+   "eval_episodes": 10,
+   "eval_seed": 1000,
+   "eval_eps": 0.05,
+   "eval_start_max": 30,
+   "eval_start_mode": "mixed",
+   "eval_max_steps": 2000,
+   "checkpoints": "eval",
+   "stop_check_every": 16,
+   "print_every": 10,
+   "deterministic": false
+  },
+  "ppo": {
+   "rollout_size": 1024,
+   "lr_schedule": "LinearSchedule(start=0.00025, end=0.0, end_fraction=1.0)",
+   "policy": "ActorCriticCnnPolicy",
+   "features_extractor": "FrozenEncoderMLP",
+   "net_arch": [],
+   "normalize_images": true,
+   "n_params": 75011
+  },
+  "env": {
+   "id": "SuperMarioBros-1-1-v0",
+   "actions": [
+    [
+     "right"
+    ],
+    [
+     "right",
+     "A"
+    ]
+   ],
+   "skip": 4,
+   "grayscale": true,
+   "resize": 84,
+   "stack": 4,
+   "resize_backend": "torch",
+   "reward": "gym-super-mario-bros 9.1.0 default",
+   "env_seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107
+   ]
+  },
+  "reward": {
+   "variant": "default",
+   "description": "gym-super-mario-bros 9.1.0 default (clipped to +-15 per frame)",
+   "shaping_config": null,
+   "shaping_config_file": null,
+   "wrapper": "shaping.rewards.make_shaped_env: ShapedReward after JoypadSpace, before SkipFrame",
+   "logged_returns": "metrics.csv/eval.csv: return = the variant's (training) reward; default_return = the 9.1.0 default reward for every episode; shaped_return only for the shaped variant"
+  },
+  "ppo_novelty": {
+   "normalize_reward": {
+    "wrapper": "VecNormalize",
+    "norm_obs": false,
+    "norm_reward": true,
+    "gamma": 0.99,
+    "clip_reward": 10.0,
+    "above": "VecMonitor, VecScaleReward",
+    "evaluation": "raw env"
+   },
+   "normalize_advantage": true,
+   "clip_range_vf": null
+  },
+  "encoder": {
+   "path": "autoencoder.pt",
+   "kind": "autoencoder",
+   "sha256": "55dd993f794edd42c5cf6038ec8183f4e9181b8f9813983e083173d30c027a46",
+   "weights_sha256": "1fce9cba6fa7b51dddf591c925470d13b9be718ef3eaa3e89b5eacecf762945b",
+   "n_frozen": 178432,
+   "frozen": true,
+   "unchanged": true,
+   "meta": {
+    "kind": "autoencoder",
+    "seed": 0,
+    "epochs": 30,
+    "lr": 0.0003,
+    "batch": 256,
+    "K": 4,
+    "ema": 0.99,
+    "vicreg": [
+     25.0,
+     25.0,
+     1.0
+    ],
+    "data_transitions": 50000,
+    "created_at": "2026-12-07T17:20:22+00:00",
+    "git": "7518d8bf0a10cee94599e5041049460628a7383a"
+   }
+  },
+  "cpu": {
+   "torch_threads": 20,
+   "worker_threads": 1,
+   "fast_cores": null,
+   "OMP_NUM_THREADS": null,
+   "MKL_NUM_THREADS": null
+  }
+ },
+ "ppo-enc-autoencoder_nr_1-1_s2": {
+  "run": {
+   "run_name": "ppo-enc-autoencoder_nr_1-1_s2",
+   "total_steps": 1000000,
+   "seed": 2,
+   "level": "1-1",
+   "train_levels": null,
+   "n_envs": 8,
+   "vec_env": "subproc",
+   "worker_threads": 1,
+   "device": "cuda",
+   "fast_layers": false,
+   "fused_adam": false,
+   "resize_backend": "torch",
+   "torch_threads": 0,
+   "fast_cores": false,
+   "n_steps": 128,
+   "batch_size": 256,
+   "n_epochs": 4,
+   "lr": 0.00025,
+   "lr_schedule": "linear",
+   "clip_range": 0.1,
+   "ent_coef": 0.01,
+   "vf_coef": 0.5,
+   "max_grad_norm": 0.5,
+   "gamma": 0.99,
+   "gae_lambda": 0.95,
+   "reward_scale": 1.0,
+   "reward": "default",
+   "shaping_config": null,
+   "shaping": [],
+   "normalize_reward": true,
+   "normalize_advantage": true,
+   "clip_range_vf": null,
+   "encoder": "autoencoder.pt",
+   "eval_every": 50000,
+   "eval_at_start": false,
+   "eval_episodes": 10,
+   "eval_seed": 1000,
+   "eval_eps": 0.05,
+   "eval_start_max": 30,
+   "eval_start_mode": "mixed",
+   "eval_max_steps": 2000,
+   "checkpoints": "eval",
+   "stop_check_every": 16,
+   "print_every": 10,
+   "deterministic": false
+  },
+  "ppo": {
+   "rollout_size": 1024,
+   "lr_schedule": "LinearSchedule(start=0.00025, end=0.0, end_fraction=1.0)",
+   "policy": "ActorCriticCnnPolicy",
+   "features_extractor": "FrozenEncoderMLP",
+   "net_arch": [],
+   "normalize_images": true,
+   "n_params": 75011
+  },
+  "env": {
+   "id": "SuperMarioBros-1-1-v0",
+   "actions": [
+    [
+     "right"
+    ],
+    [
+     "right",
+     "A"
+    ]
+   ],
+   "skip": 4,
+   "grayscale": true,
+   "resize": 84,
+   "stack": 4,
+   "resize_backend": "torch",
+   "reward": "gym-super-mario-bros 9.1.0 default",
+   "env_seeds": [
+    200,
+    201,
+    202,
+    203,
+    204,
+    205,
+    206,
+    207
+   ]
+  },
+  "reward": {
+   "variant": "default",
+   "description": "gym-super-mario-bros 9.1.0 default (clipped to +-15 per frame)",
+   "shaping_config": null,
+   "shaping_config_file": null,
+   "wrapper": "shaping.rewards.make_shaped_env: ShapedReward after JoypadSpace, before SkipFrame",
+   "logged_returns": "metrics.csv/eval.csv: return = the variant's (training) reward; default_return = the 9.1.0 default reward for every episode; shaped_return only for the shaped variant"
+  },
+  "ppo_novelty": {
+   "normalize_reward": {
+    "wrapper": "VecNormalize",
+    "norm_obs": false,
+    "norm_reward": true,
+    "gamma": 0.99,
+    "clip_reward": 10.0,
+    "above": "VecMonitor, VecScaleReward",
+    "evaluation": "raw env"
+   },
+   "normalize_advantage": true,
+   "clip_range_vf": null
+  },
+  "encoder": {
+   "path": "autoencoder.pt",
+   "kind": "autoencoder",
+   "sha256": "55dd993f794edd42c5cf6038ec8183f4e9181b8f9813983e083173d30c027a46",
+   "weights_sha256": "1fce9cba6fa7b51dddf591c925470d13b9be718ef3eaa3e89b5eacecf762945b",
+   "n_frozen": 178432,
+   "frozen": true,
+   "unchanged": true,
+   "meta": {
+    "kind": "autoencoder",
+    "seed": 0,
+    "epochs": 30,
+    "lr": 0.0003,
+    "batch": 256,
+    "K": 4,
+    "ema": 0.99,
+    "vicreg": [
+     25.0,
+     25.0,
+     1.0
+    ],
+    "data_transitions": 50000,
+    "created_at": "2026-12-07T17:20:22+00:00",
+    "git": "7518d8bf0a10cee94599e5041049460628a7383a"
+   }
+  },
+  "cpu": {
+   "torch_threads": 20,
+   "worker_threads": 1,
+   "fast_cores": null,
+   "OMP_NUM_THREADS": null,
+   "MKL_NUM_THREADS": null
+  }
+ }
+}

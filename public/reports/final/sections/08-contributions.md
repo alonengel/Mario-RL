@@ -16,7 +16,7 @@ line. -->
   ran the stage-2 main runs and all nine decision tests, the stage-3 PPO arm and the stage-4 node
   evaluations; added the compact replay buffer; found and fixed the MIOpen nondeterminism; reviewed
   the project against the course material.
-- **Michel:** [[TBD: contribution line]]
+- **Michelle:** [[TBD: contribution line]]
 - **Ori:** [[TBD: contribution line]]
 
 <!-- src: git log main (baruh-k: a1aa6c4, 765e313, 80dc8e9, 0a9ef5d, f1196f5, 74af216, a67aef0, 301da28,

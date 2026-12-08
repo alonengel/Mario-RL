@@ -52,6 +52,20 @@ Setup (public/stages/stage-2-dqn-vs-ppo/README.md):
   --no-normalize-advantage: SB3 PPO(normalize_advantage=False). --clip-range-vf X: SB3 clip_range_vf
   (value-function clipping, in the units of the reward the learner sees; default None = off).
   summary.json config.ppo_novelty.
+- several training levels (course L10 multi-task / generalisation; off by default = unchanged runs,
+  and left out of the resume config hash while unset): --train-levels 1-1,2-1,3-1,4-1 makes training
+  env i play level train_levels[i % len] (so 8 envs on 4 levels = 2 envs each, the same envs every
+  rollout); --level stays the evaluation level (and the default run name). summary.json
+  config.env.train_env_levels lists the level of every training env; metrics.csv's env_id says
+  which env an episode came from. The stage-4 test (eval_generalization.py) is unchanged.
+- stage 7, B2 (state_encoder; off by default = unchanged runs, left out of the resume config hash while
+  unset): --encoder PATH replaces the tutorial CNN by a pretrained, always frozen encoder (4, 84, 84) -> 32
+  numbers, followed by a trained MLP 256-256 and the two heads. The env, rewards and evaluation do not
+  change. The encoder is stored inside every checkpoint and snapshot (evaluation needs no encoder file;
+  --resume does, and checks that it is the same one). summary.json config.encoder: path, kind, SHA256,
+  and at the end whether its weights are still the ones that were loaded. The encoders were trained on
+  extra experience the pixel runs did not have (state_encoder/__init__.py): report it.
+- --init-from PATH: start from a checkpoint's policy weights, fresh optimizer (mario_common.init_from).
 - budget: --total-steps counts agent steps summed over all envs (SB3's num_timesteps). SB3 always
   finishes the current rollout, so a run ends at the first multiple of n_envs*n_steps >= budget
   (100,000 -> 100,352 with 8 envs); summary.json records the exact number.
@@ -95,15 +109,18 @@ from mario_common import (EVAL_COLUMNS, MetricsWriter, aggregate, evaluate, git_
 from mario_common.cpu import keep_on_fast_cores, set_torch_threads
 from mario_common.episode_stats import EPISODE_STAT_COLUMNS, EpisodeTracker
 from mario_common.hacking import flag_run
+from mario_common.init_from import describe as describe_init, init_ppo
 from mario_common.snapshot import (RESUME_ARG_KEYS, SnapshotWriter, add_snapshot_args, capture_rng, check_config,
                                    clear_stale_logs,
                                    check_snapshot_args, config_hash, decide_resume, load_torch, read_manifest,
                                    remove_snapshots, restore_rng, save_torch, trajectory_config, truncate_logs)
+from object_grid.grid import OBS_TYPES, describe_grid
 from shaping.cli import add_reward_args, resolve_reward_args, reward_summary
 from shaping.rewards import make_shaped_env
+from state_encoder.models import file_sha256
 
 from .fast_cnn import FastTutorialCNN
-from .features import TutorialCNN
+from .features import FrozenEncoderMLP, GridCNN, TutorialCNN
 
 METRIC_COLUMNS = ["episode", "global_step", "env_id", "return", "length", "max_x", "flag_get",
                   "end_reason", "wall_time",
@@ -124,6 +141,9 @@ def parse_args(argv=None) -> argparse.Namespace:
                    help="agent steps summed over all envs (SB3 total_timesteps)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--level", default="1-1", help="world-stage, e.g. 1-1")
+    p.add_argument("--train-levels", default=None,
+                   help="comma-separated world-stages for the TRAINING envs, env i gets entry i mod len "
+                        "(e.g. 1-1,2-1,3-1,4-1); default: all train on --level. Evaluation stays on --level")
     p.add_argument("--n-envs", type=int, default=8)
     p.add_argument("--vec-env", choices=["subproc", "dummy"], default="subproc",
                    help="subproc = one process per env (default); dummy = all in this process (debug)")
@@ -133,6 +153,9 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--fast-layers", action="store_true",
                    help="BlockConv instead of the strided convs (faster on AMD/ROCm; Alon)")
     p.add_argument("--fused-adam", action="store_true", help="torch.optim.Adam(fused=True) on GPU")
+    p.add_argument("--obs-type", choices=OBS_TYPES, default="pixels",
+                   help="pixels = (4, 84, 84) frames (default); grid = (4, 13, 16) object grids read from RAM "
+                        "(object_grid, stage 7), with a small CNN on the one-hot classes. Evaluation uses the same")
     p.add_argument("--resize-backend", choices=["torch", "cv2"], default="torch",
                    help="torch = default (bilinear antialias, the stage-1/2 pixels); cv2 = gymnasium "
                         "ResizeObservation (INTER_AREA): faster, slightly different pixels, a SEPARATE "
@@ -169,6 +192,13 @@ def parse_args(argv=None) -> argparse.Namespace:
                    help="SB3 PPO normalize_advantage=False (default: True, SB3's default)")
     g.add_argument("--clip-range-vf", type=float, default=None,
                    help="SB3 PPO clip_range_vf (value clipping; default None = off)")
+    g = p.add_argument_group("stage 7: frozen state encoder")
+    g.add_argument("--encoder", default=None, metavar="PATH",
+                   help="encoder file (scripts/train_encoder.py): PPO learns from its frozen 32-number code "
+                        "instead of the CNN's features (default: off)")
+    p.add_argument("--init-from", default=None, metavar="PATH",
+                   help="start from the policy weights in this PPO checkpoint, with a fresh optimizer "
+                        "(mario_common.init_from; default: off)")
     # evaluation (README section 3, via mario_common.evaluate)
     p.add_argument("--eval-every", type=int, default=50_000, help="agent steps between eval points (0 = off)")
     p.add_argument("--eval-at-start", action="store_true", help="also evaluate the untrained policy")
@@ -199,11 +229,30 @@ def parse_args(argv=None) -> argparse.Namespace:
     if (a.n_envs * a.n_steps) % a.batch_size:
         print(f"[ppo_sb3] warning: n_envs*n_steps = {a.n_envs * a.n_steps} is not a multiple of "
               f"batch_size {a.batch_size}; SB3 will use a smaller last minibatch", flush=True)
+    if a.encoder is not None:
+        if not Path(a.encoder).is_file():
+            p.error(f"--encoder: no such file: {a.encoder}")
+        if a.fast_layers:
+            p.error("--fast-layers does not apply with --encoder (the convs are frozen, plain layers)")
+        if a.obs_type == "grid":
+            p.error("--encoder takes pixels; it cannot be used with --obs-type grid")
+    if a.init_from is not None and not Path(a.init_from).is_file():
+        p.error(f"--init-from: no such file: {a.init_from}")
+    if a.init_from is not None and a.encoder is not None:
+        p.error("--init-from cannot be used with --encoder (it would replace the frozen encoder)")
     if a.clip_range_vf is not None and a.clip_range_vf <= 0:
         p.error("--clip-range-vf must be > 0")
+    if a.train_levels is not None:
+        levels = [x.strip() for x in a.train_levels.split(",")]
+        if not levels or any(not (len(x) == 3 and x[0] in "12345678" and x[1] == "-" and x[2] in "1234")
+                             for x in levels):
+            p.error(f"--train-levels must be world-stage pairs like 1-1,2-1 (worlds 1-8, stages 1-4), got "
+                    f"{a.train_levels!r}")
+        a.train_levels = ",".join(levels)
     resolve_reward_args(a, p)  # validates the reward flags now; main() builds the config again
     if a.run_name is None:
-        a.run_name = f"ppo_{'basic' if a.reward == 'default' else 'shaped'}_{a.level}_s{a.seed}"
+        kind = ("grid_" if a.obs_type == "grid" else "") + ("basic" if a.reward == "default" else "shaped")
+        a.run_name = f"ppo_{kind}_{a.level}_s{a.seed}"
     return a
 
 
@@ -225,7 +274,7 @@ def device_info(device: torch.device) -> dict:
 
 def make_worker_env(level: str, seed: int, resize_backend: str, torch_threads: int,
                     variant: str = "default", shaping_config=None, fast_cores: bool = False,
-                    replay_rank: int | None = None):
+                    replay_rank: int | None = None, obs_type: str = "pixels"):
     """Env factory run inside each worker process (module-level, so it pickles for spawn).
 
     shaping.rewards.make_shaped_env: with variant "default" a passthrough, identical to make_env.
@@ -237,7 +286,7 @@ def make_worker_env(level: str, seed: int, resize_backend: str, torch_threads: i
         keep_on_fast_cores()
     torch.set_num_threads(torch_threads)
     env = make_shaped_env(level=level, variant=variant, config=shaping_config, seed=seed,
-                          resize_backend=resize_backend)
+                          resize_backend=resize_backend, obs_type=obs_type)
     return env if replay_rank is None else ActionReplay(env, replay_rank)
 
 
@@ -312,12 +361,20 @@ class VecScaleReward(VecEnvWrapper):
         return obs, rewards * self.scale, dones, infos
 
 
+def train_env_levels(args) -> list[str]:
+    """Level of every training env: --train-levels entry i mod len, or --level for all (default)."""
+    levels = args.train_levels.split(",") if getattr(args, "train_levels", None) else [args.level]
+    return [levels[i % len(levels)] for i in range(args.n_envs)]
+
+
 def build_vec_env(args, variant: str = "default", shaping_config=None, replayable: bool = False):
     """n_envs copies of make_env, env i seeded seed*100 + i (action space now, reset via .seed())."""
     base = args.seed * 100
-    fns = [functools.partial(make_worker_env, args.level, base + i, args.resize_backend, args.worker_threads,
+    levels = train_env_levels(args)
+    fns = [functools.partial(make_worker_env, levels[i], base + i, args.resize_backend, args.worker_threads,
                              variant, shaping_config, args.fast_cores,
-                             **({"replay_rank": i} if replayable else {}))
+                             **({"replay_rank": i} if replayable else {}),
+                             **({"obs_type": args.obs_type} if getattr(args, "obs_type", "pixels") != "pixels" else {}))
            for i in range(args.n_envs)]
     venv = SubprocVecEnv(fns) if args.vec_env == "subproc" else DummyVecEnv(fns)
     venv = VecMonitor(venv)  # adds info["episode"] = {r, l, t} (unscaled) at every episode end
@@ -497,7 +554,8 @@ class MarioCallback(BaseCallback):
         res = evaluate(policy_fn, make_env_fn=functools.partial(make_shaped_env, level=a.level,
                                                                 variant=self.variant,
                                                                 config=self.shaping_config,
-                                                                resize_backend=a.resize_backend),
+                                                                resize_backend=a.resize_backend,
+                                                                obs_type=a.obs_type),
                        shaping_config=self.shaping_config,
                        episodes=a.eval_episodes, seed=a.eval_seed, eps=a.eval_eps,
                        random_start_max=a.eval_start_max, start_mode=a.eval_start_mode,
@@ -555,10 +613,15 @@ def final_eval(points: list[dict], n_last: int = FINAL_EVAL_POINTS) -> dict | No
 
 # --- main --------------------------------------------------------------------------------
 # trajectory-irrelevant args: excluded from the resume config hash (mario_common.snapshot)
-HASH_EXCLUDE = ("print_every", "stop_check_every", "checkpoints", "eval_at_start")
+# (encoder, init_from: the path does not matter, the file's SHA256 does; main() adds it to the hash when set)
+HASH_EXCLUDE = ("print_every", "stop_check_every", "checkpoints", "eval_at_start", "encoder", "init_from")
 # stage-6 args and their defaults: left out of the resume hash while at the default, so a default
 # run keeps the hash of the code before them (and can resume a snapshot written by it)
-NOVELTY_DEFAULTS = {"normalize_reward": False, "normalize_advantage": True, "clip_range_vf": None}
+NOVELTY_DEFAULTS = {"normalize_reward": False, "normalize_advantage": True, "clip_range_vf": None,
+                    "train_levels": None,  # + several training levels (L10), same rule
+                    "init_from": None,     # + starting weights, same rule
+                    "encoder": None,       # + stage 7's frozen encoder, same rule
+                    "obs_type": "pixels"}  # + the stage-7 observation, same rule
 
 
 def novelty_hash_exclude(args) -> tuple[str, ...]:
@@ -582,10 +645,16 @@ def main(argv=None) -> int:
     set_seeds(args.seed, args.deterministic)
     device = pick_device(args.device)
 
+    if args.obs_type == "grid" and args.fast_layers:  # record what runs: the grid net has no such variant
+        print("[ppo_sb3] --fast-layers has no effect with --obs-type grid", flush=True)
+        args.fast_layers = False
+    grid = args.obs_type == "grid"
     variant, shaping_cfg = resolve_reward_args(args)
     venv = build_vec_env(args, variant, shaping_cfg, replayable=snapshots_on)
-    extractor = FastTutorialCNN if args.fast_layers else TutorialCNN
-    policy_kwargs = {"features_extractor_class": extractor, "net_arch": [], "normalize_images": True,
+    extractor = GridCNN if grid else FastTutorialCNN if args.fast_layers else TutorialCNN
+    if args.encoder is not None:
+        extractor = FrozenEncoderMLP
+    policy_kwargs = {"features_extractor_class": extractor, "net_arch": [], "normalize_images": not grid,
                      "share_features_extractor": True}
     if args.fused_adam:
         if device.type != "cuda":
@@ -610,8 +679,29 @@ def main(argv=None) -> int:
     model.get_env().seed(args.seed * 100)
     # Image handling (see ppo_sb3.features): channel-first, no transpose, /255 once in the policy.
     assert not is_vecenv_wrapped(model.get_env(), VecTransposeImage), "SB3 transposed a channel-first obs"
-    assert model.observation_space.shape == (4, 84, 84), model.observation_space
-    assert model.policy.normalize_images and model.policy.action_net.in_features == 512
+    # Object grid: class ids, never divided.
+    assert model.observation_space.shape == ((4, 13, 16) if grid else (4, 84, 84)), model.observation_space
+    assert model.policy.normalize_images is not grid and model.policy.action_net.in_features == \
+        (512 if args.encoder is None else FrozenEncoderMLP.HIDDEN)
+    if grid:
+        model.obs_type = "grid"  # model.save() stores attributes: the loaders read it (missing = pixels)
+    encoder_info = None
+    if args.encoder is not None:  # after construction: SB3 has initialised the trained layers by now
+        fe = model.policy.features_extractor
+        blob = fe.load_encoder(args.encoder)
+        opt_ids = {id(t) for grp in model.policy.optimizer.param_groups for t in grp["params"]}
+        assert not opt_ids & {id(t) for t in fe.code.buffers()} and not list(fe.code.parameters())
+        encoder_info = {"path": str(Path(args.encoder).resolve()), "kind": blob["kind"],
+                        "sha256": file_sha256(args.encoder), "weights_sha256": fe.encoder_sha256(),
+                        "n_frozen": sum(t.numel() for t in fe.code.buffers()), "frozen": True,
+                        "unchanged": None, "meta": blob["meta"]}
+    init_info = describe_init(args.init_from) if args.init_from is not None else None
+    if init_info and mode != "resume":  # a resume takes its weights from the snapshot
+        try:
+            init_ppo(model.policy, args.init_from)
+        except SystemExit:
+            venv.close()  # end the worker processes
+            raise
     if mode != "resume":
         model.set_logger(configure(str(out), ["csv"]))  # SB3's per-update stats -> <out>/progress.csv
 
@@ -624,12 +714,16 @@ def main(argv=None) -> int:
         "config": {"run": {k: v for k, v in vars(args).items() if k != "out" and k not in RESUME_ARG_KEYS},
                    "ppo": {"rollout_size": args.n_envs * args.n_steps, "lr_schedule": repr(lr),
                            "policy": "ActorCriticCnnPolicy", "features_extractor": extractor.__name__,
-                           "net_arch": [], "normalize_images": True, "n_params": n_params},
-                   "env": {"id": f"SuperMarioBros-{args.level}-v0", "actions": ACTIONS, "skip": 4,
-                           "grayscale": True, "resize": 84, "stack": 4, "resize_backend": args.resize_backend,
+                           "net_arch": [], "normalize_images": not grid, "n_params": n_params},
+                   "env": {"id": f"SuperMarioBros-{args.level}-v0", "actions": ACTIONS,
+                           **(describe_grid() if grid else
+                              {"skip": 4, "grayscale": True, "resize": 84, "stack": 4,
+                               "resize_backend": args.resize_backend}),
                            "reward": "gym-super-mario-bros 9.1.0 default" if variant == "default"
                            else "shaped (shaping.rewards.ShapedReward)",
-                           "env_seeds": [args.seed * 100 + i for i in range(args.n_envs)]},
+                           "env_seeds": [args.seed * 100 + i for i in range(args.n_envs)],
+                           # several training levels: only when set, so default summaries are unchanged
+                           **({"train_env_levels": train_env_levels(args)} if args.train_levels else {})},
                    "reward": reward_summary(variant, shaping_cfg, args.shaping_config),
                    "ppo_novelty": {"normalize_reward": (
                        {"wrapper": "VecNormalize", "norm_obs": False, "norm_reward": True, "gamma": args.gamma,
@@ -637,6 +731,9 @@ def main(argv=None) -> int:
                         "evaluation": "raw env"} if args.normalize_reward else None),
                        "normalize_advantage": model.normalize_advantage,
                        "clip_range_vf": args.clip_range_vf},
+                   # stage 7: only when set, so default summaries are unchanged
+                   **({"encoder": encoder_info} if encoder_info else {}),
+                   **({"init_from": init_info} if init_info else {}),
                    "cpu": {"torch_threads": torch_threads, "worker_threads": args.worker_threads,
                            "fast_cores": fast_cores, "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS"),
                            "MKL_NUM_THREADS": os.environ.get("MKL_NUM_THREADS")}},
@@ -649,7 +746,10 @@ def main(argv=None) -> int:
     }
 
     # --- snapshot / resume state (all inert unless --snapshot-every > 0 or a snapshot exists) ---
-    traj_cfg = trajectory_config(args, HASH_EXCLUDE + novelty_hash_exclude(args), extra={"device_type": device.type})
+    traj_cfg = trajectory_config(args, HASH_EXCLUDE + novelty_hash_exclude(args),
+                                 extra={"device_type": device.type,
+                                        **({"encoder_sha256": encoder_info["sha256"]} if encoder_info else {}),
+                                        **({"init_from_sha256": init_info["sha256"]} if init_info else {})})
     traj_hash = config_hash(traj_cfg)
     snap_info = {"every": args.snapshot_every, "keep": args.snapshot_keep, "config_hash": traj_hash,
                  "written": [], "resumes": [], "wall_time_s": 0.0}
@@ -660,6 +760,8 @@ def main(argv=None) -> int:
         check_config(snap_state["trajectory_config"], traj_cfg, snap_state["config_hash"], traj_hash, snap_dir)
         t_load = time.perf_counter()
         model.set_parameters(str(snap_dir / "model.zip"), exact_match=True, device=device)  # policy + Adam
+        if encoder_info and model.policy.features_extractor.encoder_sha256() != encoder_info["weights_sha256"]:
+            raise SystemExit(f"[ppo_sb3] the snapshot's encoder is not {args.encoder}")
         sb = snap_state["sb3"]
         model.num_timesteps = sb["num_timesteps"]
         model._n_updates = sb["n_updates"]
@@ -748,6 +850,9 @@ def main(argv=None) -> int:
         if cb.eval_points:
             summary["eval_protocol"] = cb.eval_points[-1]["protocol"]
         summary["final_eval"] = final_eval(cb.eval_points)
+        if encoder_info:
+            encoder_info["unchanged"] = (model.policy.features_extractor.encoder_sha256()
+                                         == encoder_info["weights_sha256"])
         summary["hacking"] = flag_run(cb.rows, shaping_config=shaping_cfg)
         if device.type == "cuda":
             summary["device"]["max_memory_allocated_mb"] = round(torch.cuda.max_memory_allocated(device) / 2**20, 1)

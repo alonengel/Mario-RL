@@ -11,6 +11,15 @@ standard layers, so with the same seed both variants start from the same functio
 equivalence is checked by `python -m baseline_ddqn.selftest`.
 Note: the state_dict keys differ between the two variants (conv.weight vs weight), so a
 checkpoint must be loaded into a net built with the same --fast-layers setting.
+
+dueling=True (train.py --dueling; off by default, so the default net is unchanged) replaces the
+fully connected part with the dueling head of Wang et al. 2016 (course L09, "Dueling networks"):
+two streams on the same conv features, each Linear 3136 -> 512 -> ReLU, ending in V(s) (1 output) and
+A(s, a) (n_actions outputs), combined as Q(s, a) = V(s) + A(s, a) - mean_a A(s, a). The conv layers
+keep their places (0-5), so --fast-layers works the same way; the head is layer 7 of the Sequential.
+
+Input (C, 13, 16) (train.py --obs-type grid): the object-grid network of object_grid.net instead, on
+class ids (no /255). It has no strided 8x8 / 4x4 convs, so fast_layers does nothing there.
 """
 from __future__ import annotations
 
@@ -19,6 +28,8 @@ import copy
 import torch
 import torch.nn.functional as F
 from torch import nn
+
+from object_grid.net import build_grid_net, is_grid_shape
 
 
 class BlockConv(nn.Module):
@@ -49,8 +60,36 @@ class BlockConv(nn.Module):
         return block
 
 
-def build_cnn(in_channels: int, n_actions: int) -> nn.Sequential:
-    """The tutorial's CNN, exactly."""
+class DuelingHead(nn.Module):
+    """Q(s, a) = V(s) + A(s, a) - mean_a A(s, a), from two streams on the flattened conv features.
+
+    `value` is defined before `advantage`, so the last weight in a state_dict is the advantage
+    output layer (n_actions rows), as the single head's is (generalization.loaders reads n_actions
+    from it)."""
+
+    def __init__(self, in_features: int, n_actions: int, hidden: int = 512) -> None:
+        super().__init__()
+        self.value = nn.Sequential(nn.Linear(in_features, hidden), nn.ReLU(), nn.Linear(hidden, 1))
+        self.advantage = nn.Sequential(nn.Linear(in_features, hidden), nn.ReLU(), nn.Linear(hidden, n_actions))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        a = self.advantage(x)
+        return self.value(x) + a - a.mean(dim=1, keepdim=True)
+
+
+def build_cnn(in_channels: int, n_actions: int, dueling: bool = False) -> nn.Sequential:
+    """The tutorial's CNN, exactly (dueling=False), or its conv layers with DuelingHead."""
+    if dueling:
+        return nn.Sequential(
+            nn.Conv2d(in_channels, 32, kernel_size=8, stride=4),
+            nn.ReLU(),
+            nn.Conv2d(32, 64, kernel_size=4, stride=2),
+            nn.ReLU(),
+            nn.Conv2d(64, 64, kernel_size=3, stride=1),
+            nn.ReLU(),
+            nn.Flatten(),
+            DuelingHead(3136, n_actions),
+        )
     return nn.Sequential(
         nn.Conv2d(in_channels, 32, kernel_size=8, stride=4),
         nn.ReLU(),
@@ -76,21 +115,26 @@ def to_fast_layers(cnn: nn.Sequential) -> nn.Sequential:
 class MarioNet(nn.Module):
     """Online + target networks. forward(x, model="online"|"target"). x may be uint8 0..255."""
 
-    def __init__(self, input_dim: tuple[int, int, int], n_actions: int, fast_layers: bool = False) -> None:
+    def __init__(self, input_dim: tuple[int, int, int], n_actions: int, fast_layers: bool = False,
+                 dueling: bool = False) -> None:
         super().__init__()
         c, h, w = input_dim
-        if (h, w) != (84, 84):
-            raise ValueError(f"expecting 84x84 input, got {h}x{w}")
-        online = build_cnn(c, n_actions)
-        if fast_layers:
-            online = to_fast_layers(online)
+        self.is_grid = is_grid_shape(input_dim)
+        if self.is_grid:
+            online = build_grid_net(c, n_actions, dueling=dueling)
+        elif (h, w) == (84, 84):
+            online = build_cnn(c, n_actions, dueling=dueling)
+            if fast_layers:
+                online = to_fast_layers(online)
+        else:
+            raise ValueError(f"expecting 84x84 pixels or a 13x16 object grid, got {h}x{w}")
         self.online = online
         self.target = copy.deepcopy(online)
         for p in self.target.parameters():  # Q_target is frozen; only synced from online
             p.requires_grad = False
 
     def forward(self, x: torch.Tensor, model: str = "online") -> torch.Tensor:
-        if x.dtype == torch.uint8:
+        if x.dtype == torch.uint8 and not self.is_grid:
             x = x.float().div_(255.0)  # the tutorial's Normalize(0, 255)
         if model == "online":
             return self.online(x)

@@ -18,6 +18,17 @@ How:
 - Frames live in a ring of capacity + k slots, so the k frames before the oldest live transition
   are still there. Episode-start stacks are dropped once no live transition needs them.
 - Frame storage is allocated in chunks as it fills, like the original.
+
+n-step returns (agent DDQNConfig.n_step > 1, train.py --n-step; course L09 "Multi-step control"):
+sample_nstep() draws the same indices as sample() (the same single rng.integers call) and builds the
+n-step target inputs from the transitions already stored after the sampled one, so nothing extra is
+stored, add() is unchanged and snapshots are unchanged. For a sampled transition t it walks
+t, t+1, ..., t+m-1 with m <= n and stops early at (a) a terminated transition (no bootstrap), (b) the
+end of the episode's stored transitions (a truncation or the next episode: bootstrap from the last
+stored next_state), or (c) the newest stored transition (bootstrap from its next_state, so the most
+recent transitions get a shorter return). Return: R = sum_j gamma^j r_{t+j}, discount gamma^m,
+next_state = next_state of transition t+m-1. With n = 1 this is exactly sample()'s data with
+discount gamma. All of t+1..t+m-1 are newer than t, so they are live whenever t is.
 """
 from __future__ import annotations
 
@@ -124,6 +135,61 @@ class CompactReplayBuffer:
         next_states = np.concatenate([states[:, 1:], nframes[:, None]], axis=1)
         to = lambda a: torch.from_numpy(a).to(device, non_blocking=True)  # noqa: E731
         return to(states), to(next_states), to(self.actions[idx]), to(self.rewards[idx]), to(self.dones[idx])
+
+    # --- n-step returns (L09) --------------------------------------------------------------------
+    def nstep_targets(self, t0: np.ndarray, n: int, gamma: float):
+        """For absolute indices t0 of live transitions: (returns float64, discounts float64,
+        terminated bool, last absolute index) of the n-step target, as described in the module
+        docstring."""
+        if n < 1:
+            raise ValueError(f"n must be >= 1, got {n}")
+        t0 = np.asarray(t0, dtype=np.int64)
+        cap = self.capacity
+        start0 = self.start_of[t0 % cap]
+        ret = np.zeros(t0.shape, dtype=np.float64)
+        disc = np.ones(t0.shape, dtype=np.float64)
+        terminated = np.zeros(t0.shape, dtype=np.bool_)
+        last = t0.copy()
+        active = np.ones(t0.shape, dtype=np.bool_)
+        for j in range(n):
+            tj = t0 + j
+            if j:  # continue only into a stored transition of the same episode
+                active &= (tj < self.n_added) & (self.start_of[tj % cap] == start0)
+                if not active.any():
+                    break
+            slot = tj % cap
+            ret[active] += disc[active] * self.rewards[slot[active]]
+            disc[active] *= gamma
+            last[active] = tj[active]
+            ended = active & self.dones[slot]
+            terminated |= ended
+            active &= ~ended
+        return ret, disc, terminated, last
+
+    def sample_nstep(self, batch_size: int, device: torch.device, n: int, gamma: float):
+        """sample() with n-step returns: (states, next_states, actions, returns, terminated, discounts).
+
+        The same single rng.integers call as sample(), so the same slots are drawn; returns and
+        discounts are float32 (the target is computed in float32, as the one-step one)."""
+        idx = self.rng.integers(0, self.size, size=batch_size)
+        t0 = np.array([self._abs(int(i)) for i in idx], dtype=np.int64)
+        ret, disc, terminated, last = self.nstep_targets(t0, n, gamma)
+        states = np.empty((batch_size, *self.state_shape), dtype=np.uint8)
+        next_states = np.empty((batch_size, *self.state_shape), dtype=np.uint8)
+        tmp = np.empty(self.state_shape, dtype=np.uint8)
+        for j in range(batch_size):
+            t, tl = int(t0[j]), int(last[j])
+            self._state_into(t, states[j])
+            if tl == t:
+                src = states[j]
+            else:
+                self._state_into(tl, tmp)
+                src = tmp
+            next_states[j, :-1] = src[1:]
+            next_states[j, -1] = self._frame(tl)
+        to = lambda a: torch.from_numpy(a).to(device, non_blocking=True)  # noqa: E731
+        return (to(states), to(next_states), to(self.actions[idx]), to(ret.astype(np.float32)), to(terminated),
+                to(disc.astype(np.float32)))
 
     def nbytes(self) -> int:
         """Bytes held in numpy arrays (frames, episode-start stacks, per-transition fields)."""

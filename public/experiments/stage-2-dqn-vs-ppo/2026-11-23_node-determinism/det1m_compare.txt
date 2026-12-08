@@ -1,0 +1,28 @@
+
+== seed 0: det1m_ddqn_s0_a vs det1m_ddqn_s0_b
+   metrics.csv: first difference at row 641 (step 113619) in ['jump_frac']
+   eval.csv: first difference at row 30 (step 150000) in ['eps_actions', 'return', 'length', 'max_x', 'default_return', 'stall_frac']
+   checkpoints: 3/22 bit-identical (every tensor); differ: ['checkpoint_final.pt', 'checkpoint_step1000000.pt', 'checkpoint_step150000.pt', 'checkpoint_step200000.pt', 'checkpoint_step250000.pt']
+   final score (pooled last 3 eval points): a 693.9  b 937.4
+   train_steps_per_s: a 129.6  b 131.0; wall_time_s a 7958.52  b 7872.28
+   vs stage2_ddqn_s0 (no-flag unless noted), final 1191.8: metrics.csv: first difference at row 641 (step 113619) in ['jump_frac'] | eval.csv: first difference at row 30 (step 150000) in ['eps_actions', 'return', 'length', 'max_x', 'default_return', 'stall_frac']
+
+== seed 1: det1m_ddqn_s1_a vs det1m_ddqn_s1_b
+   metrics.csv: first difference at row 939 (step 148426) in ['steps', 'return', 'length', 'max_x', 'mean_loss', 'mean_q']
+   eval.csv: first difference at row 30 (step 150000) in ['jump_frac']
+   checkpoints: 3/22 bit-identical (every tensor); differ: ['checkpoint_final.pt', 'checkpoint_step1000000.pt', 'checkpoint_step150000.pt', 'checkpoint_step200000.pt', 'checkpoint_step250000.pt']
+   final score (pooled last 3 eval points): a 953.4  b 1254.5
+   train_steps_per_s: a 129.4  b 130.9; wall_time_s a 7916.12  b 7850.02
+   vs stage2_ddqn_s1 (no-flag unless noted), final 1077.2: metrics.csv: first difference at row 939 (step 148305) in ['steps', 'return', 'length', 'max_x', 'mean_loss', 'mean_q'] | eval.csv: first difference at row 30 (step 150000) in ['jump_frac']
+   vs p5full_ddqn_s1_fc (no-flag unless noted), final 917.4: metrics.csv: first difference at row 939 (step 148305) in ['steps', 'return', 'length', 'max_x', 'mean_loss', 'mean_q'] | eval.csv: first difference at row 30 (step 150000) in ['jump_frac']
+
+== seed 2: det1m_ddqn_s2_a vs det1m_ddqn_s2_b
+   metrics.csv: first difference at row 427 (step 88008) in ['jump_frac']
+   eval.csv: first difference at row 20 (step 100000) in ['eps_actions', 'return', 'length', 'max_x', 'default_return', 'stall_frac']
+   checkpoints: 2/22 bit-identical (every tensor); differ: ['checkpoint_final.pt', 'checkpoint_step100000.pt', 'checkpoint_step1000000.pt', 'checkpoint_step150000.pt', 'checkpoint_step200000.pt']
+   final score (pooled last 3 eval points): a 1024.9  b 1324.4
+   train_steps_per_s: a 129.6  b 131.2; wall_time_s a 7961.61  b 7855.48
+   vs stage2_ddqn_s2 (no-flag unless noted), final 1258.7: metrics.csv: first difference at row 1554 (step 220110) in ['steps', 'return', 'length', 'max_x', 'mean_loss', 'mean_q'] | eval.csv: first difference at row 50 (step 250000) in ['eps_actions', 'return', 'length', 'max_x', 'default_return', 'stall_frac']
+   vs p5full_ddqn_s2_fc_tt1 (no-flag unless noted), final 1324.4: metrics.csv: first difference at row 427 (step 88008) in ['jump_frac'] | eval.csv: first difference at row 20 (step 100000) in ['eps_actions', 'return', 'length', 'max_x', 'default_return', 'stall_frac']
+   vs det_ddqn_s2_on_a (200k, with flag) (no-flag unless noted), final -: metrics.csv: first difference at row 427 (step 88008) in ['jump_frac'] | eval.csv: first difference at row 20 (step 100000) in ['eps_actions', 'return', 'length', 'max_x', 'default_return', 'stall_frac']
+   vs det_ddqn_s2_off_a (200k) (no-flag unless noted), final -: metrics.csv: first difference at row 427 (step 88008) in ['jump_frac'] | eval.csv: first difference at row 20 (step 100000) in ['eps_actions', 'return', 'length', 'max_x', 'default_return', 'stall_frac']

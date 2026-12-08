@@ -6,7 +6,7 @@
         [--levels 1-1,1-2] [--select best,median] [--episodes 3,7] [--n-episodes 30] \
         [--eval-seed 1000] [--eps 0.05] [--start-mode mixed] [--ppo-mode deterministic] \
         [--eval-csv runs/stage-4-generalization/.../eval_levels.csv] \
-        [--out "A:/courses/reinforcement learning/project/videos"] [--record-dir <git record folder>] \
+        [--out ../videos] [--record-dir <git record folder>] \
         [--frame-stride 1] [--device auto] [--allow-unsafe-load]
 
 Protocol: exactly mario_common.evaluate as run by generalization.evaluate_levels (same seed, eps,
@@ -48,7 +48,7 @@ from generalization.video import (SELECTIONS, contact_sheet, record_episodes, sa
 from mario_common.evaluate import START_MODES, evaluate  # noqa: E402
 from mario_common.run_io import git_commit, utc_now  # noqa: E402
 
-DEFAULT_OUT = Path(r"A:\courses\reinforcement learning\project\videos")
+DEFAULT_OUT = Path(__file__).resolve().parents[4] / "videos"  # next to the clone: <repo>/../videos
 CSV_KEYS = ("episode", "return", "length", "max_x", "flag_get", "end_reason")
 
 
@@ -214,7 +214,7 @@ def main(argv=None) -> int:
                 pol.begin_eval(args.eval_seed)
                 kw = dict(eval_kwargs)
                 res = evaluate(pol, episodes=args.n_episodes, level=level, on_episode_start=pol.on_episode_start,
-                               **kw)
+                               obs_type=pol.obs_type, **kw)
                 rows, pool_src = res["rows"], "evaluate (this run)"
             by_ep = {int(r["episode"]): r for r in rows}
             tags: dict[int, list[str]] = {}

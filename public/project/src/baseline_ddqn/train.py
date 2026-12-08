@@ -55,6 +55,15 @@ Evaluation never uses any of them (it builds its own env; the eval flags are unc
 summary.json: config.train_perturbation; totals train_start_steps / train_start_redraws /
 sticky_repeats / aug_batches when the option is on.
 
+Course L09 DQN upgrades (both off by default, so default runs, their summary/checkpoint config and
+their resume hash are unchanged; the args are left out of the hash while at the default):
+- --n-step N (default 1): multi-step Double-DQN target, R^(m) + gamma^m Q(s_{t+m}), m <= N, from the
+  stored transitions (baseline_ddqn.compact_replay.sample_nstep; stops at the episode's end).
+- --init-from PATH: start from a checkpoint's network, fresh optimizer (mario_common.init_from).
+- --dueling: dueling head, Q = V + A - mean(A) (baseline_ddqn.net.DuelingHead). Checkpoints record
+  config.dueling, and generalization.loaders rebuilds the head from the weights.
+Checks: public/project/src/dqn_upgrades_selfcheck.py.
+
 Follows the node rules (alon/compute/listener-spec-proposed.md):
 - writes ONLY under --out (default: env MARIO_OUT): metrics.csv, summary.json, checkpoint_*.pt,
   and eval.csv when evaluation is on
@@ -88,12 +97,14 @@ from mario_common import EVAL_COLUMNS, START_MODES, MetricsWriter, aggregate, ev
 from mario_common.cpu import keep_on_fast_cores, set_torch_threads
 from mario_common.episode_stats import EPISODE_STAT_COLUMNS, EpisodeTracker
 from mario_common.hacking import flag_run
+from mario_common.init_from import describe as describe_init, init_ddqn
 from mario_common.run_io import git_commit, set_seeds, utc_now, versions, write_summary
 from mario_common.train_perturb import TRAIN_START_MODES, StickyActions, TrainStarts
 from mario_common.snapshot import (RESUME_ARG_KEYS, SnapshotWriter, add_snapshot_args, capture_rng, check_config,
                                    clear_stale_logs,
                                    check_snapshot_args, config_hash, decide_resume, load_torch, read_manifest,
                                    remove_snapshots, restore_rng, save_torch, trajectory_config, truncate_logs)
+from object_grid.grid import OBS_TYPES, describe_grid
 from shaping.cli import add_reward_args, reward_summary, resolve_reward_args
 from shaping.rewards import make_shaped_env
 
@@ -130,6 +141,9 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--fast-layers", action="store_true",
                    help="BlockConv instead of the strided convs (faster on AMD/ROCm; Alon)")
     p.add_argument("--fused-adam", action="store_true", help="torch.optim.Adam(fused=True) on GPU")
+    p.add_argument("--obs-type", choices=OBS_TYPES, default="pixels",
+                   help="pixels = (4, 84, 84) frames (default); grid = (4, 13, 16) object grids read from RAM "
+                        "(object_grid, stage 7), with a small CNN on the one-hot classes. Evaluation uses the same")
     p.add_argument("--resize-backend", choices=["torch", "cv2"], default="torch",
                    help="torch = default (bilinear antialias, the stage-1/2 pixels); cv2 = gymnasium "
                         "ResizeObservation (INTER_AREA): faster, slightly different pixels, a SEPARATE "
@@ -185,6 +199,14 @@ def parse_args(argv=None) -> argparse.Namespace:
     g.add_argument("--train-sticky", type=float, default=0.0,
                    help="probability that the previous executed action repeats at each TRAINING agent step "
                         "(0 = off)")
+    # course L09 DQN upgrades (all off by default = unchanged runs)
+    u = p.add_argument_group("L09 DQN upgrades (off by default)")
+    u.add_argument("--n-step", type=int, default=d.n_step,
+                   help="multi-step target over up to N stored transitions of the episode (1 = tutorial)")
+    u.add_argument("--dueling", action="store_true", help="dueling head: Q = V + A - mean(A)")
+    p.add_argument("--init-from", default=None, metavar="PATH",
+                   help="start from the network in this DDQN checkpoint (online and target), with a fresh optimizer "
+                        "and epsilon from --eps-start (mario_common.init_from; default: off)")
     # bookkeeping
     p.add_argument("--save-every", type=int, default=500_000,
                    help="also save checkpoint_step<N>.pt every N agent steps (tutorial: 5e5; 0 = off)")
@@ -208,9 +230,16 @@ def parse_args(argv=None) -> argparse.Namespace:
         p.error("--eval-every must be >= 0 and --eval-episodes >= 1")
     if a.aug_pad < 1 or a.train_random_start_max < 0 or not 0.0 <= a.train_sticky < 1.0:
         p.error("--aug-pad must be >= 1, --train-random-start-max >= 0, --train-sticky in [0, 1)")
+    if a.obs_type == "grid" and a.aug != "none":
+        p.error("--aug shift is a pixel augmentation; it cannot be used with --obs-type grid")
+    if a.init_from is not None and not Path(a.init_from).is_file():
+        p.error(f"--init-from: no such file: {a.init_from}")
+    if a.n_step < 1:
+        p.error("--n-step must be >= 1")
     resolve_reward_args(a, p)  # validates the reward flags now; main() builds the config again
     if a.run_name is None:
-        a.run_name = f"ddqn_{'basic' if a.reward == 'default' else 'shaped'}_{a.level}_s{a.seed}"
+        kind = ("grid_" if a.obs_type == "grid" else "") + ("basic" if a.reward == "default" else "shaped")
+        a.run_name = f"ddqn_{kind}_{a.level}_s{a.seed}"
     return a
 
 
@@ -263,7 +292,7 @@ class Evaluator:
         res = evaluate(
             self.agent.greedy_action,
             make_env_fn=lambda: make_shaped_env(level=a.level, variant=a.reward, config=self.shaping_config,
-                                                resize_backend=a.resize_backend),
+                                                resize_backend=a.resize_backend, obs_type=a.obs_type),
             episodes=a.eval_episodes, seed=a.eval_seed, eps=a.eval_eps,
             random_start_max=a.eval_random_start_max, start_mode=a.eval_start_mode,
             max_steps_per_episode=a.eval_max_steps,
@@ -336,11 +365,15 @@ def episode_reset_seed(seed: int, episode: int) -> int:
 
 
 # trajectory-irrelevant args: excluded from the resume config hash (mario_common.snapshot)
-HASH_EXCLUDE = ("print_every", "stop_check_every", "save_every", "save_at_eval")
+# (init_from: the path does not matter, the file's SHA256 does; main() adds it to the hash when set)
+HASH_EXCLUDE = ("print_every", "stop_check_every", "save_every", "save_at_eval", "init_from")
 # stage-6 args and their defaults: left out of the resume hash while at the default, so a default
 # run keeps the hash of the code before them (and can resume a snapshot written by it)
 NOVELTY_DEFAULTS = {"aug": "none", "aug_pad": 4, "train_start_mode": "none", "train_random_start_max": 30,
-                    "train_sticky": 0.0}
+                    "train_sticky": 0.0,
+                    "n_step": 1, "dueling": False,  # + the course L09 upgrades, same rule
+                    "obs_type": "pixels",  # + the stage-7 observation, same rule
+                    "init_from": None}     # + starting weights, same rule
 
 
 def novelty_hash_exclude(args: argparse.Namespace) -> tuple[str, ...]:
@@ -379,19 +412,26 @@ def main(argv=None) -> int:
         # fused Adam exists only on the GPU and the agent falls back to plain Adam: record what runs
         print(f"[baseline_ddqn] --fused-adam ignored on {device.type}: plain Adam", flush=True)
         args.fused_adam = False
+    if args.obs_type == "grid" and args.fast_layers:  # record what runs: the grid net has no such variant
+        print("[baseline_ddqn] --fast-layers has no effect with --obs-type grid", flush=True)
+        args.fast_layers = False
     eps_linear_steps = max(1, round(args.eps_linear_frac * args.total_steps)) if args.eps_schedule == "linear" else 0
     cfg = DDQNConfig(gamma=args.gamma, lr=args.lr, batch_size=args.batch_size, buffer_size=args.buffer_size,
                      burnin=args.burnin, learn_every=args.learn_every, sync_every=args.sync_every,
                      eps_start=args.eps_start, eps_decay=args.eps_decay, eps_min=args.eps_min,
                      eps_schedule=args.eps_schedule, eps_linear_steps=eps_linear_steps,
-                     fast_layers=args.fast_layers, fused_adam=args.fused_adam)
+                     fast_layers=args.fast_layers, fused_adam=args.fused_adam,
+                     n_step=args.n_step, dueling=args.dueling, obs_type=args.obs_type)
 
     variant, shaping_cfg = resolve_reward_args(args)
     # --reward default: a passthrough, step-for-step identical to env.make_env (shaping.selfcheck)
     env = make_shaped_env(level=args.level, variant=variant, config=shaping_cfg, seed=args.seed,
-                          resize_backend=args.resize_backend)
+                          resize_backend=args.resize_backend, obs_type=args.obs_type)
     state_dim = env.observation_space.shape
     agent = DDQNAgent(state_dim, env.action_space.n, cfg, device, seed=args.seed)
+    init_info = describe_init(args.init_from) if args.init_from is not None else None
+    if init_info and mode != "resume":  # a resume takes its weights from the snapshot
+        init_ddqn(agent.net, args.init_from)
     # stage 6 (all None by default: nothing is built, no RNG is touched)
     if args.aug == "shift":
         agent.augment = RandomShift(args.aug_pad, args.seed, device)
@@ -408,12 +448,14 @@ def main(argv=None) -> int:
         "config": {"agent": cfg.to_dict(),
                    "run": {k: v for k, v in vars(args).items() if k != "out" and k not in RESUME_ARG_KEYS},
                    "env": {"id": f"SuperMarioBros-{args.level}-v0", "actions": ACTIONS,
-                           "skip": 4, "grayscale": True, "resize": 84, "stack": 4,
-                           "resize_backend": args.resize_backend,
+                           **(describe_grid() if args.obs_type == "grid" else
+                              {"skip": 4, "grayscale": True, "resize": 84, "stack": 4,
+                               "resize_backend": args.resize_backend}),
                            "reward": "gym-super-mario-bros 9.1.0 default" if variant == "default"
                            else "shaped (shaping.rewards.ShapedReward)"},
                    "reward": reward_summary(variant, shaping_cfg, args.shaping_config),
                    "train_perturbation": train_perturbation_summary(agent.augment, starts, sticky),
+                   **({"init_from": init_info} if init_info else {}),
                    "cpu": {"torch_threads": torch_threads, "fast_cores": fast_cores,
                            "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS"),
                            "MKL_NUM_THREADS": os.environ.get("MKL_NUM_THREADS")}},
@@ -433,7 +475,9 @@ def main(argv=None) -> int:
     episode_rows: list[dict] = []  # for mario_common.hacking.flag_run at the end
     # --- snapshot / resume state (all inert unless --snapshot-every > 0 or a snapshot exists) ---
     traj_cfg = trajectory_config(args, HASH_EXCLUDE + novelty_hash_exclude(args), extra={"device_type": device.type,
-                                                            "agent": cfg.to_dict()})
+                                                            "agent": cfg.to_dict(),
+                                                            **({"init_from_sha256": init_info["sha256"]}
+                                                               if init_info else {})})
     traj_hash = config_hash(traj_cfg)
     snap_info = {"every": args.snapshot_every, "keep": args.snapshot_keep, "config_hash": traj_hash,
                  "written": [], "resumes": [], "wall_time_s": 0.0}

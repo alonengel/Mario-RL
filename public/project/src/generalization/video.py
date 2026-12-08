@@ -83,13 +83,14 @@ class StepTap(gym.Wrapper):
         return self.env.step(action)
 
 
-def make_recording_env(level: str, sink: "EpisodeRecorder", resize_backend: str = "torch") -> gym.Env:
+def make_recording_env(level: str, sink: "EpisodeRecorder", resize_backend: str = "torch",
+                       obs_type: str = "pixels") -> gym.Env:
     """baseline_ddqn.env.make_env(level) with FrameTap under JoypadSpace and StepTap on top."""
     from nes_py.wrappers import JoypadSpace
 
     from baseline_ddqn.env import make_env
 
-    env = make_env(level=level, resize_backend=resize_backend)
+    env = make_env(level=level, resize_backend=resize_backend, obs_type=obs_type)
     e = env
     while not isinstance(e, JoypadSpace):
         e = e.env
@@ -314,7 +315,7 @@ def record_episodes(policy, level: str, wanted: dict[int, Path], header: str, ev
         rec.on_episode_start()
 
     try:
-        res = evaluate(rec.wrap_policy(policy), make_env_fn=lambda: make_recording_env(level, rec, backend),
+        res = evaluate(rec.wrap_policy(policy), make_env_fn=lambda: make_recording_env(level, rec, backend, policy.obs_type),
                        episodes=max(wanted) + 1, on_episode_start=on_start, level=level, **kw)
     finally:
         rec.close()
