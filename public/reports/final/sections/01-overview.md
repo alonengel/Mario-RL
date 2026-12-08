@@ -29,7 +29,7 @@ mean max-x ranges from 558.2 to 793.9 across three seeds [@henderson2018; @agarw
 <!-- src: reports/stage-1-baseline/baselines-and-pilot.md (Random s0-s2, 30 episodes each) -->
 
 The work ran in four experimental **stages**: (1) non-learning baselines and the DDQN port,
-(2) DDQN vs PPO, (3) reward shaping and tuning, (4) zero-shot transfer; stage 6 added two novelty studies. The stage-2 protocol
+(2) DDQN vs PPO, (3) reward shaping and tuning, (4) zero-shot transfer; stage 6 added two novelty studies and stage 7 our innovation. The stage-2 protocol
 fixes its open settings as nine numbered **decisions** (for example decision 2, the DDQN discount);
 each alternative was tested with three seeds before the team fixed them.
 <!-- src: stages/stage-2-dqn-vs-ppo/README.md (decisions 1-9, decided 2026-11-22);
@@ -49,6 +49,7 @@ reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md; reports/stage-3-reward-shapi
    (@sec:res-gen).
    <!-- src: reports/stage-4-generalization/main-node-2026-11-22.md (summary) -->
 5. **Two novelty studies** (@sec:res-novelty): adaptive reward normalisation turns collapsed PPO into
-   the best 1-1 agent of the project, which still does not transfer to 1-2.
+   a strong 1-1 agent, which still does not transfer to 1-2.
    <!-- src: reports/stage-6-novelty/main-node-2026-11-27.md (summary) -->
-
+6. **A study of the state itself** (@sec:res-innovation): an encoder that predicts the next state, exact
+   planning on small state spaces, and a test that changes only the level's look.

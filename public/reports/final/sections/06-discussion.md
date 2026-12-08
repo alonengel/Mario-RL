@@ -9,8 +9,8 @@ S3t = reports/stage-3-reward-shaping/tuning-2026-11-27.md, S6 = reports/stage-6-
 In the pre-registered comparison, Double DQN learns more of 1-1 than PPO within 1M agent steps, but
 modestly: about 330 above random play, with no evaluation completion. The largest effects lie outside
 the algorithm choice: reward normalisation for PPO (+1226 at scale 1.0) and the action set for DDQN
-(+357 with 7 actions); DDQN's learning rate and batch size moved nothing detectably, and PPO's
-tuning is unresolved (one unconfirmed seed). Shaping gave
+(+357 with 7 actions); DDQN's learning rate and batch size moved nothing detectably. PPO's discount (+263 to
++1101 at 0.9) and DDQN's 3-step returns (about +830) did (@tbl:all). Shaping gave
 no detectable gain with 3 seeds for either algorithm; it mostly added a dense progress signal that the default reward already gives.
 The most robust transfer finding is negative: no agent transfers its 1-1 skill to 1-2, and every
 group mean is below random play there.
@@ -25,7 +25,7 @@ S3p summary; S4 summary -->
   <!-- src: S2 sections 2 and 3; seed_stats.json differences; S6 contrasts_1-1 B1' (+687.3) -->
 - **Discount mismatch (decision 2).** DDQN's $\gamma$ = 0.9 (horizon about 10 agent steps) suits
   the short-horizon problem of surviving the next Goomba better than PPO's 0.99; DDQN at 0.99 lost
-  422 with every seed. We did not test PPO with a shorter horizon, so this remains a confound.
+  422 with every seed, and PPO at 0.9 later gained in all six settings tested (@sec:res-later).
   <!-- src: S2 section 2 decision 2 -->
 - **Data reuse.** At 4M frames, against 40M for PPO on Atari [@schulman2017], DDQN replayed each
   transition about 10 times (330,000 updates of 32), PPO 4 times; at a small budget this reuse may
@@ -38,8 +38,8 @@ smallest zero-shot case [@kirk2023]. 1-2 reverses 1-1's contrast (72% of its pix
 level 40), and it starts with a Goomba pair at x ≈ 180 that random play survives in about 3 of 4
 episodes and the trained agents in only 47–70%. Top-action PPO, with either reward, plays one fixed
 action there; the greedy DDQN policies get stuck (10–18 of 90 episodes reach the step cap), while
-sampled PPO never does, consistent with action noise helping on unfamiliar states. A control level
-such as 1-3 would separate palette from layout (untested). The ratio 1-2 / 1-1 flatters weak 1-1
+sampled PPO never does, consistent with action noise helping on unfamiliar states. The black-sky test (@sec:res-innovation)
+separates look from layout: the look alone is often enough to break an agent. The ratio 1-2 / 1-1 flatters weak 1-1
 policies, so we read it together with the difference to random play.
 <!-- src: S4 section 5 (72% < gray 40); S4 table (x < 200: 0.30-0.53; cap: DDQN 18 / 10 / 14, PPO 0); S3p section 3 -->
 
@@ -58,6 +58,19 @@ and is below random on 1-2.
 <!-- src: S6 sections 1 and 2, Findings 2-4; stages/stage-3-reward-shaping/README.md (clip to [-15, +15] per frame);
 stages/stage-6-novelty/README.md section 3 (VecNormalize, norm_reward only) -->
 
+## What changing the state adds {#sec:disc-state}
+How well an agent does on 1-1 depends on whether its state keeps what decides the next state. Both the
+encoder and the planner improve when the state predicts its successor better, while redrawing
+the picture is no better than a random code. None of this transferred: the encoder saw only 1-1, and on 1-2 its
+prediction is worse than guessing that nothing changes.
+<!-- src: stage-7-innovation/2026-12-08_b2-encoders (probe.json), 2026-12-08_b4-exact-solver -->
+
+## Practical impact {#sec:impact}
+The failures matter beyond games. A controller that scores well where it was trained can fall to the level
+of random actions when only the lighting changes, so a robot or vehicle policy should be tested under changed
+looks, against a random baseline, before it is trusted. Training only 75k weights on a frozen code is also
+attractive where computing power is limited.
+
 ## Limitations and threats to validity {#sec:disc-limits}
 - **Statistics.** With n = 3 seeds per arm the CIs are crude; only effects larger than about
   240–330 or a seed-by-seed ordering are robust [@henderson2018; @agarwal2021], so "no detectable
@@ -65,9 +78,8 @@ stages/stage-6-novelty/README.md section 3 (VecNormalize, norm_reward only) -->
 - **Hardware and seeds.** Before the MIOpen fix, same-seed reruns on the RX 7900 XTX shared a seed and
   their early training but not their results (@sec:repro); DDQN scored 157.7 lower on the GTX 1080,
   within that spread, so compared arms always ran on one GPU. Both stage-3 default arms are stage-2
-  runs from another day and commit, as are the stage-6 baselines. The stage-6 1-1 scores come from
-  job logs (exact to ±0.05) until the run files are pushed, and their entropy and KL are unchecked.
-  The DDQN tuning seed 10 ran an older commit with resumes; the PPO screen has one seed per cell and its planned confirmation was not run.
+  runs from another day and commit, as are the stage-6 baselines.
+  The DDQN tuning seed 10 ran an older commit with resumes.
   <!-- src: S2 section 4; S3m Reproducibility; S6 Limits; S3t Limits -->
 - **Scope.** One training and one test level, two actions, one life, one evaluation seed; in evaluation
   diversity comes only from ε and random starts, and in training only from novelty A's perturbations. Because

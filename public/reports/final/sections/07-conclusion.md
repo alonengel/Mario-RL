@@ -8,9 +8,9 @@ S3m = reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md, S4 = reports/st
 [+153.1, +570.2]); every DDQN seed beat every PPO seed, in both PPO evaluation modes and at both reward
 scales. Neither completes 1-1 in evaluation; PPO is at the level of random play. This comparison
 stays as pre-registered, but with adaptive reward normalisation (novelty B) PPO reaches 1863.2 ±
-293.3, the best 1-1 agent of the project. DDQN's learning rate and batch size changed nothing
-detectably; a one-seed PPO screen suggests a higher learning rate with minibatch 128 could raise PPO
-(1266.7 on seed 10, unconfirmed).
+293.3. With $\gamma$ = 0.9 and minibatch 128 PPO reaches 1922.1, DDQN with 3-step returns and dueling 1770.9,
+and over 5M steps PPO reaches 1904.7 and DDQN 1707.6 (@tbl:all).
+[[TBD: one closing sentence on DDQN vs PPO, wording by Baruh]]
 <!-- src: S2 summary and sections 1-4; reports/stage-6-novelty/main-node-2026-11-27.md section 1;
 reports/stage-3-reward-shaping/tuning-2026-11-27.md findings -->
 
@@ -21,16 +21,20 @@ reports/stage-3-reward-shaping/tuning-2026-11-27.md findings -->
 
 **RQ3, generalization.** No agent transfers: on 1-2 every group mean is below random play. DDQN keeps
 40–45% of its 1-1 progress, random play 77%, the 7-action DDQN 23%; top-action PPO
-plays a single fixed action. Reward-normalised PPO, the best 1-1 agent, keeps 21% and is below random on 1-2 too, and training
+plays a single fixed action. Reward-normalised PPO keeps 21% and is below random on 1-2 too, and training
 perturbations of 1-1 (novelty A) gave at most a suggestive gain there.
 <!-- src: S4 summary; reports/stage-6-novelty/main-node-2026-11-27.md sections 1 and 2 -->
+
+**Our innovation.** An encoder that predicts the next state lets PPO match the picture on 1-1 with 22 times
+fewer trained weights, and an exact plan over small game-memory cells finishes 1-1 in 57 of 90 episodes. A black sky
+alone brings four of five agent groups to about random play or below.
+<!-- src: experiments/stage-7-innovation/ -->
 
 **Main lesson.** Evaluation design mattered as much as the algorithm: a protocol-matched random
 reference decides whether an agent looks like it learned anything, and with three seeds, run-to-run
 noise (σ ≈ 200) hides effects smaller than about 240–330.
 
-**Future work.** A common discount for both algorithms; PPO with 7 actions; more seeds for the
-reward comparison; training on several levels with a control level such as 1-3. **Imitation
+**Future work.** More seeds for the reward comparison; an encoder trained on many levels. **Imitation
 learning** (@sec:bg-imitation) is a direct way to attack the 1-2 gap: behavioural cloning from human
 demonstrations of 1-1 could supply the jump timing that our agents learn only partly, and
 DAgger [@ross2011], with a human or a trained agent as the expert, would label the states the learner

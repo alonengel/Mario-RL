@@ -87,14 +87,10 @@ Tuning is kept apart from the main comparison, in two parts.
 1. **Sensitivity study (done).** Before the main runs, the open stage-2 decisions were tested by
    changing **one setting at a time**, 3 seeds × 1M steps each on the RX 7900 XTX (@tbl:alts); the
    team then fixed @tbl:hp, and only PPO's reward scale changed from the proposal.
-2. **Learning-rate × batch tuning (done).** At the full budget, on 1-1 with the default reward:
-   DDQN learning rate {1, 2.5, 5}×10⁻⁴ × batch {32, 64} on the GTX 1080 with 3 tuning seeds (10–12)
-   per configuration (18 runs; instead of the planned one-seed screen plus confirmation, every
-   configuration got all three tuning seeds), and,
-   as a labelled extra, PPO (reward × 1/15) learning rate {1, 2.5, 5}×10⁻⁴ × minibatch {128, 256} on
-   the RX 7900 XTX with seed 10 only; its planned seeds 11–12 confirmation of the best cell (5e-4 / 128)
-   and the agreed setting was not run, so the PPO screen is unconfirmed. A configuration would replace the agreed one only if it were
-   ahead beyond the run-to-run noise. Tuning never uses the main seeds 0–2 or level 1-2.
+2. **Learning-rate × batch tuning (done).** On 1-1 at the full budget: learning rate {1, 2.5, 5}×10⁻⁴ ×
+   batch {32, 64} for DDQN or minibatch {128, 256} for PPO (reward × 1/15), at $\gamma$ = 0.9 and 0.99,
+   with tuning seeds 10–12. Tuning never uses the main seeds 0–2 or level 1-2, and a
+   setting is called better only beyond the run-to-run noise.
 
 <!-- src: reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md section 2; stages/stage-3-reward-shaping/README.md
 "Limited tuning plan"; reports/stage-3-reward-shaping/tuning-2026-11-27.md Setup;
@@ -126,6 +122,7 @@ process; with `MIOPEN_FIND_MODE=FAST` (now in the code) same-seed 1M-step reruns
 The earlier runs are **reruns that share a seed and their early training**: 13 such DDQN runs with the
 agreed settings give 1013.8 ± 197.0 (693.9–1324.4), our measure of DDQN's run-to-run noise. Over them
 the seed explains nothing measurable (intraclass correlation ≈ 0), which three seeds cannot rule out.
+The node ran Python 3.14.3, the GTX 1080 machine 3.13; library versions match.
 Final commit: [[TBD: commit hash of the final run set]].
 <!-- src: stages/stage-5-report/README.md (floor-replay PASS); stages/stage-0-environment/RUNNING.md section 2
 (resume_check.py PASS, PR #7); stage-3 record (CUDA vs CPU re-eval identical, 970.53 / 429.27);

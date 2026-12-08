@@ -90,7 +90,7 @@ Agreed choice first. Rows T: the learning-rate × batch tuning on tuning seeds (
 | 8 | PPO eval (1/15) | top action: 793.2 ± 207.7 | sampled: 758.4 ± 107.0 (−34.8) |
 | 9 | PPO reward scale | 1/15 | 1.0: 637.5 ± 145.2 (−155.7) |
 | T | DDQN lr × batch (GTX 1080) | 2.5×10⁻⁴ / 32: 932.5 ± 132.3 | five others 812.1–1039.4; best 10⁻⁴ / 64: 1039.4 ± 78.4 (+106.9) |
-| T | PPO lr × minibatch (1 seed) | 2.5×10⁻⁴ / 256: 664.0 | five others 570.4–1266.7; best 5×10⁻⁴ / 128: 1266.7 (+602.7) |
+| T | PPO lr × minibatch (1 seed; full grid in @sec:res-later) | 2.5×10⁻⁴ / 256: 664.0 | five others 570.4–1266.7; best 5×10⁻⁴ / 128: 1266.7 (+602.7) |
 
 <!-- src: S2 section 2 table (vs agreed = alternative - agreed); groups.csv; rows T: S3t sections 1 and 2,
 stats.json ddqn (minus_default), ddqn_summary.range_of_config_means, ppo_screen (minus_anchor) -->
@@ -101,15 +101,10 @@ three DDQN seeds (−422.5 [−655.1, −212.2]). The **action set is the larges
 the main comparison. PPO's architecture choices move it by less than 50.
 <!-- src: S2 section 2 readings 1-3; seed_stats.json "ddqn_7actions - ddqn_main (decision 3)", "ddqn_main - ddqn_gamma099" (sign flipped) -->
 
-**Learning rate × batch** (rows T). **DDQN is flat:** two 3-run means differ with SD 130.4 (pooled
-within-configuration SD 159.8); the largest gain over the default (+106.9) is 0.82 of that (the
-largest loss, −120.4, is 0.92), every unpaired CI covers 0, and the default itself scored 1018.2 on
-seeds 0–2 but 932.5 on seeds 10–12. The default is kept. (Seed 10 ran an older commit with resumes;
-its six runs average 812.4 vs 934.2 / 977.4 for seeds 11 / 12, and seed, commit and resume cannot be
-separated.) **PPO, one seed:** minibatch 128 leads at every learning rate, but the three gaps share
-that seed and minibatch 128 also doubles the gradient steps per rollout; the best cell is about 2.1 SD
-of a single-run difference above the agreed one, as the best of five comparisons. The planned seeds 11–12 confirmation was not run, so the
-screen is unconfirmed and the agreed setting stays. No tuning run completes 1-1 in its final window.
+**Learning rate × batch** (rows T). **DDQN is flat:** the largest gain over the default (+106.9) is below
+the SD of a difference of two 3-run means (130.4), so the default is kept. It is equally flat at
+$\gamma$ = 0.99 (792.8–882.6). **PPO** was first screened with one seed; the full grid, with a second
+discount, followed (@sec:res-later). No run of rows T completes 1-1 in its final window.
 <!-- src: S3t section 1 (ddqn_summary sd_within_config_pooled 159.8, sd_of_difference_of_two_3run_means 130.4;
 minus_default 1e-4/64 +106.9 and 5e-4/64 -120.4, ci95_unpaired; seed-10 caveat seed_marginal_mean 812.4 / 934.2 / 977.4,
 seed10_minus_seeds11_12_by_config -4.3 to -482.1) and section 2 (SD of a single-run
@@ -220,15 +215,16 @@ H5, H6, H7), stage4 ("| greedy" and "| top action + eps": 1-1 mean, 1-2 mean, 1-
 random 1-2 = stage4_random -->
 
 **Novelty B: reward normalisation fixes PPO.** At scale 1.0 it turns PPO from the weakest setting into
-the **best 1-1 agent of the project**, ahead of the main PPO (+1070.0 [+739.6, +1378.1]) and the
+the **best 1-1 agent up to that point**, ahead of the main PPO (+1070.0 [+739.6, +1378.1]) and the
 stage-2 DDQN (+687.3 [+395.1, +934.5]) on every seed, and the only agent that completes 1-1 regularly
 (23 of 90 final-window episodes). It also leads the 7-action DDQN on the mean (+330.3 [+51.7, +590.6]),
 though not every seed pair. Advantage normalisation has no detectable effect at either scale (H6,
 H7), so the collapse is a reward-scale problem. `VecNormalize` beats our fixed 1/15; whether its
-adaptivity or simply a different effective scale is responsible was not tested. These scores come from job logs (exact to ±0.05; run files not yet pushed, entropy and KL unchecked).
+adaptivity or simply a different effective scale is responsible was not tested.
+Normalised PPO is also stable (KL at most 0.009, entropy at least 0.14 nats in every update).
 <!-- src: S6 section 1; stats.json contrasts_1-1 B1, B1', ctx (ci95_unpaired), runs ppo_nr last3_eval_flags
 8 / 12 / 3; ppo_nr per_seed 1964.1 / 2092.7 / 1532.8 vs ddqn_7act 1624.8 / 1569.9 / 1403.9;
-data caveat: experiments/stage-6-novelty/2026-11-26_node/README.md -->
+KL / entropy: progress.csv of s6_ppo_nr_s0-2, comms 2026-11-26_stage6-and-ppo-tuning/run-records, recomputed 2026-12-08 -->
 
 **It does not transfer.** On 1-2 it is below random on every seed with the top action (367.6; −280.6
 [−341.1, −235.3]) and sampled (512.2; −136.0 [−184.2, −61.9]), not detectably different from the
@@ -248,3 +244,83 @@ contrasts_stage4 "A ... | 1-2" (-83.1 to +27.7), "A4 ddqn_all - ddqn_base | 1-2"
 would be unfair, since DDQN received no comparable fix. Reward-normalised PPO is the headline of
 novelty B and the best 1-1 agent, but below random on 1-2, like every group mean, so the transfer conclusion stands.
 <!-- src: S6 summary "Decision (Baruh, 2026-11-27)"; stages/stage-6-novelty/README.md status -->
+
+## Later settings and longer training {#sec:res-later}
+After the main comparison we tested stronger settings of both algorithms on the RX 7900 XTX.
+
+Table: All main agents on 1-1, 3 seeds each. Score as in @tbl:stage2; flags = completed episodes in the
+final window. 1-2: zero-shot, 30 episodes per network, DDQN greedy, PPO top action; random play 648.2.
+Seeds 0–2, except the minibatch-128 PPO (seeds 10–12). {#tbl:all}
+
+| Agent | Steps | 1-1 score | Flags | 1-2 |
+|---|---|---|---|---|
+| DDQN, main (@tbl:stage2) | 1M | 1175.9 ± 91.8 | 0 / 90 | 448 |
+| DDQN, same settings, later rerun | 1M | 848.7 ± 79.2 | 0 / 90 | 472 |
+| DDQN, 3-step returns + dueling | 1M | 1770.9 ± 159.6 | 11 / 90 | 417 |
+| DDQN, main settings | 5M | 1707.6 ± 103.0 | 8 / 90 | – |
+| PPO, main (@tbl:stage2) | 1M | 793.2 ± 207.7 | 0 / 90 | 390 |
+| PPO, reward normalisation | 1M | 1863.2 ± 293.3 | 23 / 90 | 368 |
+| PPO, $\gamma$ = 0.9 | 1M | 1608.2 ± 458.3 | 7 / 90 | 400 |
+| PPO, $\gamma$ = 0.9, minibatch 128 | 1M | **1922.1 ± 179.8** | 22 / 90 | 412 |
+| PPO, main settings | 5M | 1904.7 ± 246.1 | 27 / 90 | – |
+| PPO, trained on six levels | 3M | 1774.0 ± 209.0 | 20 / 90 | 448 |
+
+<!-- src: experiments/stage-6-novelty/2026-11-30_node-groups-1-3 and 2026-11-30_node-follow-ups;
+stage-3-reward-shaping/2026-11-28_node-tuning; stage-2-dqn-vs-ppo/2026-11-27_node-5M (README tables);
+412 = ppo_g09_lr2.5e-4_mb128 stage-4 evaluation -->
+
+- **The discount matters most for PPO.** $\gamma$ = 0.9 beats 0.99 in all six learning-rate × minibatch
+  settings, by 263 to 1101. The best cell is the best of 12, so its score is probably optimistic.
+- **Three-step returns [@sutton2018, ch. 7] matter most for DDQN** (1677.5 ± 365.9 alone); the dueling
+  network [@wang2016] alone stays within the noise (940.2 ± 78.2).
+- **Training length matters.** In the 5M-step runs the two are level at 1M (848.7 DDQN, 809.8 PPO), and PPO's
+  mean leads from 2M on; at 5M the gap (+197) is within PPO's seed spread.
+- **Nothing transfers.** Even the agent trained on six levels, one of them underground, is below random on 1-2.
+
+## Our innovation: changing the state {#sec:res-innovation}
+All agents above see four gray frames. From one exact game state, two actions lead to at most two next
+states, yet the agent must find this structure in 28,224 pixels. We therefore changed what the agent
+sees; training and evaluation stay as in @sec:eval.
+
+**Looks or layout?** We replayed 1-1 with a black sky: same layout and physics, new look. Four of five
+agent groups fell to about random play (844.6) or below: the main DDQN from 1122 to 546, the 3-step
+DDQN from 1471 to 672, PPO with $\gamma$ = 0.9 from 1912 to 775 and six-level PPO from 1616 to 855.
+Normalised PPO fell less (1740 to 1206). A new look alone can break these agents, though it does not
+explain all of the 1-2 gap: normalised PPO still scores 368 there.
+<!-- src: experiments/stage-7-innovation/2026-12-07_b0-recolor/README.md -->
+
+**Predicting the next state.** An encoder learned to predict its own next code from the current code and
+the action (as in self-predictive representations, @schwarzer2021, with the variance and covariance
+terms of @bardes2022 against collapse). We froze it, and normalised PPO learned from its 32
+numbers instead of the picture. Controls: an autoencoder that redraws the picture, as in
+world models [@ha2018], and a random encoder.
+
+Table: Normalised PPO on 1-1 by what it sees (final networks, 30 episodes, mean ± std over 3 PPO seeds,
+one encoder per kind). "Trained" = weights PPO trains. 1-2 = top / sampled; random play 648.2. {#tbl:enc}
+
+| PPO sees | Top action | Sampled | Trained | 1-2 |
+|---|---|---|---|---|
+| Next-state code | 1862 ± 12 | **1803 ± 31** | 75k | 329 / 505 |
+| Picture | **1872 ± 130** | 1534 ± 104 | 1.69M | 396 / 563 |
+| Random code | 1576 ± 134 | 1336 ± 56 | 75k | 223 / 232 |
+| Autoencoder code | 1474 ± 206 | 1302 ± 144 | 75k | 332 / 463 |
+
+<!-- src: experiments/stage-7-innovation/2026-12-08_b2-encoders/README.md -->
+
+The next-state code beats both other codes with every seed. It ties with the picture on the top action and
+leads with sampled actions, with 22 times fewer trained weights (and 178k frozen ones), but the encoders
+saw 50,000 extra steps of play. It does not transfer either.
+
+**Planning on a small state space.** Without a network, we grouped game-memory states (position, speed,
+jump, nearest enemy) into cells, counted which cell follows which during 1M steps of play, and solved the
+table by value iteration. With coarse cells each action leads to about 4 next cells and the plan scores
+485, below random. Medium cells (2.9–3.0) reach 2349 and fine cells (2.3–2.4) **2606 ± 40**, finishing the
+level in 57 of 90 episodes. The closer a state comes to one next state per action, the better the plan. This is
+not a fair race against the pixel agents: it reads game memory and memorises 1-1.
+<!-- src: experiments/stage-7-innovation/2026-12-08_b4-exact-solver/README.md -->
+
+**Combining PPO and DDQN.** Adding DDQN's normalised values to PPO's log-probabilities gave 1901 on 1-1
+against 1740 for its PPO parent. The gain is below PPO's seed SD (225), our criterion for continuing, so we stopped.
+<!-- src: experiments/stage-7-innovation/2026-12-07_b3-hybrid/README.md -->
+
+[[TBD: object-grid state (running on Alon's node), language-model weight editing (pilot sent), fresh-seed confirmation]]

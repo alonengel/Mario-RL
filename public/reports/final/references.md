@@ -65,3 +65,7 @@ ng2000 at dblp conf/icml/NgR00 (ICML 2000, pp. 663-670). -->
 <!-- Added 2026-11-27 (PopArt, cited in 06 for novelty B; the course's L10 "Adaptive target normalization" slide
 cites it). Not the same paper as [vanhasselt2016] (Double DQN, AAAI-16). Authors, title and venue as given in the
 stage-6 report; check against the NeurIPS proceedings page before submission. -->
+- [bardes2022] Bardes, A., Ponce, J., & LeCun, Y. (2022). VICReg: Variance-invariance-covariance regularization for self-supervised learning. In *International Conference on Learning Representations (ICLR)*.
+- [ha2018] Ha, D., & Schmidhuber, J. (2018). World models. *arXiv preprint arXiv:1803.10122*.
+- [schwarzer2021] Schwarzer, M., Anand, A., Goel, R., Hjelm, R. D., Courville, A., & Bachman, P. (2021). Data-efficient reinforcement learning with self-predictive representations. In *International Conference on Learning Representations (ICLR)*.
+- [wang2016] Wang, Z., Schaul, T., Hessel, M., van Hasselt, H., Lanctot, M., & de Freitas, N. (2016). Dueling network architectures for deep reinforcement learning. In *Proceedings of the 33rd International Conference on Machine Learning (ICML)*, PMLR 48, 1995–2003.
