@@ -28,17 +28,15 @@ and x-progress, never the training return, and every seed is reported, because e
 mean max-x ranges from 558.2 to 793.9 across three seeds [@henderson2018; @agarwal2021].
 <!-- src: reports/stage-1-baseline/baselines-and-pilot.md (Random s0-s2, 30 episodes each) -->
 
-The work ran in four experimental **stages**: (1) non-learning baselines and the DDQN port,
-(2) DDQN vs PPO, (3) reward shaping and tuning, (4) zero-shot transfer; stage 6 added two novelty studies and stage 7 our innovation. The stage-2 protocol
-fixes its open settings as nine numbered **decisions** (for example decision 2, the DDQN discount);
-each alternative was tested with three seeds before the team fixed them.
+The work ran in **stages**: (1) non-learning baselines and the DDQN port, (2) DDQN vs PPO, (3) reward shaping and
+tuning, (4) zero-shot transfer, (6) two novelty studies and (7) our innovation. The open settings of stage 2 were
+tested with three seeds each before the team fixed them as numbered **decisions**.
 <!-- src: stages/stage-2-dqn-vs-ppo/README.md (decisions 1-9, decided 2026-11-22);
 reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md; reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md -->
 
 ## Contributions {#sec:contributions}
 1. **A reproducible port** of the tutorial's Double DQN to the current stack (Gymnasium 1.x, the
-   9.1.0 reward, correct truncation handling), with self-tests, and the finding that the
-   tutorial's printed numbers come from an untrained policy (@sec:bg-mario).
+   9.1.0 reward, correct truncation handling), with self-tests (@sec:bg-mario).
 2. **A controlled DQN-vs-PPO comparison** on 1-1 with a one-change-at-a-time sensitivity study
    (@sec:res-stage2, @sec:res-tuning): Double DQN is ahead with every seed.
    <!-- src: reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md (summary, sections 1-3) -->

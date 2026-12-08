@@ -6,7 +6,9 @@ instructions: [`../../stages/stage-5-report/`](../../stages/stage-5-report/READM
 This folder is the **source of the report draft**. The submitted report goes to
 `public/submissions/` only with Baruh's or Michel's approval (🔒). Never build into it.
 
-## Status (2026-11-27: tuning results and novelty A/B in)
+## Status
+Update 2026-12-08: stage-7 innovation, later settings, practical impact and names added. Word count: **body 20 pages** (the last one has 6 lines, so about 0.8 page is free), 1 figure, 10 tables, 45 references. The longer 23-page text is in the previous commit of this branch. Open: object grid, weight editing, fresh seeds, DDQN-vs-PPO sentence (Baruh).
+
 Build 2026-11-27: Word COM page count, **body 20 pages** (pages 2–21, the last about half full;
 guideline 8–20 excluding references), 1 title page, 5 pages of references; 6,573 body words, 2
 figures, 8 tables, 41 references (all cited), 0 build warnings. Margin ≈ 0.5 page. Page budget and

@@ -47,13 +47,10 @@ case. In a deterministic emulator a memorised action sequence can score without 
 screen, so @machado2018 recommend stochastic evaluation, as we do (@sec:eval).
 
 ## Imitation learning {#sec:bg-imitation}
-The course's third family of methods, next to value-based and policy-based RL, learns from an
-expert instead of a reward. **Behavioural cloning** fits a policy to expert state–action pairs by
-supervised learning, as ALVINN did for road following [@pomerleau1989]; its errors compound,
-because the learner reaches states the expert never visited. **DAgger** [@ross2011] fixes this by
-letting the learner act, asking the expert to label the states it reaches, and retraining on the
-growing data set. **Inverse RL** [@ng2000] instead recovers a reward function that explains the
-expert's behaviour. We do not use imitation; @sec:conclusion returns to it as future work.
+The course's third family of methods learns from an expert instead of a reward. **Behavioural cloning** fits a
+policy to expert state–action pairs [@pomerleau1989], but its errors compound in states the expert never visited.
+**DAgger** [@ross2011] asks the expert to label the states the learner reaches. **Inverse RL** [@ng2000] recovers a
+reward that explains the expert. We do not use imitation.
 
 ## Prior work on Mario {#sec:bg-mario}
 The Mario AI Competition [@togelius2010; @karakovskiy2012] used a Java clone with structured

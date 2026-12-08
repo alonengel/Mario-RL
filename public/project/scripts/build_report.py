@@ -132,7 +132,8 @@ _INITIALS_RE = re.compile(r"^(?:[A-Z][a-z]?\.?\s*-?\s*)+$")   # "A. G.", "R. S",
 def _intext_authors(author_str: str) -> str:
     """'Feng, Y., Subramanian, S., & Guo, S.' -> 'Feng et al.'; two authors -> 'A and B'."""
     parts = re.split(r",\s*&\s*|\s+&\s+|,\s*and\s+|\s+and\s+|,\s*", author_str.strip())
-    surnames = [p.strip() for p in parts if p.strip() and not _INITIALS_RE.match(p.strip())]
+    surnames = [p.strip() for i, p in enumerate(parts)   # the first part is a surname even if short ("Ha")
+                if p.strip() and (i == 0 or not _INITIALS_RE.match(p.strip()))]
     if not surnames:
         return author_str.strip()
     if len(surnames) == 1:
@@ -941,6 +942,27 @@ def _new_num_id(doc, style_name: str) -> tuple[int | None, int]:
         return None, 0
 
 
+def _fit_columns(table, rows, ncols, pt, total=6.5):
+    """Column widths (inches) from the text: every column fits its longest word, the rest goes to the long ones."""
+    def clean(s):
+        return re.sub(r"[*`$]|\\(?=[a-z])", "", s)
+    cells = [[clean(r[c]) if c < len(r) else "" for r in rows] for c in range(ncols)]
+    inch = pt / 72 * 0.56                 # average Arial character, a little generous
+    need = [max(len(w) for s in col for w in (s.split() or [""])) * inch + 0.2 for col in cells]
+    want = [max(n, max(len(s) for s in col) * inch + 0.2) for n, col in zip(need, cells)]
+    if sum(want) <= total:
+        widths = want
+    else:
+        spare, extra = max(total - sum(need), 0), [w - n for w, n in zip(want, need)]
+        widths = [n + spare * e / (sum(extra) or 1) for n, e in zip(need, extra)]
+        widths = [w * total / sum(widths) for w in widths]
+    table.autofit = False
+    for c, w in enumerate(widths):
+        table.columns[c].width = Inches(w)
+        for cell in table.columns[c].cells:
+            cell.width = Inches(w)
+
+
 def _caption(doc, kind: str, number: int, text: str, ctx: Ctx, above: bool):
     p = doc.add_paragraph(style="Caption")
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER if kind == "Figure" else WD_ALIGN_PARAGRAPH.LEFT
@@ -1101,6 +1123,7 @@ def render_blocks(doc, blocks: list[dict], ctx: Ctx, src_root: Path, fname: str)
                         shd.set(qn("w:color"), "auto")
                         shd.set(qn("w:fill"), "E7E6E6")
                         tcpr.append(shd)
+            _fit_columns(table, [b["header"]] + b["rows"], ncols, st["table_size"])
             if ctx.in_body:
                 ctx.table_rows_body += 1 + len(b["rows"])
             doc.add_paragraph().paragraph_format.space_after = Pt(0)

@@ -98,32 +98,21 @@ experiments/stage-3-reward-shaping/2026-11-26_tuning-gtx1080/README.md (18 DDQN 
 seeds 11-12 d52a6a8; PPO screen 2ffdcb3, 6 runs) -->
 
 ## Novelty experiments {#sec:novelty-method}
-Two small studies (stage 6) change **training only**; evaluation and stage 4 follow @sec:eval, and
-the stage-2 runs serve as baselines (same node and command, seeds 0–2, 1M steps; 21 new runs; 1-2
-never selects a variant). **Novelty A, training DDQN for transfer:** random-shift augmentation of
-each replay batch (4-pixel padding and a random 84×84 crop, independent for $s$ and $s'$); random
-starts in training (the evaluator's 0–30-step prefix); sticky actions with $p$ = 0.25
-[@machado2018]; and all three together. **Novelty B, why PPO collapses at reward scale 1.0:**
-adaptive reward normalisation (SB3 `VecNormalize`, which divides each reward by a running standard
-deviation of the discounted return; hypothesis H5), no per-batch advantage normalisation at scale
-1.0 (H6), and the same at 1/15 as a control (H7). Each group is compared with its baseline by seed
-bootstrap, paired by seed and unpaired.
+Two small studies (stage 6) change **training only**, with 21 new runs and the stage-2 runs as baselines.
+**Novelty A, training DDQN for transfer:** random-shift augmentation of replay batches, random starts,
+sticky actions with $p$ = 0.25 [@machado2018], and all three. **Novelty B, why PPO collapses at reward
+scale 1.0:** adaptive reward normalisation (SB3 `VecNormalize`: each reward is divided by a running
+standard deviation of the discounted return), and no per-batch advantage normalisation at scale 1.0 and 1/15.
 <!-- src: stages/stage-6-novelty/README.md sections 2-4 (hypotheses H1-H7, flags, run matrix);
 experiments/stage-6-novelty/2026-11-26_node/README.md (21 runs + 8 stage-4 jobs, commit bf259b1,
 baselines stage2_ddqn, stage2_ppo, alt9_ppo_rs15 at 0a9ef5d) -->
 
 ## Reproducibility {#sec:repro}
-Every script writes only under `--out` (`metrics.csv`, `eval.csv`, and a `summary.json` with config,
-commit, versions and device) and has a self-test. The stage-1 floor reproduces to the digit from a clean checkout; on the GTX 1080,
-hard-killed and resumed runs were bit-identical to uninterrupted ones (with `--deterministic`), and
-the evaluator gives identical episodes on CUDA and CPU. On the RX 7900 XTX, same-seed DDQN reruns
-drifted apart even with `--deterministic`, because MIOpen times its kernel choice anew in each
-process; with `MIOPEN_FIND_MODE=FAST` (now in the code) same-seed 1M-step reruns are bit-identical.
-The earlier runs are **reruns that share a seed and their early training**: 13 such DDQN runs with the
-agreed settings give 1013.8 ± 197.0 (693.9–1324.4), our measure of DDQN's run-to-run noise. Over them
-the seed explains nothing measurable (intraclass correlation ≈ 0), which three seeds cannot rule out.
-The node ran Python 3.14.3, the GTX 1080 machine 3.13; library versions match.
-Final commit: [[TBD: commit hash of the final run set]].
+Every run records its config, commit, versions and device. On the GTX 1080, killed and resumed runs were
+bit-identical to uninterrupted ones. On the RX 7900 XTX, same-seed DDQN reruns drifted apart because MIOpen times its
+kernel choice anew in each process; `MIOPEN_FIND_MODE=FAST` (now in the code) makes them bit-identical. The 13 earlier
+DDQN runs with the main settings give 1013.8 ± 197.0 (693.9–1324.4), our measure of run-to-run noise. The node ran
+Python 3.14.3, the GTX 1080 machine 3.13. Final commit: [[TBD: commit hash of the final run set]].
 <!-- src: stages/stage-5-report/README.md (floor-replay PASS); stages/stage-0-environment/RUNNING.md section 2
 (resume_check.py PASS, PR #7); stage-3 record (CUDA vs CPU re-eval identical, 970.53 / 429.27);
 Alon, comms 2026-11-23T0420 and T1140 (drift, cause, fix PR #11); 13 runs: reports/stage-3-reward-shaping/

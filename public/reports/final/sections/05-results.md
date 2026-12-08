@@ -67,9 +67,8 @@ and DDQN with 7 actions (extra result).](../figures/fig_stage2_node.png){#fig:ev
 collapsed (KL ≤ 0.037, entropy ≥ 0.35), and the score rose from 637.5 to 793.2 (+155.7 [−67.9, +391.2]).
 <!-- src: S2 section 3; seed_stats.json ppo_stability and differences -->
 
-**Replication and cost.** On a GTX 1080 (PPO at scale 1.0) PPO agrees (641.7 vs 637.5) and DDQN
-scores 1018.2 ± 115.2, inside the 13-run DDQN spread (@sec:repro). A PPO run costs about 4× less
-wall-clock time than a DDQN run (1,831.0 vs 8,083.6 s on the RX 7900 XTX).
+**Replication and cost.** A GTX 1080 replication agrees (PPO 641.7, DDQN 1018.2 ± 115.2). A PPO run takes about
+a quarter of a DDQN run's time.
 <!-- src: S2 section 4; S2g section 1; S3m section 2; node-decisions scores.csv wall_time_s means -->
 
 ## Hyperparameter sensitivity and tuning {#sec:res-tuning}
@@ -113,9 +112,8 @@ shared seed 10; S3t Findings 2 and Limits, confirmation not run);
 default on seeds 0-2: S3m section 1; completions: S3t summary (DDQN 0 of 540, PPO 0 of 180) -->
 
 ## Reward shaping (stage 3) {#sec:res-shaping}
-**Pilot.** In a 100k-step PPO pilot one shaped seed collapsed into "run right, never jump, die at
-x = 296": under the uncapped stall term an early death (+154) pays more than progressing and then
-stalling (≈ −200). The hacking heuristics missed this *giving up*.
+**Pilot.** In a 100k-step pilot one shaped PPO seed learned to give up: run right, never jump and die early,
+because stalling cost more than dying.
 <!-- src: S3 summary, collapse observations, scenario returns -->
 
 **Main comparison.** Each algorithm was trained with the shaped reward (@tbl:reward-shaped), 3 seeds
@@ -134,35 +132,28 @@ seeds; difference = shaped − default with the CI paired by seed. Per-seed valu
 <!-- src: S3m section 1 (scores.csv; stats.json paired bootstrap); S3p section 1 and 2 (stats.json
 shaped_minus_default, totals.flag_gets 3/5/4 vs 11/10/4) -->
 
-- **No detectable difference with 3 seeds, on either algorithm.** The per-seed differences change
-  sign and both paired CIs cover 0. With σ = 197.0 per run (13 runs, @sec:repro), two 3-run means
-  differ with SD 160.8, so the DDQN gap is −1.15 SD; the PPO gap is −0.07 SD (pooled SD 202.3).
-  Effects below about 240–330 are undetectable. No shaped run completes 1-1 in evaluation.
+- **No detectable difference with 3 seeds, on either algorithm.** The per-seed differences change sign,
+  both CIs cover 0, and effects below about 240–330 are undetectable.
   <!-- src: S3m section 2; S3p section 1 (noise) -->
-- **No collapse and no reward hacking.** No run-level hacking flag fired in the 12 runs, and shaped
-  PPO kept an entropy ≥ 0.31 nats in every update. DDQN received the +500 bonus in 4 of 20,021
-  episodes and −100 in almost all, and its stall term shrank to −1…−3 per episode, so the shaped
-  reward acted mostly as a dense progress signal, like the default one.
+- **No collapse and no reward hacking** was flagged in the 12 runs. The bonus and stall terms rarely fired, so the
+  shaped reward acted mostly as a progress signal, like the default one.
   <!-- src: S3m section 3 (hacking.run_flags; metrics.csv components); S3p section 2 -->
 
 ## Zero-shot generalization 1-1 → 1-2 (stage 4) {#sec:res-gen}
 The final checkpoints of the stage-2 and stage-3 runs were evaluated on 1-1 and the unseen 1-2, 30
-episodes per checkpoint, mode and level, with the same perturbations and references (@tbl:gen, @fig:gen).
+episodes per checkpoint, mode and level, with the same perturbations and references (@tbl:gen).
 <!-- src: S4 protocol; summary.json args of all jobs; S3p section 3 -->
 
 Table: Stage 4: mean max-x on 1-1 and 1-2 (final checkpoints, 30 episodes; mean ± std over 3 seeds;
-references = one 30-episode run). "Shaped" = the stage-3 runs (DDQN on the GTX 1080, the rest on the RX 7900 XTX); the GTX 1080 default DDQN row is in the stage-4 report; "Right+jump" = the
+references = one 30-episode run). The shaped agents are in the stage-4 report. "Right+jump" = the
 fixed action. Ratio = 1-2 mean / 1-1 mean. The 7-action DDQN is compared with random play over 7
 actions (553.9). "x < 200" = share of 1-2 episodes that end before the first Goomba pair. {#tbl:gen}
 
 | Group | 1-1 | 1-2 | Ratio | 1-2 − rand. | x < 200 |
 |---|---|---|---|---|---|
 | DDQN | 1122.1 ± 19.2 | 447.5 ± 95.3 | 0.40 | −200.7 | 0.42 |
-| DDQN shaped, GTX | 827.2 ± 232.0 | 495.5 ± 158.8 | 0.60 | −152.7 | 0.34 |
 | PPO top | 753.8 ± 311.3 | 390.4 ± 0.4 | 0.52 | −257.8 | 0.53 |
 | PPO sampled | 853.4 ± 75.5 | **573.5 ± 66.1** | 0.67 | −74.7 | 0.30 |
-| PPO shaped, top | 705.0 ± 176.3 | 388.3 ± 11.3 | 0.55 | −259.9 | 0.53 |
-| PPO shaped, sampled | 840.8 ± 38.6 | 558.2 ± 54.9 | 0.66 | −90.0 | 0.34 |
 | DDQN 7 act. | **1559.5 ± 87.6** | 364.9 ± 149.0 | 0.23 | −189.0 | 0.50 |
 | Random | 844.6 | 648.2 | 0.77 | 0 | 0.23 |
 | Right+jump | 474.5 | 390.6 | 0.82 | −257.6 | 0.53 |
@@ -170,24 +161,16 @@ actions (553.9). "x < 200" = share of 1-2 episodes that end before the first Goo
 <!-- src: S4 table; node_stage4_stats.json groups / references (share_x_lt_200_1-2); shaped PPO rows:
 S3p section 3, 2026-11-24_node-ppo/analysis/stats.json stage4 -->
 
-![Zero-shot transfer of the final checkpoints: mean max-x on the training level 1-1 and the unseen
-1-2. Agent bars = mean over 3 seeds, error bars = sample std over seeds; reference bars = one
-30-episode run. Dashed: random play on 1-2.](../figures/fig_stage4_all.png){#fig:gen width=80%}
-
 - **No agent transfers.** No checkpoint reaches the flag on 1-2, and every group is below random
   play there. DDQN gives the same result on both GPUs (447.5 vs 448.0).
   <!-- src: S4 summary; node_stage4_stats.json ddqn_node_minus_gtx_1-2 -->
-- **Top-action PPO turns into a fixed policy.** On 1-2, 86 of its 90 episodes (72 of 90 with the
-  shaped reward) equal the fixed right + jump reference in max-x and length. Sampled PPO is the best
-  agent on 1-2, 126.0 [26.7, 236.0] ahead of DDQN, which leads the top action (+57.0 [−52.7, +112.9]):
-  the evaluation mode decides the order on 1-2.
+- **Top-action PPO turns into a fixed policy:** 86 of its 90 episodes on 1-2 equal holding right + jump. Sampled PPO
+  is the best agent there, 126.0 [26.7, 236.0] ahead of DDQN.
   <!-- src: S4 section 2; node_stage4_stats.json episodes_equal_always_right_jump, differences; S3p section 3 -->
 - **More 1-1 skill, less transfer.** The 7-action DDQN is the only agent of @tbl:gen that reaches the
   flag on 1-1 (4 of 90 episodes), and it keeps only 23% of its progress on 1-2.
   <!-- src: S4 (flags 2 / 1 / 1 of 30 on 1-1) -->
-- **No detectable effect of shaping on transfer, with 3 seeds.** Shaped − default on 1-2 = +47.5
-  [−101.5, +157.6] for DDQN, and −2.1 (top action) and −15.3 (sampled) for PPO. The higher DDQN ratio
-  comes from the weaker 1-1 score.
+- **No detectable effect of shaping on transfer** (DDQN +47.5 [−101.5, +157.6]; PPO −2.1).
   <!-- src: S3m section 4; S4 differences (paired by seed); S3p section 3 -->
 
 ## Novelty: training for transfer and PPO's collapse (stage 6) {#sec:res-novelty}
@@ -207,42 +190,29 @@ CI. Stage 4: final checkpoints, 30 episodes per level, DDQN greedy, PPO top acti
 | PPO 1.0 (stage 2) | 637.5 ± 145.2 | | 628.3 | 255.5 | −392.7 |
 | + reward normalisation | **1863.2 ± 293.3** | **+1225.7 [+917.8, +1505.1]** | **1739.6** | 367.6 | −280.6 |
 | − advantage normalisation | 689.2 ± 161.9 | +51.7 [−138.5, +241.9] | 815.0 | 273.1 | −375.1 |
-| PPO 1/15 (main) | 793.2 ± 207.7 | | 753.8 | 390.4 | −257.8 |
-| − advantage normalisation | 930.8 ± 82.3 | +137.6 [−96.4, +316.7] | 874.5 | 410.3 | −237.9 |
 
 <!-- src: S6 sections 1 and 2; stats.json groups (per_seed, mean, std), contrasts_1-1 (ci95_unpaired: A rows,
 H5, H6, H7), stage4 ("| greedy" and "| top action + eps": 1-1 mean, 1-2 mean, 1-2_minus_random);
 random 1-2 = stage4_random -->
 
-**Novelty B: reward normalisation fixes PPO.** At scale 1.0 it turns PPO from the weakest setting into
-the **best 1-1 agent up to that point**, ahead of the main PPO (+1070.0 [+739.6, +1378.1]) and the
-stage-2 DDQN (+687.3 [+395.1, +934.5]) on every seed, and the only agent that completes 1-1 regularly
-(23 of 90 final-window episodes). It also leads the 7-action DDQN on the mean (+330.3 [+51.7, +590.6]),
-though not every seed pair. Advantage normalisation has no detectable effect at either scale (H6,
-H7), so the collapse is a reward-scale problem. `VecNormalize` beats our fixed 1/15; whether its
-adaptivity or simply a different effective scale is responsible was not tested.
-Normalised PPO is also stable (KL at most 0.009, entropy at least 0.14 nats in every update).
+**Novelty B: reward normalisation fixes PPO.** At scale 1.0 it turns PPO from the weakest setting into the best 1-1
+agent up to that point, ahead of the main PPO (+1070.0) and DDQN (+687.3 [+395.1, +934.5]) with every seed.
+It is also stable (KL at most 0.009, entropy at least 0.14 nats). Advantage normalisation has no detectable
+effect, so the collapse is a reward-scale problem; whether adaptivity or just another scale fixes it was not tested.
 <!-- src: S6 section 1; stats.json contrasts_1-1 B1, B1', ctx (ci95_unpaired), runs ppo_nr last3_eval_flags
 8 / 12 / 3; ppo_nr per_seed 1964.1 / 2092.7 / 1532.8 vs ddqn_7act 1624.8 / 1569.9 / 1403.9;
 KL / entropy: progress.csv of s6_ppo_nr_s0-2, comms 2026-11-26_stage6-and-ppo-tuning/run-records, recomputed 2026-12-08 -->
 
-**It does not transfer.** On 1-2 it is below random on every seed with the top action (367.6; −280.6
-[−341.1, −235.3]) and sampled (512.2; −136.0 [−184.2, −61.9]), not detectably different from the
-stage-2 DDQN there (−79.8 [−170.4, +20.8]), and its ratio (0.21 / 0.32) is the lowest we measured.
+**It does not transfer:** on 1-2 it is below random with every seed, top action (367.6) and sampled (512.2).
 <!-- src: S6 section 1 (1-1 -> 1-2); stats.json stage4 "ppo_nr | ..." (1-2_minus_random_ci95, ratio_of_means),
 contrasts_stage4 "B1' ppo_nr top action - ddqn_base | 1-2" (ci95_unpaired) -->
 
-**Novelty A: perturbations cost 1-1 skill.** Every variant lowers DDQN's 1-1 score by 314–408 (all 12
-runs below the lowest baseline seed) and no single change raises 1-2 detectably. All three together
-raise 1-2 on every seed (+136.6; paired CI [+40.4, +224.3], unpaired [−35.4, +307.9]) and form the
-only group not detectably below random there (CI of 1-2 − random [−270.4, +77.6]): suggestive, not
-shown with 3 seeds, and partly a lower-1-1 effect on the ratio (0.73 vs 0.40).
+**Novelty A: perturbations cost 1-1 skill.** Every variant lowers DDQN's 1-1 score by 314–408. Only all three together
+may help on 1-2 (+136.6; paired CI [+40.4, +224.3], unpaired [−35.4, +307.9]): suggestive, not shown.
 <!-- src: S6 section 2; stats.json contrasts_1-1 "A ..." (-313.8 to -407.6), runs vs ddqn_base min 1077.2;
 contrasts_stage4 "A ... | 1-2" (-83.1 to +27.7), "A4 ddqn_all - ddqn_base | 1-2"; stage4 "ddqn_all | greedy" -->
 
-**Decision.** The stage-2 comparison stays as pre-registered: changing PPO after seeing the results
-would be unfair, since DDQN received no comparable fix. Reward-normalised PPO is the headline of
-novelty B and the best 1-1 agent, but below random on 1-2, like every group mean, so the transfer conclusion stands.
+**Decision.** The main comparison stays as fixed in advance: DDQN received no comparable fix.
 <!-- src: S6 summary "Decision (Baruh, 2026-11-27)"; stages/stage-6-novelty/README.md status -->
 
 ## Later settings and longer training {#sec:res-later}
@@ -290,13 +260,13 @@ explain all of the 1-2 gap: normalised PPO still scores 368 there.
 <!-- src: experiments/stage-7-innovation/2026-12-07_b0-recolor/README.md -->
 
 **Predicting the next state.** An encoder learned to predict its own next code from the current code and
-the action (as in self-predictive representations, @schwarzer2021, with the variance and covariance
-terms of @bardes2022 against collapse). We froze it, and normalised PPO learned from its 32
+the action (self-predictive representations [@schwarzer2021], with variance and covariance
+terms against collapse [@bardes2022]). We froze it, and normalised PPO learned from its 32
 numbers instead of the picture. Controls: an autoencoder that redraws the picture, as in
 world models [@ha2018], and a random encoder.
 
 Table: Normalised PPO on 1-1 by what it sees (final networks, 30 episodes, mean ± std over 3 PPO seeds,
-one encoder per kind). "Trained" = weights PPO trains. 1-2 = top / sampled; random play 648.2. {#tbl:enc}
+one encoder per kind; all four are new GTX 1080 runs). "Trained" = weights PPO trains. 1-2 = top / sampled; random play 648.2. {#tbl:enc}
 
 | PPO sees | Top action | Sampled | Trained | 1-2 |
 |---|---|---|---|---|

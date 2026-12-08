@@ -13,7 +13,12 @@ Owner: Baruh (agent draft 2026-11-24, applied and measured 2026-11-25). Source o
   `sections/90-*.md` file is created. `build_report.py` reports "references+appendix"; with no
   appendix that number is the reference list only.
 
-## Measured now (build 2026-11-27, tuning + novelty A/B results in)
+## Update 2026-12-08
+Update 2026-12-08: stage-7 innovation, later settings, practical impact and names added. Word count: **body 20 pages** (the last one has 6 lines, so about 0.8 page is free), 1 figure, 10 tables, 45 references. The longer 23-page text is in the previous commit of this branch. Open: object grid, weight editing, fresh seeds, DDQN-vs-PPO sentence (Baruh).
+
+Cut this time: the stage-4 figure and its shaped rows, two novelty-table rows, and prose in 02 and 04-08. The detail is in the stage reports.
+
+## Measured earlier (build 2026-11-27, tuning + novelty A/B results in)
 Word COM: **26 pages total = 1 title + 20 body (pages 2–21) + 5 references**. 6,573 body words,
 2 figures, 8 tables, 41 references (all cited), 0 build warnings. Page 21 is about half full
 (16 of ~31 lines), so the margin is **≈ 0.5 page**: enough for Michel's and Ori's contribution
