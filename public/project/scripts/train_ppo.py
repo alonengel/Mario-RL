@@ -16,6 +16,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+import action_set  # noqa: E402
+
+if __name__ == "__main__":   # before the game is imported; workers inherit the choice
+    action_set.take_flag(sys.argv)
+
 from ppo_sb3.train import main  # noqa: E402
 
 if __name__ == "__main__":
