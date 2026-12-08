@@ -59,6 +59,7 @@ Course L09 DQN upgrades (both off by default, so default runs, their summary/che
 their resume hash are unchanged; the args are left out of the hash while at the default):
 - --n-step N (default 1): multi-step Double-DQN target, R^(m) + gamma^m Q(s_{t+m}), m <= N, from the
   stored transitions (baseline_ddqn.compact_replay.sample_nstep; stops at the episode's end).
+- --init-from PATH: start from a checkpoint's network, fresh optimizer (mario_common.init_from).
 - --dueling: dueling head, Q = V + A - mean(A) (baseline_ddqn.net.DuelingHead). Checkpoints record
   config.dueling, and generalization.loaders rebuilds the head from the weights.
 Checks: public/project/src/dqn_upgrades_selfcheck.py.
@@ -96,6 +97,7 @@ from mario_common import EVAL_COLUMNS, START_MODES, MetricsWriter, aggregate, ev
 from mario_common.cpu import keep_on_fast_cores, set_torch_threads
 from mario_common.episode_stats import EPISODE_STAT_COLUMNS, EpisodeTracker
 from mario_common.hacking import flag_run
+from mario_common.init_from import describe as describe_init, init_ddqn
 from mario_common.run_io import git_commit, set_seeds, utc_now, versions, write_summary
 from mario_common.train_perturb import TRAIN_START_MODES, StickyActions, TrainStarts
 from mario_common.snapshot import (RESUME_ARG_KEYS, SnapshotWriter, add_snapshot_args, capture_rng, check_config,
@@ -202,6 +204,9 @@ def parse_args(argv=None) -> argparse.Namespace:
     u.add_argument("--n-step", type=int, default=d.n_step,
                    help="multi-step target over up to N stored transitions of the episode (1 = tutorial)")
     u.add_argument("--dueling", action="store_true", help="dueling head: Q = V + A - mean(A)")
+    p.add_argument("--init-from", default=None, metavar="PATH",
+                   help="start from the network in this DDQN checkpoint (online and target), with a fresh optimizer "
+                        "and epsilon from --eps-start (mario_common.init_from; default: off)")
     # bookkeeping
     p.add_argument("--save-every", type=int, default=500_000,
                    help="also save checkpoint_step<N>.pt every N agent steps (tutorial: 5e5; 0 = off)")
@@ -227,6 +232,8 @@ def parse_args(argv=None) -> argparse.Namespace:
         p.error("--aug-pad must be >= 1, --train-random-start-max >= 0, --train-sticky in [0, 1)")
     if a.obs_type == "grid" and a.aug != "none":
         p.error("--aug shift is a pixel augmentation; it cannot be used with --obs-type grid")
+    if a.init_from is not None and not Path(a.init_from).is_file():
+        p.error(f"--init-from: no such file: {a.init_from}")
     if a.n_step < 1:
         p.error("--n-step must be >= 1")
     resolve_reward_args(a, p)  # validates the reward flags now; main() builds the config again
@@ -358,13 +365,15 @@ def episode_reset_seed(seed: int, episode: int) -> int:
 
 
 # trajectory-irrelevant args: excluded from the resume config hash (mario_common.snapshot)
-HASH_EXCLUDE = ("print_every", "stop_check_every", "save_every", "save_at_eval")
+# (init_from: the path does not matter, the file's SHA256 does; main() adds it to the hash when set)
+HASH_EXCLUDE = ("print_every", "stop_check_every", "save_every", "save_at_eval", "init_from")
 # stage-6 args and their defaults: left out of the resume hash while at the default, so a default
 # run keeps the hash of the code before them (and can resume a snapshot written by it)
 NOVELTY_DEFAULTS = {"aug": "none", "aug_pad": 4, "train_start_mode": "none", "train_random_start_max": 30,
                     "train_sticky": 0.0,
                     "n_step": 1, "dueling": False,  # + the course L09 upgrades, same rule
-                    "obs_type": "pixels"}  # + the stage-7 observation, same rule
+                    "obs_type": "pixels",  # + the stage-7 observation, same rule
+                    "init_from": None}     # + starting weights, same rule
 
 
 def novelty_hash_exclude(args: argparse.Namespace) -> tuple[str, ...]:
@@ -420,6 +429,9 @@ def main(argv=None) -> int:
                           resize_backend=args.resize_backend, obs_type=args.obs_type)
     state_dim = env.observation_space.shape
     agent = DDQNAgent(state_dim, env.action_space.n, cfg, device, seed=args.seed)
+    init_info = describe_init(args.init_from) if args.init_from is not None else None
+    if init_info and mode != "resume":  # a resume takes its weights from the snapshot
+        init_ddqn(agent.net, args.init_from)
     # stage 6 (all None by default: nothing is built, no RNG is touched)
     if args.aug == "shift":
         agent.augment = RandomShift(args.aug_pad, args.seed, device)
@@ -443,6 +455,7 @@ def main(argv=None) -> int:
                            else "shaped (shaping.rewards.ShapedReward)"},
                    "reward": reward_summary(variant, shaping_cfg, args.shaping_config),
                    "train_perturbation": train_perturbation_summary(agent.augment, starts, sticky),
+                   **({"init_from": init_info} if init_info else {}),
                    "cpu": {"torch_threads": torch_threads, "fast_cores": fast_cores,
                            "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS"),
                            "MKL_NUM_THREADS": os.environ.get("MKL_NUM_THREADS")}},
@@ -462,7 +475,9 @@ def main(argv=None) -> int:
     episode_rows: list[dict] = []  # for mario_common.hacking.flag_run at the end
     # --- snapshot / resume state (all inert unless --snapshot-every > 0 or a snapshot exists) ---
     traj_cfg = trajectory_config(args, HASH_EXCLUDE + novelty_hash_exclude(args), extra={"device_type": device.type,
-                                                            "agent": cfg.to_dict()})
+                                                            "agent": cfg.to_dict(),
+                                                            **({"init_from_sha256": init_info["sha256"]}
+                                                               if init_info else {})})
     traj_hash = config_hash(traj_cfg)
     snap_info = {"every": args.snapshot_every, "keep": args.snapshot_keep, "config_hash": traj_hash,
                  "written": [], "resumes": [], "wall_time_s": 0.0}
