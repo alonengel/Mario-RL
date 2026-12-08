@@ -13,7 +13,7 @@ command at the commit, upload the result, done.
 | J2 | Object-grid state: 6 runs + stage 4 | Alon | planned | |
 | J3 | LLM weight editing, small pilot | Alon | planned (needs Alon's OK for tokens) | |
 | J4 | Encoded state: 9 PPO runs | Baruh, Alon may take over | **running here** (code: `main`, PR #23) | |
-| J5 | Recolored levels, DDQN + PPO hybrid (evaluation only) | Baruh, Alon may take over | planned | |
+| J5 | Recolored levels, DDQN+PPO hybrid | Baruh | **done** (`public/experiments/stage-7-innovation/` on `main`, PR #24) | |
 | J6 | Cell state space + exact solver (CPU), 9 runs | Baruh | **running here** (code: `main`, PR #22) | |
 
 Updated: 2026-12-08 07:00.
