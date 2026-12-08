@@ -214,7 +214,7 @@ def main(argv=None) -> int:
                 pol.begin_eval(args.eval_seed)
                 kw = dict(eval_kwargs)
                 res = evaluate(pol, episodes=args.n_episodes, level=level, on_episode_start=pol.on_episode_start,
-                               **kw)
+                               obs_type=pol.obs_type, **kw)
                 rows, pool_src = res["rows"], "evaluate (this run)"
             by_ep = {int(r["episode"]): r for r in rows}
             tags: dict[int, list[str]] = {}

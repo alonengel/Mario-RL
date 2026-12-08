@@ -34,6 +34,9 @@ DDQNConfig.to_dict() exactly as before, so default runs, checkpoints and resume 
       R_t^(m) + (1 - terminated) * gamma^m * Q_target(s_{t+m}, argmax_a Q_online(s_{t+m}, a)),  m <= N,
   built by CompactReplayBuffer.sample_nstep() from the stored transitions (see compact_replay.py).
 - dueling=True (train.py --dueling): MarioNet with the dueling head (net.py).
+
+Stage-7 option (off by default, same rule): obs_type="grid" (train.py --obs-type grid) records that the
+states are object grids (object_grid); the network follows from state_dim.
 """
 from __future__ import annotations
 
@@ -64,6 +67,7 @@ class DDQNConfig:
     fused_adam: bool = False  # Alon: fused Adam helps on AMD; off by default (tutorial = plain Adam)
     n_step: int = 1           # L09 multi-step target; 1 = the tutorial's one-step target
     dueling: bool = False     # L09 dueling head; False = the tutorial's single Q head
+    obs_type: str = "pixels"  # stage 7: "pixels" | "grid" (recorded; the net follows from state_dim)
 
     def to_dict(self) -> dict:
         # the L09 fields are left out while at their default, so a default run writes the same config
@@ -71,7 +75,7 @@ class DDQNConfig:
         return {k: v for k, v in asdict(self).items() if not (k in UPGRADE_DEFAULTS and v == UPGRADE_DEFAULTS[k])}
 
 
-UPGRADE_DEFAULTS = {"n_step": 1, "dueling": False}
+UPGRADE_DEFAULTS = {"n_step": 1, "dueling": False, "obs_type": "pixels"}
 
 
 class ReplayBuffer:

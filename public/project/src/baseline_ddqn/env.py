@@ -152,8 +152,18 @@ class TorchResizeObservation(gym.ObservationWrapper):
         return x[0, 0].round_().clamp_(0, 255).to(torch.uint8).numpy()
 
 
-def add_preprocessing(env: gym.Env, size: int = 84, stack: int = 4, resize_backend: str = "torch") -> gym.Env:
-    """grayscale -> resize -> frame stack, on top of SkipFrame (shared by make_env and make_shaped_env)."""
+def add_preprocessing(env: gym.Env, size: int = 84, stack: int = 4, resize_backend: str = "torch",
+                      obs_type: str = "pixels") -> gym.Env:
+    """grayscale -> resize -> frame stack, on top of SkipFrame (shared by make_env and make_shaped_env).
+
+    obs_type="grid" (stage 7): object grid from RAM -> frame stack, (stack, 13, 16); size and
+    resize_backend are then unused."""
+    if obs_type == "grid":
+        from object_grid.grid import ObjectGridObservation
+
+        return FrameStackObservation(ObjectGridObservation(env), stack_size=stack)
+    if obs_type != "pixels":
+        raise ValueError(f"obs_type must be 'pixels' or 'grid', got {obs_type!r}")
     if resize_backend not in RESIZE_BACKENDS:
         raise ValueError(f"resize_backend must be 'torch' or 'cv2', got {resize_backend!r}")
     env = LumaGrayscaleObservation(env)
@@ -174,8 +184,11 @@ def make_env(
     size: int = 84,
     stack: int = 4,
     resize_backend: str = "torch",
+    obs_type: str = "pixels",
 ) -> gym.Env:
     """Build the tutorial environment. Observation: (stack, size, size) uint8. 2 actions.
+
+    obs_type="grid": (stack, 13, 16) uint8 object grids instead (object_grid.grid).
 
     `seed` seeds the env's RNG (first reset) and the action space; the caller still has to call
     `env.reset(seed=seed)` once, which train.py does.
@@ -189,7 +202,7 @@ def make_env(
     env = gym_super_mario_bros.make(f"SuperMarioBros-{level}-v0", **kwargs)
     env = JoypadSpace(env, ACTIONS)
     env = SkipFrame(env, skip=skip)
-    env = add_preprocessing(env, size=size, stack=stack, resize_backend=resize_backend)
+    env = add_preprocessing(env, size=size, stack=stack, resize_backend=resize_backend, obs_type=obs_type)
     if seed is not None:
         env.action_space.seed(seed)
     return env

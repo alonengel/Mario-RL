@@ -24,6 +24,7 @@ from stable_baselines3.common.torch_layers import BaseFeaturesExtractor
 from torch import nn
 
 from baseline_ddqn.net import build_cnn
+from object_grid.net import build_grid_net, is_grid_shape
 from state_encoder.models import CODE_DIM, FrozenCode, load_encoder_file, tensors_sha256
 
 FEATURES_DIM = 512  # fixed by the tutorial CNN
@@ -41,6 +42,23 @@ class TutorialCNN(BaseFeaturesExtractor):
         super().__init__(observation_space, features_dim)
         # build_cnn(...)[:-1] drops the final Linear(512, n_actions); slicing keeps nn.Sequential
         self.cnn: nn.Sequential = build_cnn(shape[0], n_actions=1)[:-1]
+
+    def forward(self, observations: torch.Tensor) -> torch.Tensor:
+        return self.cnn(observations)
+
+
+class GridCNN(BaseFeaturesExtractor):
+    """The object-grid body (object_grid.net; --obs-type grid). Input: class ids 0..3, NOT divided by
+    255 (train.py passes normalize_images=False)."""
+
+    def __init__(self, observation_space: spaces.Box, features_dim: int = FEATURES_DIM) -> None:
+        if features_dim != FEATURES_DIM:
+            raise ValueError(f"the grid net has {FEATURES_DIM} features, got features_dim={features_dim}")
+        shape = tuple(observation_space.shape)
+        if not is_grid_shape(shape):
+            raise ValueError(f"expecting (C, 13, 16) object-grid observations, got {shape}")
+        super().__init__(observation_space, features_dim)
+        self.cnn: nn.Sequential = build_grid_net(shape[0], n_actions=1)[:-1]
 
     def forward(self, observations: torch.Tensor) -> torch.Tensor:
         return self.cnn(observations)
