@@ -71,9 +71,9 @@ they were reported; this section adds to them.
   code (98) is below one SD; one network (`next-e2` s2) fell to 776. With sampled actions the lead (274) is larger than
   either SD, and it reaches the flag 3-5 times as often.
 - **The first encoder was the luckiest of the three** (1,862 against 1,716 and 1,480). So "beats both other codes in every
-  seed pair" holds for that encoder only, not for the method.
+  seed pair" holds for e0 and e1 but not for e2, so not for the method.
 - **The picture is ahead with the top action** (1,872 against 1,686). With sampled actions the next-state code is ahead (1,653 against 1,534).
 - **Still no transfer.** Mean of 9 on 1-2, top / sampled: next-state 276 / 379, random 257 / 279, autoencoder 332 / 449.
-  On 1-3: 311 / 309, 317 / 337, 298 / 300. All are below random play (648 and 333).
+  On 1-3: 311 / 309, 317 / 337, 298 / 300. All are below random play (648 and 333), except the random code with sampled actions on 1-3 (337, within noise).
 
-File: `episodes-more-encoders.csv` (every evaluation episode of the 18 new networks and the 6 of batch 1).
+File: `episodes-more-encoders.csv` (every evaluation episode of the 18 new networks: 6 evaluated in a first batch, 12 in a second).
