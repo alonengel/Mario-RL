@@ -16,7 +16,7 @@ command at the commit, upload the result, done.
 | J5 | Recolored levels, DDQN+PPO hybrid | Baruh | **done** (`public/experiments/stage-7-innovation/` on `main`, PR #24) | |
 | J6 | Cell state space + exact solver (CPU), 9 runs | Baruh | **done** (`main`, PR #28) | |
 | J7 | Encoded state, 2 more encoder seeds: 18 PPO runs | Baruh | **running here** | |
-| J8 | 22 training levels: object grid (3) and 1-1 only (3), 10M steps | Alon | **ready**, after J3 | `2026-12-08T1830_j8_*.md`, commit `9778236` |
+| J8 | 22 training levels: object grid (3) and 1-1 only (3), 10M steps | Alon | **ready**, after J3 | `2026-12-08T1830_j8_*.md`, commit `4a8addd` |
 | J8 | 22 training levels: picture (3), 10M steps | Baruh | **running here** | |
 
-Updated: 2026-12-08 19:30.
+Updated: 2026-12-09 06:50.
