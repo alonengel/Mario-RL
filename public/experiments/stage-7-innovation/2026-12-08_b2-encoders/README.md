@@ -52,3 +52,28 @@ guessing "nothing changes".
 
 Files: `episodes.csv` (every evaluation episode), `metrics.csv` (training evaluations), `summary.json`, `config.json`, `probe.json`
 (encoder measurements).
+
+## Added 2026-12-09: two more encoders of each kind (answers "only one encoder per kind")
+Same data, same settings, encoder seeds 1 and 2 (`-e1`, `-e2`), each with PPO seeds 0-2: 18 new runs on commit `19a9f79`,
+evaluated on `4a8addd` with the same protocol. Now 9 networks per kind (3 encoders x 3 PPO seeds). The tables above stay as
+they were reported; this section adds to them.
+
+**1-1, mean of 9 networks (SD in brackets)**
+
+| PPO sees | Top action | Sampled actions | Flags of 270 (top / sampled) | Per encoder, top action (e0 / e1 / e2) |
+|---|---|---|---|---|
+| next-state code | **1,686 (351)** | **1,653 (216)** | **59 / 41** | 1,862 / 1,716 / 1,480 |
+| random code | 1,588 (231) | 1,379 (184) | 25 / 12 | 1,576 / 1,425 / 1,762 |
+| autoencoder code | 1,523 (202) | 1,399 (127) | 19 / 8 | 1,474 / 1,556 / 1,540 |
+| *picture (3 networks, from above)* | *1,872 (130)* | *1,534 (104)* | | |
+
+- **The next-state code is still first of the three codes, but by much less.** With the top action its lead over the random
+  code (98) is below one SD; one network (`next-e2` s2) fell to 776. With sampled actions the lead (274) is larger than
+  either SD, and it reaches the flag 3-5 times as often.
+- **The first encoder was the luckiest of the three** (1,862 against 1,716 and 1,480). So "beats both other codes in every
+  seed pair" holds for e0 and e1 but not for e2, so not for the method.
+- **The picture is ahead with the top action** (1,872 against 1,686). With sampled actions the next-state code is ahead (1,653 against 1,534).
+- **Still no transfer.** Mean of 9 on 1-2, top / sampled: next-state 276 / 379, random 257 / 279, autoencoder 332 / 449.
+  On 1-3: 311 / 309, 317 / 337, 298 / 300. All are below random play (648 and 333), except the random code with sampled actions on 1-3 (337, within noise).
+
+File: `episodes-more-encoders.csv` (every evaluation episode of the 18 new networks: 6 evaluated in a first batch, 12 in a second).
