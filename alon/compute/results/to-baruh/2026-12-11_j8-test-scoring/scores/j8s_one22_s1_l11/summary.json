@@ -1,0 +1,212 @@
+{
+  "stage": "stage-4-generalization",
+  "status": "finished",
+  "started_at": "2026-12-10T22:21:40+00:00",
+  "args": {
+    "checkpoint": [
+      "<ppo-one22_s1>\\out\\checkpoint_final.zip"
+    ],
+    "label": [
+      "ppo-one22_s1"
+    ],
+    "levels": "1-1",
+    "base_level": "1-1",
+    "episodes": 30,
+    "eval_seed": 1000,
+    "eps": 0.05,
+    "start_mode": "mixed",
+    "random_start_max": 30,
+    "max_steps_per_episode": 2000,
+    "ppo_mode": "both",
+    "sample_seed": 0,
+    "reference": "",
+    "device": "cpu",
+    "allow_unsafe_load": false,
+    "torch_threads": 4,
+    "resize_backend": "torch",
+    "fast_cores": false,
+    "stop_check_every": 50,
+    "out": "<j8s_one22_s1_l11>\\out",
+    "level_list": [
+      "1-1"
+    ],
+    "reference_list": []
+  },
+  "protocol": {
+    "evaluator": "mario_common.evaluate",
+    "env": "baseline_ddqn.env.make_env",
+    "resize_backend": "torch",
+    "levels": [
+      "1-1"
+    ],
+    "base_level": "1-1",
+    "episodes": 30,
+    "seed": 1000,
+    "eps": 0.05,
+    "random_start_max": 30,
+    "start_mode": "mixed",
+    "max_steps_per_episode": 2000,
+    "ppo_mode": "both",
+    "sample_seed": 0,
+    "zero_shot": true,
+    "actions": [
+      [
+        "NOOP"
+      ],
+      [
+        "right"
+      ],
+      [
+        "right",
+        "A"
+      ],
+      [
+        "right",
+        "B"
+      ],
+      [
+        "right",
+        "A",
+        "B"
+      ],
+      [
+        "A"
+      ],
+      [
+        "left"
+      ]
+    ],
+    "action_set": "simple7"
+  },
+  "device": {
+    "type": "cpu"
+  },
+  "git": {
+    "commit": "4a8addd",
+    "branch": null,
+    "source": "MARIO_COMMIT"
+  },
+  "versions": {
+    "python": "3.14.3",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "torch": "2.14.0+rocm10.1.0",
+    "cuda": null,
+    "hip": "7.16.26385",
+    "numpy": "2.5.4",
+    "gymnasium": "1.4.0",
+    "gym-super-mario-bros": "9.1.0",
+    "nes-py": "9.0.1",
+    "stable-baselines3": "2.9.2",
+    "opencv-python-headless": "5.0.0.93",
+    "PyYAML": null
+  },
+  "checkpoints": [
+    {
+      "label": "ppo-one22_s1",
+      "path": "<ppo-one22_s1>\\out\\checkpoint_final.zip",
+      "algo": "ppo",
+      "policy_mode": "deterministic",
+      "meta": {
+        "train_step": 10002432,
+        "features_extractor": "FastTutorialCNN",
+        "fast_layers": true,
+        "n_actions": 7,
+        "obs_type": "pixels",
+        "sb3_seed": 1
+      }
+    },
+    {
+      "label": "ppo-one22_s1",
+      "path": "<ppo-one22_s1>\\out\\checkpoint_final.zip",
+      "algo": "ppo",
+      "policy_mode": "sampled",
+      "meta": {
+        "train_step": 10002432,
+        "features_extractor": "FastTutorialCNN",
+        "fast_layers": true,
+        "n_actions": 7,
+        "obs_type": "pixels",
+        "sb3_seed": 1,
+        "sampling": "inverse-CDF on float64 probs, rng = np.random.default_rng([sample_seed + eval_seed, SAMPLE_STREAM, episode])"
+      }
+    }
+  ],
+  "results": [
+    {
+      "label": "ppo-one22_s1",
+      "algo": "ppo",
+      "policy_mode": "deterministic",
+      "level": "1-1",
+      "train_step": 10002432,
+      "checkpoint": "<ppo-one22_s1>\\out\\checkpoint_final.zip",
+      "aggregate": {
+        "n_episodes": 30,
+        "completion_rate": 0.4667,
+        "max_x_mean": 2439.77,
+        "max_x_median": 2755.0,
+        "max_x_max": 3161,
+        "max_x_min": 693,
+        "max_x_std": 816.19,
+        "return_mean": 2348.7333,
+        "return_std": 812.1616,
+        "length_mean": 281.2,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 0.9,
+        "share_x_gt_2000": 0.7,
+        "end_reasons": {
+          "terminated": 16,
+          "flag": 14
+        },
+        "distinct_episodes": 30,
+        "default_return_mean": 2348.7333,
+        "default_return_std": 812.1616,
+        "stall_frac_mean": 0.1477,
+        "jump_frac_mean": 0.1129,
+        "flagged_episodes": 0
+      },
+      "steps": 8436,
+      "wall_time_s": 83.7,
+      "stopped": false
+    },
+    {
+      "label": "ppo-one22_s1",
+      "algo": "ppo",
+      "policy_mode": "sampled",
+      "level": "1-1",
+      "train_step": 10002432,
+      "checkpoint": "<ppo-one22_s1>\\out\\checkpoint_final.zip",
+      "aggregate": {
+        "n_episodes": 30,
+        "completion_rate": 0.4333,
+        "max_x_mean": 2343.7,
+        "max_x_median": 2757.5,
+        "max_x_max": 3161,
+        "max_x_min": 684,
+        "max_x_std": 899.94,
+        "return_mean": 2258.3,
+        "return_std": 899.9387,
+        "length_mean": 245.43,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 0.8333,
+        "share_x_gt_2000": 0.7,
+        "end_reasons": {
+          "terminated": 17,
+          "flag": 13
+        },
+        "distinct_episodes": 29,
+        "default_return_mean": 2258.3,
+        "default_return_std": 899.9387,
+        "stall_frac_mean": 0.1174,
+        "jump_frac_mean": 0.1353,
+        "flagged_episodes": 0
+      },
+      "steps": 7363,
+      "wall_time_s": 71.02,
+      "stopped": false
+    }
+  ],
+  "generalization": [],
+  "steps_total": 15799,
+  "wall_time_s": 218.19,
+  "finished_at": "2026-12-10T22:25:18+00:00"
+}
