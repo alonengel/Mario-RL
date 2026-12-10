@@ -2,6 +2,8 @@
 
     python -I public/project/scripts/eval_master_table.py                       # everything below
     python -I public/project/scripts/eval_master_table.py --list                # networks found / missing + sha256
+    python -I public/project/scripts/eval_master_table.py --plan                # jobs done / to run per family
+    python -I public/project/scripts/eval_master_table.py --report-to <dir>     # repro + summary only, no jobs
     python -I public/project/scripts/eval_master_table.py --only viet,repro --episodes 1 --out <scratch>
 
 Cells (protocol for every job: 30 episodes, seed 1000, eps 0.05, mixed start 0-30, 2,000-step cap; score = mean max_x;
@@ -37,7 +39,8 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parents[1] / "src"
 sys.path.insert(0, str(SRC))
 
-from innovation_eval import EPISODES, NETWORKS, PROTOCOL, TEST_SEED, cpu_only, find_network, read_csv, run_jobs  # noqa: E402
+from innovation_eval import (EPISODES, NETWORKS, PROTOCOL, TEST_SEED, cpu_only, find_network, is_done,  # noqa: E402
+                             read_csv, run_jobs)
 
 PUBLIC = SRC.parents[1]
 PROJECT = NETWORKS.parents[1]                       # A:/courses/reinforcement learning/project
@@ -51,6 +54,8 @@ COMMS = PROJECT / "Mario-RL-comms" / "alon" / "compute" / "results" / "to-baruh"
 J3 = NETWORKS / "2026-12-09_j3-weight-editing-rebuilt"   # rebuilt from base + edits.py, file sha256 = the pilot's
 B4 = PROJECT / "runs" / "stage-7-innovation" / "b4"
 # pinned sha256 for files without a SHA256SUMS.txt (fill family)
+# B4 hashes: taken 2026-12-10 from runs/stage-7-innovation/b4; that these are the recorded networks is confirmed by
+# the FILL_REPRO check below (b4_fine_s0 dark sky 1-1 == its recorded plain 1-1 episodes, episode-identical)
 PINNED = {
     J3 / "agent-step1" / "checkpoint_final.pt": "88c42ca9effac8bf3c068ae661502ca28abd63caf2cdc352c100b515e23dd284",
     J3 / "base" / "checkpoint_final.pt": "859854a1aa06192bfb37476c08bcd7283dfb8b082ab34378eac088e6406700e4",
@@ -174,6 +179,7 @@ REPRO = [
 # F (fill): the same kind of checks for the new jobs' code paths (jobs planned under family "fill")
 MT8 = PROJECT / "runs" / "stage-8-levels" / "master-table"
 J3_STEP3 = COMMS / "2026-12-09_j3-weight-editing" / "step3"
+J2_STAGE4 = COMMS / "2026-12-09_j2-object-grid" / "stage4" / "j2e_grid_ddqn_n3duel"
 FILL_REPRO = [
     {"network": "viet_1_1", "mode": "deterministic", "condition": "plain", "level": "1-2", "nominal": 386.87,
      "ref": PUBLIC / "experiments/stage-8-levels/2026-12-08_researchers/episodes_same_noise.csv",
@@ -190,6 +196,12 @@ FILL_REPRO = [
     # the box solver reads RAM: dark sky 1-1 must equal its recorded plain 1-1 episodes
     {"network": "b4_fine_s0", "mode": "greedy", "condition": "dark_sky", "level": "1-1", "nominal": 2595,
      "ref": EXP7 / "2026-12-08_b4-exact-solver/episodes.csv", "where": {"run": "b4_fine_s0"}},
+    # Alon's J2 stage-4 eval (greedy, same protocol, run on cuda) == this CPU path; skipped while the networks are
+    # missing (plan_jobs) or the reference file is missing (repro_report)
+    *({"network": f"map_ddqn_s{s}", "mode": "greedy", "condition": "plain", "level": "1-1", "nominal": nom,
+       "ref": J2_STAGE4 / "eval_levels.csv",
+       "where": {"label": f"grid_ddqn_n3duel_s{s}", "policy_mode": "greedy", "level": "1-1"}}
+      for s, nom in ((0, 2416.97), (1, 2107.6), (2, 2267.9))),
 ]
 
 
@@ -343,7 +355,7 @@ def repro_report(jobs: list[dict], out: Path) -> list[dict]:
         if j is None or not Path(j["csv"]).is_file():
             continue
         got = [int(x["max_x"]) for x in read_csv(j["csv"])]
-        ref_path = out / "jobs" / r["ref"][4:] if str(r["ref"]).startswith("job:") else Path(r["ref"])
+        ref_path = Path(j["csv"]).parent / r["ref"][4:] if str(r["ref"]).startswith("job:") else Path(r["ref"])
         if not ref_path.is_file():
             continue
         ref = [int(float(x["max_x"])) for x in read_csv(ref_path) if all(x[k] == v for k, v in r["where"].items())]
@@ -455,6 +467,9 @@ def main() -> int:
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--only", default="", help=f"comma list of families {FAMILIES} or groups")
     p.add_argument("--list", action="store_true", help="only show the networks (found / missing, sha256)")
+    p.add_argument("--plan", action="store_true", help="only show the job plan (done / to run per family); runs nothing")
+    p.add_argument("--report-to", type=Path, default=None,
+                   help="run no jobs; write repro.csv + summary.csv from the finished job CSVs into this folder")
     a = p.parse_args()
     if a.episodes != EPISODES and a.out.resolve() == OUT.resolve():
         p.error("--episodes other than 30 needs another --out")
@@ -468,8 +483,22 @@ def main() -> int:
     if a.list:
         return 0
     only = {s for s in a.only.split(",") if s}
-    jobs = [j for j in plan_jobs([n for n in nets if n["path"] is not None], a.out, a.episodes)
-            if not only or j["family"] in only or j["group"] in only or j["network"] in only]
+    plan = plan_jobs([n for n in nets if n["path"] is not None], a.out, a.episodes)
+    jobs = [j for j in plan if not only or j["family"] in only or j["group"] in only or j["network"] in only]
+    if a.plan or a.report_to:
+        fams: dict[str, list[int]] = {}
+        for j in jobs:
+            fams.setdefault(j["family"], [0, 0])[0 if is_done(Path(j["csv"]), a.episodes) else 1] += 1
+        for fam, (done, todo) in sorted(fams.items()):
+            print(f"plan {fam:9} {done + todo:4} jobs: {done:4} done, {todo:4} to run")
+        print(f"plan total {len(jobs)} jobs: {sum(v[0] for v in fams.values())} done, "
+              f"{sum(v[1] for v in fams.values())} to run")
+        if a.report_to:
+            a.report_to.mkdir(parents=True, exist_ok=True)
+            rep = repro_report(plan, a.report_to)
+            summary(plan, a.report_to)
+            return int(any(not r["episodes_identical"] for r in rep))
+        return 0
     if not jobs:
         print("no jobs selected")
         return 1
@@ -480,8 +509,9 @@ def main() -> int:
             os.environ["MARIO_ACTIONS"] = acts
             print(f"--- {acts}: {len(sub)} jobs", flush=True)
             failed += run_jobs(evaluate_job, sub, a.episodes, a.workers)
-    rep = repro_report(jobs, a.out)
-    summary(jobs, a.out)
+    # repro.csv / summary.csv always cover the full plan (with --only they used to be overwritten by the subset)
+    rep = repro_report(plan, a.out)
+    summary(plan, a.out)
     bad = [r for r in rep if not r["episodes_identical"]]
     print(f"finished: {failed} failed, {len(bad)} repro mismatches, {len(missing)} networks missing")
     return int(failed > 0 or bool(bad))
