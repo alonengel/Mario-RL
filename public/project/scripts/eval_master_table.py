@@ -13,6 +13,13 @@ PPO: deterministic ("top", the headline) and sampled; hybrid and vietnh1009: arg
   B  viet        the same network, plain, on the 7 stage-8 test levels, with eval_same_noise.py's disturbances
   B7 viet7       the same, but with 7-button disturbances (as our simple7 agents and the simple7 random reference)
   check repro    reproductions of recorded numbers (episode by episode) + a color control == plain check
+  F  fill        the remaining table gaps (added 2026-12-10; --only fill):
+                 viet_1_1 on 1-3 (+ 1-2 as a repro of the recorded 387); the 22-level networks on 1-2 / 1-3
+                 (trained there); compression (b2_next), hybrid, PPO on 6 levels and map DDQN (J2, once its
+                 networks are downloaded) on the 7 test levels; the WSP repair network (Alon's J3 step 1) and its
+                 unedited base, plain + dark sky on 1-1 / 1-2 / 1-3 / test levels; the box solver (B4 fine
+                 tables, reads RAM) dark sky 1-1 + 1-2 / 1-3 / test levels, with its fallback-layer shares
+                 summary.csv gets test7 rows for F: mean over the 7 levels of (agent / random with the same buttons)
 "Dark sky" = innovation_eval.recolor's dark_sky: the 1-1 sky color (104, 136, 252) -> black on the RGB emulator frame,
 before each network's own preprocessing (innovation_eval.master_table). Finished jobs are skipped on a rerun;
 a CSV appears only when its job is complete (temp file + rename). At the end: repro.csv and summary.csv in --out.
@@ -38,7 +45,19 @@ OUT = PROJECT / "runs" / "master-table"
 EXP7 = PUBLIC / "experiments" / "stage-7-innovation"
 B3 = EXP7 / "2026-12-07_b3-hybrid"
 TEST_LEVELS = ("2-1", "3-3", "4-2", "5-1", "6-2", "6-4", "7-1")   # stage 8 test levels (5-1 is one here)
-FAMILIES = ("b2_next", "hybrid", "levels22", "viet", "repro")
+FAMILIES = ("b2_next", "hybrid", "levels22", "viet", "repro", "fill")
+RANDOM_REF = PROJECT / "runs" / "stage-8-levels" / "random-ref"       # <actions>/metrics.csv (30 eps per level)
+COMMS = PROJECT / "Mario-RL-comms" / "alon" / "compute" / "results" / "to-baruh"
+J3 = NETWORKS / "2026-12-09_j3-weight-editing-rebuilt"   # rebuilt from base + edits.py, file sha256 = the pilot's
+B4 = PROJECT / "runs" / "stage-7-innovation" / "b4"
+# pinned sha256 for files without a SHA256SUMS.txt (fill family)
+PINNED = {
+    J3 / "agent-step1" / "checkpoint_final.pt": "88c42ca9effac8bf3c068ae661502ca28abd63caf2cdc352c100b515e23dd284",
+    J3 / "base" / "checkpoint_final.pt": "859854a1aa06192bfb37476c08bcd7283dfb8b082ab34378eac088e6406700e4",
+    B4 / "b4_fine_s0" / "table_final.npz": "1cca19d5d0dcd4691523d51dfd767480ac3e48e07de422e6a7c8368ff7502922",
+    B4 / "b4_fine_s1" / "table_final.npz": "937b50e672fc62aee60d8722e06c863bf45dfc399684e0f83a5911a492489a3e",
+    B4 / "b4_fine_s2" / "table_final.npz": "dbdc6b2d28e2d6a2fba167edc304c7ddf4a8e2482b8c0ebf1d6492db98a6a14c",
+}
 ACTION_SETS = ("right2", "simple7", "complex12")
 BETA = 0.5
 # the same pairs as scripts/eval_hybrid.py PAIRS
@@ -72,6 +91,16 @@ def plain_file(path: Path) -> dict:
     if not path.is_file():
         return {"path": None, "info": "not found"}
     return {"path": path, "sha256": sha256(path), "info": "no checksum on file"}
+
+
+def pinned_file(path: Path) -> dict:
+    """A file whose sha256 is pinned in PINNED; a different file raises."""
+    if not path.is_file():
+        return {"path": None, "info": "not found"}
+    got = sha256(path)
+    if got != PINNED[path]:
+        raise ValueError(f"{path}: sha256 {got} != pinned {PINNED[path]}")
+    return {"path": path, "sha256": got, "info": "verified (pinned sha256)"}
 
 
 def node_network(run: str) -> dict:
@@ -108,6 +137,20 @@ def find_networks() -> list[dict]:
                  **plain_file(PROJECT / "researchers" / "viet" / "1_1.pt")})
     nets.append({"family": "repro", "group": "ppo_g09", "network": "ppo_g09_s10", "kind": "ppo", "actions": "right2",
                  **node_network("2026-11-28_unattended-part4/ppo-g09-lr0.00025-b128_rs15_1-1_s10")})
+    # --- F (fill): networks only this family uses; the others are reused from the families above ---------------
+    for s in range(3):   # Alon's PPO on 6 levels (1-1, 2-1, 3-1, 4-1, 4-2, 4-3): 4-2 is also a test level
+        nets.append({"family": "fill", "group": "ppo_6levels", "network": f"ppo_ml6_s{s}", "kind": "ppo",
+                     "actions": "right2", **node_network(f"2026-11-30_follow-ups/g3_ppo_ml6_nr_s{s}")})
+    for s in range(3):   # Alon's J2 map DDQN (object grid, n-step 3, dueling): MISSING until it is on the Drive
+        nets.append({"family": "fill", "group": "map_ddqn", "network": f"map_ddqn_s{s}", "kind": "ddqn",
+                     "actions": "right2", **node_network(f"2026-12-09_j2-object-grid/grid_ddqn_n3duel_s{s}")})
+    nets.append({"family": "fill", "group": "wsp_repair", "network": "wsp_j3_step1", "kind": "ddqn",
+                 "actions": "right2", **pinned_file(J3 / "agent-step1" / "checkpoint_final.pt")})
+    nets.append({"family": "fill", "group": "wsp_base", "network": "wsp_j3_base", "kind": "ddqn",
+                 "actions": "right2", **pinned_file(J3 / "base" / "checkpoint_final.pt")})
+    for s in range(3):   # B4 box solver, fine cells (falls back to medium, coarse, then right+A)
+        nets.append({"family": "fill", "group": "b4_fine", "network": f"b4_fine_s{s}", "kind": "cells",
+                     "actions": "right2", **pinned_file(B4 / f"b4_fine_s{s}" / "table_final.npz")})
     return nets
 
 
@@ -128,15 +171,59 @@ REPRO = [
     {"network": "ppo-color22_s0", "mode": "deterministic", "condition": "control", "level": "1-1", "nominal": None,
      "ref": "job:plain__1-1__ppo-color22_s0__deterministic.csv", "where": {}},
 ]
+# F (fill): the same kind of checks for the new jobs' code paths (jobs planned under family "fill")
+MT8 = PROJECT / "runs" / "stage-8-levels" / "master-table"
+J3_STEP3 = COMMS / "2026-12-09_j3-weight-editing" / "step3"
+FILL_REPRO = [
+    {"network": "viet_1_1", "mode": "deterministic", "condition": "plain", "level": "1-2", "nominal": 386.87,
+     "ref": PUBLIC / "experiments/stage-8-levels/2026-12-08_researchers/episodes_same_noise.csv",
+     "where": {"kind": "viet", "model": "1_1", "level": "1-2", "cond": "ours"}},
+    # eval_generalization.py (the tool of the 1-1 cells of the 22-level rows) == this path
+    {"network": "ppo-many22_s0", "mode": "deterministic", "condition": "plain", "level": "1-1", "nominal": 2109.43,
+     "ref": MT8 / "11_many22_s0/eval_levels.csv", "where": {"policy_mode": "deterministic", "level": "1-1"}},
+    {"network": "ppo-color22_s0", "mode": "deterministic", "condition": "plain", "level": "1-1", "nominal": 2699.73,
+     "ref": MT8 / "11_color22_s0/eval_levels.csv", "where": {"policy_mode": "deterministic", "level": "1-1"}},
+    {"network": "wsp_j3_step1", "mode": "greedy", "condition": "plain", "level": "1-1", "nominal": 1284.6,
+     "ref": J3_STEP3 / "final-agent/episodes.csv", "where": {}},
+    {"network": "wsp_j3_base", "mode": "greedy", "condition": "plain", "level": "1-1", "nominal": 1104.47,
+     "ref": J3_STEP3 / "final-base/episodes.csv", "where": {}},
+    # the box solver reads RAM: dark sky 1-1 must equal its recorded plain 1-1 episodes
+    {"network": "b4_fine_s0", "mode": "greedy", "condition": "dark_sky", "level": "1-1", "nominal": 2595,
+     "ref": EXP7 / "2026-12-08_b4-exact-solver/episodes.csv", "where": {"run": "b4_fine_s0"}},
+]
+
+
+def fill_specs(nets: list[dict]) -> list[tuple]:
+    """(net, mode, condition, level, cell) for family F. Only networks whose files are present are passed in."""
+    modes = {"ppo": ["deterministic", "sampled"], "hybrid": ["greedy"], "ddqn": ["greedy"], "cells": ["greedy"],
+             "viet": ["deterministic"]}
+    specs = []
+    for n in nets:
+        fam, grp, ms = n["family"], n["group"], modes.get(n["kind"], [])
+        if grp == "viet_1_1":
+            specs += [(n, "deterministic", "plain", lv, "F") for lv in ("1-2", "1-3")]
+        elif fam == "levels22":                       # 1-2 and 1-3 are training levels of these networks
+            specs += [(n, m, "plain", lv, "F") for m in ms for lv in ("1-2", "1-3")]
+        elif fam in ("b2_next", "hybrid") or grp in ("ppo_6levels", "map_ddqn"):
+            specs += [(n, m, "plain", lv, "F") for m in ms for lv in TEST_LEVELS]
+            if grp == "map_ddqn":                     # reads RAM: dark sky should change nothing (checked here)
+                specs += [(n, "greedy", c, "1-1", "F") for c in ("plain", "dark_sky")]
+        elif grp in ("wsp_repair", "wsp_base"):
+            specs += [(n, "greedy", c, lv, "F") for c in ("plain", "dark_sky") for lv in ("1-1", "1-2", "1-3")
+                      + TEST_LEVELS]
+        elif grp == "b4_fine":
+            specs += [(n, "greedy", "dark_sky", "1-1", "F")]
+            specs += [(n, "greedy", "plain", lv, "F") for lv in ("1-2", "1-3") + TEST_LEVELS]
+    return specs
 
 
 def plan_jobs(nets: list[dict], out: Path, episodes: int) -> list[dict]:
     by_name = {n["network"]: n for n in nets}
     specs = []                              # (net, mode, condition, level, cell)
     for n in nets:
-        modes = {"ppo": ["deterministic", "sampled"], "hybrid": ["greedy"], "viet": ["deterministic"], "viet7": ["deterministic"]}[n["kind"]]
-        if n["family"] == "repro":
+        if n["family"] in ("repro", "fill"):
             continue
+        modes = {"ppo": ["deterministic", "sampled"], "hybrid": ["greedy"], "viet": ["deterministic"], "viet7": ["deterministic"]}[n["kind"]]
         if n["kind"] == "viet7":                         # test levels only (B7)
             specs += [(n, "deterministic", "plain", lv, "B7") for lv in TEST_LEVELS]
             continue
@@ -148,13 +235,19 @@ def plan_jobs(nets: list[dict], out: Path, episodes: int) -> list[dict]:
         specs.append((by_name[r["network"]], r["mode"], r["condition"], r["level"], "check"))
         if str(r["ref"]).startswith("job:"):
             specs.append((by_name[r["network"]], r["mode"], "plain", r["level"], "check"))
+    # F: every spec is tagged family "fill" (also for networks of the families above); added after the old specs,
+    # so no existing job changes its cell, family or CSV name
+    specs = [(*s, None) for s in specs]
+    specs += [(*s, "fill") for s in fill_specs(nets)]
+    specs += [(by_name[r["network"]], r["mode"], r["condition"], r["level"], "F", "fill") for r in FILL_REPRO
+              if r["network"] in by_name]
     jobs, seen = [], set()
-    for n, mode, cond, level, cell in specs:
+    for n, mode, cond, level, cell, fam in specs:
         key = (n["network"], mode, cond, level)
         if key in seen:
             continue
         seen.add(key)
-        jobs.append({"cell": cell, "family": "repro" if cell == "check" else n["family"], "group": n["group"],
+        jobs.append({"cell": cell, "family": fam or ("repro" if cell == "check" else n["family"]), "group": n["group"],
                      "network": n["network"], "kind": n["kind"], "actions": n["actions"], "mode": mode,
                      "condition": cond, "level": level, "sha256": n.get("sha256", ""), "path": n["path"],
                      "ddqn": n.get("ddqn"), "scale": n.get("scale"), "episodes": episodes,
@@ -180,6 +273,46 @@ def evaluate_job(job: dict) -> list[dict]:
     else:
         from innovation_eval.master_table import recolored_env
 
+        if job["kind"] == "cells":       # B4 box solver: reads env.unwrapped.ram, ignores the observation
+            from cell_solver.cells import FALLBACK, keys_for
+            from cell_solver.train import CellPolicy, load_tables
+
+            sizes = FALLBACK["fine"]
+
+            class Counting(CellPolicy):  # same decisions as CellPolicy.__call__; counts the table layer used
+                def __init__(s, *a):
+                    super().__init__(*a)
+                    s.layer, s.marks = [0] * (len(sizes) + 1), []
+
+                def __call__(s, obs=None):
+                    s.calls += 1
+                    for i, (key, t) in enumerate(zip(keys_for(s.env.unwrapped.ram, s.sizes), s.tables)):
+                        a, _ = t.greedy(t.index.get(key))
+                        if a is not None:
+                            s.layer[i] += 1
+                            return a
+                    s.layer[-1] += 1
+                    return 1  # right+A
+
+                def on_episode_start(s):
+                    s.marks.append(list(s.layer))
+
+            pol = Counting(sizes, load_tables(Path(job["path"]), sizes))
+
+            def mk():
+                pol.env = recolored_env(cond, level, "pixels")
+                return pol.env
+
+            res = evaluate(pol, make_env_fn=mk, on_episode_start=pol.on_episode_start, **kw)
+            ends = pol.marks[1:] + [list(pol.layer)]
+            extra = []
+            for a, b in zip(pol.marks, ends):
+                d = [y - x for x, y in zip(a, b)]
+                tot = max(sum(d), 1)
+                extra.append({f"layer_{nm}": round(v / tot, 4) for nm, v in zip(list(sizes) + ["right_a"], d)})
+            common = {k: job[k] for k in ("cell", "group", "network", "mode", "condition", "level", "actions",
+                                          "sha256")}
+            return [{**common, **r, **extra[i]} for i, r in enumerate(res["rows"])]
         if job["kind"] == "hybrid":
             from innovation_eval.hybrid import HybridPolicy
 
@@ -205,7 +338,7 @@ def repro_report(jobs: list[dict], out: Path) -> list[dict]:
     """Episode-by-episode comparison of each finished repro job with its recorded episodes (first n episodes)."""
     by_key = {(j["network"], j["mode"], j["condition"], j["level"]): j for j in jobs}
     rows = []
-    for r in REPRO:
+    for r in REPRO + FILL_REPRO:
         j = by_key.get((r["network"], r["mode"], r["condition"], r["level"]))
         if j is None or not Path(j["csv"]).is_file():
             continue
@@ -267,9 +400,52 @@ def summary(jobs: list[dict], out: Path) -> None:
             row((bc, grp, "deterministic", "test7_mean", "plain"), per)
             rows[-1]["mean"] = round(mean([mean(v[grp]) for v in test.values()]), 1)
             rows[-1]["per_network"] = "mean of the 7 level means"
+    rows += fill_test7(jobs)
     if rows:
         write_rows(out / "summary.csv", rows)
         print(f"summary: {len(rows)} rows -> {out / 'summary.csv'}")
+
+
+def random_ref() -> dict[str, dict[str, float]]:
+    """{actions: {level: random max_x mean}} from runs/stage-8-levels/random-ref/<actions>/metrics.csv."""
+    ref = {}
+    for acts in ACTION_SETS:
+        path = RANDOM_REF / acts / "metrics.csv"
+        if path.is_file():
+            ref[acts] = {r["level"]: float(r["max_x_mean"]) for r in read_csv(path) if r["policy_mode"] == "random"}
+    return ref
+
+
+def fill_test7(jobs: list[dict]) -> list[dict]:
+    """F rows on the test levels: per network mean over the levels of (agent mean max_x / random mean max_x with
+    the network's buttons); the row is the mean over networks. Written only when every planned job is done.
+    Variants: all 7, without 6-4 (as analyze_test7.py), and for ppo_6levels without 4-2 (a training level)."""
+    ref, rows = random_ref(), []
+    groups: dict[tuple, list[dict]] = {}
+    for j in jobs:
+        if j["cell"] == "F" and j["level"] in TEST_LEVELS:
+            groups.setdefault((j["group"], j["mode"], j["condition"], j["actions"]), []).append(j)
+    for (group, mode, cond, acts), js in sorted(groups.items()):
+        if not all(Path(j["csv"]).is_file() for j in js) or acts not in ref:
+            continue
+        per: dict[str, dict[str, float]] = {}
+        for j in js:
+            per.setdefault(j["network"], {})[j["level"]] = mean([int(x["max_x"]) for x in read_csv(j["csv"])])
+        if any(set(v) != set(TEST_LEVELS) for v in per.values()):
+            continue
+        variants = {"test7_ratio": TEST_LEVELS, "test7_ratio_no6-4": tuple(l for l in TEST_LEVELS if l != "6-4")}
+        if group == "ppo_6levels":
+            variants["test7_ratio_no4-2"] = tuple(l for l in TEST_LEVELS if l != "4-2")
+        for name, lvs in variants.items():
+            sc = {n: mean([v[l] / ref[acts][l] for l in lvs]) for n, v in per.items()}
+            ms = list(sc.values())
+            rows.append({"cell": "F", "group": group, "mode": mode, "level": name, "condition": cond,
+                         "mean": round(mean(ms), 3),
+                         "sd_over_networks": round(statistics.stdev(ms), 3) if len(ms) > 1 else "",
+                         "n_networks": len(ms), "n_networks_planned": len(per),
+                         "episodes_per_network": f"{len(lvs)} levels x random {acts}",
+                         "per_network": ";".join(f"{n}={v:.3f}" for n, v in sorted(sc.items()))})
+    return rows
 
 
 def main() -> int:
