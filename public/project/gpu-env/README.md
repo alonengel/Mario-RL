@@ -26,3 +26,25 @@ KNOWN_ISSUES.md: "Windows/WDDM training-throughput ceiling"). Linux does not hav
 end to end on an A100). Options: Linux/WSL2, or fusing the reward and preprocessing into fewer GPU calls.
 
 `src/gpu_env/nesle_vec.py` and `--env-backend nesle` in `train_ppo.py` (off by default) are the training side.
+
+## 2026-12-10: start states fixed (found by Alon)
+Alon found that `make_states()` saved the console with the processor inside the game's once-per-frame NMI routine
+(PC `$810E`-`$8117`, S `$FC`, NMI off) while the RAM copied from nes-py belongs to "waiting in the idle loop", so
+the GPU game ran one frame ahead of nes-py. The 12-09 row "Reward and position per step: equal on 1-1" above was
+wrong: the old `vec_vs_cpu.py` stopped at the episode end before comparing that step, and its state folder was
+already filled. `make_states()` now sets five values to the idle loop with the NMI on (Alon's correction; cached
+files are repaired on first use). Check: `check/states_from_scratch.py` (states built in a new empty folder),
+400 steps, action seeds 11, 12, 13, GTX 1080. Runs with the same reward, x and episode end:
+
+| Buttons | Level | Before | After |
+|---|---|---|---|
+| right2 | 1-1 | 0/3 | 3/3 |
+| right2 | 1-3, 4-2 | 3/3 each | 3/3 each |
+| right2 | 6-4 | 2/3 | 3/3 |
+| simple7 | 1-1, 2-2, 8-1 | 0/3 each | 3/3 each |
+| simple7 | 1-2 | 0/3 | 1/3 (first difference at step 8-9, x 52 vs 53 / 15 vs 16) |
+| simple7 | 1-3, 1-4, 6-4 | 3/3 each | 3/3 each |
+| simple7 | 4-2 | 3/3 | 1/3 (same step 8-9 difference as 1-2) |
+
+Same totals as Alon's on the RX 7900 XTX (right2 8/12 -> 12/12, simple7 20/24 after). Still open: 1-2 and 4-2
+(both start with the walk into a pipe), and the 6-4 pictures (about half the pixels differ; 1-4 shows the same).
