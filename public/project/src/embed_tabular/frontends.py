@@ -146,7 +146,7 @@ def dino_cls(model, frames: np.ndarray, device: str):
         x = F.interpolate(x, size=(224, 224), mode="bilinear", align_corners=False).repeat(1, 3, 1, 1)
         mean = torch.tensor([0.485, 0.456, 0.406], device=device)[None, :, None, None]
         std = torch.tensor([0.229, 0.224, 0.225], device=device)[None, :, None, None]
-        return model((x - mean) / std)
+        return model((x - mean) / std).clone()     # a view would keep all 257 tokens alive
 
 
 def make_frontend(spec: str, device: str = "cpu"):
