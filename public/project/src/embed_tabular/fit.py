@@ -109,7 +109,7 @@ def fit_fsq(data, levels, out: str, epochs: int, device: str) -> None:
             nxt_ok = torch.from_numpy(d["next_ok"][idx] == 1).to(device)
             tgt_next = torch.from_numpy(d["frames"][np.minimum(idx + 1, len(d["frames"]) - 1)]).to(device).float()[:, None] / 255
             a = torch.from_numpy(d["action"][idx].astype(np.int64)).to(device)
-            redraw, pred, _ = model(x, a)
+            redraw, pred, codes = model(x, a)
             loss = ((redraw - x[:, 1:]) ** 2).mean()
             if nxt_ok.any():
                 loss = loss + ((pred - tgt_next) ** 2).mean(dim=(1, 2, 3))[nxt_ok].mean()
@@ -117,7 +117,9 @@ def fit_fsq(data, levels, out: str, epochs: int, device: str) -> None:
             loss.backward()
             opt.step()
             tot += loss.item()
-        print(f"fsq {levels} epoch {ep + 1}/{epochs} loss {tot / max(len(train) // 256, 1):.5f} ({time.time() - t0:.0f} s)",
+            last_codes = codes
+        print(f"fsq {levels} epoch {ep + 1}/{epochs} loss {tot / max(len(train) // 256, 1):.5f} | distinct codes in last batch "
+              f"{len(torch.unique(last_codes, dim=0))}/256 ({time.time() - t0:.0f} s)",
               flush=True)
     torch.save({"levels": list(levels), "state_dict": model.state_dict(), "data": [str(p) for p in data],
                 "epochs": epochs}, out)

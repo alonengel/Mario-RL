@@ -42,7 +42,9 @@ class FSQAutoencoder(nn.Module):
         d = len(levels)
         self.encoder = nn.Sequential(
             nn.Conv2d(2, 32, 8, 4), nn.ReLU(), nn.Conv2d(32, 64, 4, 2), nn.ReLU(),
-            nn.Conv2d(64, 64, 3, 1), nn.ReLU(), nn.Flatten(), nn.Linear(3136, 512), nn.ReLU(), nn.Linear(512, d))
+            nn.Conv2d(64, 64, 3, 1), nn.ReLU(), nn.Flatten(), nn.Linear(3136, 512), nn.ReLU(), nn.Linear(512, d),
+            nn.BatchNorm1d(d, affine=False))   # keeps every dim spread over its levels; without it the
+        # outputs drifted to |h| ~ 20-40, tanh saturated and all frames got one code (2026-12-10)
         self.fsq = FSQ(levels)
 
         def decoder(extra: int) -> nn.Module:
