@@ -71,15 +71,30 @@ def write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
+        fh.flush()
+        os.fsync(fh.fileno())  # data on disk before the rename, so a crash cannot leave a renamed partial file
     os.replace(tmp, path)
 
 
 def is_done(path: Path, episodes: int) -> bool:
+    """True if path is a complete job CSV. A file that exists but is not complete raises (delete it, rerun)."""
     if not path.is_file():
         return False
-    n = len(read_csv(path))
-    if n != episodes:
-        raise ValueError(f"{path}: {n} rows, expected {episodes}; use another --out for a different protocol")
+    rows = read_csv(path)
+    if len(rows) != episodes:
+        raise ValueError(f"{path}: {len(rows)} rows, expected {episodes}; use another --out for a different protocol")
+    # Row count alone misses a file cut inside its last row (OS crash / power loss): check that too.
+    with open(path, "rb") as fh:
+        fh.seek(-1, os.SEEK_END)
+        if fh.read(1) != b"\n":
+            raise ValueError(f"{path}: does not end with a newline (cut short?); delete it and rerun")
+    for i, r in enumerate(rows):
+        if None in r or None in r.values():
+            raise ValueError(f"{path}: row {i} has a missing or extra field (cut short?); delete it and rerun")
+        try:
+            int(r["max_x"])
+        except (KeyError, ValueError) as e:
+            raise ValueError(f"{path}: row {i} max_x {r.get('max_x')!r} is not an integer; delete it and rerun") from e
     return True
 
 
