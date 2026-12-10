@@ -1,0 +1,967 @@
+{
+  "stage": "stage-4-generalization",
+  "status": "finished",
+  "started_at": "2026-12-10T05:26:05+00:00",
+  "args": {
+    "checkpoint": [
+      "A:/mario-rl/runs/stage-8-levels/ppo-many22_s1/checkpoint_final.zip"
+    ],
+    "label": [
+      "many22_s1"
+    ],
+    "levels": "2-1,3-3,4-2,5-1,6-2,6-4,7-1",
+    "base_level": "2-1",
+    "episodes": 30,
+    "eval_seed": 1000,
+    "eps": 0.05,
+    "start_mode": "mixed",
+    "random_start_max": 30,
+    "max_steps_per_episode": 2000,
+    "ppo_mode": "both",
+    "sample_seed": 0,
+    "reference": "",
+    "device": "cpu",
+    "allow_unsafe_load": false,
+    "torch_threads": 4,
+    "resize_backend": "torch",
+    "fast_cores": false,
+    "stop_check_every": 50,
+    "out": "A:\\courses\\reinforcement learning\\project\\runs\\stage-8-levels\\test7\\many22_s1",
+    "level_list": [
+      "2-1",
+      "3-3",
+      "4-2",
+      "5-1",
+      "6-2",
+      "6-4",
+      "7-1"
+    ],
+    "reference_list": []
+  },
+  "protocol": {
+    "evaluator": "mario_common.evaluate",
+    "env": "baseline_ddqn.env.make_env",
+    "resize_backend": "torch",
+    "levels": [
+      "2-1",
+      "3-3",
+      "4-2",
+      "5-1",
+      "6-2",
+      "6-4",
+      "7-1"
+    ],
+    "base_level": "2-1",
+    "episodes": 30,
+    "seed": 1000,
+    "eps": 0.05,
+    "random_start_max": 30,
+    "start_mode": "mixed",
+    "max_steps_per_episode": 2000,
+    "ppo_mode": "both",
+    "sample_seed": 0,
+    "zero_shot": true,
+    "actions": [
+      [
+        "NOOP"
+      ],
+      [
+        "right"
+      ],
+      [
+        "right",
+        "A"
+      ],
+      [
+        "right",
+        "B"
+      ],
+      [
+        "right",
+        "A",
+        "B"
+      ],
+      [
+        "A"
+      ],
+      [
+        "left"
+      ]
+    ],
+    "action_set": "simple7"
+  },
+  "device": {
+    "type": "cpu"
+  },
+  "git": {
+    "commit": "4a8addda4d73184c435c6cc56a2b90999aefe628",
+    "branch": null,
+    "source": ".git"
+  },
+  "versions": {
+    "python": "3.13.13",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "torch": "2.14.0+cu126",
+    "cuda": "12.6",
+    "hip": null,
+    "numpy": "2.5.4",
+    "gymnasium": "1.4.0",
+    "gym-super-mario-bros": "9.1.0",
+    "nes-py": "9.0.1",
+    "stable-baselines3": "2.9.2",
+    "opencv-python-headless": "5.1.0.95",
+    "PyYAML": "6.0.3"
+  },
+  "checkpoints": [
+    {
+      "label": "many22_s1",
+      "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-8-levels\\ppo-many22_s1\\checkpoint_final.zip",
+      "algo": "ppo",
+      "policy_mode": "deterministic",
+      "meta": {
+        "train_step": 10002432,
+        "features_extractor": "TutorialCNN",
+        "fast_layers": false,
+        "n_actions": 7,
+        "obs_type": "pixels",
+        "sb3_seed": 1
+      }
+    },
+    {
+      "label": "many22_s1",
+      "path": "A:\\courses\\reinforcement learning\\project\\runs\\stage-8-levels\\ppo-many22_s1\\checkpoint_final.zip",
+      "algo": "ppo",
+      "policy_mode": "sampled",
+      "meta": {
+        "train_step": 10002432,
+        "features_extractor": "TutorialCNN",
+        "fast_layers": false,
+        "n_actions": 7,
+        "obs_type": "pixels",
+        "sb3_seed": 1,
+        "sampling": "inverse-CDF on float64 probs, rng = np.random.default_rng([sample_seed + eval_seed, SAMPLE_STREAM, episode])"
+      }
+    }
+  ],
+  "results": [
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "deterministic",
+      "level": "2-1",
+      "train_step": 10002432,
+      "checkpoint": "A:\\courses\\reinforcement learning\\project\\runs\\stage-8-levels\\ppo-many22_s1\\checkpoint_final.zip",
+      "aggregate": {
+        "n_episodes": 30,
+        "completion_rate": 0.0,
+        "max_x_mean": 463.93,
+        "max_x_median": 455.5,
+        "max_x_max": 1189,
+        "max_x_min": 322,
+        "max_x_std": 178.34,
+        "return_mean": 393.5333,
+        "return_std": 171.2761,
+        "length_mean": 72.17,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 0.0333,
+        "share_x_gt_2000": 0.0,
+        "end_reasons": {
+          "terminated": 30
+        },
+        "distinct_episodes": 30,
+        "default_return_mean": 393.5333,
+        "default_return_std": 171.2761,
+        "stall_frac_mean": 0.1731,
+        "jump_frac_mean": 0.0977,
+        "flagged_episodes": 0
+      },
+      "steps": 2165,
+      "wall_time_s": 14.53,
+      "stopped": false
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "deterministic",
+      "level": "3-3",
+      "train_step": 10002432,
+      "checkpoint": "A:\\courses\\reinforcement learning\\project\\runs\\stage-8-levels\\ppo-many22_s1\\checkpoint_final.zip",
+      "aggregate": {
+        "n_episodes": 30,
+        "completion_rate": 0.0,
+        "max_x_mean": 466.97,
+        "max_x_median": 451.5,
+        "max_x_max": 779,
+        "max_x_min": 289,
+        "max_x_std": 102.23,
+        "return_mean": 401.1,
+        "return_std": 103.3774,
+        "length_mean": 57.07,
+        "share_x_gt_296": 0.9333,
+        "share_x_gt_1000": 0.0,
+        "share_x_gt_2000": 0.0,
+        "end_reasons": {
+          "terminated": 30
+        },
+        "distinct_episodes": 30,
+        "default_return_mean": 401.1,
+        "default_return_std": 103.3774,
+        "stall_frac_mean": 0.0756,
+        "jump_frac_mean": 0.0963,
+        "flagged_episodes": 0
+      },
+      "steps": 1712,
+      "wall_time_s": 11.04,
+      "stopped": false
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "deterministic",
+      "level": "4-2",
+      "train_step": 10002432,
+      "checkpoint": "A:\\courses\\reinforcement learning\\project\\runs\\stage-8-levels\\ppo-many22_s1\\checkpoint_final.zip",
+      "aggregate": {
+        "n_episodes": 30,
+        "completion_rate": 0.0,
+        "max_x_mean": 281.63,
+        "max_x_median": 305.0,
+        "max_x_max": 347,
+        "max_x_min": 194,
+        "max_x_std": 56.09,
+        "return_mean": 217.9,
+        "return_std": 54.8576,
+        "length_mean": 39.0,
+        "share_x_gt_296": 0.5,
+        "share_x_gt_1000": 0.0,
+        "share_x_gt_2000": 0.0,
+        "end_reasons": {
+          "terminated": 30
+        },
+        "distinct_episodes": 29,
+        "default_return_mean": 217.9,
+        "default_return_std": 54.8576,
+        "stall_frac_mean": 0.1267,
+        "jump_frac_mean": 0.1704,
+        "flagged_episodes": 0
+      },
+      "steps": 1170,
+      "wall_time_s": 7.38,
+      "stopped": false
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "deterministic",
+      "level": "5-1",
+      "train_step": 10002432,
+      "checkpoint": "A:\\courses\\reinforcement learning\\project\\runs\\stage-8-levels\\ppo-many22_s1\\checkpoint_final.zip",
+      "aggregate": {
+        "n_episodes": 30,
+        "completion_rate": 0.0,
+        "max_x_mean": 397.73,
+        "max_x_median": 292.0,
+        "max_x_max": 815,
+        "max_x_min": 165,
+        "max_x_std": 189.21,
+        "return_mean": 328.2,
+        "return_std": 178.1983,
+        "length_mean": 67.43,
+        "share_x_gt_296": 0.5,
+        "share_x_gt_1000": 0.0,
+        "share_x_gt_2000": 0.0,
+        "end_reasons": {
+          "terminated": 30
+        },
+        "distinct_episodes": 30,
+        "default_return_mean": 328.2,
+        "default_return_std": 178.1983,
+        "stall_frac_mean": 0.1428,
+        "jump_frac_mean": 0.1028,
+        "flagged_episodes": 1
+      },
+      "steps": 2023,
+      "wall_time_s": 13.4,
+      "stopped": false
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "deterministic",
+      "level": "6-2",
+      "train_step": 10002432,
+      "checkpoint": "A:\\courses\\reinforcement learning\\project\\runs\\stage-8-levels\\ppo-many22_s1\\checkpoint_final.zip",
+      "aggregate": {
+        "n_episodes": 30,
+        "completion_rate": 0.0,
+        "max_x_mean": 503.23,
+        "max_x_median": 434.0,
+        "max_x_max": 895,
+        "max_x_min": 302,
+        "max_x_std": 167.34,
+        "return_mean": 426.6667,
+        "return_std": 163.3141,
+        "length_mean": 108.53,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 0.0,
+        "share_x_gt_2000": 0.0,
+        "end_reasons": {
+          "terminated": 30
+        },
+        "distinct_episodes": 30,
+        "default_return_mean": 426.6667,
+        "default_return_std": 163.3141,
+        "stall_frac_mean": 0.379,
+        "jump_frac_mean": 0.138,
+        "flagged_episodes": 10
+      },
+      "steps": 3256,
+      "wall_time_s": 21.2,
+      "stopped": false
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "deterministic",
+      "level": "6-4",
+      "train_step": 10002432,
+      "checkpoint": "A:\\courses\\reinforcement learning\\project\\runs\\stage-8-levels\\ppo-many22_s1\\checkpoint_final.zip",
+      "aggregate": {
+        "n_episodes": 30,
+        "completion_rate": 0.0,
+        "max_x_mean": 461.6,
+        "max_x_median": 489.0,
+        "max_x_max": 938,
+        "max_x_min": 227,
+        "max_x_std": 132.97,
+        "return_mean": 394.0,
+        "return_std": 130.5491,
+        "length_mean": 52.37,
+        "share_x_gt_296": 0.8667,
+        "share_x_gt_1000": 0.0,
+        "share_x_gt_2000": 0.0,
+        "end_reasons": {
+          "terminated": 30
+        },
+        "distinct_episodes": 29,
+        "default_return_mean": 394.0,
+        "default_return_std": 130.5491,
+        "stall_frac_mean": 0.0988,
+        "jump_frac_mean": 0.1134,
+        "flagged_episodes": 0
+      },
+      "steps": 1571,
+      "wall_time_s": 10.05,
+      "stopped": false
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "deterministic",
+      "level": "7-1",
+      "train_step": 10002432,
+      "checkpoint": "A:\\courses\\reinforcement learning\\project\\runs\\stage-8-levels\\ppo-many22_s1\\checkpoint_final.zip",
+      "aggregate": {
+        "n_episodes": 30,
+        "completion_rate": 0.0,
+        "max_x_mean": 618.97,
+        "max_x_median": 423.5,
+        "max_x_max": 2301,
+        "max_x_min": 248,
+        "max_x_std": 433.12,
+        "return_mean": 547.1,
+        "return_std": 422.8676,
+        "length_mean": 92.27,
+        "share_x_gt_296": 0.8333,
+        "share_x_gt_1000": 0.1667,
+        "share_x_gt_2000": 0.0333,
+        "end_reasons": {
+          "terminated": 30
+        },
+        "distinct_episodes": 30,
+        "default_return_mean": 547.1,
+        "default_return_std": 422.8676,
+        "stall_frac_mean": 0.1798,
+        "jump_frac_mean": 0.1271,
+        "flagged_episodes": 0
+      },
+      "steps": 2768,
+      "wall_time_s": 17.82,
+      "stopped": false
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "sampled",
+      "level": "2-1",
+      "train_step": 10002432,
+      "checkpoint": "A:\\courses\\reinforcement learning\\project\\runs\\stage-8-levels\\ppo-many22_s1\\checkpoint_final.zip",
+      "aggregate": {
+        "n_episodes": 30,
+        "completion_rate": 0.0,
+        "max_x_mean": 551.1,
+        "max_x_median": 446.5,
+        "max_x_max": 1101,
+        "max_x_min": 322,
+        "max_x_std": 275.0,
+        "return_mean": 480.0667,
+        "return_std": 268.7269,
+        "length_mean": 89.1,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 0.2,
+        "share_x_gt_2000": 0.0,
+        "end_reasons": {
+          "terminated": 30
+        },
+        "distinct_episodes": 30,
+        "default_return_mean": 480.0667,
+        "default_return_std": 268.7269,
+        "stall_frac_mean": 0.1782,
+        "jump_frac_mean": 0.1331,
+        "flagged_episodes": 1
+      },
+      "steps": 2673,
+      "wall_time_s": 17.15,
+      "stopped": false
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "sampled",
+      "level": "3-3",
+      "train_step": 10002432,
+      "checkpoint": "A:\\courses\\reinforcement learning\\project\\runs\\stage-8-levels\\ppo-many22_s1\\checkpoint_final.zip",
+      "aggregate": {
+        "n_episodes": 30,
+        "completion_rate": 0.0,
+        "max_x_mean": 468.6,
+        "max_x_median": 454.0,
+        "max_x_max": 589,
+        "max_x_min": 277,
+        "max_x_std": 96.35,
+        "return_mean": 404.4,
+        "return_std": 99.2803,
+        "length_mean": 58.17,
+        "share_x_gt_296": 0.9333,
+        "share_x_gt_1000": 0.0,
+        "share_x_gt_2000": 0.0,
+        "end_reasons": {
+          "terminated": 30
+        },
+        "distinct_episodes": 30,
+        "default_return_mean": 404.4,
+        "default_return_std": 99.2803,
+        "stall_frac_mean": 0.0725,
+        "jump_frac_mean": 0.1078,
+        "flagged_episodes": 0
+      },
+      "steps": 1745,
+      "wall_time_s": 10.93,
+      "stopped": false
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "sampled",
+      "level": "4-2",
+      "train_step": 10002432,
+      "checkpoint": "A:\\courses\\reinforcement learning\\project\\runs\\stage-8-levels\\ppo-many22_s1\\checkpoint_final.zip",
+      "aggregate": {
+        "n_episodes": 30,
+        "completion_rate": 0.0,
+        "max_x_mean": 276.53,
+        "max_x_median": 264.0,
+        "max_x_max": 661,
+        "max_x_min": 194,
+        "max_x_std": 89.09,
+        "return_mean": 213.3667,
+        "return_std": 88.8067,
+        "length_mean": 41.77,
+        "share_x_gt_296": 0.3667,
+        "share_x_gt_1000": 0.0,
+        "share_x_gt_2000": 0.0,
+        "end_reasons": {
+          "terminated": 30
+        },
+        "distinct_episodes": 29,
+        "default_return_mean": 213.3667,
+        "default_return_std": 88.8067,
+        "stall_frac_mean": 0.1557,
+        "jump_frac_mean": 0.1619,
+        "flagged_episodes": 0
+      },
+      "steps": 1253,
+      "wall_time_s": 7.71,
+      "stopped": false
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "sampled",
+      "level": "5-1",
+      "train_step": 10002432,
+      "checkpoint": "A:\\courses\\reinforcement learning\\project\\runs\\stage-8-levels\\ppo-many22_s1\\checkpoint_final.zip",
+      "aggregate": {
+        "n_episodes": 30,
+        "completion_rate": 0.0,
+        "max_x_mean": 468.0,
+        "max_x_median": 451.5,
+        "max_x_max": 819,
+        "max_x_min": 165,
+        "max_x_std": 229.47,
+        "return_mean": 400.3667,
+        "return_std": 224.175,
+        "length_mean": 63.37,
+        "share_x_gt_296": 0.5667,
+        "share_x_gt_1000": 0.0,
+        "share_x_gt_2000": 0.0,
+        "end_reasons": {
+          "terminated": 30
+        },
+        "distinct_episodes": 30,
+        "default_return_mean": 400.3667,
+        "default_return_std": 224.175,
+        "stall_frac_mean": 0.1227,
+        "jump_frac_mean": 0.1233,
+        "flagged_episodes": 0
+      },
+      "steps": 1901,
+      "wall_time_s": 12.74,
+      "stopped": false
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "sampled",
+      "level": "6-2",
+      "train_step": 10002432,
+      "checkpoint": "A:\\courses\\reinforcement learning\\project\\runs\\stage-8-levels\\ppo-many22_s1\\checkpoint_final.zip",
+      "aggregate": {
+        "n_episodes": 30,
+        "completion_rate": 0.0,
+        "max_x_mean": 502.6,
+        "max_x_median": 434.5,
+        "max_x_max": 894,
+        "max_x_min": 302,
+        "max_x_std": 171.07,
+        "return_mean": 427.8,
+        "return_std": 166.3261,
+        "length_mean": 114.03,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 0.0,
+        "share_x_gt_2000": 0.0,
+        "end_reasons": {
+          "terminated": 30
+        },
+        "distinct_episodes": 30,
+        "default_return_mean": 427.8,
+        "default_return_std": 166.3261,
+        "stall_frac_mean": 0.3563,
+        "jump_frac_mean": 0.1623,
+        "flagged_episodes": 8
+      },
+      "steps": 3421,
+      "wall_time_s": 23.07,
+      "stopped": false
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "sampled",
+      "level": "6-4",
+      "train_step": 10002432,
+      "checkpoint": "A:\\courses\\reinforcement learning\\project\\runs\\stage-8-levels\\ppo-many22_s1\\checkpoint_final.zip",
+      "aggregate": {
+        "n_episodes": 30,
+        "completion_rate": 0.0,
+        "max_x_mean": 435.03,
+        "max_x_median": 425.5,
+        "max_x_max": 569,
+        "max_x_min": 227,
+        "max_x_std": 100.03,
+        "return_mean": 367.8333,
+        "return_std": 97.8148,
+        "length_mean": 50.1,
+        "share_x_gt_296": 0.8667,
+        "share_x_gt_1000": 0.0,
+        "share_x_gt_2000": 0.0,
+        "end_reasons": {
+          "terminated": 30
+        },
+        "distinct_episodes": 29,
+        "default_return_mean": 367.8333,
+        "default_return_std": 97.8148,
+        "stall_frac_mean": 0.1019,
+        "jump_frac_mean": 0.1029,
+        "flagged_episodes": 0
+      },
+      "steps": 1503,
+      "wall_time_s": 9.86,
+      "stopped": false
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "sampled",
+      "level": "7-1",
+      "train_step": 10002432,
+      "checkpoint": "A:\\courses\\reinforcement learning\\project\\runs\\stage-8-levels\\ppo-many22_s1\\checkpoint_final.zip",
+      "aggregate": {
+        "n_episodes": 30,
+        "completion_rate": 0.0,
+        "max_x_mean": 599.27,
+        "max_x_median": 518.0,
+        "max_x_max": 1946,
+        "max_x_min": 246,
+        "max_x_std": 377.38,
+        "return_mean": 526.0333,
+        "return_std": 368.1893,
+        "length_mean": 92.97,
+        "share_x_gt_296": 0.8667,
+        "share_x_gt_1000": 0.0667,
+        "share_x_gt_2000": 0.0,
+        "end_reasons": {
+          "terminated": 30
+        },
+        "distinct_episodes": 30,
+        "default_return_mean": 526.0333,
+        "default_return_std": 368.1893,
+        "stall_frac_mean": 0.1895,
+        "jump_frac_mean": 0.139,
+        "flagged_episodes": 0
+      },
+      "steps": 2789,
+      "wall_time_s": 18.68,
+      "stopped": false
+    }
+  ],
+  "generalization": [
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "deterministic",
+      "train_step": 10002432,
+      "base_level": "2-1",
+      "level": "3-3",
+      "max_x_mean_base": 463.93,
+      "max_x_mean": 466.97,
+      "gap": -3.04,
+      "ratio": 1.0066,
+      "max_x_median_base": 455.5,
+      "max_x_median": 451.5,
+      "completion_rate_base": 0.0,
+      "completion_rate": 0.0,
+      "completion_gap": 0.0,
+      "return_mean_base": 393.5333,
+      "return_mean": 401.1,
+      "n_episodes": [
+        30,
+        30
+      ],
+      "distinct_episodes": [
+        30,
+        30
+      ]
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "deterministic",
+      "train_step": 10002432,
+      "base_level": "2-1",
+      "level": "4-2",
+      "max_x_mean_base": 463.93,
+      "max_x_mean": 281.63,
+      "gap": 182.3,
+      "ratio": 0.6071,
+      "max_x_median_base": 455.5,
+      "max_x_median": 305.0,
+      "completion_rate_base": 0.0,
+      "completion_rate": 0.0,
+      "completion_gap": 0.0,
+      "return_mean_base": 393.5333,
+      "return_mean": 217.9,
+      "n_episodes": [
+        30,
+        30
+      ],
+      "distinct_episodes": [
+        30,
+        29
+      ]
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "deterministic",
+      "train_step": 10002432,
+      "base_level": "2-1",
+      "level": "5-1",
+      "max_x_mean_base": 463.93,
+      "max_x_mean": 397.73,
+      "gap": 66.2,
+      "ratio": 0.8573,
+      "max_x_median_base": 455.5,
+      "max_x_median": 292.0,
+      "completion_rate_base": 0.0,
+      "completion_rate": 0.0,
+      "completion_gap": 0.0,
+      "return_mean_base": 393.5333,
+      "return_mean": 328.2,
+      "n_episodes": [
+        30,
+        30
+      ],
+      "distinct_episodes": [
+        30,
+        30
+      ]
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "deterministic",
+      "train_step": 10002432,
+      "base_level": "2-1",
+      "level": "6-2",
+      "max_x_mean_base": 463.93,
+      "max_x_mean": 503.23,
+      "gap": -39.3,
+      "ratio": 1.0847,
+      "max_x_median_base": 455.5,
+      "max_x_median": 434.0,
+      "completion_rate_base": 0.0,
+      "completion_rate": 0.0,
+      "completion_gap": 0.0,
+      "return_mean_base": 393.5333,
+      "return_mean": 426.6667,
+      "n_episodes": [
+        30,
+        30
+      ],
+      "distinct_episodes": [
+        30,
+        30
+      ]
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "deterministic",
+      "train_step": 10002432,
+      "base_level": "2-1",
+      "level": "6-4",
+      "max_x_mean_base": 463.93,
+      "max_x_mean": 461.6,
+      "gap": 2.33,
+      "ratio": 0.995,
+      "max_x_median_base": 455.5,
+      "max_x_median": 489.0,
+      "completion_rate_base": 0.0,
+      "completion_rate": 0.0,
+      "completion_gap": 0.0,
+      "return_mean_base": 393.5333,
+      "return_mean": 394.0,
+      "n_episodes": [
+        30,
+        30
+      ],
+      "distinct_episodes": [
+        30,
+        29
+      ]
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "deterministic",
+      "train_step": 10002432,
+      "base_level": "2-1",
+      "level": "7-1",
+      "max_x_mean_base": 463.93,
+      "max_x_mean": 618.97,
+      "gap": -155.04,
+      "ratio": 1.3342,
+      "max_x_median_base": 455.5,
+      "max_x_median": 423.5,
+      "completion_rate_base": 0.0,
+      "completion_rate": 0.0,
+      "completion_gap": 0.0,
+      "return_mean_base": 393.5333,
+      "return_mean": 547.1,
+      "n_episodes": [
+        30,
+        30
+      ],
+      "distinct_episodes": [
+        30,
+        30
+      ]
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "sampled",
+      "train_step": 10002432,
+      "base_level": "2-1",
+      "level": "3-3",
+      "max_x_mean_base": 551.1,
+      "max_x_mean": 468.6,
+      "gap": 82.5,
+      "ratio": 0.8503,
+      "max_x_median_base": 446.5,
+      "max_x_median": 454.0,
+      "completion_rate_base": 0.0,
+      "completion_rate": 0.0,
+      "completion_gap": 0.0,
+      "return_mean_base": 480.0667,
+      "return_mean": 404.4,
+      "n_episodes": [
+        30,
+        30
+      ],
+      "distinct_episodes": [
+        30,
+        30
+      ]
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "sampled",
+      "train_step": 10002432,
+      "base_level": "2-1",
+      "level": "4-2",
+      "max_x_mean_base": 551.1,
+      "max_x_mean": 276.53,
+      "gap": 274.57,
+      "ratio": 0.5018,
+      "max_x_median_base": 446.5,
+      "max_x_median": 264.0,
+      "completion_rate_base": 0.0,
+      "completion_rate": 0.0,
+      "completion_gap": 0.0,
+      "return_mean_base": 480.0667,
+      "return_mean": 213.3667,
+      "n_episodes": [
+        30,
+        30
+      ],
+      "distinct_episodes": [
+        30,
+        29
+      ]
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "sampled",
+      "train_step": 10002432,
+      "base_level": "2-1",
+      "level": "5-1",
+      "max_x_mean_base": 551.1,
+      "max_x_mean": 468.0,
+      "gap": 83.1,
+      "ratio": 0.8492,
+      "max_x_median_base": 446.5,
+      "max_x_median": 451.5,
+      "completion_rate_base": 0.0,
+      "completion_rate": 0.0,
+      "completion_gap": 0.0,
+      "return_mean_base": 480.0667,
+      "return_mean": 400.3667,
+      "n_episodes": [
+        30,
+        30
+      ],
+      "distinct_episodes": [
+        30,
+        30
+      ]
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "sampled",
+      "train_step": 10002432,
+      "base_level": "2-1",
+      "level": "6-2",
+      "max_x_mean_base": 551.1,
+      "max_x_mean": 502.6,
+      "gap": 48.5,
+      "ratio": 0.912,
+      "max_x_median_base": 446.5,
+      "max_x_median": 434.5,
+      "completion_rate_base": 0.0,
+      "completion_rate": 0.0,
+      "completion_gap": 0.0,
+      "return_mean_base": 480.0667,
+      "return_mean": 427.8,
+      "n_episodes": [
+        30,
+        30
+      ],
+      "distinct_episodes": [
+        30,
+        30
+      ]
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "sampled",
+      "train_step": 10002432,
+      "base_level": "2-1",
+      "level": "6-4",
+      "max_x_mean_base": 551.1,
+      "max_x_mean": 435.03,
+      "gap": 116.07,
+      "ratio": 0.7894,
+      "max_x_median_base": 446.5,
+      "max_x_median": 425.5,
+      "completion_rate_base": 0.0,
+      "completion_rate": 0.0,
+      "completion_gap": 0.0,
+      "return_mean_base": 480.0667,
+      "return_mean": 367.8333,
+      "n_episodes": [
+        30,
+        30
+      ],
+      "distinct_episodes": [
+        30,
+        29
+      ]
+    },
+    {
+      "label": "many22_s1",
+      "algo": "ppo",
+      "policy_mode": "sampled",
+      "train_step": 10002432,
+      "base_level": "2-1",
+      "level": "7-1",
+      "max_x_mean_base": 551.1,
+      "max_x_mean": 599.27,
+      "gap": -48.17,
+      "ratio": 1.0874,
+      "max_x_median_base": 446.5,
+      "max_x_median": 518.0,
+      "completion_rate_base": 0.0,
+      "completion_rate": 0.0,
+      "completion_gap": 0.0,
+      "return_mean_base": 480.0667,
+      "return_mean": 526.0333,
+      "n_episodes": [
+        30,
+        30
+      ],
+      "distinct_episodes": [
+        30,
+        30
+      ]
+    }
+  ],
+  "steps_total": 29950,
+  "wall_time_s": 197.86,
+  "finished_at": "2026-12-10T05:29:23+00:00"
+}
