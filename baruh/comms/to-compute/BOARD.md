@@ -9,14 +9,18 @@ command at the commit, upload the result, done.
 
 | ID | Job | Owner | State | Command |
 |---|---|---|---|---|
-| J1 | Batch 1: 15 training runs (seeds 20–24), 3 stage-4 evals | Alon | **ready** | `2026-12-07T1930_batch1_*.md`, commit `7518d8b` |
-| J2 | Object-grid state: 6 runs + 2 stage-4 evals | Alon | **ready** | `2026-12-08T0720_j2_*.md`, commit `47c1fbe` |
-| J3 | LLM weight editing, small pilot | Alon | **ready** | `to-alon/2026-12-08T1320_j3-weight-editing-pilot.md`, commit `d173def` |
+| J1 | Batch 1: 15 training runs (seeds 20–24), 3 stage-4 evals | Alon | **done** (12-09) | `2026-12-07T1930_batch1_*.md`, commit `7518d8b` |
+| J2 | Object-grid state: 6 runs + 2 stage-4 evals | Alon | **done** (12-09) | `2026-12-08T0720_j2_*.md`, commit `47c1fbe` |
+| J3 | LLM weight editing: pilot done; C1 x3, no token limit | Alon | **waiting for Alon's OK** | `to-alon/2026-12-08T1320_j3-weight-editing-pilot.md`, commit `d173def` |
 | J4 | Encoded state: 9 PPO runs + 3 pixel runs | Baruh | **done** (`main`, PR #29) | |
 | J5 | Recolored levels, DDQN+PPO hybrid | Baruh | **done** (`public/experiments/stage-7-innovation/` on `main`, PR #24) | |
 | J6 | Cell state space + exact solver (CPU), 9 runs | Baruh | **done** (`main`, PR #28) | |
-| J7 | Encoded state, 2 more encoder seeds: 18 PPO runs | Baruh | **running here** | |
-| J8 | 22 training levels: object grid (3) and 1-1 only (3), 10M steps | Alon | **ready**, after J3 | `2026-12-08T1830_j8_*.md`, commit `4a8addd` |
-| J8 | 22 training levels: picture (3), 10M steps | Baruh | **running here** | |
+| J7 | Encoded state, 2 more encoder seeds: 18 PPO runs | Baruh | **done** | |
+| J8 | 22 training levels: object grid (3) and 1-1 only (3), 10M steps | Alon | **done** (12-10) | `2026-12-08T1830_j8_*.md`, commit `4a8addd` |
+| J8 | 22 training levels: picture (3), color (3), 12 buttons (1), 10M steps | Baruh | **done** |
+| J8s | Score J8's six final networks on the 7 test levels and 1-1 (12 jobs, ~5 min each) | Alon, or Baruh once the networks are on the Drive | **open** | `to-alon/2026-12-10T0805_j8-test-scoring.md` |
+| J2s | Map DDQN on the 7 test levels (21 jobs) | Baruh, once the J2 networks are on the Drive | **waiting for upload** | `eval_master_table.py`, Mario-RL-mt `6ea203c` | |
 
-Updated: 2026-12-09 06:50.
+**Both directions (from 12-10):** when Baruh's PC is idle, it takes short **open** jobs from Alon's side too (never J3). It claims them in `baruh/comms/to-compute/claim_<ID>.md` before starting. Alon's agent checks for a claim before it starts the same job.
+
+Updated: 2026-12-10 16:35.
