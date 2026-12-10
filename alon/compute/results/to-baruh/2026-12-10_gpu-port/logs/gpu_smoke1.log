@@ -1,0 +1,12 @@
+torch 2.14.0+rocm10.1.0 hip 7.16.26385 AMD Radeon RX 7900 XTX
+module: <nesle build>\nesle\_cuda_core.cp314-win_amd64.pyd
+1. NeSLE smoke test: ok
+2. SMB booted: RAM (4, 2048) uint8 non-zero bytes in env 0: 286 all envs equal: True
+   ram_device -> torch: (4, 2048) torch.uint8 cuda:0 equal to the host copy: True
+   frames_device -> torch: (4, 240, 256, 3) torch.uint8 cuda:0 distinct colours in env 0: 11
+   render() host copy equal to the device frames: True
+   step_device with a torch tensor: ok
+   1 games, game only, 1 frame per call: 261 frames/s (3.84 ms per call)
+   22 games, game only, 1 frame per call: 5,740 frames/s (3.83 ms per call)
+   512 games, game only, 1 frame per call: 130,450 frames/s (3.92 ms per call)
+smoke_nesle ok

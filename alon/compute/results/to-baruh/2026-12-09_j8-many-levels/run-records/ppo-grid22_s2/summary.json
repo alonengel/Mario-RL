@@ -1,0 +1,1251 @@
+{
+  "run_name": "ppo-grid22_s2",
+  "algo": "ppo (stable-baselines3)",
+  "status": "finished",
+  "started_at": "2026-12-09T17:44:07+00:00",
+  "config": {
+    "run": {
+      "run_name": "ppo-grid22_s2",
+      "total_steps": 10000000,
+      "seed": 2,
+      "level": "1-1",
+      "train_levels": "1-1,1-2,1-3,1-4,2-2,2-3,2-4,3-1,3-2,3-4,4-1,4-3,5-2,5-3,5-4,6-1,6-3,7-2,7-3,8-1,8-2,8-3",
+      "n_envs": 22,
+      "vec_env": "subproc",
+      "worker_threads": 1,
+      "device": "cuda",
+      "fast_layers": false,
+      "fused_adam": true,
+      "obs_type": "grid",
+      "resize_backend": "torch",
+      "torch_threads": 0,
+      "fast_cores": false,
+      "n_steps": 128,
+      "batch_size": 256,
+      "n_epochs": 4,
+      "lr": 0.00025,
+      "lr_schedule": "linear",
+      "clip_range": 0.1,
+      "ent_coef": 0.01,
+      "vf_coef": 0.5,
+      "max_grad_norm": 0.5,
+      "gamma": 0.99,
+      "gae_lambda": 0.95,
+      "reward_scale": 1.0,
+      "reward": "default",
+      "shaping_config": null,
+      "shaping": [],
+      "normalize_reward": true,
+      "normalize_advantage": true,
+      "clip_range_vf": null,
+      "encoder": null,
+      "init_from": null,
+      "eval_every": 500000,
+      "eval_at_start": false,
+      "eval_episodes": 10,
+      "eval_seed": 1000,
+      "eval_eps": 0.05,
+      "eval_start_max": 30,
+      "eval_start_mode": "mixed",
+      "eval_max_steps": 2000,
+      "checkpoints": "eval",
+      "stop_check_every": 16,
+      "print_every": 10,
+      "deterministic": false
+    },
+    "ppo": {
+      "rollout_size": 2816,
+      "lr_schedule": "LinearSchedule(start=0.00025, end=0.0, end_fraction=1.0)",
+      "policy": "ActorCriticCnnPolicy",
+      "features_extractor": "GridCNN",
+      "net_arch": [],
+      "normalize_images": false,
+      "n_params": 1862760
+    },
+    "env": {
+      "id": "SuperMarioBros-1-1-v0",
+      "actions": [
+        [
+          "NOOP"
+        ],
+        [
+          "right"
+        ],
+        [
+          "right",
+          "A"
+        ],
+        [
+          "right",
+          "B"
+        ],
+        [
+          "right",
+          "A",
+          "B"
+        ],
+        [
+          "A"
+        ],
+        [
+          "left"
+        ]
+      ],
+      "obs_type": "grid",
+      "skip": 4,
+      "stack": 4,
+      "grid": [
+        13,
+        16
+      ],
+      "classes": [
+        "empty",
+        "solid",
+        "enemy",
+        "mario"
+      ],
+      "reward": "gym-super-mario-bros 9.1.0 default",
+      "env_seeds": [
+        200,
+        201,
+        202,
+        203,
+        204,
+        205,
+        206,
+        207,
+        208,
+        209,
+        210,
+        211,
+        212,
+        213,
+        214,
+        215,
+        216,
+        217,
+        218,
+        219,
+        220,
+        221
+      ],
+      "train_env_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-2",
+        "2-3",
+        "2-4",
+        "3-1",
+        "3-2",
+        "3-4",
+        "4-1",
+        "4-3",
+        "5-2",
+        "5-3",
+        "5-4",
+        "6-1",
+        "6-3",
+        "7-2",
+        "7-3",
+        "8-1",
+        "8-2",
+        "8-3"
+      ]
+    },
+    "reward": {
+      "variant": "default",
+      "description": "gym-super-mario-bros 9.1.0 default (clipped to +-15 per frame)",
+      "shaping_config": null,
+      "shaping_config_file": null,
+      "wrapper": "shaping.rewards.make_shaped_env: ShapedReward after JoypadSpace, before SkipFrame",
+      "logged_returns": "metrics.csv/eval.csv: return = the variant's (training) reward; default_return = the 9.1.0 default reward for every episode; shaped_return only for the shaped variant"
+    },
+    "ppo_novelty": {
+      "normalize_reward": {
+        "wrapper": "VecNormalize",
+        "norm_obs": false,
+        "norm_reward": true,
+        "gamma": 0.99,
+        "clip_reward": 10.0,
+        "above": "VecMonitor, VecScaleReward",
+        "evaluation": "raw env"
+      },
+      "normalize_advantage": true,
+      "clip_range_vf": null
+    },
+    "cpu": {
+      "torch_threads": 16,
+      "worker_threads": 1,
+      "fast_cores": null,
+      "OMP_NUM_THREADS": null,
+      "MKL_NUM_THREADS": null
+    }
+  },
+  "git": {
+    "commit": "4a8addd",
+    "branch": null,
+    "source": "MARIO_COMMIT"
+  },
+  "job": {
+    "MARIO_JOB": "pr4-ppo-grid22_s2",
+    "MARIO_RUN_ID": "ppo-grid22_s2"
+  },
+  "versions": {
+    "python": "3.14.3",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "torch": "2.14.0+rocm10.1.0",
+    "cuda": null,
+    "hip": "7.16.26385",
+    "numpy": "2.5.4",
+    "gymnasium": "1.4.0",
+    "gym-super-mario-bros": "9.1.0",
+    "nes-py": "9.0.1",
+    "stable-baselines3": "2.9.2",
+    "opencv-python-headless": "5.0.0.93",
+    "PyYAML": null
+  },
+  "device": {
+    "type": "cuda",
+    "name": "AMD Radeon RX 7900 XTX",
+    "backend": "ROCm/HIP 7.16.26385",
+    "max_memory_allocated_mb": 211.4
+  },
+  "host": {
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "cpu_count": 24
+  },
+  "output_dir": "ppo-grid22_s2/out",
+  "snapshots": {
+    "every": 250000,
+    "keep": 1,
+    "config_hash": "5aded5b3f24c2b5c",
+    "written": [
+      {
+        "step": 250624,
+        "rollouts": 89,
+        "seconds": 0.13,
+        "mb": 22.3
+      },
+      {
+        "step": 501248,
+        "rollouts": 178,
+        "seconds": 0.11,
+        "mb": 23.0
+      },
+      {
+        "step": 751872,
+        "rollouts": 267,
+        "seconds": 0.14,
+        "mb": 23.6
+      },
+      {
+        "step": 1002496,
+        "rollouts": 356,
+        "seconds": 0.15,
+        "mb": 24.1
+      },
+      {
+        "step": 1250304,
+        "rollouts": 444,
+        "seconds": 0.17,
+        "mb": 24.5
+      },
+      {
+        "step": 1500928,
+        "rollouts": 533,
+        "seconds": 0.18,
+        "mb": 25.0
+      },
+      {
+        "step": 1751552,
+        "rollouts": 622,
+        "seconds": 0.21,
+        "mb": 25.4
+      },
+      {
+        "step": 2002176,
+        "rollouts": 711,
+        "seconds": 0.22,
+        "mb": 25.8
+      },
+      {
+        "step": 2252800,
+        "rollouts": 800,
+        "seconds": 0.24,
+        "mb": 26.2
+      },
+      {
+        "step": 2500608,
+        "rollouts": 888,
+        "seconds": 0.25,
+        "mb": 26.6
+      },
+      {
+        "step": 2751232,
+        "rollouts": 977,
+        "seconds": 0.28,
+        "mb": 26.9
+      },
+      {
+        "step": 3001856,
+        "rollouts": 1066,
+        "seconds": 0.28,
+        "mb": 27.3
+      },
+      {
+        "step": 3252480,
+        "rollouts": 1155,
+        "seconds": 0.29,
+        "mb": 27.7
+      },
+      {
+        "step": 3500288,
+        "rollouts": 1243,
+        "seconds": 0.31,
+        "mb": 28.0
+      },
+      {
+        "step": 3750912,
+        "rollouts": 1332,
+        "seconds": 0.36,
+        "mb": 28.4
+      },
+      {
+        "step": 4001536,
+        "rollouts": 1421,
+        "seconds": 0.33,
+        "mb": 28.7
+      },
+      {
+        "step": 4252160,
+        "rollouts": 1510,
+        "seconds": 0.35,
+        "mb": 29.0
+      },
+      {
+        "step": 4502784,
+        "rollouts": 1599,
+        "seconds": 0.38,
+        "mb": 29.4
+      },
+      {
+        "step": 4750592,
+        "rollouts": 1687,
+        "seconds": 0.39,
+        "mb": 29.7
+      },
+      {
+        "step": 5001216,
+        "rollouts": 1776,
+        "seconds": 0.39,
+        "mb": 30.0
+      },
+      {
+        "step": 5251840,
+        "rollouts": 1865,
+        "seconds": 0.4,
+        "mb": 30.4
+      },
+      {
+        "step": 5502464,
+        "rollouts": 1954,
+        "seconds": 0.43,
+        "mb": 30.7
+      },
+      {
+        "step": 5750272,
+        "rollouts": 2042,
+        "seconds": 0.45,
+        "mb": 31.0
+      },
+      {
+        "step": 6000896,
+        "rollouts": 2131,
+        "seconds": 0.42,
+        "mb": 31.3
+      },
+      {
+        "step": 6251520,
+        "rollouts": 2220,
+        "seconds": 0.44,
+        "mb": 31.7
+      },
+      {
+        "step": 6502144,
+        "rollouts": 2309,
+        "seconds": 0.45,
+        "mb": 32.0
+      },
+      {
+        "step": 6752768,
+        "rollouts": 2398,
+        "seconds": 0.45,
+        "mb": 32.3
+      },
+      {
+        "step": 7000576,
+        "rollouts": 2486,
+        "seconds": 0.48,
+        "mb": 32.6
+      },
+      {
+        "step": 7251200,
+        "rollouts": 2575,
+        "seconds": 0.56,
+        "mb": 32.9
+      },
+      {
+        "step": 7501824,
+        "rollouts": 2664,
+        "seconds": 0.49,
+        "mb": 33.2
+      },
+      {
+        "step": 7752448,
+        "rollouts": 2753,
+        "seconds": 0.52,
+        "mb": 33.5
+      },
+      {
+        "step": 8000256,
+        "rollouts": 2841,
+        "seconds": 0.54,
+        "mb": 33.9
+      },
+      {
+        "step": 8250880,
+        "rollouts": 2930,
+        "seconds": 0.54,
+        "mb": 34.2
+      },
+      {
+        "step": 8501504,
+        "rollouts": 3019,
+        "seconds": 0.55,
+        "mb": 34.5
+      },
+      {
+        "step": 8752128,
+        "rollouts": 3108,
+        "seconds": 0.63,
+        "mb": 34.8
+      },
+      {
+        "step": 9002752,
+        "rollouts": 3197,
+        "seconds": 0.65,
+        "mb": 35.1
+      },
+      {
+        "step": 9250560,
+        "rollouts": 3285,
+        "seconds": 0.63,
+        "mb": 35.4
+      },
+      {
+        "step": 9501184,
+        "rollouts": 3374,
+        "seconds": 0.61,
+        "mb": 35.7
+      },
+      {
+        "step": 9751808,
+        "rollouts": 3463,
+        "seconds": 0.65,
+        "mb": 36.0
+      }
+    ],
+    "resumes": [],
+    "wall_time_s": 15.05
+  },
+  "stop_reason": "total_steps",
+  "updated_at": "2026-12-09T20:35:22+00:00",
+  "totals": {
+    "steps": 10002432,
+    "episodes": 67645,
+    "rollouts": 3552,
+    "sb3_n_updates": 14208,
+    "flag_gets": 7217,
+    "first_train_flag_step": 403788,
+    "best_max_x": 5508,
+    "wall_time_s": 10294.12,
+    "setup_time_s": 19.93,
+    "eval_time_s": 314.01,
+    "train_steps_per_s": 1004.2,
+    "overall_steps_per_s": 971.7
+  },
+  "eval": [
+    {
+      "train_step": 501248,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.1,
+        "max_x_mean": 1384.3,
+        "max_x_median": 1336.0,
+        "max_x_max": 3161,
+        "max_x_min": 675,
+        "max_x_std": 732.11,
+        "return_mean": 1293.6,
+        "return_std": 705.987,
+        "length_mean": 207.8,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 0.6,
+        "share_x_gt_2000": 0.1,
+        "end_reasons": {
+          "flag": 1,
+          "terminated": 9
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 1293.6,
+        "default_return_std": 705.987,
+        "stall_frac_mean": 0.1378,
+        "jump_frac_mean": 0.1606,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 2078,
+      "wall_time_s": 11.05,
+      "stopped": false
+    },
+    {
+      "train_step": 1002496,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.2,
+        "max_x_mean": 1732.7,
+        "max_x_median": 1772.5,
+        "max_x_max": 3161,
+        "max_x_min": 300,
+        "max_x_std": 870.79,
+        "return_mean": 1619.8,
+        "return_std": 819.8642,
+        "length_mean": 347.7,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 0.8,
+        "share_x_gt_2000": 0.2,
+        "end_reasons": {
+          "flag": 2,
+          "terminated": 8
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 1619.8,
+        "default_return_std": 819.8642,
+        "stall_frac_mean": 0.2163,
+        "jump_frac_mean": 0.1284,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 3477,
+      "wall_time_s": 17.6,
+      "stopped": false
+    },
+    {
+      "train_step": 1500928,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.2,
+        "max_x_mean": 1908.8,
+        "max_x_median": 1956.0,
+        "max_x_max": 3161,
+        "max_x_min": 724,
+        "max_x_std": 793.45,
+        "return_mean": 1805.0,
+        "return_std": 766.6307,
+        "length_mean": 281.3,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 0.9,
+        "share_x_gt_2000": 0.3,
+        "end_reasons": {
+          "terminated": 8,
+          "flag": 2
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 1805.0,
+        "default_return_std": 766.6307,
+        "stall_frac_mean": 0.1776,
+        "jump_frac_mean": 0.1831,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 2813,
+      "wall_time_s": 13.72,
+      "stopped": false
+    },
+    {
+      "train_step": 2002176,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.2,
+        "max_x_mean": 1840.4,
+        "max_x_median": 1945.0,
+        "max_x_max": 3161,
+        "max_x_min": 300,
+        "max_x_std": 980.3,
+        "return_mean": 1713.7,
+        "return_std": 960.3876,
+        "length_mean": 410.6,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 0.8,
+        "share_x_gt_2000": 0.4,
+        "end_reasons": {
+          "terminated": 7,
+          "max_steps": 1,
+          "flag": 2
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 1713.7,
+        "default_return_std": 960.3876,
+        "stall_frac_mean": 0.1909,
+        "jump_frac_mean": 0.1518,
+        "flagged_episodes": 1
+      },
+      "eval_steps": 4106,
+      "wall_time_s": 20.12,
+      "stopped": false
+    },
+    {
+      "train_step": 2500608,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.1,
+        "max_x_mean": 2016.3,
+        "max_x_median": 2209.0,
+        "max_x_max": 3161,
+        "max_x_min": 308,
+        "max_x_std": 796.72,
+        "return_mean": 1905.3,
+        "return_std": 774.5621,
+        "length_mean": 315.5,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 0.9,
+        "share_x_gt_2000": 0.5,
+        "end_reasons": {
+          "terminated": 9,
+          "flag": 1
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 1905.3,
+        "default_return_std": 774.5621,
+        "stall_frac_mean": 0.2079,
+        "jump_frac_mean": 0.1933,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 3155,
+      "wall_time_s": 16.39,
+      "stopped": false
+    },
+    {
+      "train_step": 3001856,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.3,
+        "max_x_mean": 2410.3,
+        "max_x_median": 2617.0,
+        "max_x_max": 3161,
+        "max_x_min": 1128,
+        "max_x_std": 695.64,
+        "return_mean": 2302.1,
+        "return_std": 681.0606,
+        "length_mean": 327.7,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 1.0,
+        "share_x_gt_2000": 0.8,
+        "end_reasons": {
+          "terminated": 7,
+          "flag": 3
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 2302.1,
+        "default_return_std": 681.0606,
+        "stall_frac_mean": 0.1366,
+        "jump_frac_mean": 0.2086,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 3277,
+      "wall_time_s": 16.22,
+      "stopped": false
+    },
+    {
+      "train_step": 3500288,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.4,
+        "max_x_mean": 2368.0,
+        "max_x_median": 2620.5,
+        "max_x_max": 3161,
+        "max_x_min": 301,
+        "max_x_std": 926.12,
+        "return_mean": 2267.0,
+        "return_std": 908.1495,
+        "length_mean": 318.6,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 0.9,
+        "share_x_gt_2000": 0.7,
+        "end_reasons": {
+          "terminated": 6,
+          "flag": 4
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 2267.0,
+        "default_return_std": 908.1495,
+        "stall_frac_mean": 0.1631,
+        "jump_frac_mean": 0.2056,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 3186,
+      "wall_time_s": 15.66,
+      "stopped": false
+    },
+    {
+      "train_step": 4001536,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.5,
+        "max_x_mean": 2446.5,
+        "max_x_median": 2815.0,
+        "max_x_max": 3161,
+        "max_x_min": 1129,
+        "max_x_std": 805.34,
+        "return_mean": 2344.2,
+        "return_std": 791.1357,
+        "length_mean": 315.1,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 1.0,
+        "share_x_gt_2000": 0.6,
+        "end_reasons": {
+          "flag": 5,
+          "terminated": 5
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 2344.2,
+        "default_return_std": 791.1357,
+        "stall_frac_mean": 0.1565,
+        "jump_frac_mean": 0.1571,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 3151,
+      "wall_time_s": 16.62,
+      "stopped": false
+    },
+    {
+      "train_step": 4502784,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.5,
+        "max_x_mean": 2359.8,
+        "max_x_median": 2557.5,
+        "max_x_max": 3161,
+        "max_x_min": 1129,
+        "max_x_std": 838.09,
+        "return_mean": 2260.2,
+        "return_std": 823.8212,
+        "length_mean": 302.0,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 1.0,
+        "share_x_gt_2000": 0.5,
+        "end_reasons": {
+          "flag": 5,
+          "terminated": 5
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 2260.2,
+        "default_return_std": 823.8212,
+        "stall_frac_mean": 0.1522,
+        "jump_frac_mean": 0.1581,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 3020,
+      "wall_time_s": 15.5,
+      "stopped": false
+    },
+    {
+      "train_step": 5001216,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.6,
+        "max_x_mean": 2642.1,
+        "max_x_median": 3161.0,
+        "max_x_max": 3161,
+        "max_x_min": 1240,
+        "max_x_std": 693.56,
+        "return_mean": 2528.5,
+        "return_std": 677.0907,
+        "length_mean": 384.2,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 1.0,
+        "share_x_gt_2000": 0.7,
+        "end_reasons": {
+          "flag": 6,
+          "terminated": 4
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 2528.5,
+        "default_return_std": 677.0907,
+        "stall_frac_mean": 0.2107,
+        "jump_frac_mean": 0.17,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 3842,
+      "wall_time_s": 19.01,
+      "stopped": false
+    },
+    {
+      "train_step": 5502464,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.5,
+        "max_x_mean": 2442.8,
+        "max_x_median": 2816.5,
+        "max_x_max": 3161,
+        "max_x_min": 1125,
+        "max_x_std": 785.61,
+        "return_mean": 2346.4,
+        "return_std": 776.9527,
+        "length_mean": 296.7,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 1.0,
+        "share_x_gt_2000": 0.6,
+        "end_reasons": {
+          "flag": 5,
+          "terminated": 5
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 2346.4,
+        "default_return_std": 776.9527,
+        "stall_frac_mean": 0.1445,
+        "jump_frac_mean": 0.1394,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 2967,
+      "wall_time_s": 17.23,
+      "stopped": false
+    },
+    {
+      "train_step": 6000896,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.6,
+        "max_x_mean": 2640.7,
+        "max_x_median": 3161.0,
+        "max_x_max": 3161,
+        "max_x_min": 1244,
+        "max_x_std": 694.66,
+        "return_mean": 2545.5,
+        "return_std": 688.5736,
+        "length_mean": 308.6,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 1.0,
+        "share_x_gt_2000": 0.7,
+        "end_reasons": {
+          "flag": 6,
+          "terminated": 4
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 2545.5,
+        "default_return_std": 688.5736,
+        "stall_frac_mean": 0.1216,
+        "jump_frac_mean": 0.1578,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 3086,
+      "wall_time_s": 15.32,
+      "stopped": false
+    },
+    {
+      "train_step": 6502144,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.5,
+        "max_x_mean": 2246.7,
+        "max_x_median": 2590.5,
+        "max_x_max": 3161,
+        "max_x_min": 305,
+        "max_x_std": 1006.64,
+        "return_mean": 2156.9,
+        "return_std": 994.2227,
+        "length_mean": 258.3,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 0.9,
+        "share_x_gt_2000": 0.6,
+        "end_reasons": {
+          "flag": 5,
+          "terminated": 5
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 2156.9,
+        "default_return_std": 994.2227,
+        "stall_frac_mean": 0.1106,
+        "jump_frac_mean": 0.1559,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 2583,
+      "wall_time_s": 12.31,
+      "stopped": false
+    },
+    {
+      "train_step": 7000576,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.7,
+        "max_x_mean": 2625.5,
+        "max_x_median": 3161.0,
+        "max_x_max": 3161,
+        "max_x_min": 304,
+        "max_x_std": 918.72,
+        "return_mean": 2530.8,
+        "return_std": 905.7356,
+        "length_mean": 309.7,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 0.9,
+        "share_x_gt_2000": 0.8,
+        "end_reasons": {
+          "flag": 7,
+          "terminated": 3
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 2530.8,
+        "default_return_std": 905.7356,
+        "stall_frac_mean": 0.1212,
+        "jump_frac_mean": 0.2001,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 3097,
+      "wall_time_s": 15.07,
+      "stopped": false
+    },
+    {
+      "train_step": 7501824,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.6,
+        "max_x_mean": 2522.5,
+        "max_x_median": 3161.0,
+        "max_x_max": 3161,
+        "max_x_min": 684,
+        "max_x_std": 895.69,
+        "return_mean": 2427.8,
+        "return_std": 885.8944,
+        "length_mean": 293.7,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 0.9,
+        "share_x_gt_2000": 0.7,
+        "end_reasons": {
+          "flag": 6,
+          "terminated": 4
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 2427.8,
+        "default_return_std": 885.8944,
+        "stall_frac_mean": 0.1214,
+        "jump_frac_mean": 0.1642,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 2937,
+      "wall_time_s": 14.94,
+      "stopped": false
+    },
+    {
+      "train_step": 8000256,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.9,
+        "max_x_mean": 3023.3,
+        "max_x_median": 3161.0,
+        "max_x_max": 3161,
+        "max_x_min": 1784,
+        "max_x_std": 413.1,
+        "return_mean": 2928.1,
+        "return_std": 409.4085,
+        "length_mean": 333.6,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 1.0,
+        "share_x_gt_2000": 0.9,
+        "end_reasons": {
+          "flag": 9,
+          "terminated": 1
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 2928.1,
+        "default_return_std": 409.4085,
+        "stall_frac_mean": 0.1167,
+        "jump_frac_mean": 0.2009,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 3336,
+      "wall_time_s": 18.26,
+      "stopped": false
+    },
+    {
+      "train_step": 8501504,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.5,
+        "max_x_mean": 2158.0,
+        "max_x_median": 2472.5,
+        "max_x_max": 3161,
+        "max_x_min": 305,
+        "max_x_std": 1061.0,
+        "return_mean": 2069.2,
+        "return_std": 1047.3609,
+        "length_mean": 253.2,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 0.9,
+        "share_x_gt_2000": 0.5,
+        "end_reasons": {
+          "flag": 5,
+          "terminated": 5
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 2069.2,
+        "default_return_std": 1047.3609,
+        "stall_frac_mean": 0.1398,
+        "jump_frac_mean": 0.1831,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 2532,
+      "wall_time_s": 12.27,
+      "stopped": false
+    },
+    {
+      "train_step": 9002752,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.6,
+        "max_x_mean": 2532.6,
+        "max_x_median": 3161.0,
+        "max_x_max": 3161,
+        "max_x_min": 1125,
+        "max_x_std": 799.06,
+        "return_mean": 2438.5,
+        "return_std": 791.1966,
+        "length_mean": 290.6,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 1.0,
+        "share_x_gt_2000": 0.7,
+        "end_reasons": {
+          "flag": 6,
+          "terminated": 4
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 2438.5,
+        "default_return_std": 791.1966,
+        "stall_frac_mean": 0.1319,
+        "jump_frac_mean": 0.1891,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 2906,
+      "wall_time_s": 15.14,
+      "stopped": false
+    },
+    {
+      "train_step": 9501184,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.6,
+        "max_x_mean": 2532.9,
+        "max_x_median": 3161.0,
+        "max_x_max": 3161,
+        "max_x_min": 1125,
+        "max_x_std": 798.78,
+        "return_mean": 2440.7,
+        "return_std": 792.6099,
+        "length_mean": 283.9,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 1.0,
+        "share_x_gt_2000": 0.7,
+        "end_reasons": {
+          "flag": 6,
+          "terminated": 4
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 2440.7,
+        "default_return_std": 792.6099,
+        "stall_frac_mean": 0.1308,
+        "jump_frac_mean": 0.1909,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 2839,
+      "wall_time_s": 14.61,
+      "stopped": false
+    },
+    {
+      "train_step": 10002432,
+      "aggregate": {
+        "n_episodes": 10,
+        "completion_rate": 0.9,
+        "max_x_mean": 3047.0,
+        "max_x_median": 3161.0,
+        "max_x_max": 3161,
+        "max_x_min": 2021,
+        "max_x_std": 342.0,
+        "return_mean": 2956.4,
+        "return_std": 343.5649,
+        "length_mean": 322.5,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 1.0,
+        "share_x_gt_2000": 1.0,
+        "end_reasons": {
+          "flag": 9,
+          "terminated": 1
+        },
+        "distinct_episodes": 10,
+        "default_return_mean": 2956.4,
+        "default_return_std": 343.5649,
+        "stall_frac_mean": 0.0926,
+        "jump_frac_mean": 0.1715,
+        "flagged_episodes": 0
+      },
+      "eval_steps": 3225,
+      "wall_time_s": 16.99,
+      "stopped": false
+    }
+  ],
+  "eval_protocol": {
+    "episodes": 10,
+    "seed": 1000,
+    "eps": 0.05,
+    "random_start_max": 30,
+    "start_mode": "mixed",
+    "max_steps_per_episode": 2000,
+    "level": "custom make_env_fn",
+    "n_actions": 7,
+    "episode_rng": "np.random.default_rng([seed, episode])"
+  },
+  "final_eval": {
+    "points": [
+      9002752,
+      9501184,
+      10002432
+    ],
+    "aggregate": {
+      "n_episodes": 30,
+      "completion_rate": 0.7,
+      "max_x_mean": 2704.17,
+      "max_x_median": 3161.0,
+      "max_x_max": 3161,
+      "max_x_min": 1125,
+      "max_x_std": 723.38,
+      "return_mean": 2611.8667,
+      "return_std": 718.8687,
+      "length_mean": 299.0,
+      "share_x_gt_296": 1.0,
+      "share_x_gt_1000": 1.0,
+      "share_x_gt_2000": 0.8,
+      "end_reasons": {
+        "flag": 21,
+        "terminated": 9
+      },
+      "distinct_episodes": 27,
+      "default_return_mean": 2611.8667,
+      "default_return_std": 718.8687,
+      "stall_frac_mean": 0.1184,
+      "jump_frac_mean": 0.1838,
+      "flagged_episodes": 0
+    }
+  },
+  "hacking": {
+    "n_episodes": 67645,
+    "run_flags": [],
+    "episode_flag_counts": {
+      "stall": 78,
+      "death_after_stall": 199,
+      "clock_out": 32,
+      "jump_spam": 0,
+      "score_farming": 0,
+      "unexplained_reward": 0,
+      "stall_high_return": 0
+    },
+    "thresholds": {
+      "min_length": 100,
+      "stall_frac": 0.7,
+      "stall_tail": 60,
+      "time_left": 10,
+      "jump_frac": 0.95,
+      "farm_share": 0.3,
+      "farm_min": 25.0,
+      "unexplained_margin": 50.0,
+      "stall_return_slack": 0.0,
+      "window": 100,
+      "min_window": 10,
+      "return_rise": 0.2,
+      "x_flat": 0.05,
+      "flagged_share": 0.25
+    },
+    "note": "heuristics (mario_common.hacking): a flag means 'look at the curves / a video', not proof",
+    "window": 100,
+    "first": {
+      "return": 325.51,
+      "default_return": 325.51,
+      "shaped_return": null,
+      "max_x": 392.93,
+      "flag_get": 0.0,
+      "stall_frac": 0.1161,
+      "jump_frac": 0.1526
+    },
+    "last": {
+      "return": 1798.43,
+      "default_return": 1798.43,
+      "shaped_return": null,
+      "max_x": 1861.85,
+      "flag_get": 0.32,
+      "stall_frac": 0.0195,
+      "jump_frac": 0.1373
+    },
+    "return_rise": 4.525,
+    "max_x_change": 3.7384,
+    "last_window_flag_share": {
+      "stall": 0.0,
+      "death_after_stall": 0.0,
+      "clock_out": 0.0,
+      "jump_spam": 0.0,
+      "score_farming": 0.0,
+      "unexplained_reward": 0.0,
+      "stall_high_return": 0.0
+    }
+  },
+  "files": [
+    "checkpoint_final.vecnormalize.pkl",
+    "checkpoint_final.zip",
+    "checkpoint_step1002496.vecnormalize.pkl",
+    "checkpoint_step1002496.zip",
+    "checkpoint_step1500928.vecnormalize.pkl",
+    "checkpoint_step1500928.zip",
+    "checkpoint_step2002176.vecnormalize.pkl",
+    "checkpoint_step2002176.zip",
+    "checkpoint_step2500608.vecnormalize.pkl",
+    "checkpoint_step2500608.zip",
+    "checkpoint_step3001856.vecnormalize.pkl",
+    "checkpoint_step3001856.zip",
+    "checkpoint_step3500288.vecnormalize.pkl",
+    "checkpoint_step3500288.zip",
+    "checkpoint_step4001536.vecnormalize.pkl",
+    "checkpoint_step4001536.zip",
+    "checkpoint_step4502784.vecnormalize.pkl",
+    "checkpoint_step4502784.zip",
+    "checkpoint_step5001216.vecnormalize.pkl",
+    "checkpoint_step5001216.zip",
+    "checkpoint_step501248.vecnormalize.pkl",
+    "checkpoint_step501248.zip",
+    "checkpoint_step5502464.vecnormalize.pkl",
+    "checkpoint_step5502464.zip",
+    "checkpoint_step6000896.vecnormalize.pkl",
+    "checkpoint_step6000896.zip",
+    "checkpoint_step6502144.vecnormalize.pkl",
+    "checkpoint_step6502144.zip",
+    "checkpoint_step7000576.vecnormalize.pkl",
+    "checkpoint_step7000576.zip",
+    "checkpoint_step7501824.vecnormalize.pkl",
+    "checkpoint_step7501824.zip",
+    "checkpoint_step8000256.vecnormalize.pkl",
+    "checkpoint_step8000256.zip",
+    "checkpoint_step8501504.vecnormalize.pkl",
+    "checkpoint_step8501504.zip",
+    "checkpoint_step9002752.vecnormalize.pkl",
+    "checkpoint_step9002752.zip",
+    "checkpoint_step9501184.vecnormalize.pkl",
+    "checkpoint_step9501184.zip",
+    "eval.csv",
+    "metrics.csv",
+    "progress.csv",
+    "summary.json"
+  ]
+}

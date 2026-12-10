@@ -1,0 +1,372 @@
+{
+  "run_name": "gpu_speed_n22",
+  "algo": "ppo (stable-baselines3)",
+  "status": "finished",
+  "started_at": "2026-12-09T23:27:47+00:00",
+  "config": {
+    "run": {
+      "run_name": "gpu_speed_n22",
+      "total_steps": 56320,
+      "seed": 0,
+      "level": "1-1",
+      "train_levels": "1-1,1-2,1-3,1-4,2-2,2-3,2-4,3-1,3-2,3-4,4-1,4-3,5-2,5-3,5-4,6-1,6-3,7-2,7-3,8-1,8-2,8-3",
+      "n_envs": 22,
+      "env_backend": "nesle",
+      "nesle_state_dir": "<states: gpu_states_idle1, corrected start states>",
+      "vec_env": "subproc",
+      "worker_threads": 1,
+      "device": "cuda",
+      "fast_layers": true,
+      "fused_adam": true,
+      "obs_type": "pixels",
+      "resize_backend": "torch",
+      "torch_threads": 0,
+      "fast_cores": false,
+      "n_steps": 128,
+      "batch_size": 256,
+      "n_epochs": 4,
+      "lr": 0.00025,
+      "lr_schedule": "linear",
+      "clip_range": 0.1,
+      "ent_coef": 0.01,
+      "vf_coef": 0.5,
+      "max_grad_norm": 0.5,
+      "gamma": 0.99,
+      "gae_lambda": 0.95,
+      "reward_scale": 1.0,
+      "reward": "default",
+      "shaping_config": null,
+      "shaping": [],
+      "normalize_reward": true,
+      "normalize_advantage": true,
+      "clip_range_vf": null,
+      "encoder": null,
+      "init_from": null,
+      "eval_every": 56320,
+      "eval_at_start": false,
+      "eval_episodes": 3,
+      "eval_seed": 1000,
+      "eval_eps": 0.05,
+      "eval_start_max": 30,
+      "eval_start_mode": "mixed",
+      "eval_max_steps": 2000,
+      "checkpoints": "eval",
+      "stop_check_every": 16,
+      "print_every": 10,
+      "deterministic": false
+    },
+    "ppo": {
+      "rollout_size": 2816,
+      "lr_schedule": "LinearSchedule(start=0.00025, end=0.0, end_fraction=1.0)",
+      "policy": "ActorCriticCnnPolicy",
+      "features_extractor": "FastTutorialCNN",
+      "net_arch": [],
+      "normalize_images": true,
+      "n_params": 1688232
+    },
+    "env": {
+      "id": "SuperMarioBros-1-1-v0",
+      "actions": [
+        [
+          "NOOP"
+        ],
+        [
+          "right"
+        ],
+        [
+          "right",
+          "A"
+        ],
+        [
+          "right",
+          "B"
+        ],
+        [
+          "right",
+          "A",
+          "B"
+        ],
+        [
+          "A"
+        ],
+        [
+          "left"
+        ]
+      ],
+      "skip": 4,
+      "grayscale": true,
+      "resize": 84,
+      "stack": 4,
+      "resize_backend": "torch",
+      "reward": "gym-super-mario-bros 9.1.0 default",
+      "env_seeds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21
+      ],
+      "train_env_levels": [
+        "1-1",
+        "1-2",
+        "1-3",
+        "1-4",
+        "2-2",
+        "2-3",
+        "2-4",
+        "3-1",
+        "3-2",
+        "3-4",
+        "4-1",
+        "4-3",
+        "5-2",
+        "5-3",
+        "5-4",
+        "6-1",
+        "6-3",
+        "7-2",
+        "7-3",
+        "8-1",
+        "8-2",
+        "8-3"
+      ]
+    },
+    "reward": {
+      "variant": "default",
+      "description": "gym-super-mario-bros 9.1.0 default (clipped to +-15 per frame)",
+      "shaping_config": null,
+      "shaping_config_file": null,
+      "wrapper": "shaping.rewards.make_shaped_env: ShapedReward after JoypadSpace, before SkipFrame",
+      "logged_returns": "metrics.csv/eval.csv: return = the variant's (training) reward; default_return = the 9.1.0 default reward for every episode; shaped_return only for the shaped variant"
+    },
+    "ppo_novelty": {
+      "normalize_reward": {
+        "wrapper": "VecNormalize",
+        "norm_obs": false,
+        "norm_reward": true,
+        "gamma": 0.99,
+        "clip_reward": 10.0,
+        "above": "VecMonitor, VecScaleReward",
+        "evaluation": "raw env"
+      },
+      "normalize_advantage": true,
+      "clip_range_vf": null
+    },
+    "cpu": {
+      "torch_threads": 16,
+      "worker_threads": 1,
+      "fast_cores": null,
+      "OMP_NUM_THREADS": null,
+      "MKL_NUM_THREADS": null
+    }
+  },
+  "git": {
+    "commit": "0e6d32a",
+    "branch": null,
+    "source": "MARIO_COMMIT"
+  },
+  "job": {
+    "MARIO_JOB": "pr4-gpu_speed_n22",
+    "MARIO_RUN_ID": "gpu_speed_n22"
+  },
+  "versions": {
+    "python": "3.14.3",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "torch": "2.14.0+rocm10.1.0",
+    "cuda": null,
+    "hip": "7.16.26385",
+    "numpy": "2.5.4",
+    "gymnasium": "1.4.0",
+    "gym-super-mario-bros": "9.1.0",
+    "nes-py": "9.0.1",
+    "stable-baselines3": "2.9.2",
+    "opencv-python-headless": "5.0.0.93",
+    "PyYAML": null
+  },
+  "device": {
+    "type": "cuda",
+    "name": "AMD Radeon RX 7900 XTX",
+    "backend": "ROCm/HIP 7.16.26385",
+    "max_memory_allocated_mb": 304.7
+  },
+  "host": {
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "cpu_count": 24
+  },
+  "output_dir": "gpu_speed_n22/out",
+  "stop_reason": "total_steps",
+  "updated_at": "2026-12-09T23:33:31+00:00",
+  "totals": {
+    "steps": 56320,
+    "episodes": 751,
+    "rollouts": 20,
+    "sb3_n_updates": 80,
+    "flag_gets": 0,
+    "first_train_flag_step": null,
+    "best_max_x": 1739,
+    "wall_time_s": 346.2,
+    "setup_time_s": 1.58,
+    "eval_time_s": 11.26,
+    "train_steps_per_s": 168.9,
+    "overall_steps_per_s": 162.7
+  },
+  "eval": [
+    {
+      "train_step": 56320,
+      "aggregate": {
+        "n_episodes": 3,
+        "completion_rate": 0.0,
+        "max_x_mean": 407.33,
+        "max_x_median": 315.0,
+        "max_x_max": 594,
+        "max_x_min": 313,
+        "max_x_std": 132.0,
+        "return_mean": 217.6667,
+        "return_std": 42.9056,
+        "length_mean": 695.67,
+        "share_x_gt_296": 1.0,
+        "share_x_gt_1000": 0.0,
+        "share_x_gt_2000": 0.0,
+        "end_reasons": {
+          "max_steps": 1,
+          "terminated": 2
+        },
+        "distinct_episodes": 3,
+        "default_return_mean": 217.6667,
+        "default_return_std": 42.9056,
+        "stall_frac_mean": 0.4334,
+        "jump_frac_mean": 0.0714,
+        "flagged_episodes": 1
+      },
+      "eval_steps": 2087,
+      "wall_time_s": 11.26,
+      "stopped": false
+    }
+  ],
+  "eval_protocol": {
+    "episodes": 3,
+    "seed": 1000,
+    "eps": 0.05,
+    "random_start_max": 30,
+    "start_mode": "mixed",
+    "max_steps_per_episode": 2000,
+    "level": "custom make_env_fn",
+    "n_actions": 7,
+    "episode_rng": "np.random.default_rng([seed, episode])"
+  },
+  "final_eval": {
+    "points": [
+      56320
+    ],
+    "aggregate": {
+      "n_episodes": 3,
+      "completion_rate": 0.0,
+      "max_x_mean": 407.33,
+      "max_x_median": 315.0,
+      "max_x_max": 594,
+      "max_x_min": 313,
+      "max_x_std": 132.0,
+      "return_mean": 217.6667,
+      "return_std": 42.9056,
+      "length_mean": 695.67,
+      "share_x_gt_296": 1.0,
+      "share_x_gt_1000": 0.0,
+      "share_x_gt_2000": 0.0,
+      "end_reasons": {
+        "max_steps": 1,
+        "terminated": 2
+      },
+      "distinct_episodes": 3,
+      "default_return_mean": 217.6667,
+      "default_return_std": 42.9056,
+      "stall_frac_mean": 0.4334,
+      "jump_frac_mean": 0.0714,
+      "flagged_episodes": 1
+    }
+  },
+  "hacking": {
+    "n_episodes": 751,
+    "run_flags": [],
+    "episode_flag_counts": {
+      "stall": 8,
+      "death_after_stall": 5,
+      "clock_out": 0,
+      "jump_spam": 0,
+      "score_farming": 0,
+      "unexplained_reward": 0,
+      "stall_high_return": 0
+    },
+    "thresholds": {
+      "min_length": 100,
+      "stall_frac": 0.7,
+      "stall_tail": 60,
+      "time_left": 10,
+      "jump_frac": 0.95,
+      "farm_share": 0.3,
+      "farm_min": 25.0,
+      "unexplained_margin": 50.0,
+      "stall_return_slack": 0.0,
+      "window": 100,
+      "min_window": 10,
+      "return_rise": 0.2,
+      "x_flat": 0.05,
+      "flagged_share": 0.25
+    },
+    "note": "heuristics (mario_common.hacking): a flag means 'look at the curves / a video', not proof",
+    "window": 100,
+    "first": {
+      "return": 355.56,
+      "default_return": 355.56,
+      "shaped_return": null,
+      "max_x": 425.11,
+      "flag_get": 0.0,
+      "stall_frac": 0.1156,
+      "jump_frac": 0.1491
+    },
+    "last": {
+      "return": 396.53,
+      "default_return": 396.53,
+      "shaped_return": null,
+      "max_x": 466.05,
+      "flag_get": 0.0,
+      "stall_frac": 0.0756,
+      "jump_frac": 0.169
+    },
+    "return_rise": 0.1152,
+    "max_x_change": 0.0963,
+    "last_window_flag_share": {
+      "stall": 0.0,
+      "death_after_stall": 0.01,
+      "clock_out": 0.0,
+      "jump_spam": 0.0,
+      "score_farming": 0.0,
+      "unexplained_reward": 0.0,
+      "stall_high_return": 0.0
+    }
+  },
+  "files": [
+    "checkpoint_final.vecnormalize.pkl",
+    "checkpoint_final.zip",
+    "eval.csv",
+    "metrics.csv",
+    "progress.csv",
+    "summary.json"
+  ]
+}

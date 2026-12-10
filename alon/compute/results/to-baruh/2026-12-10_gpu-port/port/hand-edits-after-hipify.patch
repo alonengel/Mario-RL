@@ -1,0 +1,69 @@
+diff a/cpp/bindings/cuda_module.cu b/cpp/bindings/cuda_module.cu
+--- a/cpp/bindings/cuda_module.cu
++++ b/cpp/bindings/cuda_module.cu
+@@ -26,7 +26,7 @@
+     nesle::cuda::kFrameWidth * nesle::cuda::kFrameHeight * nesle::cuda::kRgbChannels;
+ 
+ enum DLDeviceType : std::int32_t {
+-    kDLCUDA = 2,
++    kDLCUDA = 10,  // Mario-RL AMD port: 10 = kDLROCM, the DLPack device type of torch ROCm builds
+ };
+ 
+ enum DLDataTypeCode : std::uint8_t {
+diff a/cpp/include/nesle/cpu.hpp b/cpp/include/nesle/cpu.hpp
+--- a/cpp/include/nesle/cpu.hpp
++++ b/cpp/include/nesle/cpu.hpp
+@@ -402,7 +402,7 @@
+ #endif
+ 
+ [[nodiscard]] NESLE_CPU_HD inline DecodeEntry decode(std::uint8_t opcode) noexcept {
+-#ifdef __CUDA_ARCH__
++#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
+     return kDecodeTableDevice.entries[opcode];
+ #else
+     return kDecodeTable.entries[opcode];
+diff a/cpp/include/nesle/cuda/batch_cpu.hpp b/cpp/include/nesle/cuda/batch_cpu.hpp
+--- a/cpp/include/nesle/cuda/batch_cpu.hpp
++++ b/cpp/include/nesle/cuda/batch_cpu.hpp
+@@ -96,7 +96,7 @@
+     // smoke tool) already isolate a failing env with try/catch and report it as
+     // CpuException. The device cannot throw, so the kernel reads StepResult::illegal
+     // and quarantines just that env.
+-#ifndef __CUDA_ARCH__
++#if !defined(__CUDA_ARCH__) && !defined(__HIP_DEVICE_COMPILE__)
+     if (result.illegal) {
+         throw std::runtime_error("unimplemented or illegal 6502 opcode 0x" +
+                                  cpu::detail::to_hex(result.opcode));
+diff a/cpp/include/nesle/cuda/batch_render.cuh b/cpp/include/nesle/cuda/batch_render.cuh
+--- a/cpp/include/nesle/cuda/batch_render.cuh
++++ b/cpp/include/nesle/cuda/batch_render.cuh
+@@ -128,7 +128,7 @@
+                                                  std::uint32_t pixel,
+                                                  std::uint8_t palette_index) {
+     const auto rgb = static_cast<std::uint16_t>((palette_index & 0x3F) * 3);
+-#ifdef __CUDA_ARCH__
++#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
+     frame[pixel * 3] = kNesPaletteRgbDevice[rgb];
+     frame[pixel * 3 + 1] = kNesPaletteRgbDevice[rgb + 1];
+     frame[pixel * 3 + 2] = kNesPaletteRgbDevice[rgb + 2];
+diff a/cpp/include/nesle/cuda/state.cuh b/cpp/include/nesle/cuda/state.cuh
+--- a/cpp/include/nesle/cuda/state.cuh
++++ b/cpp/include/nesle/cuda/state.cuh
+@@ -50,7 +50,7 @@
+ NESLE_CUDA_STATE_HD inline void copy_bytes_fast(std::uint8_t* dst,
+                                                 const std::uint8_t* src,
+                                                 std::uint32_t n) {
+-#if defined(__CUDA_ARCH__)
++#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
+     if ((n % 16u) == 0u &&
+         (reinterpret_cast<std::uintptr_t>(dst) % 16u) == 0u &&
+         (reinterpret_cast<std::uintptr_t>(src) % 16u) == 0u) {
+@@ -72,7 +72,7 @@
+ 
+ // Zero `n` bytes at `dst`. Same alignment strategy as copy_bytes_fast.
+ NESLE_CUDA_STATE_HD inline void zero_bytes_fast(std::uint8_t* dst, std::uint32_t n) {
+-#if defined(__CUDA_ARCH__)
++#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
+     if ((n % 16u) == 0u && (reinterpret_cast<std::uintptr_t>(dst) % 16u) == 0u) {
+         auto* d = reinterpret_cast<uint4*>(dst);
+         const std::uint32_t chunks = n / 16u;
