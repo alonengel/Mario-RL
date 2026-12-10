@@ -50,7 +50,10 @@ def recolored_env(condition: str | None, level: str = "1-1", obs_type: str = "pi
 VIET_S7 = [["NOOP"], ["right"], ["right", "A"], ["right", "B"], ["right", "A", "B"], ["A"], ["left"]]
 
 
-def make_viet_env(level: str, condition: str | None = None) -> gym.Env:
+def make_viet_env(level: str, condition: str | None = None, noise7: bool = False) -> gym.Env:
+    """noise7=False: eval_same_noise.py's 2-button disturbances (right, right+A). noise7=True: the joypad holds only
+    the 7 SIMPLE_MOVEMENT buttons (same order as action_set simple7) and the random start / epsilon presses come
+    from those 7, exactly as for our 7-button agents and the simple7 random reference (added 2026-12-10)."""
     import cv2
     import gym_super_mario_bros
     import numpy as np
@@ -60,7 +63,7 @@ def make_viet_env(level: str, condition: str | None = None) -> gym.Env:
         def __init__(s, e):
             super().__init__(e)
             s.st = None
-            s.action_space = gym.spaces.Discrete(2)   # the same random presses our agents get
+            s.action_space = gym.spaces.Discrete(7 if noise7 else 2)   # the random presses the evaluator draws from
 
         def g(s, f):
             return cv2.resize(cv2.cvtColor(np.asarray(f), cv2.COLOR_RGB2GRAY), (84, 84)) / 255.0
@@ -82,7 +85,8 @@ def make_viet_env(level: str, condition: str | None = None) -> gym.Env:
             s.st = np.concatenate([s.st[1:], np.maximum(*last)[None]]).astype(np.float32)
             return s.st, tot, te, tr, i
 
-    base = JoypadSpace(gym_super_mario_bros.make(f"SuperMarioBros-{level}-v0"), [["right"], ["right", "A"]] + VIET_S7)
+    pad = VIET_S7 if noise7 else [["right"], ["right", "A"]] + VIET_S7
+    base = JoypadSpace(gym_super_mario_bros.make(f"SuperMarioBros-{level}-v0"), pad)
     if condition not in (None, "plain"):
         from innovation_eval.recolor import RecolorObservation
 
@@ -90,8 +94,9 @@ def make_viet_env(level: str, condition: str | None = None) -> gym.Env:
     return V(base)
 
 
-def load_viet_policy(weights):
-    """weights: vietnh1009's <world>_<stage>.pt (a state_dict). Returns obs -> joypad index (2 + argmax)."""
+def load_viet_policy(weights, offset: int = 2):
+    """weights: vietnh1009's <world>_<stage>.pt (a state_dict). Returns obs -> joypad index (offset + argmax):
+    offset 2 for make_viet_env(noise7=False), 0 for noise7=True."""
     import numpy as np
     import torch
     import torch.nn.functional as F
@@ -111,6 +116,6 @@ def load_viet_policy(weights):
         for c in ("conv1", "conv2", "conv3", "conv4"):
             x = F.relu(F.conv2d(x, sd[c + ".weight"], sd[c + ".bias"], stride=2, padding=1))
         x = F.linear(x.flatten(1), sd["linear.weight"], sd["linear.bias"])
-        return 2 + int(F.linear(x, sd["actor_linear.weight"], sd["actor_linear.bias"]).argmax())
+        return offset + int(F.linear(x, sd["actor_linear.weight"], sd["actor_linear.bias"]).argmax())
 
     return pol

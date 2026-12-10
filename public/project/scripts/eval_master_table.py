@@ -11,6 +11,7 @@ PPO: deterministic ("top", the headline) and sampled; hybrid and vietnh1009: arg
   A3 levels22    the 7 22-level networks (many22 / color22: simple7, many22-b12: complex12), 1-1 dark sky
   A4 viet        vietnh1009's 1-1 network (its own preprocessing, 7 buttons), 1-1 dark sky
   B  viet        the same network, plain, on the 7 stage-8 test levels, with eval_same_noise.py's disturbances
+  B7 viet7       the same, but with 7-button disturbances (as our simple7 agents and the simple7 random reference)
   check repro    reproductions of recorded numbers (episode by episode) + a color control == plain check
 "Dark sky" = innovation_eval.recolor's dark_sky: the 1-1 sky color (104, 136, 252) -> black on the RGB emulator frame,
 before each network's own preprocessing (innovation_eval.master_table). Finished jobs are skipped on a rerun;
@@ -103,6 +104,8 @@ def find_networks() -> list[dict]:
                      "kind": "ppo", "actions": "complex12" if "b12" in name else "simple7", **stage8_network(name)})
     nets.append({"family": "viet", "group": "viet_1_1", "network": "viet_1_1", "kind": "viet", "actions": "right2",
                  **plain_file(PROJECT / "researchers" / "viet" / "1_1.pt")})
+    nets.append({"family": "viet", "group": "viet7_1_1", "network": "viet7_1_1", "kind": "viet7", "actions": "simple7",
+                 **plain_file(PROJECT / "researchers" / "viet" / "1_1.pt")})
     nets.append({"family": "repro", "group": "ppo_g09", "network": "ppo_g09_s10", "kind": "ppo", "actions": "right2",
                  **node_network("2026-11-28_unattended-part4/ppo-g09-lr0.00025-b128_rs15_1-1_s10")})
     return nets
@@ -131,8 +134,11 @@ def plan_jobs(nets: list[dict], out: Path, episodes: int) -> list[dict]:
     by_name = {n["network"]: n for n in nets}
     specs = []                              # (net, mode, condition, level, cell)
     for n in nets:
-        modes = {"ppo": ["deterministic", "sampled"], "hybrid": ["greedy"], "viet": ["deterministic"]}[n["kind"]]
+        modes = {"ppo": ["deterministic", "sampled"], "hybrid": ["greedy"], "viet": ["deterministic"], "viet7": ["deterministic"]}[n["kind"]]
         if n["family"] == "repro":
+            continue
+        if n["kind"] == "viet7":                         # test levels only (B7)
+            specs += [(n, "deterministic", "plain", lv, "B7") for lv in TEST_LEVELS]
             continue
         for m in modes:
             specs.append((n, m, "dark_sky", "1-1", {"b2_next": "A1", "hybrid": "A2", "levels22": "A3", "viet": "A4"}[n["family"]]))
@@ -165,11 +171,12 @@ def evaluate_job(job: dict) -> list[dict]:
     cond, level = job["condition"], job["level"]
     kw = dict(episodes=job["episodes"], seed=TEST_SEED, **PROTOCOL)
     extra = None
-    if job["kind"] == "viet":
+    if job["kind"] in ("viet", "viet7"):
         from innovation_eval.master_table import load_viet_policy, make_viet_env
 
-        pol = load_viet_policy(job["path"])
-        res = evaluate(pol, make_env_fn=lambda: make_viet_env(level, cond), **kw)
+        n7 = job["kind"] == "viet7"
+        pol = load_viet_policy(job["path"], offset=0 if n7 else 2)
+        res = evaluate(pol, make_env_fn=lambda: make_viet_env(level, cond, noise7=n7), **kw)
     else:
         from innovation_eval.master_table import recolored_env
 
@@ -252,13 +259,14 @@ def summary(jobs: list[dict], out: Path) -> None:
     for key in sorted(cells):
         row(key, cells[key])
     # B: the mean over the 7 test levels too (when all 7 are done)
-    test = {k: v for k, v in cells.items() if k[0] == "B"}
-    if len(test) == len(TEST_LEVELS):
-        nets = {n for v in test.values() for n in v}
-        per = {n: [x for v in test.values() for x in v[n]] for n in nets}
-        row(("B", "viet_1_1", "deterministic", "test7_mean", "plain"), per)
-        rows[-1]["mean"] = round(mean([mean(v["viet_1_1"]) for v in test.values()]), 1)
-        rows[-1]["per_network"] = "mean of the 7 level means"
+    for bc, grp in (("B", "viet_1_1"), ("B7", "viet7_1_1")):
+        test = {k: v for k, v in cells.items() if k[0] == bc}
+        if len(test) == len(TEST_LEVELS):
+            nets = {n for v in test.values() for n in v}
+            per = {n: [x for v in test.values() for x in v[n]] for n in nets}
+            row((bc, grp, "deterministic", "test7_mean", "plain"), per)
+            rows[-1]["mean"] = round(mean([mean(v[grp]) for v in test.values()]), 1)
+            rows[-1]["per_network"] = "mean of the 7 level means"
     if rows:
         write_rows(out / "summary.csv", rows)
         print(f"summary: {len(rows)} rows -> {out / 'summary.csv'}")
