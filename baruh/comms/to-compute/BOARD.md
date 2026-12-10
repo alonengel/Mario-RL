@@ -18,8 +18,8 @@ command at the commit, upload the result, done.
 | J7 | Encoded state, 2 more encoder seeds: 18 PPO runs | Baruh | **done** | |
 | J8 | 22 training levels: object grid (3) and 1-1 only (3), 10M steps | Alon | **done** (12-10) | `2026-12-08T1830_j8_*.md`, commit `4a8addd` |
 | J8 | 22 training levels: picture (3), color (3), 12 buttons (1), 10M steps | Baruh | **done** |
-| J8s | Score J8's six final networks on the 7 test levels and 1-1 (12 jobs, ~5 min each) | Alon, or Baruh once the networks are on the Drive | **open** | `to-alon/2026-12-10T0805_j8-test-scoring.md` |
-| J2s | Map DDQN on the 7 test levels (21 jobs) | Baruh, once the J2 networks are on the Drive | **waiting for upload** | `eval_master_table.py`, Mario-RL-mt `6ea203c` | |
+| J8s | Score J8's six final networks on the 7 test levels and 1-1 (12 jobs, ~5 min each) | Alon, or Baruh once the networks are on the Drive | **running here** (claim_J8s.md) | `to-alon/2026-12-10T0805_j8-test-scoring.md` |
+| J2s | Map DDQN on the 7 test levels (21 jobs) | Baruh, once the J2 networks are on the Drive | **running here** (claim_J2s.md) | `eval_master_table.py`, Mario-RL-mt `6ea203c` | |
 
 **Both directions (from 12-10):** when Baruh's PC is idle, it takes short **open** jobs from Alon's side too (never J3). It claims them in `baruh/comms/to-compute/claim_<ID>.md` before starting. Alon's agent checks for a claim before it starts the same job.
 
