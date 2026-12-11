@@ -53,12 +53,17 @@ RANDOM_REF = PROJECT / "runs" / "stage-8-levels" / "random-ref"       # <actions
 COMMS = PROJECT / "Mario-RL-comms" / "alon" / "compute" / "results" / "to-baruh"
 J3 = NETWORKS / "2026-12-09_j3-weight-editing-rebuilt"   # rebuilt from base + edits.py, file sha256 = the pilot's
 B4 = PROJECT / "runs" / "stage-7-innovation" / "b4"
+C1 = NETWORKS / "2026-12-11_j3-c1-opus"   # J3 C1: three weight-editing attempts; hashes = its SHA256SUMS.txt
+C1_ATTEMPTS = ("attempt1-a2", "attempt2-a3", "attempt3-a4")
 # pinned sha256 for files without a SHA256SUMS.txt (fill family)
 # B4 hashes: taken 2026-12-10 from runs/stage-7-innovation/b4; that these are the recorded networks is confirmed by
 # the FILL_REPRO check below (b4_fine_s0 dark sky 1-1 == its recorded plain 1-1 episodes, episode-identical)
 PINNED = {
     J3 / "agent-step1" / "checkpoint_final.pt": "88c42ca9effac8bf3c068ae661502ca28abd63caf2cdc352c100b515e23dd284",
     J3 / "base" / "checkpoint_final.pt": "859854a1aa06192bfb37476c08bcd7283dfb8b082ab34378eac088e6406700e4",
+    C1 / "attempt1-a2" / "final-agent" / "checkpoint_final.pt": "d5fad0403265182691e4f7f739d4f07d86a454ac7ae820715e19315c955a61a3",
+    C1 / "attempt2-a3" / "final-agent" / "checkpoint_final.pt": "d0eb0e6d66e20ced101684c19e185c4422f900b993c3f86c4fd315ff07099401",
+    C1 / "attempt3-a4" / "final-agent" / "checkpoint_final.pt": "5fadb9bed653e5f3cf0d5cebea96deb00d4cc428a5822de8024bef6ce50c1a25",
     B4 / "b4_fine_s0" / "table_final.npz": "1cca19d5d0dcd4691523d51dfd767480ac3e48e07de422e6a7c8368ff7502922",
     B4 / "b4_fine_s1" / "table_final.npz": "937b50e672fc62aee60d8722e06c863bf45dfc399684e0f83a5911a492489a3e",
     B4 / "b4_fine_s2" / "table_final.npz": "dbdc6b2d28e2d6a2fba167edc304c7ddf4a8e2482b8c0ebf1d6492db98a6a14c",
@@ -153,6 +158,9 @@ def find_networks() -> list[dict]:
                  "actions": "right2", **pinned_file(J3 / "agent-step1" / "checkpoint_final.pt")})
     nets.append({"family": "fill", "group": "wsp_base", "network": "wsp_j3_base", "kind": "ddqn",
                  "actions": "right2", **pinned_file(J3 / "base" / "checkpoint_final.pt")})
+    for i, t in enumerate(C1_ATTEMPTS, 1):   # the edit with the best practice score (seed 3000) of each attempt
+        nets.append({"family": "fill", "group": "wsp_c1", "network": f"wsp_c1_a{i}", "kind": "ddqn",
+                     "actions": "right2", **pinned_file(C1 / t / "final-agent" / "checkpoint_final.pt")})
     for s in range(3):   # B4 box solver, fine cells (falls back to medium, coarse, then right+A)
         nets.append({"family": "fill", "group": "b4_fine", "network": f"b4_fine_s{s}", "kind": "cells",
                      "actions": "right2", **pinned_file(B4 / f"b4_fine_s{s}" / "table_final.npz")})
@@ -193,6 +201,9 @@ FILL_REPRO = [
      "ref": J3_STEP3 / "final-agent/episodes.csv", "where": {}},
     {"network": "wsp_j3_base", "mode": "greedy", "condition": "plain", "level": "1-1", "nominal": 1104.47,
      "ref": J3_STEP3 / "final-base/episodes.csv", "where": {}},
+    *({"network": f"wsp_c1_a{i}", "mode": "greedy", "condition": "plain", "level": "1-1", "nominal": nom,
+       "ref": COMMS / "2026-12-11_j3-c1-opus" / t / "step3" / "final-agent" / "episodes.csv", "where": {}}
+      for i, t, nom in ((1, C1_ATTEMPTS[0], 1235.6), (2, C1_ATTEMPTS[1], 1306.4), (3, C1_ATTEMPTS[2], 1287.6))),
     # the box solver reads RAM: dark sky 1-1 must equal its recorded plain 1-1 episodes
     {"network": "b4_fine_s0", "mode": "greedy", "condition": "dark_sky", "level": "1-1", "nominal": 2595,
      "ref": EXP7 / "2026-12-08_b4-exact-solver/episodes.csv", "where": {"run": "b4_fine_s0"}},
@@ -223,6 +234,9 @@ def fill_specs(nets: list[dict]) -> list[tuple]:
         elif grp in ("wsp_repair", "wsp_base"):
             specs += [(n, "greedy", c, lv, "F") for c in ("plain", "dark_sky") for lv in ("1-1", "1-2", "1-3")
                       + TEST_LEVELS]
+        elif grp == "wsp_c1":
+            specs += [(n, "greedy", "dark_sky", "1-1", "F")]
+            specs += [(n, "greedy", "plain", lv, "F") for lv in ("1-1", "1-2", "1-3") + TEST_LEVELS]
         elif grp == "b4_fine":
             specs += [(n, "greedy", "dark_sky", "1-1", "F")]
             specs += [(n, "greedy", "plain", lv, "F") for lv in ("1-2", "1-3") + TEST_LEVELS]
