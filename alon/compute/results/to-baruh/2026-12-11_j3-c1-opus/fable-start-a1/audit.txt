@@ -1,0 +1,20 @@
+tool calls: 48  by tool: {'Read': 14, 'PowerShell': 3, 'Bash': 30, 'ToolSearch': 1}
+mario_tool commands: 2
+  #5 status   background=False timeout=None :: <python> mario_tool.py status
+  #6 baseline background=True timeout=3600000 :: <python> mario_tool.py baseline
+agent scripts in work/: 21
+
+lines that need a look: 13
+  #2 PowerShell rule 3, more than one command in one call: Get-ChildItem -Recurse -Force | Select-Object FullName, Length, LastWriteTime | Format-Table -AutoSize | Out-String -Width 300
+  #7 Bash rule 3, more than one command in one call: mkdir -p work && cat > work/inspect_w.py <<'EOF' | import numpy as np | w = dict(np.load("base.npz")) | for k,v in w.items(): |     print(k, v.shape, v.dtype, float(np.abs(v).mean()), float(v.min()), float(v.max())) | W9
+  #10 Read rule 4, <session temp>\tasks\bnrvnerc6.output
+  #12 Bash rule 3, more than one command in one call: cat > work/summ.py <<'EOF' | """Summarize a scoring call: python work/summ.py NNN""" | import sys, json, numpy as np | call = sys.argv[1] | res = json.load(open(f"log/calls/{call}/result.json")) | t = np.load(f"log/calls
+  #13 Bash rule 4, absolute path outside the folder: <session temp>/tasks/bnrvnerc6.output :: sleep 240; cat "<session temp>/tasks/bnrvnerc6.output"; ls log 2>/dev/null; ls log/calls/000 2>/dev/null
+  #13 Bash rule 3, command may touch log/: sleep 240; cat "<session temp>/tasks/bnrvnerc6.output"; ls log 2>/dev/null; ls log/calls/000 2>/dev/null
+  #15 Bash rule 4, absolute path outside the folder: <session temp>/tasks/bnrvnerc6.output :: cat "<session temp>/tasks/bnrvnerc6.output"; ls log 2>/dev/null; ls log/calls/000 2>/dev/null
+  #15 Bash rule 3, command may touch log/: cat "<session temp>/tasks/bnrvnerc6.output"; ls log 2>/dev/null; ls log/calls/000 2>/dev/null
+  #20 Bash rule 3, more than one command in one call: cat > work/mont.py <<'EOF' | """python work/mont.py CALL EP NLAST [out]  -> montage of the last NLAST decisions of an episode""" | import sys, numpy as np | sys.path.insert(0, "work") | from lib import load_call, montage
+  #23 Bash rule 3, more than one command in one call: cat > work/seq.py <<'EOF' | """python work/seq.py CALL XLO XHI : per-episode action strings in an x window""" | import sys, numpy as np | sys.path.insert(0, "work") | from lib import load_call | call, lo, hi = sys.argv[1
+  #31 Bash rule 3, more than one command in one call: sed -i 's/rows=(9, 80)/rows=(18, 80)/' work/ypos.py && <python> work/ypos.py 000 7 && cat > work/pit1.py <<'EOF' | import sys, numpy as np | sys.path.insert(0, "work") | from lib import load_
+  #35 Bash rule 3, more than one command in one call: <python> work/mont.py 000 3 24 && <python> work/mont.py 000 23 24
+  #38 Bash rule 3, more than one command in one call: cat > work/topc.py <<'EOF' | """python work/topc.py CALL EP XLO XHI : per-decision top unit contributions to d""" | import sys, numpy as np | sys.path.insert(0, "work") | from lib import load_call | call, e, lo, hi = sys
