@@ -1,0 +1,165 @@
+{
+  "stage": "stage-4-generalization",
+  "status": "finished",
+  "started_at": "2026-12-11T16:06:59+00:00",
+  "args": {
+    "checkpoint": [
+      "<c3_base_s101>\\out/checkpoint_final.pt"
+    ],
+    "label": [
+      "c3_base_s101"
+    ],
+    "levels": "1-1",
+    "base_level": "1-1",
+    "episodes": 30,
+    "eval_seed": 1000,
+    "eps": 0.05,
+    "start_mode": "mixed",
+    "random_start_max": 30,
+    "max_steps_per_episode": 2000,
+    "ppo_mode": "both",
+    "sample_seed": 0,
+    "reference": "",
+    "device": "cpu",
+    "allow_unsafe_load": false,
+    "torch_threads": 4,
+    "resize_backend": "torch",
+    "fast_cores": false,
+    "stop_check_every": 50,
+    "out": "<c3e_base_s101>\\out",
+    "level_list": [
+      "1-1"
+    ],
+    "reference_list": []
+  },
+  "protocol": {
+    "evaluator": "mario_common.evaluate",
+    "env": "baseline_ddqn.env.make_env",
+    "resize_backend": "torch",
+    "levels": [
+      "1-1"
+    ],
+    "base_level": "1-1",
+    "episodes": 30,
+    "seed": 1000,
+    "eps": 0.05,
+    "random_start_max": 30,
+    "start_mode": "mixed",
+    "max_steps_per_episode": 2000,
+    "ppo_mode": "both",
+    "sample_seed": 0,
+    "zero_shot": true,
+    "actions": [
+      [
+        "right"
+      ],
+      [
+        "right",
+        "A"
+      ]
+    ],
+    "action_set": "right2"
+  },
+  "device": {
+    "type": "cpu"
+  },
+  "git": {
+    "commit": "628e411",
+    "branch": null,
+    "source": "MARIO_COMMIT"
+  },
+  "versions": {
+    "python": "3.14.3",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "torch": "2.14.0+rocm10.1.0",
+    "cuda": null,
+    "hip": "7.16.26385",
+    "numpy": "2.5.4",
+    "gymnasium": "1.4.0",
+    "gym-super-mario-bros": "9.1.0",
+    "nes-py": "9.0.1",
+    "stable-baselines3": "2.9.2",
+    "opencv-python-headless": "5.0.0.93",
+    "PyYAML": null
+  },
+  "checkpoints": [
+    {
+      "label": "c3_base_s101",
+      "path": "<c3_base_s101>\\out\\checkpoint_final.pt",
+      "algo": "ddqn",
+      "policy_mode": "greedy",
+      "meta": {
+        "train_step": 200000,
+        "fast_layers": true,
+        "dueling": false,
+        "n_actions": 2,
+        "obs_type": "pixels",
+        "state_dim": [
+          4,
+          84,
+          84
+        ],
+        "weights_only_load": true,
+        "config": {
+          "gamma": 0.9,
+          "lr": 0.00025,
+          "batch_size": 32,
+          "buffer_size": 100000,
+          "burnin": 10000,
+          "learn_every": 3,
+          "sync_every": 10000,
+          "eps_start": 0.05,
+          "eps_decay": 0.99999975,
+          "eps_min": 0.05,
+          "eps_schedule": "linear",
+          "eps_linear_steps": 20000,
+          "fast_layers": true,
+          "fused_adam": true
+        },
+        "exploration_rate": 0.05,
+        "n_updates": 63333
+      }
+    }
+  ],
+  "results": [
+    {
+      "label": "c3_base_s101",
+      "algo": "ddqn",
+      "policy_mode": "greedy",
+      "level": "1-1",
+      "train_step": 200000,
+      "checkpoint": "<c3_base_s101>\\out\\checkpoint_final.pt",
+      "aggregate": {
+        "n_episodes": 30,
+        "completion_rate": 0.0,
+        "max_x_mean": 1393.77,
+        "max_x_median": 1417.5,
+        "max_x_max": 2472,
+        "max_x_min": 294,
+        "max_x_std": 616.8,
+        "return_mean": 1296.3,
+        "return_std": 599.1368,
+        "length_mean": 245.8,
+        "share_x_gt_296": 0.9,
+        "share_x_gt_1000": 0.7667,
+        "share_x_gt_2000": 0.1667,
+        "end_reasons": {
+          "terminated": 30
+        },
+        "distinct_episodes": 30,
+        "default_return_mean": 1296.3,
+        "default_return_std": 599.1368,
+        "stall_frac_mean": 0.1228,
+        "jump_frac_mean": 0.6084,
+        "flagged_episodes": 0
+      },
+      "steps": 7374,
+      "wall_time_s": 36.69,
+      "stopped": false
+    }
+  ],
+  "generalization": [],
+  "steps_total": 7374,
+  "wall_time_s": 36.77,
+  "finished_at": "2026-12-11T16:07:36+00:00"
+}
