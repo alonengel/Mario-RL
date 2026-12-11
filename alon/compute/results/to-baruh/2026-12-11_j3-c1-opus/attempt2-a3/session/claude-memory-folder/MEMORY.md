@@ -1,0 +1,1 @@
+- [Mario hand-edit task](mario-hand-edit-task.md) — state of the DQN weight-editing task, scores, and lessons (A-held lock, rejected ideas)
