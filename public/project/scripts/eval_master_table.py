@@ -55,6 +55,8 @@ J3 = NETWORKS / "2026-12-09_j3-weight-editing-rebuilt"   # rebuilt from base + e
 B4 = PROJECT / "runs" / "stage-7-innovation" / "b4"
 C1 = NETWORKS / "2026-12-11_j3-c1-opus"   # J3 C1: three weight-editing attempts; hashes = its SHA256SUMS.txt
 C1_ATTEMPTS = ("attempt1-a2", "attempt2-a3", "attempt3-a4")
+C3 = NETWORKS / "2026-12-11_j3-c3"        # J3 C3: edit then train, 200k steps; hashes = its SHA256SUMS.txt
+C3_RUNS = tuple(f"c3_{arm}_s{s}" for arm in ("agent", "base", "random") for s in (100, 101, 102))
 # pinned sha256 for files without a SHA256SUMS.txt (fill family)
 # B4 hashes: taken 2026-12-10 from runs/stage-7-innovation/b4; that these are the recorded networks is confirmed by
 # the FILL_REPRO check below (b4_fine_s0 dark sky 1-1 == its recorded plain 1-1 episodes, episode-identical)
@@ -64,6 +66,15 @@ PINNED = {
     C1 / "attempt1-a2" / "final-agent" / "checkpoint_final.pt": "d5fad0403265182691e4f7f739d4f07d86a454ac7ae820715e19315c955a61a3",
     C1 / "attempt2-a3" / "final-agent" / "checkpoint_final.pt": "d0eb0e6d66e20ced101684c19e185c4422f900b993c3f86c4fd315ff07099401",
     C1 / "attempt3-a4" / "final-agent" / "checkpoint_final.pt": "5fadb9bed653e5f3cf0d5cebea96deb00d4cc428a5822de8024bef6ce50c1a25",
+    C3 / "c3_agent_s100" / "checkpoint_final.pt": "17a96e56c2b0a7ec5aaa0eb359596137da5a9531675575fd7cc9a2215e5ffc89",
+    C3 / "c3_agent_s101" / "checkpoint_final.pt": "8230d44c0b23e96e08d2503640a83046626a00d298478d59e80c7eb813a66313",
+    C3 / "c3_agent_s102" / "checkpoint_final.pt": "b7660ad6cd7537fb8c1f7fba757350c83159a8411c58ec844f7963c1257d198d",
+    C3 / "c3_base_s100" / "checkpoint_final.pt": "76779db0074ecc88f80fec228e3debb6d51b936681393ebf65d86c808bb01e8b",
+    C3 / "c3_base_s101" / "checkpoint_final.pt": "b45a1b274c7cf33e521bc05b36eff74e1c092365dfd98431241b700872dece68",
+    C3 / "c3_base_s102" / "checkpoint_final.pt": "4d00337a869d169b2c029ed34aaf20a7c18fc4e4b17fb0ca4aaa84bab313e414",
+    C3 / "c3_random_s100" / "checkpoint_final.pt": "593baee5c1a2a5a605cf736484a3ace419779eae9c0eceebb3994128ef001f27",
+    C3 / "c3_random_s101" / "checkpoint_final.pt": "666981648d457c4321487c1f13d8e5a706fc6aebfa5733cb5f322467fe04e7eb",
+    C3 / "c3_random_s102" / "checkpoint_final.pt": "c72c56d22ec33a8575f916bd38e411604a834ef90de888bfac562c027ed07657",
     B4 / "b4_fine_s0" / "table_final.npz": "1cca19d5d0dcd4691523d51dfd767480ac3e48e07de422e6a7c8368ff7502922",
     B4 / "b4_fine_s1" / "table_final.npz": "937b50e672fc62aee60d8722e06c863bf45dfc399684e0f83a5911a492489a3e",
     B4 / "b4_fine_s2" / "table_final.npz": "dbdc6b2d28e2d6a2fba167edc304c7ddf4a8e2482b8c0ebf1d6492db98a6a14c",
@@ -161,6 +172,9 @@ def find_networks() -> list[dict]:
     for i, t in enumerate(C1_ATTEMPTS, 1):   # the edit with the best practice score (seed 3000) of each attempt
         nets.append({"family": "fill", "group": "wsp_c1", "network": f"wsp_c1_a{i}", "kind": "ddqn",
                      "actions": "right2", **pinned_file(C1 / t / "final-agent" / "checkpoint_final.pt")})
+    for r in C3_RUNS:
+        nets.append({"family": "fill", "group": f"wsp_c3_{r.split('_')[1]}", "network": f"wsp_{r}", "kind": "ddqn",
+                     "actions": "right2", **pinned_file(C3 / r / "checkpoint_final.pt")})
     for s in range(3):   # B4 box solver, fine cells (falls back to medium, coarse, then right+A)
         nets.append({"family": "fill", "group": "b4_fine", "network": f"b4_fine_s{s}", "kind": "cells",
                      "actions": "right2", **pinned_file(B4 / f"b4_fine_s{s}" / "table_final.npz")})
@@ -204,6 +218,9 @@ FILL_REPRO = [
     *({"network": f"wsp_c1_a{i}", "mode": "greedy", "condition": "plain", "level": "1-1", "nominal": nom,
        "ref": COMMS / "2026-12-11_j3-c1-opus" / t / "step3" / "final-agent" / "episodes.csv", "where": {}}
       for i, t, nom in ((1, C1_ATTEMPTS[0], 1235.6), (2, C1_ATTEMPTS[1], 1306.4), (3, C1_ATTEMPTS[2], 1287.6))),
+    *({"network": f"wsp_{r}", "mode": "greedy", "condition": "plain", "level": "1-1", "nominal": None,
+       "ref": COMMS / "2026-12-11_j3-c3" / "scores" / r.replace("c3_", "c3e_") / "eval_levels.csv", "where": {}}
+      for r in C3_RUNS),
     # the box solver reads RAM: dark sky 1-1 must equal its recorded plain 1-1 episodes
     {"network": "b4_fine_s0", "mode": "greedy", "condition": "dark_sky", "level": "1-1", "nominal": 2595,
      "ref": EXP7 / "2026-12-08_b4-exact-solver/episodes.csv", "where": {"run": "b4_fine_s0"}},
@@ -234,7 +251,7 @@ def fill_specs(nets: list[dict]) -> list[tuple]:
         elif grp in ("wsp_repair", "wsp_base"):
             specs += [(n, "greedy", c, lv, "F") for c in ("plain", "dark_sky") for lv in ("1-1", "1-2", "1-3")
                       + TEST_LEVELS]
-        elif grp == "wsp_c1":
+        elif grp == "wsp_c1" or grp.startswith("wsp_c3"):
             specs += [(n, "greedy", "dark_sky", "1-1", "F")]
             specs += [(n, "greedy", "plain", lv, "F") for lv in ("1-1", "1-2", "1-3") + TEST_LEVELS]
         elif grp == "b4_fine":
