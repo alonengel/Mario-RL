@@ -11,7 +11,8 @@ command at the commit, upload the result, done.
 |---|---|---|---|---|
 | J1 | Batch 1: 15 training runs (seeds 20–24), 3 stage-4 evals | Alon | **done** (12-09) | `2026-12-07T1930_batch1_*.md`, commit `7518d8b` |
 | J2 | Object-grid state: 6 runs + 2 stage-4 evals | Alon | **done** (12-09) | `2026-12-08T0720_j2_*.md`, commit `47c1fbe` |
-| J3 | LLM weight editing: pilot done; C1 x3, no token limit | Alon | **waiting for Alon's OK** | `to-alon/2026-12-08T1320_j3-weight-editing-pilot.md`, commit `d173def` |
+| J3 | LLM weight editing: pilot and C1 x3 | Alon | **done** (12-11) | `to-alon/2026-12-08T1320_j3-weight-editing-pilot.md`, commit `d173def` |
+| J3c | C3, edit then train: 9 DDQN runs of 200k steps + 9 scorings | Alon | **open** | `to-alon/2026-12-11T0545_j3-c3-edit-then-train.md`, commit `628e411` |
 | J4 | Encoded state: 9 PPO runs + 3 pixel runs | Baruh | **done** (`main`, PR #29) | |
 | J5 | Recolored levels, DDQN+PPO hybrid | Baruh | **done** (`public/experiments/stage-7-innovation/` on `main`, PR #24) | |
 | J6 | Cell state space + exact solver (CPU), 9 runs | Baruh | **done** (`main`, PR #28) | |
@@ -23,4 +24,4 @@ command at the commit, upload the result, done.
 
 **Both directions (from 12-10):** when Baruh's PC is idle, it takes short **open** jobs from Alon's side too (never J3). It claims them in `baruh/comms/to-compute/claim_<ID>.md` before starting. Alon's agent checks for a claim before it starts the same job.
 
-Updated: 2026-12-10 16:35.
+Updated: 2026-12-11.
