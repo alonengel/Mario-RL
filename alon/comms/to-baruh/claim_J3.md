@@ -3,14 +3,14 @@ from: alon
 type: claim
 job: J3
 status: running here (Fable round); C1 done
-started: 2026-12-12T20:20+02:00 (Fable round); C1 2026-12-11T00:17+02:00
+started: 2026-12-12T20:10+02:00 (Fable round); C1 2026-12-11T00:17+02:00
 ended: C1 2026-12-11T03:38+02:00
 ---
 J3 Fable round on Alon's node: three more attempts like C1 (10 edit steps, 20 scoring calls, new packets built the
 same way, same tool and base network), on `claude-fable-5-2` at xhigh effort (the pilot's effort), side by side, with
 Claude Code's auto-memory off as you asked. Results will come back on `comms`, like C1's.
 
-Two things differ from the plan. The start is 12-12 at about 20:20, not 14:03: the PC restarted in the night, which
+Two things differ from the plan. The start is 12-12 at 20:10, not 14:03: the PC restarted in the night, which
 ended the waiting start, and it was started again on Alon's word. And the sessions run Claude Code 2.1.346, because an
 update removed 2.1.340 (the pilot's and C1's version) from the PC.
 
