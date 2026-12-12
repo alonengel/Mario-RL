@@ -1,0 +1,517 @@
+segment 1: program 2.1.346, permission mode auto, MCP servers 0, model ['claude-fable-5-2'], 258 tool calls
+#1 Read: <packet>\README.md
+#2 Glob: **/*
+#3 Read: <packet>\mario_tool.py
+#4 Read: <packet>\config.json
+#5 Read: <packet>\requirements.txt
+#6 PowerShell: New-Item -ItemType Directory -Force work | Out-Null; <python> mario_tool.py status
+#7 PowerShell [background]: <python> mario_tool.py baseline
+#8 Write: <packet>\work\inspect0.py
+#9 PowerShell: <python> work\inspect0.py
+#10 Write: <packet>\work\summ.py
+#11 Read: <session temp>\tasks\bxsuopayn.output
+#12 Write: <packet>\work\png.py
+#13 PowerShell: <python> work\summ.py 000 24
+#14 Write: <packet>\work\window.py
+#15 PowerShell: <python> work\window.py 000 960 1200
+#16 Write: <packet>\work\show.py
+#17 PowerShell: <python> work\show.py 000 7 1015 1141 work\ep7_pit.png 7 | Out-Null; <python> work\show.py 000 15 1027 1167 work\ep15_pit.png 7 | Out-Null
+#18 Read: <packet>\work\ep7_pit.png
+#19 Read: <packet>\work\ep15_pit.png
+#20 Write: <packet>\work\units.py
+#21 PowerShell: <python> work\units.py 000
+#22 Write: <packet>\work\contrib.py
+#23 PowerShell: <python> work\contrib.py 000 7 1000 1141; <python> work\contrib.py 000 15 1000 1170
+#24 Write: <packet>\work\zoom.py
+#25 PowerShell: <python> work\zoom.py 000 7 1085 1141 work\ep7_zoom.png 8
+#26 Read: <packet>\work\ep7_zoom.png
+#27 PowerShell: <python> work\zoom.py 000 3 1435 1520 work\ep3_1500.png 6 20 84 20 84 4; <python> work\zoom.py 000 20 1442 1520 work\ep20_1500.png 6 20 84 20 84 4
+#28 Read: <packet>\work\ep3_1500.png
+#29 Read: <packet>\work\ep20_1500.png
+#30 Write: <packet>\work\pix.py
+#31 PowerShell: <python> work\pix.py 000 1777 60 84 28 60; <python> work\pix.py 000 1787 40 60 28 50
+#32 Write: <packet>\work\mario_pos.py
+#33 PowerShell: <python> work\mario_pos.py 000
+#34 Write: <packet>\work\traj.py
+#35 PowerShell: <python> work\traj.py 000 7 940 1141
+#36 PowerShell: <python> work\traj.py 000 15 1150 1200; <python> work\pix.py 000 3119 62 74 32 48; <python> work\pix.py 000 3120 62 74 32 48; <python> work\pix.py 000 3121 62 74 32 48
+#37 Write: <packet>\work\ground.py
+#38 PowerShell: <python> work\ground.py 000 1015 1110 362 483 159 290 489 5 205 375 376 448 416 442 | Select-String -Pattern " G " | ForEach-Object { $_.Line }
+#39 PowerShell: <python> work\traj.py 000 3 1000 1100; <python> work\zoom.py 000 3 1022 1092 work\ep3_zoom.png 6 40 84 20 70 5
+#40 Read: <packet>\work\ep3_zoom.png
+#41 PowerShell: <python> work\zoom.py 000 0 1040 1127 work\ep0_zoom.png 7 40 84 20 70 5
+#42 Read: <packet>\work\ep0_zoom.png
+#43 Write: <packet>\work\mario_pos.py
+#44 PowerShell: <python> work\mario_pos.py 000; <python> work\traj.py 000 0 1010 1127
+#45 Write: <packet>\work\feats.py
+#46 PowerShell: <python> work\feats.py 000
+#47 Write: <packet>\work\walk_tmpl.py
+#48 PowerShell: <python> work\walk_tmpl.py
+#49 Edit: <packet>\work\walk_tmpl.py
+#50 PowerShell: <python> work\walk_tmpl.py
+#51 Write: <packet>\work\mario_pos.py
+#52 Write: <packet>\work\traj.py
+#53 PowerShell: <python> work\mario_pos.py 000; <python> work\traj.py 000 0 990 1127 489 290 362 483 448 159
+#54 Edit: <packet>\work\mario_pos.py
+#55 PowerShell: <python> work\mario_pos.py 000; <python> work\traj.py 000 0 990 1127 489 290 362 483 448 159
+#56 Write: <packet>\work\pitfeat.py
+#57 PowerShell: <python> work\pitfeat.py 000
+#58 Write: <packet>\work\pittune.py
+#59 PowerShell: <python> work\pittune.py 000 6 4 40 43 2
+#60 Write: <packet>\work\unitmap.py
+#61 PowerShell: <python> work\unitmap.py 000 489 256 258 1789 804
+#62 PowerShell: <python> work\window.py 000 1240 1445
+#63 Write: <packet>\work\ground.py
+#64 PowerShell: <python> work\ground.py 000 1050 1104 walk 489 290 362 483 448 442
+#65 Write: <packet>\work\shift_lib.py
+#66 Write: <packet>\work\cmp.py
+#67 PowerShell: <python> -c "import sys; sys.path.insert(0,'work'); import numpy as np; from shift_lib import *; w=shift_gap(load_base()); np.savez('work/cand_shift1.npz', **w)"; <python> work\cmp.py 000 work\cand_shift1.npz 990 1170 15 7 0 3
+#68 Write: <packet>\work\synth.py
+#69 Write: <packet>\work\synth_eval.py
+#70 PowerShell: <python> work\synth.py 000; <python> work\synth_eval.py 000 1030 1110 base.npz --units 489,290,362,483,448,442,5,205
+#71 PowerShell: <python> work\synth_eval.py 000 1325 1385 base.npz --units 489,290,362,483,448,442,5,205,375,376
+#72 Edit: <packet>\work\synth.py
+#73 Edit: <packet>\work\synth.py
+#74 PowerShell: <python> work\synth.py 000; <python> work\synth_eval.py 000 1300 1362 base.npz --units 489,290,362,483,448,442,5,205,375,376; <python> work\synth_eval.py 000 1036 1067 base.npz --units 489,290,362,483,448,442,5,205,375,376
+#75 PowerShell: <python> work\traj.py 000 15 1300 1370; <python> work\pix.py 000 3143 58 74 32 48
+#76 Edit: <packet>\work\synth.py
+#77 PowerShell: <python> work\synth.py 000; <python> work\synth_eval.py 000 1300 1362 base.npz --units 489,290,362,483,448,442,5,205,375,376; <python> work\synth_eval.py 000 1036 1067 base.npz --units 489,290,362,483,448,442,5,205,375,376
+#78 Write: <packet>\work\mcol.py
+#79 PowerShell: <python> work\mcol.py 000 1000 1110; <python> work\mcol.py 000 1300 1420; <python> work\mcol.py 000 500 700
+#80 Write: <packet>\work\build.py
+#81 Write: <packet>\work\dead.py
+#82 PowerShell: <python> work\dead.py 000
+#83 Write: <packet>\work\check_unit.py
+#84 PowerShell: <python> -c "import sys; sys.path.insert(0,'work'); import numpy as np; from build import *; w=wait_unit(dict(np.load('base.npz')), u=59, g=4.0, k4=2.0); np.savez('work/try1.npz', **w)"; <python> work\check_unit.py 000 work\try1.npz 59
+#85 Write: <packet>\work\gapspec.py
+#86 PowerShell: <python> work\gapspec.py 000 40 43 4 2
+#87 PowerShell: <python> -c "import sys; sys.path.insert(0,'work'); import numpy as np; from build import *; w=wait_unit(dict(np.load('base.npz')), u=59, g=12.0, k4=1.0, chans=(43,)); np.savez('work/try1.npz', **w)"; <python> work\check_unit.py 000 work\try1.npz 59
+#88 Write: <packet>\work\pittune2.py
+#89 PowerShell: <python> work\pittune2.py 000 6 43 18 3 49
+#90 PowerShell: <python> -c "import sys; sys.path.insert(0,'work'); import numpy as np; from build import *; w=wait_unit(dict(np.load('base.npz')), u=59, g=14.0, k4=0.0, chans=(43,)); np.savez('work/try1.npz', **w)"; <python> work\check_unit.py 000 work\try1.npz 59 | Select-String -Pattern "L (4[4-9]|5\d|6\d|7[01])|unit|frames|flip|pit" | ForEach-Object { $_.Line }
+#91 PowerShell: <python> work\synth_eval.py 000 1060 1100 base.npz work\try1.npz | Select-String -Pattern " (38|39|40|42|43) +(4[4-9]|5\d) \|" | Select-Object -First 45 | ForEach-Object { $_.Line }; <python> work\synth_eval.py 000 1328 1362 base.npz work\try1.npz
+#92 Write: <packet>\work\why1.md
+#93 PowerShell: <python> -c "import numpy as np; b=dict(np.load('base.npz')); w=dict(np.load('work/try1.npz')); print({k:(w[k].dtype.name, int((w[k]!=b[k]).sum())) for k in b}); print(w['7.weight'][59].nonzero()[0], w['7.weight'][59][w['7.weight'][59]!=0], w['7.bias'][59], w['9.weight'][:,59])"
+#94 PowerShell [background]: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown
+#95 PowerShell: <python> work\window.py 000 200 345 | Select-Object -First 100
+#96 PowerShell: <python> work\zoom.py 000 13 640 703 work\ep13_death.png 5 20 84 10 84 4; <python> work\zoom.py 000 8 626 686 work\ep8_death.png 5 20 84 10 84 4
+#97 Read: <packet>\work\ep13_death.png
+#98 Read: <packet>\work\ep8_death.png
+#99 Write: <packet>\work\motion.py
+#100 Read: <session temp>\tasks\bzua6q9jh.output
+#101 PowerShell: <python> work\mario_pos.py 001 | Select-Object -First 2; <python> work\feats.py 001; <python> work\pitfeat.py 001 | Select-Object -First 2; <python> work\window.py 001 1000 1160 | Select-String -Pattern "^ep|act" | ForEach-Object { $_.Line }
+#102 PowerShell: <python> work\window.py 001 1300 1445
+#103 PowerShell: <python> work\window.py 001 1420 1570
+#104 PowerShell: <python> work\zoom.py 001 1 1466 1540 work\s1_ep1_1500.png 6 20 84 20 84 4; <python> work\zoom.py 001 3 1463 1504 work\s1_ep3_1500.png 5 20 84 20 84 4
+#105 Read: <packet>\work\s1_ep1_1500.png
+#106 Read: <packet>\work\s1_ep3_1500.png
+#107 Write: <packet>\work\mtrack.py
+#108 PowerShell: <python> work\mtrack.py 001
+#109 PowerShell: <python> work\traj.py 001 12 380 600 | Select-Object -First 60
+#110 PowerShell: <python> work\motion.py 001
+#111 Write: <packet>\work\unitstate.py
+#112 PowerShell: <python> work\unitstate.py 001
+#113 Write: <packet>\work\motion2.py
+#114 PowerShell: <python> work\motion2.py 001
+#115 PowerShell: <python> work\window.py 001 340 470 | Select-Object -First 75
+#116 Write: <packet>\work\stuck.py
+#117 PowerShell: <python> work\stuck.py 001 12
+#118 Write: <packet>\work\stuck2.py
+#119 PowerShell: <python> work\stuck2.py 001 12 594 30
+#120 Write: <packet>\work\static.py
+#121 PowerShell: <python> work\static.py 001
+#122 Write: <packet>\work\stuck3.py
+#123 PowerShell: <python> work\stuck3.py 001 "34,5,3 25,6,3 8,5,4 62,4,3 7,0,3 53,0,1" 26 | Select-Object -First 110
+#124 PowerShell: <python> work\window.py 001 470 600 | Select-String -Pattern "^ep|act|dq" | Select-Object -First 90 | ForEach-Object { $_.Line.Substring(0, [Math]::Min(170, $_.Line.Length)) }
+#125 PowerShell: <python> work\pix.py 001 3690 52 74 30 62
+#126 Write: <packet>\work\flips.py
+#127 PowerShell: <python> -c "import numpy as np; w=dict(np.load('log/steps/01/network.npz')); d=(w['9.weight'][1,159]-w['9.weight'][0,159]); w['9.weight'][0,159]+=0.075; w['9.weight'][1,159]-=0.075; print('d9 159', d, '->', w['9.weight'][1,159]-w['9.weight'][0,159]); np.savez('work/cand_159x2.npz', **w)"; <python> work\flips.py 001 work\cand_159x2.npz 100
+#128 Write: <packet>\work\stallcmp.py
+#129 PowerShell: <python> work\stallcmp.py 001 work\cand_159x2.npz
+#130 PowerShell: <python> work\traj.py 001 12 594 663 | Select-Object -Last 22; <python> work\traj.py 001 19 594 675 | Select-Object -Last 20; <python> work\traj.py 001 22 722 794 | Select-Object -Last 20; <python> work\traj.py 001 28 722 836 | Select-Object -Last 24
+#131 PowerShell: <python> work\traj.py 001 3 520 740
+#132 Write: <packet>\work\pipes.py
+#133 PowerShell: <python> work\pipes.py 001
+#134 PowerShell: <python> -c "
+import numpy as np
+t=np.load('log/calls/001/trace.npz'); ep=t['episode']; xb=t['x_before']; pic=t['picture']
+P=np.array([116,182,166,216,185,148,120,129,175,140,128],dtype=np.float32)-137; tn=P/np.linalg.norm(P)
+idx=np.flatnonzero((ep==3)&(xb>=300)&(xb<=640))
+for i in idx[::2]:
+    prof=pic[i,64:71,:].astype(np.float32).mean(0)-137
+    s=[]
+    for c in range(74):
+        w=prof[c:c+11]; n=np.linalg.norm(w); s.append((w*tn).sum()/max(n,1e-6) if n>60 else 0)
+    s=np.array(s); top=np.argsort(-s)[:2]
+    print(xb[i], [(int(c), round(float(s[c]),2)) for c in top], 'expected col', round(38+(448-xb[i])*0.328,1), round(38+(608-xb[i])*0.328,1))
+"
+#135 PowerShell: (Get-Content work\pipes.py) -replace 'pics\[:, 64:71, :\]', 'pics[:, 67:72, :]' -replace 'thr=0.93', 'thr=0.78' | Set-Content -Encoding utf8 work\pipes.py; <python> work\pipes.py 001
+#136 Write: <packet>\work\pipetune.py
+#137 PowerShell: <python> work\pipetune.py 001
+#138 PowerShell: <python> work\pipetune.py 001 60 22 54 | Select-String -Pattern "row 5|left|^\s+\d+-|no-pipe" | ForEach-Object { $_.Line } | Select-Object -First 95
+#139 Write: <packet>\work\featdist.py
+#140 PowerShell: <python> work\featdist.py 001 "60,5,1 22,5,1 22,5,2 60,5,2"
+#141 PowerShell: <python> -c "
+import numpy as np
+t=np.load('log/calls/001/trace.npz'); Fz=np.load('work/feat_001.npz'); F4=Fz['feat'].reshape(-1,64,7,7); PL=np.load('work/pipe_001.npz')['left']; xb=t['x_before']; valid=Fz['valid']
+q=t['q']; dq=q[:,1]-q[:,0]
+for name,(x0,x1) in {'pipe1':(455,530),'pipe2':(612,690),'pipe3':(742,820),'pipe4':(918,1000)}.items():
+    for (lo,hi) in ((20,23),(24,27),(28,31)):
+        m=valid&(xb>=x0)&(xb<=x1)&((PL>=lo)&(PL<=hi)).any(1)
+        if m.sum()<3: continue
+        s=' '.join(f'ch{ch}[{r},{c}] {np.median(F4[m][:,ch,r,c].astype(float)):.2f}/{(F4[m][:,ch,r,c]>0.05).mean():.2f}' for ch,r,c in ((60,5,1),(22,5,1),(22,5,2),(60,5,2),(54,6,1),(54,6,2),(3,4,1),(3,4,2)))
+        print(name, 'P',lo,hi,'n',m.sum(),'| median/frac-active:',s, '| dq q50 %.2f q90 %.2f'%(np.quantile(dq[m],.5),np.quantile(dq[m],.9)))
+"
+#142 PowerShell: <python> -c "
+import numpy as np
+t=np.load('log/calls/001/trace.npz'); Fz=np.load('work/feat_001.npz'); F4=Fz['feat'].reshape(-1,64,7,7); PL=np.load('work/pipe_001.npz')['left']; xb=t['x_before']; valid=Fz['valid']
+q=t['q']; dq=q[:,1]-q[:,0]
+right=PL.max(1)
+feats=((60,5,5),(60,5,6),(22,5,5),(22,5,6),(12,5,5),(12,5,6),(8,5,5),(8,5,6),(3,4,5),(3,4,6),(54,6,5),(54,6,6))
+print('feature order:', feats)
+for name,(x0,x1) in {'pipe1':(300,440),'pipe2':(470,600),'pipe3':(600,725),'pipe4':(770,900)}.items():
+    for lo in range(48,76,3):
+        m=valid&(xb>=x0)&(xb<=x1)&(right>=lo)&(right<lo+3)
+        if m.sum()<3: continue
+        s=' '.join(f'{np.median(F4[m][:,ch,r,c].astype(float)):.2f}/{(F4[m][:,ch,r,c]>0.05).mean():.1f}' for ch,r,c in feats)
+        print(name,'P',lo,lo+2,'n',m.sum(),'|',s,'| dq q50 %.2f q90 %.2f'%(np.quantile(dq[m],.5),np.quantile(dq[m],.9)), 'x', int(np.median(xb[m])))
+"
+#143 PowerShell: <python> work\traj.py 001 0 2380 2480 59 | Select-Object -Last 22; <python> work\traj.py 001 1 2386 2520 59 | Select-Object -Last 34
+#144 Write: <packet>\work\build2.py
+#145 Write: <packet>\work\unit_where.py
+#146 PowerShell: <python> work\build2.py work\try2.npz 2.0 8.0 4.0; <python> work\unit_where.py 001 work\try2.npz 76 285 418
+#147 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+import numpy as np
+from shift_lib import dq_of
+w=dict(np.load('work/try2.npz')); t=np.load('log/calls/001/trace.npz'); Fz=np.load('work/feat_001.npz'); P=np.load('work/pos_001.npz')
+ep=t['episode']; xb=t['x_before']; q=t['q']; d0=q[:,1]-q[:,0]; act=t['action']
+idx=np.flatnonzero((ep==1)&(xb>=2840)&(xb<=3010))
+d1,h=dq_of(w, Fz['feat'][idx].astype(np.float32))
+for j,i in enumerate(idx):
+    print(xb[i], act[i], 'row', P['row'][i], 'native %.2f cand %.2f u76 %.2f u285 %.2f u418 %.2f'%(d0[i], d1[j], -2*h[j,76], -8*h[j,285], -4*h[j,418]))
+"
+#148 PowerShell: <python> -c "
+import numpy as np
+t=np.load('log/calls/001/trace.npz'); Fz=np.load('work/feat_001.npz'); F4=Fz['feat'].reshape(-1,64,7,7).astype(np.float32); valid=Fz['valid']
+ep=t['episode']; xb=t['x_before']
+stairs=np.flatnonzero((ep==1)&(xb>=2893)&(xb<=2948))
+print('x      ch60[5,1] ch22[5,1] ch22[5,2]')
+for i in stairs: print(xb[i], F4[i,60,5,1].round(2), F4[i,22,5,1].round(2), F4[i,22,5,2].round(2))
+# inhibitor search: features strongly on in the stairs frames, never on in pipe zones where unit 76 should work
+S=F4[stairs].reshape(len(stairs),-1)
+zone=valid&(((xb>=615)&(xb<=675))|((xb>=742)&(xb<=800))|((xb>=918)&(xb<=985)))
+Z=F4[zone].reshape(zone.sum(),-1)
+smin=S.min(0); zmax=Z.max(0); zq=np.quantile(Z,0.99,axis=0)
+cand=np.argsort(-(smin-zq))[:15]
+print('inhibitor candidates (min on stairs frames, max / q99 in pipe zones):')
+for k in cand: print(f'  ch{k//49}[{k%49//7},{k%7}] stairs min {smin[k]:.2f} median {np.median(S[:,k]):.2f} | pipe zones max {zmax[k]:.2f} q99 {zq[k]:.2f} frac>0.05 {(Z[:,k]>0.05).mean():.3f}')
+"
+#149 PowerShell: (Get-Content work\build2.py) -replace 'set_unit\(w, 76, \{\(60, 5, 1\): 1.0, \(22, 5, 1\): 1.0, \(22, 5, 2\): 1.0\}', 'set_unit(w, 76, {(60, 5, 1): 1.0, (22, 5, 1): 1.0, (22, 5, 2): 1.0, (36, 4, 5): -2.0, (36, 4, 6): -2.0}' -replace '\(3, 4, 6\): -1.0', '(3, 4, 6): -2.0' | Set-Content -Encoding utf8 work\build2.py; <python> work\build2.py work\try2.npz 2.0 8.0 4.0; <python> work\unit_where.py 001 work\try2.npz 76 285 418; <python> work\cmp.py 001 work\try2.npz 630 700 19 13 3
+#150 Write: <packet>\work\why2.md
+#151 PowerShell: <python> -c "import numpy as np; b=dict(np.load('base.npz')); w=dict(np.load('work/try2.npz')); print({k:(w[k].dtype.name, int((w[k]!=b[k]).sum())) for k in b if (w[k]!=b[k]).any()}); [print(u, w['7.weight'][u].nonzero()[0], w['7.weight'][u][w['7.weight'][u]!=0], w['7.bias'][u], w['9.weight'][:,u]) for u in (59,76,285,418)]"; <python> mario_tool.py status
+#152 PowerShell [background]: <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown
+#153 PowerShell: <python> work\zoom.py 001 5 1700 1776 work\s1_ep5_1780.png 6 20 84 10 84 4; <python> work\window.py 001 1640 1790 | Select-String -Pattern "^ep|act|x  " | ForEach-Object { $_.Line }
+#154 Read: <packet>\work\s1_ep5_1780.png
+#155 Write: <packet>\work\clock.py
+#156 PowerShell: <python> work\clock.py 001
+#157 PowerShell: <python> -c "
+import numpy as np
+t=np.load('log/calls/001/trace.npz'); ep=t['episode']; xb=t['x_before']
+i=np.flatnonzero((ep==3)&(xb>=229))[0]; print('idx',i,'x',xb[i])
+p=t['picture'][i]
+print('     '+' '.join(f'{c:3d}' for c in range(48,84)))
+for r in range(62,74): print(f'{r:3d}: '+' '.join(f'{v:3d}' for v in p[r,48:84]))
+"
+#158 Read: <session temp>\tasks\bua8xzwp0.output
+#159 PowerShell: <python> work\mario_pos.py 002 | Select-Object -First 1; <python> work\feats.py 002; <python> work\pitfeat.py 002 | Select-Object -First 1; <python> work\pipes.py 002 | Select-Object -First 1; <python> work\traj.py 002 2 2190 2230 76 285 418 59 | Select-Object -First 40
+#160 PowerShell: <python> work\traj.py 002 13 590 703 76 418; <python> work\traj.py 002 18 590 704 76 418 | Select-Object -Last 22; <python> work\traj.py 002 23 600 704 76 418 | Select-Object -Last 18
+#161 PowerShell: <python> work\traj.py 002 8 590 686 76 418 | Select-Object -Last 16; <python> work\traj.py 002 10 1130 1221 76 285 | Select-Object -Last 16; <python> work\traj.py 002 14 840 898 76 418 | Select-Object -Last 14
+#162 PowerShell: <python> work\zoom.py 002 12 1590 1658 work\s2_ep12_1650.png 6 20 84 10 84 4; <python> work\window.py 002 1540 1665 | Select-String -Pattern "^ep|act|dq|x  " | ForEach-Object { $_.Line }
+#163 Read: <packet>\work\s2_ep12_1650.png
+#164 PowerShell: <python> work\mtrack.py 002
+#165 Write: <packet>\work\goombas.py
+#166 PowerShell: <python> work\goombas.py 002 | Select-Object -First 24
+#167 Write: <packet>\work\goombatune.py
+#168 PowerShell: <python> work\goombatune.py 002
+#169 PowerShell: <python> work\contrib.py 002 1 1606 1662 12; <python> work\contrib.py 002 12 1612 1658 12
+#170 PowerShell: <python> -c "
+import numpy as np
+t=np.load('log/calls/002/trace.npz'); Fz=np.load('work/feat_002.npz'); F4=Fz['feat'].reshape(-1,64,7,7); PL=np.load('work/pipe_002.npz')['left']; xb=t['x_before']; valid=Fz['valid']
+q=t['q']; dq=q[:,1]-q[:,0]; P=np.load('work/pos_002.npz')
+left=np.where(PL>=0,PL,999).min(1)
+feats=((60,5,0),(22,5,0),(60,5,1),(22,5,1),(12,5,0),(8,5,0),(3,4,0),(54,6,0))
+print('features:',feats)
+for name,(x0,x1) in {'pipe2':(640,700),'pipe3':(770,830),'pipe4':(945,1005)}.items():
+    for lo in range(6,24,3):
+        m=valid&(xb>=x0)&(xb<=x1)&(left>=lo)&(left<lo+3)
+        if m.sum()<3: continue
+        s=' '.join(f'{np.median(F4[m][:,ch,r,c].astype(float)):.2f}/{(F4[m][:,ch,r,c]>0.05).mean():.1f}' for ch,r,c in feats)
+        print(name,'P',lo,lo+2,'n',m.sum(),'|',s,'| dq q10 %.2f q50 %.2f q90 %.2f'%tuple(np.quantile(dq[m],[.1,.5,.9])),'x',int(np.median(xb[m])),'row',int(np.median(P['row'][m])))
+"
+#171 PowerShell: <python> work\traj.py 002 22 722 794 76 418 | Select-Object -Last 20; <python> work\traj.py 002 28 722 836 76 418 | Select-Object -Last 24
+#172 PowerShell: <python> work\window.py 002 700 905 | Select-String -Pattern "^ep  (3|5|7|9|10|11|15|20|27|29) |^ep (10|11|15|20|27|29) " -Context 0,3 | ForEach-Object { $_.Line; $_.Context.PostContext } | Select-Object -First 44
+#173 PowerShell: <python> work\window.py 002 630 722 | Select-String -Pattern "^ep  (1|4|6) |^ep (22|24|28) |^ep  (3|5) " -Context 0,3 | ForEach-Object { $_.Line; $_.Context.PostContext | ForEach-Object { $_.Substring(0, [Math]::Min(150, $_.Length)) } }
+#174 PowerShell: <python> work\stuck3.py 002 "34,5,3 8,5,4 62,4,3 25,6,3 9,5,3 43,4,4 58,4,5 1,4,5" 30 | Select-String -Pattern "x 722|x 898" -Context 0,11 | ForEach-Object { $_.Line; $_.Context.PostContext } | Select-Object -First 110
+#175 PowerShell: <python> work\window.py 002 1420 1570 | Select-String -Pattern "^ep|act|dq|x  " | ForEach-Object { $_.Line }
+#176 Write: <packet>\work\landmark.py
+#177 PowerShell: <python> work\landmark.py 002 256 284 0.9; <python> work\landmark.py 002 1630 1655 0.9
+#178 PowerShell: <python> work\traj.py 001 1 2100 2330 | Select-String -Pattern " 2130 " -NotMatch | ForEach-Object { $_.Line } | Select-Object -First 60
+#179 Write: <packet>\work\sbcheck.py
+#180 PowerShell: <python> work\sbcheck.py 002 2.2 2.6 3.0; <python> work\sbcheck.py 001 2.2 2.6 3.0 | Select-Object -First 34
+#181 PowerShell: <python> work\traj.py 002 1 2395 2470 | Select-Object -Last 16; <python> work\zoom.py 002 1 2419 2470 work\s2_ep1_pit3.png 8 0 84 0 84 3
+#182 Read: <packet>\work\s2_ep1_pit3.png
+#183 Write: <packet>\work\build3.py
+#184 PowerShell: <python> work\build3.py work\try3.npz; <python> work\unit_where.py 002 work\try3.npz 76 319; <python> work\unit_where.py 001 work\try3.npz 76 319 | Select-String -Pattern "unit|activity" | ForEach-Object { $_.Line }; <python> work\cmp.py 002 work\try3.npz 640 704 8 13 23 18
+#185 PowerShell: (Get-Content work\build3.py) -replace '\(60, 5, 0\): 1.5, \(22, 5, 0\): 1.5', '(60, 5, 0): 1.3, (22, 5, 0): 1.3' -replace 'weight 1.5\.', 'weight 1.3.' | Set-Content -Encoding utf8 work\build3.py; <python> work\build3.py work\try3.npz; <python> work\cmp.py 002 work\try3.npz 661 690 8 13 23 18 3 | Select-String -Pattern "ep|66\d|67\d|68\d" | ForEach-Object { $_.Line }
+#186 Write: <packet>\work\tune76.py
+#187 PowerShell: <python> work\tune76.py 0,0 1.3,1.3 2.5,0 3.5,0
+#188 PowerShell: (Get-Content work\build3.py) -replace '\(60, 5, 0\): 1.3, \(22, 5, 0\): 1.3', '(60, 5, 0): 2.8' -replace 'New: grid col 0 of the pipe channels \(pipe left edge at', 'New: grid col 0 of pipe channel 60 (pipe left edge at' -replace 'picture columns ~9..20 = the place where Mario touches down after leaving the pipe\), weight 1.3\.', 'picture columns ~15..20 = where Mario comes down after leaving the pipe), weight 2.8.' | Set-Content -Encoding utf8 work\build3.py; <python> work\build3.py work\try3.npz; <python> work\unit_where.py 002 work\try3.npz 76 319 | Select-String -Pattern "unit|flips" | ForEach-Object { $_.Line }; <python> work\cmp.py 002 work\try3.npz 661 700 8 13 23 5 | Select-String -Pattern "ep|66\d|67\d|68\d|69\d" | ForEach-Object { $_.Line }
+#189 Write: <packet>\work\why3.md
+#190 PowerShell: <python> -c "import numpy as np; b=dict(np.load('base.npz')); w=dict(np.load('work/try3.npz')); print({k:int((w[k]!=b[k]).sum()) for k in b if (w[k]!=b[k]).any()}); [print(u, w['7.weight'][u].nonzero()[0], w['7.weight'][u][w['7.weight'][u]!=0], w['7.bias'][u], w['9.weight'][:,u]) for u in (76,319)]; print(all(w[k].dtype==np.float32 for k in w))"
+#191 PowerShell [background]: <python> mario_tool.py step work/try3.npz --reasoning work/why3.md --tokens unknown
+#192 PowerShell: <python> work\window.py 002 228 300 | Select-String -Pattern "^ep|act|dq|x  " | ForEach-Object { $_.Line.Substring(0, [Math]::Min(120, $_.Line.Length)) } | Select-Object -First 120
+#193 PowerShell: <python> work\contrib.py 002 1 236 285 12; <python> work\contrib.py 002 17 231 280 12
+#194 Read: <session temp>\tasks\bqi24midl.output
+#195 PowerShell: <python> work\mario_pos.py 003 | Select-Object -First 1; <python> work\feats.py 003; <python> work\pitfeat.py 003 | Select-Object -First 1; <python> work\pipes.py 003 | Select-Object -First 1; <python> work\traj.py 003 8 600 686 76 319
+#196 PowerShell: <python> work\mtrack.py 003 | ForEach-Object { $_.Substring(0, [Math]::Min(230, $_.Length)) }; <python> work\sbcheck.py 003 2.6 | Select-Object -First 30
+#197 PowerShell: <python> work\traj.py 003 22 664 803 76 319 | Select-Object -First 50
+#198 Write: <packet>\work\widegap.py
+#199 PowerShell: <python> work\widegap.py 003 43 51
+#200 PowerShell: <python> work\window.py 003 1900 2060 | Select-String -Pattern "^ep|act|dq|x  " | ForEach-Object { $_.Line }; <python> work\window.py 001 1900 2060 | Select-String -Pattern "^ep  (0|1) " -Context 0,3 | ForEach-Object { $_.Line; $_.Context.PostContext }
+#201 PowerShell: <python> work\zoom.py 003 4 1963 2009 work\s3_ep4_2010.png 7 10 84 10 84 4; <python> work\traj.py 003 4 1940 2009; <python> work\traj.py 003 27 1945 2008
+#202 Read: <packet>\work\s3_ep4_2010.png
+#203 PowerShell: <python> -c "
+import numpy as np
+w=dict(np.load('log/steps/03/network.npz'))
+for u,f in ((442,1.5),(483,1.5)):
+    d=w['9.weight'][1,u]-w['9.weight'][0,u]; w['9.weight'][1,u]+=d*(f-1)/2; w['9.weight'][0,u]-=d*(f-1)/2
+np.savez('work/cand_442.npz', **w)
+"; <python> work\flips.py 003 work\cand_442.npz 100
+#204 PowerShell: <python> work\cmp.py 003 work\cand_442.npz 236 294 17 26 12 23 3 | Select-String -Pattern "^--- ep|JUMP|stay|  2[4-7]\d " | ForEach-Object { $_.Line }
+#205 PowerShell: <python> -c "
+import numpy as np
+for f in (1.5, 2.0):
+    w=dict(np.load('log/steps/03/network.npz'))
+    u=442; d=w['9.weight'][1,u]-w['9.weight'][0,u]; w['9.weight'][1,u]+=d*(f-1)/2; w['9.weight'][0,u]-=d*(f-1)/2
+    np.savez('work/cand_442_%d.npz'%int(f*10), **w)
+"; <python> work\flips.py 003 work\cand_442_20.npz 50 | Select-String -Pattern "valid|^\s+\d+\s+\d+\s+\d+\s+\d+ /\s+\d+\s+([1-9]\d*) /|^\s+\d+\s+\d+\s+\d+\s+\d+ /\s+\d+\s+\d+ /\s+([1-9])" | ForEach-Object { $_.Line }
+#206 PowerShell: <python> work\window.py 003 1420 1530 | Select-String -Pattern "^ep  (3|7) |^ep (13|20|28|29|23|24) " -Context 0,3 | ForEach-Object { $_.Line; $_.Context.PostContext }
+#207 PowerShell: <python> -c "
+import numpy as np
+t=np.load('log/calls/003/trace.npz'); Fz=np.load('work/feat_003.npz'); F4=Fz['feat'].reshape(-1,64,7,7); valid=Fz['valid']
+xb=t['x_before']; q=t['q']; dq=q[:,1]-q[:,0]; ep=t['episode']
+a=F4[:,49,6,0].astype(np.float32)
+on=valid&(a>0.05)
+print('ch49[6,0] active frames', on.sum(), 'of', valid.sum())
+xs,c=np.unique(xb[on]//40*40, return_counts=True); print(' '.join(f'{x}:{n}' for x,n in zip(xs,c)))
+flip=on&(dq>0)&(dq-1.0*a<=0)
+xs,c=np.unique(xb[flip]//40*40, return_counts=True); print('flips with g=1:', flip.sum(), ' '.join(f'{x}:{n}' for x,n in zip(xs,c)))
+for e in (3,13,20,5,1,28,12):
+    idx=np.flatnonzero((ep==e)&(xb>=1456)&(xb<=1500))
+    print('ep',e,' '.join(f'{xb[i]}:{a[i]:.2f}/{dq[i]:.1f}' for i in idx))
+"
+#208 PowerShell: <python> -c "
+import numpy as np
+t=np.load('log/calls/003/trace.npz'); Fz=np.load('work/feat_003.npz'); F=Fz['feat']; valid=Fz['valid']
+xb=t['x_before']; ep=t['episode']
+tgt=valid&(xb>=1470)&(xb<=1480)
+nxt=valid&(xb>=1484)&(xb<=1494)
+oth=valid&((xb<1440)|(xb>1520))
+on=F>0.1
+ft=on[tgt].mean(0); fn=on[nxt].mean(0); fo=on[oth].mean(0)
+med=np.median(F[tgt].astype(np.float32),axis=0); medn=np.median(F[nxt].astype(np.float32),axis=0)
+print('target frames',tgt.sum(),'next',nxt.sum())
+cand=np.flatnonzero(ft>=0.95)
+cand=cand[np.argsort(fo[cand])][:14]
+for k in cand:
+    xs=xb[oth&on[:,k]]; wh=np.unique(xs//100*100, return_counts=True)
+    print(f'ch{k//49}[{k%49//7},{k%7}]'.ljust(12), f'tgt {ft[k]:.2f} med {med[k]:.2f} | next {fn[k]:.2f} med {medn[k]:.2f} | elsewhere {fo[k]:.3f}', ' '.join(f'{a}:{n}' for a,n in zip(*wh)))
+"
+#209 PowerShell: <python> -c "
+import numpy as np
+for call in ('003','001'):
+    t=np.load(f'log/calls/{call}/trace.npz'); Fz=np.load(f'work/feat_{call}.npz'); F4=Fz['feat'].reshape(-1,64,7,7); valid=Fz['valid']
+    xb=t['x_before']; q=t['q']; dq=q[:,1]-q[:,0]; ep=t['episode']
+    a=F4[:,4,6,0].astype(np.float32)
+    on=valid&(a>0.05)
+    print('call',call,'ch4[6,0] active', on.sum())
+    for x0,x1 in ((680,780),(880,980),(1100,1210),(1440,1500)):
+        m=on&(xb>=x0)&(xb<=x1)
+        if m.sum()==0: continue
+        eps=np.unique(ep[m])
+        print(f'  x {x0}-{x1}: {m.sum()} frames; value q50 {np.median(a[m]):.2f} max {a[m].max():.2f}; native dq q10/q50/q90 {np.quantile(dq[m],.1):.2f}/{np.median(dq[m]):.2f}/{np.quantile(dq[m],.9):.2f}; episodes', {int(e): int((m&(ep==e)).sum()) for e in eps}, 'x values', np.unique(xb[m])[:12])
+"
+#210 PowerShell: <python> -c "
+import numpy as np
+t=np.load('log/calls/003/trace.npz'); Fz=np.load('work/feat_003.npz'); F4=Fz['feat'].reshape(-1,64,7,7); valid=Fz['valid']
+xb=t['x_before']; q=t['q']; dq=q[:,1]-q[:,0]; ep=t['episode']; P=np.load('work/pos_003.npz'); act=t['action']
+a=F4[:,4,6,0].astype(np.float32); b=F4[:,43,6,0].astype(np.float32)
+idx=np.flatnonzero(valid&(xb>=1462)&(xb<=1492))
+idx=idx[np.argsort(xb[idx],kind='stable')]
+print('  x  ep  col  ch4[6,0] ch43[6,0]  dq  act')
+for i in idx: print(f'{xb[i]:5d} {ep[i]:3d} {P[\"col\"][i]:3d}   {a[i]:.2f}    {b[i]:.2f}   {dq[i]:5.2f}  {act[i]}')
+" | Select-Object -First 75
+#211 Write: <packet>\work\slice.py
+#212 PowerShell: <python> work\slice.py 003 1466 1492 "4,6,0 43,6,0 37,6,1" | Select-Object -First 80
+#213 PowerShell: <python> work\window.py 003 368 440 | Select-String -Pattern "^ep  (0|4) |^ep (11|18|21|28) |^ep  (1|3|5) " -Context 0,3 | ForEach-Object { $_.Line; $_.Context.PostContext | ForEach-Object { $_.Substring(0, [Math]::Min(110, $_.Length)) } }; <python> work\slice.py 003 380 412 "54,6,5 54,6,4 54,6,6" | Select-String -Pattern "^\s+\d+\s+(4|11|18|1|3)\s" | ForEach-Object { $_.Line }
+#214 PowerShell: <python> work\window.py 003 1680 1795 | Select-String -Pattern "^ep|act|dq|x  " | ForEach-Object { $_.Line }
+#215 Write: <packet>\work\build4.py
+#216 PowerShell: <python> work\build4.py work\try4.npz 0.5 1.0; <python> work\unit_where.py 003 work\try4.npz 76 285; <python> work\cmp.py 003 work\try4.npz 1463 1492 3 13 20 5 9 21 1 | Select-String -Pattern "^--- ep|14[6-9]\d" | ForEach-Object { $_.Line }; <python> work\cmp.py 003 work\try4.npz 722 760 22 3 | Select-String -Pattern "^--- ep|7[2-6]\d" | ForEach-Object { $_.Line }
+#217 PowerShell: <python> work\cmp.py 003 work\try4.npz 434 470 | Select-String -Pattern "stay" -Context 3,2 | ForEach-Object { $_.Context.PreContext; $_.Line; $_.Context.PostContext; '..' } | Select-Object -First 60
+#218 Write: <packet>\work\why4.md
+#219 PowerShell [background]: <python> -c "import numpy as np; b=dict(np.load('base.npz')); w=dict(np.load('work/try4.npz')); print({k:int((w[k]!=b[k]).sum()) for k in b if (w[k]!=b[k]).any()}, all(w[k].dtype==np.float32 for k in w)); [print(u, w['7.weight'][u].nonzero()[0], w['7.weight'][u][w['7.weight'][u]!=0], w['7.bias'][u], w['9.weight'][:,u]) for u in (76,285)]"; <python> mario_tool.py step work/try4.npz --reasoning work/why4.md --tokens unknown
+#220 PowerShell: <python> work\landmark.py 003 1700 1755 0.85
+#221 Read: <session temp>\tasks\braodo4oh.output
+#222 PowerShell: <python> work\mario_pos.py 004 | Select-Object -First 1; <python> work\feats.py 004; <python> work\pitfeat.py 004 | Select-Object -First 1; <python> work\pipes.py 004 | Select-Object -First 1; <python> work\window.py 004 1320 1425 | Select-String -Pattern "^ep (23|24|25|13|20) " -Context 0,3 | ForEach-Object { $_.Line; $_.Context.PostContext }; <python> work\window.py 004 1075 1130 | Select-String -Pattern "^ep 19 " -Context 0,3 | ForEach-Object { $_.Line; $_.Context.PostContext }
+#223 PowerShell: <python> work\window.py 004 1840 2015 | Select-String -Pattern "^ep|act|dq|x  " | ForEach-Object { $_.Line }
+#224 PowerShell: <python> work\traj.py 004 20 1900 2050 | Select-Object -First 26; <python> work\traj.py 004 13 1900 2008; <python> work\traj.py 004 15 1908 2010
+#225 PowerShell: <python> work\window.py 004 1560 1665 | Select-String -Pattern "^ep|act|dq|x  " | ForEach-Object { $_.Line }; <python> work\mcol.py 004 1560 1660
+#226 PowerShell: <python> -c "
+import numpy as np
+t=np.load('log/calls/004/trace.npz'); Fz=np.load('work/feat_004.npz'); F=Fz['feat']; valid=Fz['valid']
+xb=t['x_before']; ep=t['episode']; q=t['q']; dq=q[:,1]-q[:,0]; act=t['action']
+v=valid&(ep==2)&(xb==2226)
+idx=np.flatnonzero(v)
+print('valley frames', v.sum(), 'dq quantiles', np.quantile(dq[v],[.05,.25,.5,.75,.95]).round(2), 'frac act1', act[v].mean().round(3))
+print('dq first 40:', ' '.join(f'{x:.2f}' for x in dq[idx[:40]]))
+o=valid&~v
+on=F>0.1
+fv=on[v].mean(0); fo=on[o].mean(0)
+med=np.median(F[v].astype(np.float32),axis=0); mn=F[v].astype(np.float32).min(0)
+cand=np.flatnonzero(fv>=0.98); cand=cand[np.argsort(fo[cand])][:16]
+for k in cand:
+    xs=xb[o&on[:,k]]; wh=np.unique(xs//100*100, return_counts=True)
+    print(f'ch{k//49}[{k%49//7},{k%7}]'.ljust(12), f'valley frac {fv[k]:.2f} med {med[k]:.2f} min {mn[k]:.2f} | elsewhere {fo[k]:.3f}', ' '.join(f'{a}:{n}' for a,n in zip(*wh)))
+"
+#227 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+import numpy as np
+from png import write_png, montage
+t=np.load('log/calls/004/trace.npz'); ep=t['episode']; xb=t['x_before']
+idx=np.flatnonzero((ep==2)&(xb>=2190))
+sel=list(idx[:10])+list(idx[40:44])+list(idx[600:602])
+write_png('work/valley.png', montage(t['picture'][sel], 8, scale=3))
+print([int(xb[i]) for i in sel])
+"
+#228 Read: <packet>\work\valley.png
+#229 PowerShell: <python> work\traj.py 004 20 2100 2560 | Select-String -Pattern " 21[0-9]\d | 22[0-9]\d | 23[0-9]\d | 24[0-9]\d | 25[0-5]\d " | ForEach-Object { $_.Line } | Select-Object -First 110
+#230 PowerShell: <python> work\stuck3.py 004 "25,6,3 25,6,4 8,5,4 8,5,5 34,5,3 34,5,4 62,4,3 62,4,4 45,5,1 45,5,2 24,3,3" 24 20 2146; <python> work\stuck3.py 004 "25,6,3 25,6,4 8,5,4 8,5,5 34,5,3 34,5,4 62,4,3 62,4,4 45,5,1 45,5,2 24,3,3" 16 2 2226
+#231 PowerShell: <python> -c "
+import numpy as np
+t=np.load('log/calls/004/trace.npz'); Fz=np.load('work/feat_004.npz'); F4=Fz['feat'].reshape(-1,64,7,7); PL=np.load('work/pipe_004.npz')['left']; xb=t['x_before']; valid=Fz['valid']
+q=t['q']; dq=q[:,1]-q[:,0]; P=np.load('work/pos_004.npz')
+feats=((22,5,3),(60,5,3),(22,5,2),(60,5,2),(12,5,3),(8,5,3),(3,4,3),(56,4,3))
+print('features', feats)
+for name,(x0,x1) in {'pipe3':(715,760),'pipe4':(890,935)}.items():
+    for xx in sorted(set(xb[valid&(xb>=x0)&(xb<=x1)])):
+        m=valid&(xb==xx)
+        if m.sum()<3: continue
+        for lab,mm in (('ground',m&(P['row']>=63)),('high',m&(P['row']<=47))):
+            if mm.sum()<2: continue
+            pl=np.median(np.where(PL[mm]>=0,PL[mm],np.nan)[:,0]) if (PL[mm]>=0).any() else -1
+            s=' '.join(f'{np.median(F4[mm][:,ch,r,c].astype(float)):.2f}' for ch,r,c in feats)
+            print(name,'x',xx,lab,'n',mm.sum(),'pipeL',np.nanmedian(np.where(PL[mm]>=0,PL[mm],np.nan)),'|',s,'| dq q50 %.2f'%np.median(dq[mm]))
+" | Select-Object -First 60
+#232 PowerShell: <python> -c "
+import numpy as np
+for b in (0.3,):
+    w=dict(np.load('log/steps/04/network.npz')); w['9.bias']=w['9.bias'].copy(); w['9.bias'][1]+=b/2; w['9.bias'][0]-=b/2; w['9.bias']=w['9.bias'].astype(np.float32)
+    np.savez('work/cand_bias_p3.npz', **w)
+"; <python> work\flips.py 004 work\cand_bias_p3.npz 100
+#233 PowerShell: <python> work\slice.py 004 2395 2450 "43,6,3 43,6,4 43,6,5 43,6,6 40,6,4 40,6,5 4,6,4 4,6,5 49,6,5 49,6,6" | Select-Object -First 22; <python> work\slice.py 002 2395 2470 "43,6,3 43,6,4 43,6,5 43,6,6 40,6,4 40,6,5 4,6,4 4,6,5 49,6,5 49,6,6" | Select-String -Pattern "^\s+\d+\s+1\s" | ForEach-Object { $_.Line } | Select-Object -First 20
+#234 Write: <packet>\work\build5.py
+#235 PowerShell: <python> work\build5.py work\try5.npz 3.0 -1.5; <python> work\unit_where.py 004 work\try5.npz 48; <python> work\unit_where.py 001 work\try5.npz 48 | Select-String -Pattern "unit 48|activity" | ForEach-Object { $_.Line }; <python> work\unit_where.py 002 work\try5.npz 48 | Select-String -Pattern "unit 48|activity" | ForEach-Object { $_.Line }; <python> work\cmp.py 004 work\try5.npz 2215 2226 2 | Select-Object -First 30
+#236 PowerShell: <python> work\traj.py 004 6 715 826 76 319 | Select-Object -Last 34
+#237 Write: <packet>\work\why5.md
+#238 PowerShell [background]: <python> -c "import numpy as np; b=dict(np.load('base.npz')); w=dict(np.load('work/try5.npz')); print({k:int((w[k]!=b[k]).sum()) for k in b if (w[k]!=b[k]).any()}, all(w[k].dtype==np.float32 for k in w)); u=48; print(u, w['7.weight'][u].nonzero()[0], w['7.weight'][u][w['7.weight'][u]!=0], w['7.bias'][u], w['9.weight'][:,u])"; <python> mario_tool.py step work/try5.npz --reasoning work/why5.md --tokens unknown
+#239 PowerShell: <python> work\stuck3.py 004 "53,0,1 36,4,4 36,4,5 36,4,6 36,5,4 36,5,5 7,0,3 34,0,2" 26 20 2146; <python> work\stuck3.py 001 "53,0,1 36,4,4 36,4,5 36,4,6 36,5,4 36,5,5 7,0,3 34,0,2" 26 1 2130; <python> work\stuck3.py 001 "53,0,1 36,4,4 36,4,5 36,4,6 36,5,4 36,5,5 7,0,3 34,0,2" 26 0 2162
+#240 Read: <session temp>\tasks\byo1iqly8.output
+#241 PowerShell: <python> work\mario_pos.py 005 | Select-Object -First 1; <python> work\feats.py 005 | Select-Object -First 1; <python> work\pitfeat.py 005 | Select-Object -First 1; <python> work\pipes.py 005 | Select-Object -First 1; <python> work\traj.py 005 2 2215 2472 48 | Select-Object -First 75
+#242 PowerShell: <python> -c "
+import numpy as np
+t=np.load('log/calls/005/trace.npz'); Fz=np.load('work/feat_005.npz'); F4=Fz['feat'].reshape(-1,64,7,7); valid=Fz['valid']
+xb=t['x_before']; P=np.load('work/pos_005.npz'); q=t['q']; dq=q[:,1]-q[:,0]
+print('ch8 row 0: mean activation per grid col, by x (frames with Mario col 37-40); n; native dq on-ground median')
+for x0 in list(range(1560,1700,10))+list(range(1860,1960,10)):
+    m=valid&(xb>=x0)&(xb<x0+10)&(P['col']>=37)&(P['col']<=40)
+    if m.sum()<4: continue
+    a=F4[m][:,8,0,:].astype(np.float32).mean(0)
+    g=m&(~P['air'])
+    print(x0, ' '.join(f'{v:5.2f}' for v in a), ' n',m.sum(), ' dq walk med', (np.median(dq[g]).round(2) if g.sum()>0 else None))
+"
+#243 PowerShell: <python> -c "
+import numpy as np
+t=np.load('log/calls/005/trace.npz'); Fz=np.load('work/feat_005.npz'); F4=Fz['feat'].reshape(-1,64,7,7); valid=Fz['valid']
+xb=t['x_before']; q=t['q']; dq=q[:,1]-q[:,0]; P=np.load('work/pos_005.npz')
+print('x-bin  n | ch51[3,6] q10/med | ch51[3,5] q10/med | ch51[3,4] med | ch51[2,6] med | dq q10/med/q90')
+for x0 in range(214,312,7):
+    m=valid&(xb>=x0)&(xb<x0+7)
+    if m.sum()<5: continue
+    a=F4[m][:,51,3,6].astype(float); b=F4[m][:,51,3,5].astype(float); c=F4[m][:,51,3,4].astype(float); d=F4[m][:,51,2,6].astype(float)
+    print(x0, m.sum(), '| %.2f/%.2f | %.2f/%.2f | %.2f | %.2f | %.2f/%.2f/%.2f'%(np.quantile(a,.1),np.median(a),np.quantile(b,.1),np.median(b),np.median(c),np.median(d),*np.quantile(dq[m],[.1,.5,.9])))
+for name,(ch,r,c) in {'ch51[3,6]':(51,3,6),'ch51[3,5]':(51,3,5)}.items():
+    a=F4[:,ch,r,c].astype(np.float32); on=valid&(a>0.1)&((xb<214)|(xb>300))
+    xs,cnt=np.unique(xb[on]//50*50, return_counts=True)
+    print(name,'active elsewhere:', on.sum(), ' '.join(f'{x}:{n}' for x,n in zip(xs,cnt)), '| value median %.2f max %.2f'%(np.median(a[on]), a[on].max()))
+"
+#244 Write: <packet>\work\build6.py
+#245 PowerShell: <python> work\build6.py work\cand6.npz 4.0 1.7 -1.2 1.0; <python> work\unit_where.py 005 work\cand6.npz 238; <python> work\cmp.py 005 work\cand6.npz 238 292 17 26 12 3 1 | Select-String -Pattern "^--- ep|2[3-9]\d " | ForEach-Object { $_.Line }
+#246 PowerShell: <python> -c "
+import numpy as np
+t=np.load('log/calls/005/trace.npz'); Fz=np.load('work/feat_005.npz'); F4=Fz['feat'].reshape(-1,64,7,7); valid=Fz['valid']
+xb=t['x_before']
+z=4.0*F4[:,51,3,6].astype(np.float32)+1.7*F4[:,52,6,1].astype(np.float32)
+inz=valid&(xb>=249)&(xb<=277)
+print('in zone (249-277): quantiles of z', np.quantile(z[inz],[0.05,0.1,0.25,0.5,0.75,0.9]).round(2), 'n', inz.sum())
+for x0,x1 in ((700,740),(1010,1070),(1130,1200),(1490,1540),(1590,1640),(1790,1840),(2380,2450),(2630,2670)):
+    m=valid&(xb>=x0)&(xb<=x1)&(z>1.2)
+    if m.sum(): print(f'x {x0}-{x1}: n {m.sum()}  z quantiles', np.quantile(z[m],[0.25,0.5,0.9,1.0]).round(2))
+"
+#247 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+import numpy as np
+from build import set_unit, copy
+w=copy(dict(np.load('log/steps/05/network.npz')))
+set_unit(w, 238, {(51,3,6):4.0,(52,6,1):1.7,(41,1,0):8.0}, -3.0, 1.0)
+np.savez('work/cand6.npz', **w)
+t=np.load('log/calls/005/trace.npz'); Fz=np.load('work/feat_005.npz'); F4=Fz['feat'].reshape(-1,64,7,7); valid=Fz['valid']; xb=t['x_before']
+z=4.0*F4[:,51,3,6].astype(np.float32)+1.7*F4[:,52,6,1].astype(np.float32)+8.0*F4[:,41,1,0].astype(np.float32)-3.0
+u=np.maximum(z,0)
+for x0 in range(235,300,7):
+    m=valid&(xb>=x0)&(xb<x0+7)
+    print(x0, 'n',m.sum(),'unit q10/q50/q90', np.quantile(u[m],[.1,.5,.9]).round(2), 'frac on', (u[m]>0.05).mean().round(2))
+on=valid&(u>0.05)&((xb<235)|(xb>300))
+xs,c=np.unique(xb[on]//20*20, return_counts=True); print('active elsewhere:', on.sum(), dict(zip(xs.tolist(),c.tolist())), 'max', u[on].max() if on.any() else 0)
+"; <python> work\unit_where.py 005 work\cand6.npz 238 | Select-String -Pattern "unit 238|flips" | ForEach-Object { $_.Line }; <python> work\unit_where.py 001 work\cand6.npz 238 | Select-String -Pattern "activity" | ForEach-Object { $_.Line }; <python> work\cmp.py 005 work\cand6.npz 242 285 17 26 3 | Select-String -Pattern "^--- ep|2[4-8]\d " | ForEach-Object { $_.Line }
+#248 PowerShell: <python> work\cmp.py 005 work\cand6.npz 1325 1362 3 13 20 1 | Select-String -Pattern "^--- ep|13[2-6]\d " | ForEach-Object { $_.Line }; <python> work\cmp.py 005 work\cand6.npz 553 612 3 5 | Select-String -Pattern "^--- ep|5[5-9]\d |60\d " | ForEach-Object { $_.Line }
+#249 PowerShell [background]: <python> mario_tool.py score work/cand6.npz
+#250 PowerShell: <python> work\sbcheck.py 005 2.6 3.0 | Select-String -Pattern " 594 | 722 | 898 |moving" | ForEach-Object { $_.Line }
+#251 PowerShell: Start-Sleep -Seconds 240; Get-Content "<session temp>\tasks\bsqbepe54.output" -ErrorAction SilentlyContinue | Select-Object -Last 5
+#252 Write: <packet>\work\report.py
+#253 PowerShell: Get-Content "<session temp>\tasks\bsqbepe54.output" | Select-Object -Last 3; <python> work\report.py 005 006
+#254 PowerShell: <python> -c "
+import json
+r=json.load(open('log/calls/006/result.json')); r5=json.load(open('log/calls/005/result.json'))
+print(' '.join(f\"{a['episode']}:{b['max_x']}>{a['max_x']}\" for a,b in zip(r['episodes'],r5['episodes'])))
+"; <python> work\window.py 006 228 330 | Select-String -Pattern "^ep (17|26) |max_x  (2|3)\d\d " -Context 0,3 | ForEach-Object { $_.Line; $_.Context.PostContext }
+#255 Write: <packet>\work\blocktune.py
+#256 PowerShell: <python> work\blocktune.py 005
+#257 PowerShell: <python> -c "
+import numpy as np
+A=[];B=[]
+for call in ('003','004','005'):
+    t=np.load(f'log/calls/{call}/trace.npz'); Fz=np.load(f'work/feat_{call}.npz'); F=Fz['feat']; valid=Fz['valid']; P=np.load(f'work/pos_{call}.npz')
+    xb=t['x_before']
+    dx=np.r_[0,np.diff(xb)]
+    g=valid&(~P['air'])&(P['row']>=65)&(P['row']<=67)&(P['score']>0.85)&(dx>=5)&(xb>1000)&(xb<2100)
+    A.append(F[g&(P['col']>=37)&(P['col']<=38)]); B.append(F[g&(P['col']>=40)&(P['col']<=42)])
+A=np.concatenate(A).astype(np.float32); B=np.concatenate(B).astype(np.float32)
+print('walking frames: col 37-38:',len(A),' col 40-42:',len(B))
+fa=(A>0.08).mean(0); fb=(B>0.08).mean(0)
+for name,sc in (('more active for col 40-42',fb-fa),('more active for col 37-38',fa-fb)):
+    print(name)
+    for k in np.argsort(-sc)[:10]:
+        print(f'   ch{k//49}[{k%49//7},{k%7}]  frac 37-38: {fa[k]:.2f}  40-42: {fb[k]:.2f}  mean {A[:,k].mean():.2f} / {B[:,k].mean():.2f}')
+"
+#258 PowerShell: <python> mario_tool.py status; <python> -c "import json,glob; [print(p, json.load(open(p))['score'], json.load(open(p))['edit_size']) for p in sorted(glob.glob('log/steps/*/record.json'))]"

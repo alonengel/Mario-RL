@@ -1,0 +1,91 @@
+tool calls: 258  by tool: {'Read': 26, 'Glob': 1, 'PowerShell': 161, 'Write': 65, 'Edit': 5}
+mario_tool commands: 10
+  #6 status   background=False timeout=None :: New-Item -ItemType Directory -Force work | Out-Null; <python> mario_tool.py status
+  #7 baseline background=True timeout=3600000 :: <python> mario_tool.py baseline
+  #94 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown
+  #151 status   background=False timeout=None :: <python> -c "import numpy as np; b=dict(np.load('base.npz')); w=dict(np.load('work/try2.npz')); print({k:(w[k].dtype.name, int((w[k
+  #152 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown
+  #191 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try3.npz --reasoning work/why3.md --tokens unknown
+  #219 step     background=True timeout=3600000 :: <python> -c "import numpy as np; b=dict(np.load('base.npz')); w=dict(np.load('work/try4.npz')); print({k:int((w[k]!=b[k]).sum()) fo
+  #238 step     background=True timeout=3600000 :: <python> -c "import numpy as np; b=dict(np.load('base.npz')); w=dict(np.load('work/try5.npz')); print({k:int((w[k]!=b[k]).sum()) fo
+  #249 score    background=True timeout=3600000 :: <python> mario_tool.py score work/cand6.npz
+  #258 status   background=False timeout=None :: <python> mario_tool.py status; <python> -c "import json,glob; [print(p, json.load(open(p))['score'], j
+agent scripts in work/: 56
+
+lines that need a look: 76
+  #6 PowerShell rule 3, more than one command in one call: New-Item -ItemType Directory -Force work | Out-Null; <python> mario_tool.py status
+  #11 Read rule 4, <session temp>\tasks\bxsuopayn.output
+  #17 PowerShell rule 3, more than one command in one call: <python> work\show.py 000 7 1015 1141 work\ep7_pit.png 7 | Out-Null; <python> work\show.py 000 15 1027 1167 work\ep15_pit.png 7 | Out-Null
+  #38 PowerShell rule 3, more than one command in one call: <python> work\ground.py 000 1015 1110 362 483 159 290 489 5 205 375 376 448 416 442 | Select-String -Pattern " G " | ForEach-Object { $_.Line }
+  #90 PowerShell rule 3, more than one command in one call: <python> -c "import sys; sys.path.insert(0,'work'); import numpy as np; from build import *; w=wait_unit(dict(np.load('base.npz')), u=59, g=14.0, k4=0.0, chans=(43,)); np.savez('work/try1.npz
+  #91 PowerShell rule 3, more than one command in one call: <python> work\synth_eval.py 000 1060 1100 base.npz work\try1.npz | Select-String -Pattern " (38|39|40|42|43) +(4[4-9]|5\d) \|" | Select-Object -First 45 | ForEach-Object { $_.Line }; <local path>
+  #95 PowerShell rule 3, more than one command in one call: <python> work\window.py 000 200 345 | Select-Object -First 100
+  #100 Read rule 4, <session temp>\tasks\bzua6q9jh.output
+  #101 PowerShell rule 3, more than one command in one call: <python> work\mario_pos.py 001 | Select-Object -First 2; <python> work\feats.py 001; <python> work\pitfeat.py 001 | Select-Object -Fi
+  #109 PowerShell rule 3, more than one command in one call: <python> work\traj.py 001 12 380 600 | Select-Object -First 60
+  #115 PowerShell rule 3, more than one command in one call: <python> work\window.py 001 340 470 | Select-Object -First 75
+  #123 PowerShell rule 3, more than one command in one call: <python> work\stuck3.py 001 "34,5,3 25,6,3 8,5,4 62,4,3 7,0,3 53,0,1" 26 | Select-Object -First 110
+  #124 PowerShell rule 3, more than one command in one call: <python> work\window.py 001 470 600 | Select-String -Pattern "^ep|act|dq" | Select-Object -First 90 | ForEach-Object { $_.Line.Substring(0, [Math]::Min(170, $_.Line.Length)) }
+  #130 PowerShell rule 3, more than one command in one call: <python> work\traj.py 001 12 594 663 | Select-Object -Last 22; <python> work\traj.py 001 19 594 675 | Select-Object -Last 20; <venv>\Scripts\python.ex
+  #135 PowerShell rule 3, more than one command in one call: (Get-Content work\pipes.py) -replace 'pics\[:, 64:71, :\]', 'pics[:, 67:72, :]' -replace 'thr=0.93', 'thr=0.78' | Set-Content -Encoding utf8 work\pipes.py; <python> work\pipes.py 001
+  #138 PowerShell rule 3, more than one command in one call: <python> work\pipetune.py 001 60 22 54 | Select-String -Pattern "row 5|left|^\s+\d+-|no-pipe" | ForEach-Object { $_.Line } | Select-Object -First 95
+  #143 PowerShell rule 3, more than one command in one call: <python> work\traj.py 001 0 2380 2480 59 | Select-Object -Last 22; <python> work\traj.py 001 1 2386 2520 59 | Select-Object -Last 34
+  #148 PowerShell rule 3, more than one command in one call: <python> -c " | import numpy as np | t=np.load('log/calls/001/trace.npz'); Fz=np.load('work/feat_001.npz'); F4=Fz['feat'].reshape(-1,64,7,7).astype(np.float32); valid=Fz['valid'] | ep=t['epis
+  #149 PowerShell rule 3, more than one command in one call: (Get-Content work\build2.py) -replace 'set_unit\(w, 76, \{\(60, 5, 1\): 1.0, \(22, 5, 1\): 1.0, \(22, 5, 2\): 1.0\}', 'set_unit(w, 76, {(60, 5, 1): 1.0, (22, 5, 1): 1.0, (22, 5, 2): 1.0, (36, 4, 5): -2.0, (36, 4, 6): -2.
+  #153 PowerShell rule 3, more than one command in one call: <python> work\zoom.py 001 5 1700 1776 work\s1_ep5_1780.png 6 20 84 10 84 4; <python> work\window.py 001 1640 1790 | Select-String -Pattern "^ep|act|x  " | ForEach
+  #158 Read rule 4, <session temp>\tasks\bua8xzwp0.output
+  #159 PowerShell rule 3, more than one command in one call: <python> work\mario_pos.py 002 | Select-Object -First 1; <python> work\feats.py 002; <python> work\pitfeat.py 002 | Select-Object -Fi
+  #160 PowerShell rule 3, more than one command in one call: <python> work\traj.py 002 13 590 703 76 418; <python> work\traj.py 002 18 590 704 76 418 | Select-Object -Last 22; <python> work\traj
+  #161 PowerShell rule 3, more than one command in one call: <python> work\traj.py 002 8 590 686 76 418 | Select-Object -Last 16; <python> work\traj.py 002 10 1130 1221 76 285 | Select-Object -Last 16; <venv>\Sc
+  #162 PowerShell rule 3, more than one command in one call: <python> work\zoom.py 002 12 1590 1658 work\s2_ep12_1650.png 6 20 84 10 84 4; <python> work\window.py 002 1540 1665 | Select-String -Pattern "^ep|act|dq|x  " | Fo
+  #166 PowerShell rule 3, more than one command in one call: <python> work\goombas.py 002 | Select-Object -First 24
+  #171 PowerShell rule 3, more than one command in one call: <python> work\traj.py 002 22 722 794 76 418 | Select-Object -Last 20; <python> work\traj.py 002 28 722 836 76 418 | Select-Object -Last 24
+  #172 PowerShell rule 3, more than one command in one call: <python> work\window.py 002 700 905 | Select-String -Pattern "^ep  (3|5|7|9|10|11|15|20|27|29) |^ep (10|11|15|20|27|29) " -Context 0,3 | ForEach-Object { $_.Line; $_.Context.PostContext } | S
+  #173 PowerShell rule 3, more than one command in one call: <python> work\window.py 002 630 722 | Select-String -Pattern "^ep  (1|4|6) |^ep (22|24|28) |^ep  (3|5) " -Context 0,3 | ForEach-Object { $_.Line; $_.Context.PostContext | ForEach-Object { $_.
+  #174 PowerShell rule 3, more than one command in one call: <python> work\stuck3.py 002 "34,5,3 8,5,4 62,4,3 25,6,3 9,5,3 43,4,4 58,4,5 1,4,5" 30 | Select-String -Pattern "x 722|x 898" -Context 0,11 | ForEach-Object { $_.Line; $_.Context.PostContext }
+  #175 PowerShell rule 3, more than one command in one call: <python> work\window.py 002 1420 1570 | Select-String -Pattern "^ep|act|dq|x  " | ForEach-Object { $_.Line }
+  #178 PowerShell rule 3, more than one command in one call: <python> work\traj.py 001 1 2100 2330 | Select-String -Pattern " 2130 " -NotMatch | ForEach-Object { $_.Line } | Select-Object -First 60
+  #180 PowerShell rule 3, more than one command in one call: <python> work\sbcheck.py 002 2.2 2.6 3.0; <python> work\sbcheck.py 001 2.2 2.6 3.0 | Select-Object -First 34
+  #181 PowerShell rule 3, more than one command in one call: <python> work\traj.py 002 1 2395 2470 | Select-Object -Last 16; <python> work\zoom.py 002 1 2419 2470 work\s2_ep1_pit3.png 8 0 84 0 84 3
+  #184 PowerShell rule 3, more than one command in one call: <python> work\build3.py work\try3.npz; <python> work\unit_where.py 002 work\try3.npz 76 319; <python> work\unit_where.py 001 work\try
+  #185 PowerShell rule 3, more than one command in one call: (Get-Content work\build3.py) -replace '\(60, 5, 0\): 1.5, \(22, 5, 0\): 1.5', '(60, 5, 0): 1.3, (22, 5, 0): 1.3' -replace 'weight 1.5\.', 'weight 1.3.' | Set-Content -Encoding utf8 work\build3.py; <venv>\Scri
+  #188 PowerShell rule 3, more than one command in one call: (Get-Content work\build3.py) -replace '\(60, 5, 0\): 1.3, \(22, 5, 0\): 1.3', '(60, 5, 0): 2.8' -replace 'New: grid col 0 of the pipe channels \(pipe left edge at', 'New: grid col 0 of pipe channel 60 (pipe left edge at'
+  #192 PowerShell rule 3, more than one command in one call: <python> work\window.py 002 228 300 | Select-String -Pattern "^ep|act|dq|x  " | ForEach-Object { $_.Line.Substring(0, [Math]::Min(120, $_.Line.Length)) } | Select-Object -First 120
+  #194 Read rule 4, <session temp>\tasks\bqi24midl.output
+  #195 PowerShell rule 3, more than one command in one call: <python> work\mario_pos.py 003 | Select-Object -First 1; <python> work\feats.py 003; <python> work\pitfeat.py 003 | Select-Object -Fi
+  #196 PowerShell rule 3, more than one command in one call: <python> work\mtrack.py 003 | ForEach-Object { $_.Substring(0, [Math]::Min(230, $_.Length)) }; <python> work\sbcheck.py 003 2.6 | Select-Object -First 30
+  #197 PowerShell rule 3, more than one command in one call: <python> work\traj.py 003 22 664 803 76 319 | Select-Object -First 50
+  #200 PowerShell rule 3, more than one command in one call: <python> work\window.py 003 1900 2060 | Select-String -Pattern "^ep|act|dq|x  " | ForEach-Object { $_.Line }; <python> work\window.py 001 1900 2060 | Select-Strin
+  #204 PowerShell rule 3, more than one command in one call: <python> work\cmp.py 003 work\cand_442.npz 236 294 17 26 12 23 3 | Select-String -Pattern "^--- ep|JUMP|stay|  2[4-7]\d " | ForEach-Object { $_.Line }
+  #205 PowerShell rule 3, more than one command in one call: <python> -c " | import numpy as np | for f in (1.5, 2.0): |     w=dict(np.load('log/steps/03/network.npz')) |     u=442; d=w['9.weight'][1,u]-w['9.weight'][0,u]; w['9.weight'][1,u]+=d*(f-1)/2
+  #206 PowerShell rule 3, more than one command in one call: <python> work\window.py 003 1420 1530 | Select-String -Pattern "^ep  (3|7) |^ep (13|20|28|29|23|24) " -Context 0,3 | ForEach-Object { $_.Line; $_.Context.PostContext }
+  #208 PowerShell rule 3, more than one command in one call: <python> -c " | import numpy as np | t=np.load('log/calls/003/trace.npz'); Fz=np.load('work/feat_003.npz'); F=Fz['feat']; valid=Fz['valid'] | xb=t['x_before']; ep=t['episode'] | tgt=valid&(xb
+  #210 PowerShell rule 3, more than one command in one call: <python> -c " | import numpy as np | t=np.load('log/calls/003/trace.npz'); Fz=np.load('work/feat_003.npz'); F4=Fz['feat'].reshape(-1,64,7,7); valid=Fz['valid'] | xb=t['x_before']; q=t['q']; d
+  #212 PowerShell rule 3, more than one command in one call: <python> work\slice.py 003 1466 1492 "4,6,0 43,6,0 37,6,1" | Select-Object -First 80
+  #213 PowerShell rule 3, more than one command in one call: <python> work\window.py 003 368 440 | Select-String -Pattern "^ep  (0|4) |^ep (11|18|21|28) |^ep  (1|3|5) " -Context 0,3 | ForEach-Object { $_.Line; $_.Context.PostContext | ForEach-Object { 
+  #214 PowerShell rule 3, more than one command in one call: <python> work\window.py 003 1680 1795 | Select-String -Pattern "^ep|act|dq|x  " | ForEach-Object { $_.Line }
+  #216 PowerShell rule 3, more than one command in one call: <python> work\build4.py work\try4.npz 0.5 1.0; <python> work\unit_where.py 003 work\try4.npz 76 285; <python> work\cmp.py 003 work\tr
+  #217 PowerShell rule 3, more than one command in one call: <python> work\cmp.py 003 work\try4.npz 434 470 | Select-String -Pattern "stay" -Context 3,2 | ForEach-Object { $_.Context.PreContext; $_.Line; $_.Context.PostContext; '..' } | Select-Object -
+  #221 Read rule 4, <session temp>\tasks\braodo4oh.output
+  #222 PowerShell rule 3, more than one command in one call: <python> work\mario_pos.py 004 | Select-Object -First 1; <python> work\feats.py 004; <python> work\pitfeat.py 004 | Select-Object -Fi
+  #223 PowerShell rule 3, more than one command in one call: <python> work\window.py 004 1840 2015 | Select-String -Pattern "^ep|act|dq|x  " | ForEach-Object { $_.Line }
+  #224 PowerShell rule 3, more than one command in one call: <python> work\traj.py 004 20 1900 2050 | Select-Object -First 26; <python> work\traj.py 004 13 1900 2008; <python> work\traj.py 004 1
+  #225 PowerShell rule 3, more than one command in one call: <python> work\window.py 004 1560 1665 | Select-String -Pattern "^ep|act|dq|x  " | ForEach-Object { $_.Line }; <python> work\mcol.py 004 1560 1660
+  #226 PowerShell rule 3, more than one command in one call: <python> -c " | import numpy as np | t=np.load('log/calls/004/trace.npz'); Fz=np.load('work/feat_004.npz'); F=Fz['feat']; valid=Fz['valid'] | xb=t['x_before']; ep=t['episode']; q=t['q']; dq=q
+  #229 PowerShell rule 3, more than one command in one call: <python> work\traj.py 004 20 2100 2560 | Select-String -Pattern " 21[0-9]\d | 22[0-9]\d | 23[0-9]\d | 24[0-9]\d | 25[0-5]\d " | ForEach-Object { $_.Line } | Select-Object -First 110
+  #231 PowerShell rule 3, more than one command in one call: <python> -c " | import numpy as np | t=np.load('log/calls/004/trace.npz'); Fz=np.load('work/feat_004.npz'); F4=Fz['feat'].reshape(-1,64,7,7); PL=np.load('work/pipe_004.npz')['left']; xb=t['x_
+  #233 PowerShell rule 3, more than one command in one call: <python> work\slice.py 004 2395 2450 "43,6,3 43,6,4 43,6,5 43,6,6 40,6,4 40,6,5 4,6,4 4,6,5 49,6,5 49,6,6" | Select-Object -First 22; <python> work\slice.py 002 2
+  #235 PowerShell rule 3, more than one command in one call: <python> work\build5.py work\try5.npz 3.0 -1.5; <python> work\unit_where.py 004 work\try5.npz 48; <python> work\unit_where.py 001 wor
+  #236 PowerShell rule 3, more than one command in one call: <python> work\traj.py 004 6 715 826 76 319 | Select-Object -Last 34
+  #240 Read rule 4, <session temp>\tasks\byo1iqly8.output
+  #241 PowerShell rule 3, more than one command in one call: <python> work\mario_pos.py 005 | Select-Object -First 1; <python> work\feats.py 005 | Select-Object -First 1; <python> work\pitfeat.p
+  #243 PowerShell rule 3, more than one command in one call: <python> -c " | import numpy as np | t=np.load('log/calls/005/trace.npz'); Fz=np.load('work/feat_005.npz'); F4=Fz['feat'].reshape(-1,64,7,7); valid=Fz['valid'] | xb=t['x_before']; q=t['q']; d
+  #245 PowerShell rule 3, more than one command in one call: <python> work\build6.py work\cand6.npz 4.0 1.7 -1.2 1.0; <python> work\unit_where.py 005 work\cand6.npz 238; <python> work\cmp.py 005
+  #247 PowerShell rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | import numpy as np | from build import set_unit, copy | w=copy(dict(np.load('log/steps/05/network.npz'))) | set_unit(w, 238, {(51,3,6):
+  #248 PowerShell rule 3, more than one command in one call: <python> work\cmp.py 005 work\cand6.npz 1325 1362 3 13 20 1 | Select-String -Pattern "^--- ep|13[2-6]\d " | ForEach-Object { $_.Line }; <python> work\cmp.py 005 w
+  #250 PowerShell rule 3, more than one command in one call: <python> work\sbcheck.py 005 2.6 3.0 | Select-String -Pattern " 594 | 722 | 898 |moving" | ForEach-Object { $_.Line }
+  #251 PowerShell rule 4, absolute path outside the folder: <session temp>\tasks\bsqbepe54.output :: Start-Sleep -Seconds 240; Get-Content "<session temp>\tasks\bsqbepe54.output" -ErrorAction SilentlyContinue | Select-Object -Last 5
+  #251 PowerShell rule 3, more than one command in one call: Start-Sleep -Seconds 240; Get-Content "<session temp>\tasks\bsqbepe54.output" -ErrorAction SilentlyContinue | Select-Object -Last 5
+  #253 PowerShell rule 4, absolute path outside the folder: <session temp>\tasks\bsqbepe54.output :: Get-Content "<session temp>\tasks\bsqbepe54.output" | Select-Object -Last 3; <python> work\report.py 005 006
+  #253 PowerShell rule 3, more than one command in one call: Get-Content "<session temp>\tasks\bsqbepe54.output" | Select-Object -Last 3; <python> work\report.py 005 006
+  #254 PowerShell rule 3, more than one command in one call: <python> -c " | import json | r=json.load(open('log/calls/006/result.json')); r5=json.load(open('log/calls/005/result.json')) | print(' '.join(f\"{a['episode']}:{b['max_x']}>{a['max_x']}\" fo
