@@ -1,0 +1,1937 @@
+segment 1: program 2.1.346, permission mode auto, MCP servers 0, model ['claude-fable-5-2'], 147 tool calls
+#1 Read: <packet>\README.md
+#2 PowerShell: Get-ChildItem -Recurse -Force | Select-Object FullName, Length, LastWriteTime | Format-Table -AutoSize | Out-String -Width 300
+#3 Read: <packet>\mario_tool.py
+#4 Bash: cat config.json && echo && cat requirements.txt && echo && <python> mario_tool.py status
+#5 Bash [background]: <python> mario_tool.py baseline > work/baseline_out.txt 2>&1
+#6 Bash: cat > work/inspect_w.py << 'EOF'
+import numpy as np
+w = dict(np.load("base.npz"))
+for k,v in w.items():
+    print(k, v.shape, v.dtype, float(np.abs(v).mean()), float(v.min()), float(v.max()))
+W9 = w["9.weight"]; b9 = w["9.bias"]
+print("b9", b9)
+d = W9[1]-W9[0]
+print("diff stats", d.mean(), d.std(), np.abs(d).max())
+order = np.argsort(-np.abs(d))
+print("top |diff| units:", [(int(i), round(float(d[i]),3)) for i in order[:30]])
+print("W9 row0 mean/std", W9[0].mean(), W9[0].std(), "row1", W9[1].mean(), W9[1].std())
+print("corr rows", np.corrcoef(W9[0],W9[1])[0,1])
+b7 = w["7.bias"]
+print("b7 stats", b7.mean(), b7.std(), b7.min(), b7.max())
+W7 = w["7.weight"]
+print("W7 row norms: ", np.linalg.norm(W7,axis=1)[:20])
+EOF
+<python> work/inspect_w.py
+#7 Bash: cat > work/inspect_w2.py << 'EOF'
+import numpy as np
+np.set_printoptions(linewidth=200, precision=3, suppress=True)
+w = dict(np.load("base.npz"))
+W7 = w["7.weight"]; b7=w["7.bias"]; W9=w["9.weight"]
+n = np.linalg.norm(W7,axis=1)
+big = np.flatnonzero(n>2)
+print("num big-norm units", big.size, "of 512")
+d = W9[1]-W9[0]
+print("hist of norms", np.histogram(n, bins=[0,0.5,0.7,1,2,4,8,12,16,30]))
+for i in big:
+    print(i, "norm %.2f b7 %.3f W9 %.3f %.3f diff %.3f" % (n[i], b7[i], W9[0,i], W9[1,i], d[i]))
+small = np.flatnonzero(n<=2)
+print("small units: b7 mean", b7[small].mean(), "W9 abs mean", np.abs(W9[:,small]).mean(), "diff abs mean", np.abs(d[small]).mean())
+EOF
+<python> work/inspect_w2.py
+#8 Bash: cat work/baseline_out.txt; ls log 2>/dev/null; ls log/calls/000 2>/dev/null; <python> -c "import importlib.util as u; print({m: bool(u.find_spec(m)) for m in ['PIL','matplotlib','scipy','cv2','imageio','sklearn','pandas']})"
+#9 Bash: cat > work/an1.py << 'EOF'
+import numpy as np, json, sys
+np.set_printoptions(linewidth=220, precision=2, suppress=True)
+call = sys.argv[1] if len(sys.argv)>1 else "000"
+t = np.load(f"log/calls/{call}/trace.npz")
+res = json.load(open(f"log/calls/{call}/result.json"))
+print("score", res["score"], "median", res["median"], "max", res["max"], "finished", res["finished_level"])
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; q = t["q"]; a = t["action"]; r = t["random"]
+print("rows", ep.size, "jump frac", a.mean(), "random frac", r.mean())
+for e in res["episodes"]:
+    m = ep == e["episode"]
+    xe = x[m]; qe = q[m]; ae = a[m]; re_ = r[m]
+    print(f"--- ep {e['episode']} start {e['start_steps']} len {e['length']} max_x {e['max_x']} end {e['end']} final_x {xe[-1]}")
+    n = 14
+    print("   x   :", xe[-n:])
+    print("   dq  :", (qe[-n:,1]-qe[-n:,0]))
+    print("   q0  :", qe[-n:,0])
+    print("   act :", ae[-n:], " rand:", re_[-n:].astype(int))
+EOF
+sleep 60; cat work/baseline_out.txt
+#10 Bash: <python> work/an1.py 000
+#11 Bash: cat > work/sheet.py << 'EOF'
+"""contact sheet: python sheet.py CALL EP X_FROM X_TO OUT.png  (frames of episode EP with x_before in range)"""
+import numpy as np, sys
+from PIL import Image, ImageDraw
+call, e, x0, x1, out = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
+last = int(sys.argv[6]) if len(sys.argv) > 6 else 0
+t = np.load(f"log/calls/{call}/trace.npz")
+m = np.flatnonzero(t["episode"] == e)
+x = t["x_before"][m]
+sel = m[(x >= x0) & (x <= x1)]
+if last: sel = m[-last:]
+S = 3; cols = 8
+rows = (len(sel) + cols - 1) // cols
+W, H = 84 * S, 84 * S + 14
+img = Image.new("L", (cols * W, rows * H), 0)
+d = ImageDraw.Draw(img)
+for i, idx in enumerate(sel):
+    p = Image.fromarray(t["picture"][idx]).resize((84 * S, 84 * S), Image.NEAREST)
+    r, c = divmod(i, cols)
+    img.paste(p, (c * W, r * H + 14))
+    q = t["q"][idx]
+    d.text((c * W + 2, r * H + 1), f"s{t['step'][idx]} x{t['x_before'][idx]} dq{q[1]-q[0]:+.1f} a{t['action'][idx]}{'R' if t['random'][idx] else ''}", fill=255)
+img.save(out)
+print(out, len(sel), "frames")
+EOF
+<python> work/sheet.py 000 7 1030 1200 work/ep7_pit.png && <python> work/sheet.py 000 3 1030 1200 work/ep3_pit.png
+#12 Read: <packet>\work\ep7_pit.png
+#13 Bash: cat > work/sheet.py << 'EOF'
+"""contact sheet: python sheet.py CALL EP X_FROM X_TO OUT.png [last N] [cols] [scale]"""
+import numpy as np, sys
+from PIL import Image, ImageDraw
+call, e, x0, x1, out = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
+last = int(sys.argv[6]) if len(sys.argv) > 6 else 0
+cols = int(sys.argv[7]) if len(sys.argv) > 7 else 6
+S = int(sys.argv[8]) if len(sys.argv) > 8 else 4
+t = np.load(f"log/calls/{call}/trace.npz")
+m = np.flatnonzero(t["episode"] == e)
+x = t["x_before"][m]
+sel = m[(x >= x0) & (x <= x1)]
+if last: sel = m[-last:]
+rows = (len(sel) + cols - 1) // cols
+W, H = 84 * S + 2, 84 * S + 14
+img = Image.new("L", (cols * W, rows * H), 0)
+d = ImageDraw.Draw(img)
+for i, idx in enumerate(sel):
+    p = Image.fromarray(t["picture"][idx]).resize((84 * S, 84 * S), Image.NEAREST)
+    r, c = divmod(i, cols)
+    img.paste(p, (c * W, r * H + 14))
+    q = t["q"][idx]
+    d.text((c * W + 2, r * H + 1), f"s{t['step'][idx]} x{t['x_before'][idx]} dq{q[1]-q[0]:+.1f} a{t['action'][idx]}{'R' if t['random'][idx] else ''}", fill=255)
+img.save(out)
+print(out, len(sel), "frames", img.size)
+EOF
+<python> work/sheet.py 000 7 1057 1200 work/ep7_pit.png 0 6 4
+#14 Read: <packet>\work\ep7_pit.png
+#15 Bash: <python> work/sheet.py 000 7 890 1056 work/ep7_pre.png 0 6 4 && <python> work/sheet.py 000 3 960 1200 work/ep3_pit.png 0 6 4
+#16 Read: <packet>\work\ep7_pre.png
+#17 Read: <packet>\work\ep3_pit.png
+#18 Bash: cat > work/an2.py << 'EOF'
+import numpy as np, json, sys
+call = sys.argv[1]; x0=int(sys.argv[2]); x1=int(sys.argv[3])
+t = np.load(f"log/calls/{call}/trace.npz")
+res = json.load(open(f"log/calls/{call}/result.json"))
+ep = t["episode"]; x = t["x_before"]; q = t["q"]; a = t["action"]; r = t["random"]
+for e in res["episodes"]:
+    m = np.flatnonzero((ep == e["episode"]) & (x>=x0) & (x<=x1))
+    if m.size==0: continue
+    s = ""
+    for i in m:
+        c = str(a[i])
+        if r[i]: c = "J" if a[i] else "o"
+        s += c
+    print(f"ep{e['episode']:2d} max{e['max_x']:5d} x{x[m[0]]:5d}: {s}")
+    dq = q[m,1]-q[m,0]
+    print("      dq:", " ".join(f"{v:+.0f}" for v in dq))
+EOF
+<python> work/an2.py 000 940 1200
+#19 Bash: cat > work/an3.py << 'EOF'
+import numpy as np, sys
+np.set_printoptions(linewidth=400)
+t = np.load("log/calls/000/trace.npz")
+ep = t["episode"]; x = t["x_before"]
+# ep 7 frame at x=1057 (mario mid-air) and x=1015 (on ground)
+for e, xx in ((7,1057),(7,1015),(3,1057)):
+    i = np.flatnonzero((ep==e)&(x==xx))[0]
+    p = t["picture"][i]
+    print("ep",e,"x",xx,"sky mode", np.bincount(p.ravel()).argmax())
+    print(p[40:84, 20:60])
+EOF
+<python> work/an3.py
+#20 Bash: <python> work/sheet.py 000 6 1030 1200 work/ep6_pit.png 0 8 3 && <python> work/sheet.py 000 0 1010 1200 work/ep0_pit.png 0 8 3
+#21 Read: <packet>\work\ep6_pit.png
+#22 Read: <packet>\work\ep0_pit.png
+#23 Bash: cat > work/an4.py << 'EOF'
+import numpy as np, sys
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+t = np.load("log/calls/000/trace.npz")
+w = dict(np.load("base.npz"))
+d = (w["9.weight"][1]-w["9.weight"][0]).astype(np.float64)
+H = t["hidden"].astype(np.float64)
+C = H*d  # contributions
+ep = t["episode"]; x = t["x_before"]; q=t["q"]; a=t["action"]
+dq = q[:,1]-q[:,0]
+print("check recon err", np.abs(C.sum(1) + (w["9.bias"][1]-w["9.bias"][0]) - dq).max())
+order = np.argsort(-np.abs(C).mean(0))
+print("unit  d   mean_act  frac_on  mean|contrib|  mean_contrib")
+for h in order[:45]:
+    print(f"{h:4d} {d[h]:+.2f} {H[:,h].mean():7.2f} {(H[:,h]>0).mean():6.2f} {np.abs(C[:,h]).mean():7.3f} {C[:,h].mean():+7.3f}")
+print("total mean contrib of rest:", C[:, order[45:]].sum(1).mean(), "std", C[:, order[45:]].sum(1).std())
+np.save("work/order.npy", order)
+EOF
+<python> work/an4.py
+#24 Bash: cat > work/feats.py << 'EOF'
+"""Recompute conv features (3136) for each trace row of a call by rebuilding the 4-picture stack. Saves work/feats_CALL.npz"""
+import numpy as np, sys, torch
+import torch.nn.functional as F
+call = sys.argv[1]
+t = np.load(f"log/calls/{call}/trace.npz")
+w = {k: torch.from_numpy(v) for k, v in np.load("base.npz").items()}
+ep = t["episode"]; pic = t["picture"]
+n = ep.size
+valid = np.zeros(n, bool)
+stack = np.zeros((n, 4, 84, 84), np.uint8)
+for i in range(n):
+    if i >= 3 and ep[i-3] == ep[i]:
+        stack[i] = pic[i-3:i+1]; valid[i] = True
+def conv(x):
+    x = x.float().div(255.0)
+    for i, stride in ((0, 4), (2, 2)):
+        x = F.relu(F.conv2d(F.pixel_unshuffle(x, stride), w[f"{i}.conv.weight"], w[f"{i}.conv.bias"]))
+    return F.relu(F.conv2d(x, w["4.weight"], w["4.bias"])).flatten(1)
+out = []
+with torch.no_grad():
+    for s in range(0, n, 512):
+        out.append(conv(torch.from_numpy(stack[s:s+512])).numpy())
+f = np.concatenate(out)
+h = np.maximum(f @ w["7.weight"].numpy().T + w["7.bias"].numpy(), 0)
+qq = h @ w["9.weight"].numpy().T + w["9.bias"].numpy()
+err = np.abs(qq - t["q"])[valid].max()
+print("valid rows", valid.sum(), "of", n, "max q err on valid", err)
+np.savez(f"work/feats_{call}.npz", f=f.astype(np.float32), valid=valid)
+print("feature stats: mean", f.mean(), "frac>0", (f>0).mean(), "max", f.max())
+EOF
+<python> work/feats.py 000
+#25 Bash: cat > work/an5.py << 'EOF'
+import numpy as np, sys
+np.set_printoptions(linewidth=400)
+t = np.load("log/calls/000/trace.npz")
+ep = t["episode"]; x = t["x_before"]
+for e, xx in ((7,1057),(7,1015),(0,1040),(3,1183)):
+    i = np.flatnonzero((ep==e)&(x==xx))[0]
+    p = t["picture"][i].astype(int)
+    print("ep",e,"x",xx)
+    for r in range(40,84):
+        print(f"{r:2d} " + " ".join(f"{v:3d}" for v in p[r, 30:56]))
+EOF
+<python> work/an5.py
+#26 Bash: cat > work/an6.py << 'EOF'
+import numpy as np
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+t = np.load("log/calls/000/trace.npz"); z = np.load("work/feats_000.npz")
+f = z["f"].reshape(-1, 64, 7, 7); valid = z["valid"]
+x = t["x_before"].astype(float)
+PITS = [(1104, 1136), (1376, 1424)]
+MC = 39.6; S = 256/84
+n = len(x)
+I = np.zeros((n, 7), bool)
+for (a, b) in PITS:
+    pl = MC + (a - x)/S; pr = MC + (b - x)/S
+    for c in range(7):
+        lo, hi = 8*c+10, 8*c+26
+        I[:, c] |= (pl < hi) & (pr > lo) & (pl < 84) & (pr > 0)
+print("frames with pit in col c:", I[valid].sum(0))
+for row in (6, 5):
+    A = f[valid][:, :, row, :]  # n, 64, 7
+    Iv = I[valid]
+    on = np.array([[A[Iv[:, c], ch, c].mean() for c in range(7)] for ch in range(64)])
+    off = np.array([[A[~Iv[:, c], ch, c].mean() for c in range(7)] for ch in range(64)])
+    fr_on = np.array([[(A[Iv[:, c], ch, c] > 0.05).mean() for c in range(7)] for ch in range(64)])
+    fr_off = np.array([[(A[~Iv[:, c], ch, c] > 0.05).mean() for c in range(7)] for ch in range(64)])
+    score = (on - off)[:, 2:7].mean(1)
+    print("row", row, "top channels by on-off (cols 2..6):")
+    for ch in np.argsort(-score)[:10]:
+        print(f" ch{ch:2d} on {on[ch]} off {off[ch]}")
+        print(f"      fr_on {fr_on[ch]} fr_off {fr_off[ch]}")
+EOF
+<python> work/an6.py
+#27 Bash: cat > work/an7.py << 'EOF'
+import numpy as np
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+t = np.load("log/calls/000/trace.npz"); z = np.load("work/feats_000.npz")
+f = z["f"].reshape(-1, 64, 7, 7); valid = z["valid"]
+x = t["x_before"].astype(float)
+MC = 39.6; S = 256/84
+bins = np.arange(-20, 44, 4)
+for name, (a, b) in (("pit1", (1104, 1136)), ("pit2", (1376, 1424))):
+    pl = MC + (a - x)/S
+    print(name, "rel = pit_left_col - 8c (RF spans rel 0..35); bins", bins[:-1])
+    for ch in (40, 43, 37, 4, 3, 6, 18):
+        acc = np.zeros(len(bins)-1); cnt = np.zeros(len(bins)-1)
+        for c in range(7):
+            rel = pl - 8*c
+            m = valid & (rel >= bins[0]) & (rel < bins[-1]) & (np.abs(x - a) < 400)
+            k = np.digitize(rel[m], bins) - 1
+            np.add.at(acc, k, f[m, ch, 6, c]); np.add.at(cnt, k, 1)
+        print(f" ch{ch:2d}", acc/np.maximum(cnt,1))
+    print("  cnt", cnt)
+EOF
+<python> work/an7.py
+#28 Bash: cat > work/mario_det.py << 'EOF'
+"""Mario height detector on trace pictures. height_rows(p) -> bottom row of the sprite (71 = on ground level), or -1."""
+import numpy as np
+def mario_bottom(p):
+    p = p.astype(np.int32)
+    best, br = 0, -1
+    for r in range(14, 67):            # top row of a 6-row sprite; bottom = r+5 <= 71
+        w = p[r:r+6, 37:45]
+        if not (143 <= w.max() <= 178): continue
+        if not (w.min() <= 126): continue
+        big = p[max(r-1, 0):r+7, 36:46]
+        if (big >= 185).any(): continue
+        # bright (skin) pixel must sit above dark pixels: skin row within top 4 rows
+        s = np.abs(w - 137).sum()
+        top = np.abs(p[r-1, 37:45] - 137).sum() if r > 0 else 0
+        if top > 25: continue           # sprite top should have clear sky above
+        if s > best: best, br = s, r + 5
+    return br
+if __name__ == "__main__":
+    import sys
+    t = np.load("log/calls/000/trace.npz")
+    ep = t["episode"]; x = t["x_before"]
+    for e in (7, 3, 0, 6):
+        m = np.flatnonzero((ep == e) & (x >= 890) & (x <= 1200))
+        print("ep", e, " ".join(f"{x[i]}:{71 - mario_bottom(t['picture'][i]) if mario_bottom(t['picture'][i])>=0 else '?'}" for i in m))
+EOF
+<python> work/mario_det.py
+#29 Bash: cat > work/an8.py << 'EOF'
+import numpy as np, json, sys
+sys.path.insert(0, "work")
+from mario_det import mario_bottom
+call = sys.argv[1]; x0=int(sys.argv[2]); x1=int(sys.argv[3])
+t = np.load(f"log/calls/{call}/trace.npz")
+ep = t["episode"]; x = t["x_before"]; q = t["q"]; a = t["action"]; r = t["random"]
+res = json.load(open(f"log/calls/{call}/result.json"))
+for e in res["episodes"]:
+    m = np.flatnonzero((ep == e["episode"]) & (x>=x0) & (x<=x1))
+    if m.size==0: continue
+    out = []
+    for i in m:
+        b = mario_bottom(t["picture"][i]); h = "?" if b < 0 else str(71-b)
+        act = ("J" if a[i] else "o") if r[i] else str(a[i])
+        out.append(f"{x[i]}/{h}/{q[i,1]-q[i,0]:+.1f}/{act}")
+    print(f"ep{e['episode']:2d} max{e['max_x']:5d}: " + " ".join(out))
+EOF
+<python> work/an8.py 000 1000 1140
+#30 Bash: <python> work/an8.py 000 1290 1430
+#31 Bash: cat > work/an9.py << 'EOF'
+import numpy as np, sys
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = sys.argv[1] if len(sys.argv) > 1 else "000"
+t = np.load(f"log/calls/{call}/trace.npz"); z = np.load(f"work/feats_{call}.npz")
+f = z["f"].reshape(-1, 64, 7, 7); valid = z["valid"]
+x = t["x_before"].astype(float)
+chans = [int(c) for c in sys.argv[2].split(",")] if len(sys.argv) > 2 else [40, 43]
+bins = np.arange(-40, 124, 6)
+for name, a in (("pit1", 1104), ("pit2", 1376)):
+    D = a - x
+    print(name, "D bins (lower edges):")
+    print("          " + " ".join(f"{b:5d}" for b in bins[:-1]))
+    k = np.digitize(D, bins) - 1
+    for ch in chans:
+        for c in (3, 4, 5, 6):
+            row = []
+            for b in range(len(bins)-1):
+                m = valid & (k == b)
+                row.append(f[m, ch, 6, c].mean() if m.any() else np.nan)
+            print(f" ch{ch:2d} c{c}  " + " ".join(f"{v:5.2f}" for v in row))
+    print("   n      " + " ".join(f"{(valid & (k == b)).sum():5d}" for b in range(len(bins)-1)))
+EOF
+<python> work/an9.py 000 40,43,37
+#32 Bash: <python> work/sheet.py 000 29 1428 1520 work/ep29_g.png 0 7 4 && <python> work/sheet.py 000 23 1440 1520 work/ep23_g.png 0 7 4
+#33 Read: <packet>\work\ep29_g.png
+#34 Read: <packet>\work\ep23_g.png
+#35 Bash: <python> work/an8.py 000 1425 1600
+#36 Bash: <python> work/sheet.py 000 21 1469 1600 work/ep21_g.png 0 7 4
+#37 Read: <packet>\work\ep21_g.png
+#38 Bash: cat > work/an10.py << 'EOF'
+import numpy as np
+t = np.load("log/calls/000/trace.npz")
+ep = t["episode"]; x = t["x_before"]
+for e, xx, c0, c1 in ((21,1483,50,76),(21,1469,56,84),(26,270,38,70)):
+    i = np.flatnonzero((ep==e)&(x==xx))[0]
+    p = t["picture"][i].astype(int)
+    print("ep",e,"x",xx, "cols", c0, c1)
+    for r in range(62,74):
+        print(f"{r:2d} " + " ".join(f"{v:3d}" for v in p[r, c0:c1]))
+EOF
+<python> work/an10.py
+#39 Bash: cat > work/an11.py << 'EOF'
+import numpy as np, sys
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+t = np.load("log/calls/000/trace.npz"); z = np.load("work/feats_000.npz")
+f = z["f"].reshape(-1, 64, 7, 7); valid = z["valid"]
+x = t["x_before"]; ep = t["episode"]; q = t["q"]; dq = q[:,1]-q[:,0]
+u40 = f[:, 40, 6, 6] - f[:, 40, 6, 5]
+u43 = f[:, 43, 6, 6] - f[:, 43, 6, 5]
+u = np.maximum(u40, 0)
+print("frames with u>0.05:", (u > 0.05).sum(), "of", valid.sum())
+# where (x ranges) does it fire
+xs = x[(u > 0.05) & valid]
+print("x histogram of firing frames (bins of 50):")
+h, e = np.histogram(xs, bins=np.arange(0, 2100, 50))
+print({int(e[i]): int(h[i]) for i in range(len(h)) if h[i]})
+# per-x profile near pit 1 and pit 2
+for name, lo, hi in (("pit1", 990, 1060), ("pit2", 1270, 1345)):
+    print(name)
+    for xx in range(lo, hi):
+        m = valid & (x == xx)
+        if m.any():
+            print(f"  x{xx} n{m.sum()} u40 {u40[m].mean():+.2f} [{u40[m].min():+.2f},{u40[m].max():+.2f}]  u43 {u43[m].mean():+.2f}  base dq {dq[m].mean():+.2f} [{dq[m].min():+.1f},{dq[m].max():+.1f}]")
+EOF
+<python> work/an11.py
+#40 Bash: cat > work/an12.py << 'EOF'
+import numpy as np, sys
+from PIL import Image, ImageDraw
+t = np.load("log/calls/000/trace.npz"); z = np.load("work/feats_000.npz")
+f = z["f"].reshape(-1, 64, 7, 7); valid = z["valid"]
+x = t["x_before"]; ep = t["episode"]; q = t["q"]; dq = q[:,1]-q[:,0]
+u = f[:, 40, 6, 6] - f[:, 40, 6, 5]
+for lo, hi in ((440, 510), (740, 860), (1940, 2000)):
+    m = np.flatnonzero(valid & (u > 0.05) & (x >= lo) & (x < hi))
+    xs, cnt = np.unique(x[m], return_counts=True)
+    print(lo, hi, "n", m.size, "eps", np.unique(ep[m]), "x values:", dict(zip(xs.tolist(), cnt.tolist())), "u mean", u[m].mean(), "max", u[m].max(), "dq mean", dq[m].mean())
+# save example pictures
+sel = []
+for lo, hi in ((440, 510), (740, 800), (800, 860), (1940, 2000)):
+    m = np.flatnonzero(valid & (u > 0.05) & (x >= lo) & (x < hi))
+    sel += [m[0], m[len(m)//2]]
+S = 4
+img = Image.new("L", (len(sel)*(84*S+2), 84*S+14), 0); d = ImageDraw.Draw(img)
+for i, idx in enumerate(sel):
+    img.paste(Image.fromarray(t["picture"][idx]).resize((84*S, 84*S), Image.NEAREST), (i*(84*S+2), 14))
+    d.text((i*(84*S+2)+2, 1), f"e{ep[idx]} x{x[idx]} u{u[idx]:.2f} dq{dq[idx]:+.1f}", fill=255)
+img.save("work/u_fire.png"); print(img.size)
+EOF
+<python> work/an12.py
+#41 Read: <packet>\work\u_fire.png
+#42 Bash: cat > work/an13.py << 'EOF'
+import numpy as np
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+t = np.load("log/calls/000/trace.npz"); z = np.load("work/feats_000.npz")
+f = z["f"].reshape(-1, 64, 7, 7); valid = z["valid"]
+x = t["x_before"]; ep = t["episode"]; P = t["picture"]; st = t["step"]
+def pit_left(p):
+    sky = (p[75:83, :] == 137).all(axis=0)
+    c = np.flatnonzero(sky)
+    return int(c[0]) if c.size else -1
+m = np.flatnonzero(valid & (x >= 1000) & (x <= 1100))
+pc = np.array([pit_left(P[i]) for i in m])
+ok = pc >= 0
+mc = pc[ok] - (1104 - x[m][ok]) / (256/84)
+print("implied mario col: mean %.2f std %.2f min %.2f max %.2f" % (mc.mean(), mc.std(), mc.min(), mc.max()))
+print("hist", np.histogram(mc, bins=np.arange(33, 44, 1)))
+# does it depend on episode? 
+for e in np.unique(ep[m]):
+    k = ok & (ep[m] == e)
+    if k.any(): print(e, "mc %.1f..%.1f" % ((pc[k] - (1104 - x[m][k])/(256/84)).min(), (pc[k] - (1104 - x[m][k])/(256/84)).max()), end=" | ")
+print()
+# u vs pit col
+u = f[:, 40, 6, 6] - f[:, 40, 6, 5]
+print("u40 by pit_left col:")
+for c in range(50, 84):
+    k = pc == c
+    if k.any(): print(f"  pitcol {c}: n{k.sum()} u mean {u[m][k].mean():+.2f} min {u[m][k].min():+.2f} max {u[m][k].max():+.2f}  c6 {f[m][k][:,40,6,6].mean():.2f} c5 {f[m][k][:,40,6,5].mean():.2f}")
+EOF
+<python> work/an13.py
+#43 Bash: cat > work/an14.py << 'EOF'
+import numpy as np, sys
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+t = np.load("log/calls/000/trace.npz"); z = np.load("work/feats_000.npz")
+f = z["f"].reshape(-1, 64, 7, 7); valid = z["valid"]
+x = t["x_before"]; P = t["picture"]
+def pit_left(p):
+    sky = (p[75:83, :] == 137).all(axis=0)
+    c = np.flatnonzero(sky)
+    return int(c[0]) if c.size else -1
+cols = list(range(54, 84))
+for name, lo, hi in (("pit1", 960, 1104), ("pit2", 1230, 1376)):
+    m = np.flatnonzero(valid & (x >= lo) & (x <= hi))
+    pc = np.array([pit_left(P[i]) for i in m])
+    print(name, "pit col:   " + " ".join(f"{c:4d}" for c in cols))
+    print("     n          " + " ".join(f"{(pc==c).sum():4d}" for c in cols))
+    for (ch, r, c6) in [(40,6,6),(43,6,6),(37,6,6),(4,6,6),(3,6,6),(6,6,6),(18,6,6),(40,6,5),(43,6,5),(40,5,6),(6,5,6),(18,5,6)]:
+        vals = [f[m][pc==c][:, ch, r, c6].mean() if (pc==c).any() else np.nan for c in cols]
+        print(f" ch{ch:2d} r{r} c{c6}    " + " ".join(f"{v:4.2f}" for v in vals))
+EOF
+<python> work/an14.py
+#44 Bash: cat > work/an15.py << 'EOF'
+import numpy as np, sys
+sys.path.insert(0, "work")
+from mario_det import mario_bottom
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+t = np.load("log/calls/000/trace.npz"); z = np.load("work/feats_000.npz")
+f = z["f"].reshape(-1, 64, 7, 7); valid = z["valid"]
+P = t["picture"]; x = t["x_before"]
+hb = np.array([mario_bottom(p) for p in P]); h = np.where(hb >= 0, 71 - hb, -1)
+np.save("work/h_000.npy", h)
+ok = valid & (h >= 0) & (h <= 26) & (x > 150)
+g = ok & (h <= 1); a = ok & (h >= 6)
+print("ground frames", g.sum(), "air frames", a.sum())
+res = []
+for r in (4, 5, 6):
+    for c in (3, 4, 5):
+        mg = f[g][:, :, r, c].mean(0); ma = f[a][:, :, r, c].mean(0)
+        fg = (f[g][:, :, r, c] > 0.1).mean(0); fa = (f[a][:, :, r, c] > 0.1).mean(0)
+        for ch in range(64):
+            res.append((fg[ch] - fa[ch], ch, r, c, mg[ch], ma[ch], fg[ch], fa[ch]))
+res.sort()
+print("most AIR-selective (frac>0.1 air - ground):")
+for d, ch, r, c, mg, ma, fg, fa in res[:12]:
+    print(f"  ch{ch:2d} r{r} c{c}: ground mean {mg:.2f} frac {fg:.2f} | air mean {ma:.2f} frac {fa:.2f}")
+print("most GROUND-selective:")
+for d, ch, r, c, mg, ma, fg, fa in res[::-1][:12]:
+    print(f"  ch{ch:2d} r{r} c{c}: ground mean {mg:.2f} frac {fg:.2f} | air mean {ma:.2f} frac {fa:.2f}")
+EOF
+<python> work/an15.py
+#45 Bash: cat > work/an16.py << 'EOF'
+import numpy as np, sys
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+t = np.load("log/calls/000/trace.npz"); zf = np.load("work/feats_000.npz")
+f = zf["f"].reshape(-1, 64, 7, 7); valid = zf["valid"]
+x = t["x_before"]; ep = t["episode"]; q = t["q"]; dq = q[:,1]-q[:,0]; a = t["action"]
+h = np.load("work/h_000.npy")
+G = float(sys.argv[1]) if len(sys.argv) > 1 else 2.0
+B = float(sys.argv[2]) if len(sys.argv) > 2 else 0.0
+K = float(sys.argv[3]) if len(sys.argv) > 3 else 6.0
+z = f[:, 40, 6, 6] + f[:, 40, 6, 5] - G * f[:, 37, 6, 6] + B
+u = np.maximum(z, 0)
+print("G", G, "B", B, "K", K, " frames u>0.05:", ((u > 0.05) & valid).sum())
+hist, e = np.histogram(x[(u > 0.05) & valid], bins=np.arange(0, 2100, 50))
+print("x-hist of firing:", {int(e[i]): int(hist[i]) for i in range(len(hist)) if hist[i]})
+for lo, hi in ((0, 990), (1110, 1270), (1380, 2100)):
+    m = valid & (u > 0.05) & (x >= lo) & (x < hi)
+    if m.any(): print(f"  off-pit [{lo},{hi}): n {m.sum()} u mean {u[m].mean():.2f} max {u[m].max():.2f}; base dq there mean {dq[m].mean():+.2f}; frac actions jump {a[m].mean():.2f}")
+newdq = dq - K * u
+print("pit1 approach, per episode: x/h/base dq -> new dq  (only x 1027..1062)")
+for e_ in (15, 24, 21, 23, 4, 7, 1, 0, 9):
+    m = np.flatnonzero(valid & (ep == e_) & (x >= 1027) & (x <= 1062))
+    print(f" ep{e_:2d}: " + " ".join(f"{x[i]}/{h[i]}/{dq[i]:+.1f}>{newdq[i]:+.1f}" for i in m))
+print("pit2 approach (x 1310..1345)")
+for e_ in (3, 5, 15, 16, 21):
+    m = np.flatnonzero(valid & (ep == e_) & (x >= 1310) & (x <= 1345))
+    print(f" ep{e_:2d}: " + " ".join(f"{x[i]}/{dq[i]:+.1f}>{newdq[i]:+.1f}" for i in m))
+EOF
+<python> work/an16.py 2.0 0.0 6.0
+#46 Bash: cat > work/an17.py << 'EOF'
+import numpy as np, sys
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = sys.argv[4] if len(sys.argv) > 4 else "000"
+t = np.load(f"log/calls/{call}/trace.npz"); zf = np.load(f"work/feats_{call}.npz")
+f = zf["f"].reshape(-1, 64, 7, 7); valid = zf["valid"]
+x = t["x_before"]; ep = t["episode"]; q = t["q"]; dq = q[:,1]-q[:,0]; a = t["action"]
+G, B, K = float(sys.argv[1]), float(sys.argv[2]), float(sys.argv[3])
+T = f[:, 40, 6, 6] + f[:, 43, 6, 6] + f[:, 40, 6, 5] + f[:, 43, 6, 5]
+z0 = T - G * f[:, 37, 6, 6]
+for b in (0.0, B):
+    u = np.maximum(z0 + b, 0)
+    m = valid & (u > 0.02) & ((x < 990) | ((x > 1110) & (x < 1270)) | (x > 1380))
+    print(f"bias {b}: off-pit firing frames {m.sum()}, u mean {u[m].mean() if m.any() else 0:.2f} max {u[m].max() if m.any() else 0:.2f}",
+          "x-hist", {int(k): int(v) for k, v in zip(*np.unique(x[m] // 50 * 50, return_counts=True))})
+u = np.maximum(z0 + B, 0); newdq = dq - K * u
+def pit_left(p):
+    sky = (p[75:83, :] == 137).all(axis=0); c = np.flatnonzero(sky); return int(c[0]) if c.size else -1
+P = t["picture"]
+for name, lo, hi in (("pit1", 960, 1104), ("pit2", 1230, 1376)):
+    m = np.flatnonzero(valid & (x >= lo) & (x <= hi)); pc = np.array([pit_left(P[i]) for i in m])
+    print(name, "u by pit col (mean/min/max):")
+    print("   " + " | ".join(f"{c}: {u[m][pc==c].mean():.2f} {u[m][pc==c].min():.2f} {u[m][pc==c].max():.2f}" for c in range(52, 74) if (pc==c).any()))
+for e_ in (15, 21, 23, 0, 9):
+    m = np.flatnonzero(valid & (ep == e_) & (x >= 1027) & (x <= 1068))
+    print(f" pit1 ep{e_:2d}: " + " ".join(f"{x[i]}/{dq[i]:+.1f}>{newdq[i]:+.1f}" for i in m))
+for e_ in (3, 5, 15, 16, 21):
+    m = np.flatnonzero(valid & (ep == e_) & (x >= 1310) & (x <= 1345))
+    print(f" pit2 ep{e_:2d}: " + " ".join(f"{x[i]}/{dq[i]:+.1f}>{newdq[i]:+.1f}" for i in m))
+EOF
+<python> work/an17.py 3.5 -0.4 5.0
+#47 Bash: cat > work/make_step1.py << 'EOF'
+"""Step 1: turn dead hidden unit 0 into a hand-built 'pit is still far ahead -> do not press A' unit."""
+import numpy as np, torch, sys
+sys.path.insert(0, ".")
+from mario_tool import forward
+w = dict(np.load("base.npz"))
+H = 0                                   # a dead unit: tiny weights, never matters
+def idx(ch, row, col): return ch * 49 + row * 7 + col
+print("unit", H, "old row norm", np.linalg.norm(w["7.weight"][H]), "old bias", w["7.bias"][H], "old W9", w["9.weight"][:, H])
+w["7.weight"][H, :] = 0.0
+for ch in (40, 43):                     # pit detectors, bottom feature row, two right-most columns
+    w["7.weight"][H, idx(ch, 6, 6)] = 1.0
+    w["7.weight"][H, idx(ch, 6, 5)] = 1.0
+w["7.weight"][H, idx(37, 6, 6)] = -3.5  # pit's far edge already well inside the screen -> pit is near -> switch off
+w["7.bias"][H] = -0.4                   # ignore the weak response these channels give to a pipe at the screen edge
+w["9.weight"][0, H] = 0.0
+w["9.weight"][1, H] = -5.0              # active unit lowers Q[1] - Q[0]
+for k in w: assert w[k].dtype == np.float32
+np.savez("work/step1.npz", **w)
+# sanity check on the recorded baseline frames
+t = np.load("log/calls/000/trace.npz"); valid = np.load("work/feats_000.npz")["valid"]
+pic = t["picture"]; n = len(pic)
+st = np.stack([pic[max(i-3, 0):i+1] if i >= 3 else np.repeat(pic[i:i+1], 4, 0) for i in range(n)])
+tw = {k: torch.from_numpy(v) for k, v in w.items()}
+with torch.no_grad():
+    q, h = forward(tw, torch.from_numpy(st))
+q = q.numpy(); dq_new = q[:, 1] - q[:, 0]; dq_old = t["q"][:, 1] - t["q"][:, 0]
+x = t["x_before"]; ch = np.abs(dq_new - dq_old) > 0.05
+print("frames changed by > 0.05:", (ch & valid).sum(), "of", valid.sum())
+print("x-hist of changed frames:", {int(k): int(v) for k, v in zip(*np.unique(x[ch & valid] // 50 * 50, return_counts=True))})
+print("max |change| where new unit is silent:", np.abs(dq_new - dq_old)[valid & (h.numpy()[:, H] == 0)].max())
+print("decisions flipped:", ((dq_new > 0) != (dq_old > 0))[valid].sum(), " jump->walk:", ((dq_new <= 0) & (dq_old > 0))[valid].sum())
+EOF
+<python> work/make_step1.py
+#48 Write: <packet>\work\why1.md
+#49 Bash [background]: <python> mario_tool.py step work/step1.npz --reasoning work/why1.md --tokens unknown > work/step1_out.txt 2>&1
+#50 Bash: cat > work/goomba_det.py << 'EOF'
+import numpy as np
+def goomba_cols(p):
+    """centre columns of ground-level goombas in an 84x84 picture"""
+    p = p.astype(np.int32)
+    m = (p[71] >= 170) & (p[71] <= 205) & (p[69] <= 105) & (p[70] >= 118) & (p[70] <= 150) & (p[68] >= 105) & (p[68] <= 125)
+    c = np.flatnonzero(m)
+    out = []
+    for v in c:
+        if not out or v - out[-1] > 2: out.append(int(v))
+    return out
+if __name__ == "__main__":
+    t = np.load("log/calls/000/trace.npz")
+    P = t["picture"]; x = t["x_before"]; ep = t["episode"]
+    n = np.array([len(goomba_cols(p)) for p in P])
+    print("frames with 0/1/2/3+ goombas:", [(n == k).sum() for k in (0, 1, 2)], (n >= 3).sum())
+    hist = {}
+    for i in np.flatnonzero(n > 0):
+        hist[int(x[i] // 100 * 100)] = hist.get(int(x[i] // 100 * 100), 0) + 1
+    print("x-hist of frames with goombas:", dict(sorted(hist.items())))
+    for e in (26, 13, 21):
+        m = np.flatnonzero(ep == e)
+        print("ep", e, " ".join(f"{x[i]}:{goomba_cols(P[i])}" for i in m if goomba_cols(P[i]))[:1500])
+EOF
+<python> work/goomba_det.py
+#51 Bash: cat > work/an18.py << 'EOF'
+import numpy as np, json, sys
+sys.path.insert(0, "work")
+from mario_det import mario_bottom
+from goomba_det import goomba_cols
+call = sys.argv[1]; eps = [int(v) for v in sys.argv[2].split(",")]; n = int(sys.argv[3])
+t = np.load(f"log/calls/{call}/trace.npz")
+ep = t["episode"]; x = t["x_before"]; q = t["q"]; a = t["action"]; r = t["random"]; P = t["picture"]
+for e in eps:
+    m = np.flatnonzero(ep == e)[-n:]
+    out = []
+    for i in m:
+        b = mario_bottom(P[i]); h = "?" if b < 0 else str(71-b)
+        act = ("J" if a[i] else "o") if r[i] else str(a[i])
+        g = [c for c in goomba_cols(P[i]) if c > 36]
+        out.append(f"{x[i]}/h{h}/g{','.join(map(str,g))}/{q[i,1]-q[i,0]:+.1f}/{act}")
+    print(f"ep{e:2d}: " + "  ".join(out))
+EOF
+<python> work/an18.py 000 17,26,8,12,13,19,22,28 14
+#52 Bash: cat work/step1_out.txt
+#53 Bash: cat > work/an19.py << 'EOF'
+import numpy as np, sys
+sys.path.insert(0, "work")
+from goomba_det import goomba_cols
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = sys.argv[1] if len(sys.argv) > 1 else "000"
+t = np.load(f"log/calls/{call}/trace.npz")
+x = t["x_before"]; q = t["q"]; dq = q[:,1]-q[:,0]; a = t["action"]; P = t["picture"]; rnd = t["random"]
+h = np.load(f"work/h_{call}.npy")
+near = np.array([min([c for c in goomba_cols(p) if c >= 44], default=-1) for p in P])
+np.save(f"work/near_{call}.npy", near)
+print("nearest goomba col ahead -> on-ground frames (h<=1): n, mean dq, frac dq>0 | all frames: n, mean dq, frac dq>0")
+for lo in range(44, 84, 3):
+    m = (near >= lo) & (near < lo + 3)
+    g = m & (h >= 0) & (h <= 1)
+    print(f"  col {lo}-{lo+2}: ground n {g.sum():4d} dq {dq[g].mean() if g.any() else 0:+.2f} jump {np.mean(dq[g] > 0) if g.any() else 0:.2f} | all n {m.sum():4d} dq {dq[m].mean():+.2f} jump {np.mean(dq[m] > 0):.2f}")
+m = near < 0; g = m & (h >= 0) & (h <= 1)
+print(f"  no goomba: ground n {g.sum()} dq {dq[g].mean():+.2f} jump {np.mean(dq[g] > 0):.2f} | all n {m.sum()} dq {dq[m].mean():+.2f} jump {np.mean(dq[m] > 0):.2f}")
+EOF
+<python> work/an19.py 000; cat work/step1_out.txt | tail -3
+#54 Bash: cat > work/an20.py << 'EOF'
+import numpy as np, sys
+sys.path.insert(0, "work")
+from goomba_det import goomba_cols
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = sys.argv[1] if len(sys.argv) > 1 else "000"
+t = np.load(f"log/calls/{call}/trace.npz"); zf = np.load(f"work/feats_{call}.npz")
+f = zf["f"].reshape(-1, 64, 7, 7); valid = zf["valid"]; P = t["picture"]
+gc = [goomba_cols(p) for p in P]
+n = len(P)
+for row in (6, 5):
+    on = np.zeros((64, 7)); off = np.zeros((64, 7)); non = np.zeros(7); noff = np.zeros(7)
+    fon = np.zeros((64, 7)); foff = np.zeros((64, 7))
+    for c in range(3, 7):
+        I = np.array([any(8*c+10 <= g <= 8*c+26 for g in gs) for gs in gc])
+        N = np.array([not any(8*c-4 <= g <= 8*c+40 for g in gs) for gs in gc])
+        A = f[:, :, row, c]
+        on[:, c] = A[valid & I].mean(0); off[:, c] = A[valid & N].mean(0)
+        fon[:, c] = (A[valid & I] > 0.1).mean(0); foff[:, c] = (A[valid & N] > 0.1).mean(0)
+        non[c] = (valid & I).sum(); noff[c] = (valid & N).sum()
+    print("row", row, "n on", non[3:], "n off", noff[3:])
+    score = (fon - foff)[:, 3:7].mean(1)
+    for ch in np.argsort(-score)[:10]:
+        print(f"  ch{ch:2d}: on mean {on[ch,3:]} frac {fon[ch,3:]} | off mean {off[ch,3:]} frac {foff[ch,3:]}")
+EOF
+<python> work/an20.py 000; tail -2 work/step1_out.txt
+#55 Bash: <python> work/feats.py 001 && cat > work/an21.py << 'EOF'
+import numpy as np, json, sys
+sys.path.insert(0, "work")
+from mario_det import mario_bottom
+from goomba_det import goomba_cols
+call = sys.argv[1]; x0 = int(sys.argv[2]); x1 = int(sys.argv[3])
+t = np.load(f"log/calls/{call}/trace.npz")
+ep = t["episode"]; x = t["x_before"]; q = t["q"]; a = t["action"]; r = t["random"]; P = t["picture"]
+res = json.load(open(f"log/calls/{call}/result.json"))
+for e in res["episodes"]:
+    m = np.flatnonzero((ep == e["episode"]) & (x >= x0) & (x <= x1))
+    if m.size == 0: continue
+    out = []
+    for i in m:
+        act = ("J" if a[i] else "o") if r[i] else str(a[i])
+        g = [c for c in goomba_cols(P[i]) if c > 36]
+        out.append(f"{x[i]}/g{','.join(map(str,g))}/{q[i,1]-q[i,0]:+.1f}/{act}")
+    print(f"ep{e['episode']:2d} max{e['max_x']:5d}: " + " ".join(out))
+EOF
+<python> work/an21.py 001 1425 1530
+#56 Bash: <python> work/an2.py 001 1120 1330 2>&1 | grep -v "dq:" | head -40
+#57 Bash: cat > work/an22.py << 'EOF'
+import numpy as np, sys
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = "001"
+t = np.load(f"log/calls/{call}/trace.npz"); zf = np.load(f"work/feats_{call}.npz")
+f = zf["f"].reshape(-1, 64, 7, 7); valid = zf["valid"]
+x = t["x_before"]; ep = t["episode"]; q = t["q"]; dq = q[:,1]-q[:,0]; a = t["action"]
+B, K = float(sys.argv[1]), float(sys.argv[2])
+z = f[:, 40, 6, 0] + f[:, 43, 6, 0] + f[:, 40, 6, 1] + f[:, 43, 6, 1]
+u = np.maximum(z + B, 0)
+m = valid & (u > 0.02)
+print("firing frames", m.sum(), "x-hist(50):", {int(k): int(v) for k, v in zip(*np.unique(x[m] // 50 * 50, return_counts=True))})
+for lo, hi in ((0, 1100), (1250, 1380), (1520, 2440), (2560, 4000)):
+    k = m & (x >= lo) & (x < hi)
+    if k.any(): print(f"  off-target [{lo},{hi}): n {k.sum()} u mean {u[k].mean():.2f} max {u[k].max():.2f} base dq mean {dq[k].mean():+.2f}")
+print("u by x (bins of 7) after pit 2, mean/min/max and dq:")
+for lo in range(1397, 1510, 7):
+    k = valid & (x >= lo) & (x < lo + 7)
+    if k.any(): print(f"  x {lo}-{lo+6}: n {k.sum():3d} u {u[k].mean():.2f} [{u[k].min():.2f},{u[k].max():.2f}] dq mean {dq[k].mean():+.2f} max {dq[k].max():+.2f}")
+print("u by x after pit 1:")
+for lo in range(1110, 1215, 7):
+    k = valid & (x >= lo) & (x < lo + 7)
+    if k.any(): print(f"  x {lo}-{lo+6}: n {k.sum():3d} u {u[k].mean():.2f} [{u[k].min():.2f},{u[k].max():.2f}] dq mean {dq[k].mean():+.2f} jumpfrac {np.mean(dq[k]>0):.2f}")
+newdq = dq - K * u
+for e_ in (3, 21, 23, 6, 9, 0, 5, 10, 27):
+    k = np.flatnonzero(valid & (ep == e_) & (x >= 1425) & (x <= 1500))
+    print(f" ep{e_:2d}: " + " ".join(f"{x[i]}/{dq[i]:+.1f}>{newdq[i]:+.1f}" for i in k))
+EOF
+<python> work/an22.py -0.3 4.0
+#58 Bash: <python> work/sheet.py 001 15 1150 1240 work/s1_ep15.png 0 7 4
+#59 Read: <packet>\work\s1_ep15.png
+#60 Bash: <python> work/an21.py 001 1300 1425 | grep -E "^ep( 4| 7|24|25| 5|10)" ; echo ---; <python> work/an21.py 001 1020 1140 | grep -E "^ep( 2|14)"
+#61 Bash: cat > work/make_step2.py << 'EOF'
+"""Step 2: dead hidden unit 1 becomes 'a pit is just behind Mario (left part of the screen) -> do not press A'."""
+import numpy as np, torch, sys
+sys.path.insert(0, ".")
+from mario_tool import forward
+w = dict(np.load("log/steps/01/network.npz"))
+H = 1
+def idx(ch, row, col): return ch * 49 + row * 7 + col
+print("unit", H, "old row norm", np.linalg.norm(w["7.weight"][H]), "old bias", w["7.bias"][H], "old W9", w["9.weight"][:, H])
+w["7.weight"][H, :] = 0.0
+for ch in (40, 43):                     # the same pit detectors as step 1, now in the two left-most columns
+    w["7.weight"][H, idx(ch, 6, 0)] = 1.0
+    w["7.weight"][H, idx(ch, 6, 1)] = 1.0
+w["7.bias"][H] = -0.3
+w["9.weight"][0, H] = 0.0
+w["9.weight"][1, H] = -4.0
+for k in w: assert w[k].dtype == np.float32
+np.savez("work/step2.npz", **w)
+# sanity check on the frames recorded in step 1 (call 001)
+t = np.load("log/calls/001/trace.npz"); valid = np.load("work/feats_001.npz")["valid"]
+pic = t["picture"]; n = len(pic)
+st = np.stack([pic[i-3:i+1] if i >= 3 else np.repeat(pic[i:i+1], 4, 0) for i in range(n)])
+tw = {k: torch.from_numpy(v) for k, v in w.items()}
+with torch.no_grad():
+    q = torch.cat([forward(tw, torch.from_numpy(st[s:s+1024]))[0] for s in range(0, n, 1024)]).numpy()
+dq_new = q[:, 1] - q[:, 0]; dq_old = t["q"][:, 1] - t["q"][:, 0]
+x = t["x_before"]; ch = np.abs(dq_new - dq_old) > 0.05
+print("frames changed by > 0.05:", (ch & valid).sum(), "of", valid.sum())
+print("x-hist of changed frames:", {int(k): int(v) for k, v in zip(*np.unique(x[ch & valid] // 50 * 50, return_counts=True))})
+print("decisions flipped:", ((dq_new > 0) != (dq_old > 0))[valid].sum(), " jump->walk:", ((dq_new <= 0) & (dq_old > 0))[valid].sum())
+EOF
+<python> work/make_step2.py
+#62 Write: <packet>\work\why2.md
+#63 Bash [background]: <python> mario_tool.py step work/step2.npz --reasoning work/why2.md --tokens unknown > work/step2_out.txt 2>&1
+#64 Bash: <python> work/an21.py 000 228 310 | head -16
+#65 Bash: <python> work/sheet.py 000 19 0 0 work/ep19_end.png 14 7 4 && <python> work/sheet.py 000 13 0 0 work/ep13_end.png 14 7 4
+#66 Read: <packet>\work\ep19_end.png
+#67 Read: <packet>\work\ep13_end.png
+#68 Bash: cat > work/an23.py << 'EOF'
+import numpy as np, json, sys
+sys.path.insert(0, "work")
+from mario_det import mario_bottom
+from goomba_det import goomba_cols
+call = sys.argv[1]; x0 = int(sys.argv[2]); x1 = int(sys.argv[3]); eps = [int(v) for v in sys.argv[4].split(",")]
+t = np.load(f"log/calls/{call}/trace.npz")
+ep = t["episode"]; x = t["x_before"]; q = t["q"]; a = t["action"]; r = t["random"]; P = t["picture"]
+for e in eps:
+    m = np.flatnonzero((ep == e) & (x >= x0) & (x <= x1))
+    out = []
+    for i in m:
+        b = mario_bottom(P[i]); h = "?" if b < 0 else str(71-b)
+        act = ("J" if a[i] else "o") if r[i] else str(a[i])
+        g = [c for c in goomba_cols(P[i]) if c > 30]
+        out.append(f"{x[i]}/h{h}/g{','.join(map(str,g))}/{q[i,1]-q[i,0]:+.1f}/{act}")
+    print(f"ep{e:2d}: " + " ".join(out))
+EOF
+<python> work/an23.py 000 596 745 0,1,2,3,4,5,6,7 | cut -c1-1500
+#69 Bash: cat work/step2_out.txt
+#70 Bash: <python> work/feats.py 002 | head -1 && <python> work/an23.py 002 1432 1540 3,20,29,6,9,18,21,23,11 | cut -c1-1400
+#71 Bash: <python> work/sheet.py 002 6 1485 1540 work/s2_ep6.png 0 7 4 && <python> work/sheet.py 002 3 1470 1510 work/s2_ep3.png 0 7 4
+#72 Read: <packet>\work\s2_ep6.png
+#73 Bash: <python> work/an23.py 002 1464 1560 0,16,27,1,5,10,15 | cut -c1-1300
+#74 Bash: cat > work/an24.py << 'EOF'
+import numpy as np
+t = np.load("log/calls/002/trace.npz")
+ep = t["episode"]; x = t["x_before"]; P = t["picture"]; q = t["q"]; a = t["action"]
+def pit_left(p):
+    sky = (p[75:83, :] == 137).all(axis=0); c = np.flatnonzero(sky); return int(c[0]) if c.size else -1
+print("ep: stall decisions at pipe1(~434) pipe2(~594) pipe3(~722) pipe4(~898) | implied mario col near pit1 | max_x")
+for e in range(30):
+    m = ep == e
+    xs = x[m]
+    st = [int(((xs >= lo) & (xs <= hi)).sum()) for lo, hi in ((425, 437), (585, 597), (714, 725), (890, 900))]
+    k = np.flatnonzero(m & (x >= 1030) & (x <= 1060))
+    mc = [pit_left(P[i]) - (1104 - x[i]) / (256/84) for i in k if pit_left(P[i]) >= 0]
+    print(f"ep{e:2d}: stalls {st}  mc {np.mean(mc) if mc else float('nan'):.1f}  max {xs.max()}")
+EOF
+<python> work/an24.py
+#75 Bash: cat > work/an25.py << 'EOF'
+import numpy as np
+t = np.load("log/calls/002/trace.npz")
+ep = t["episode"]; x = t["x_before"]; P = t["picture"]; q = t["q"]; a = t["action"]; r = t["random"]; st = t["step"]
+# locate HUD coin icon: find pixels in rows 0..16 whose value varies a lot within a stall
+m = np.flatnonzero((ep == 1) & (x >= 714) & (x <= 725))
+S = P[m].astype(float)
+v = S.std(0)
+ys, xs = np.nonzero(v > 8)
+print("varying pixels during stall (row,col,std,min,max):")
+for yy, xx in list(zip(ys, xs))[:40]:
+    print(f"  ({yy},{xx}) std {v[yy,xx]:.1f} min {S[:,yy,xx].min():.0f} max {S[:,yy,xx].max():.0f}")
+print("n varying", len(ys), "rows", sorted(set(ys.tolist())), "cols", sorted(set(xs.tolist())))
+EOF
+<python> work/an25.py
+#76 Bash: cat > work/an26.py << 'EOF'
+import numpy as np, sys
+sys.path.insert(0, "work")
+from mario_det import mario_bottom
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = "002"
+t = np.load(f"log/calls/{call}/trace.npz"); zf = np.load(f"work/feats_{call}.npz")
+F = zf["f"]; valid = zf["valid"]; P = t["picture"]; ep = t["episode"]; x = t["x_before"]
+hb = np.array([mario_bottom(p) for p in P]); h = np.where(hb >= 0, 71 - hb, -1)
+np.save(f"work/h_{call}.npy", h)
+n = len(h)
+prev_ok = np.zeros(n, bool); prev_ok[1:] = (ep[1:] == ep[:-1]) & (h[1:] >= 0) & (h[:-1] >= 0) & (h[1:] <= 30) & (h[:-1] <= 30)
+dh = np.zeros(n); dh[1:] = h[1:] - h[:-1]
+rising = valid & prev_ok & (dh >= 3) & (x > 150)
+other = valid & prev_ok & (dh <= 1) & (x > 150)          # falling, level, or on the ground
+ground = valid & prev_ok & (h <= 1) & (np.abs(dh) <= 1) & (x > 150)
+falling = valid & prev_ok & (dh <= -3) & (x > 150)
+print("rising", rising.sum(), "other", other.sum(), "ground", ground.sum(), "falling", falling.sum())
+fr = (F[rising] > 0.1).mean(0); fo = (F[other] > 0.1).mean(0); fg = (F[ground] > 0.1).mean(0); ff = (F[falling] > 0.1).mean(0)
+mr = F[rising].mean(0); mo = F[other].mean(0)
+score = fr - fo
+for i in np.argsort(-score)[:15]:
+    ch, r, c = i // 49, (i % 49) // 7, i % 7
+    print(f"  ch{ch:2d} r{r} c{c}: rising frac {fr[i]:.2f} mean {mr[i]:.2f} | other frac {fo[i]:.2f} mean {mo[i]:.2f} | ground {fg[i]:.2f} falling {ff[i]:.2f}")
+# combined channel sums over positions around mario (rows 2..6, cols 3..5)
+Fr = F.reshape(-1, 64, 7, 7)[:, :, 2:7, 3:6].sum((2, 3))
+sr = (Fr[rising] > 0.2).mean(0); so = (Fr[other] > 0.2).mean(0); sg = (Fr[ground] > 0.2).mean(0); sf = (Fr[falling] > 0.2).mean(0)
+print("channel sums over rows 2-6, cols 3-5:")
+for ch in np.argsort(-(sr - so))[:8]:
+    print(f"  ch{ch:2d}: rising {sr[ch]:.2f} mean {Fr[rising][:, ch].mean():.2f} | other {so[ch]:.2f} mean {Fr[other][:, ch].mean():.2f} | ground {sg[ch]:.2f} falling {sf[ch]:.2f}")
+EOF
+<python> work/an26.py
+#77 Bash: cat > work/an27.py << 'EOF'
+import numpy as np
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = "002"
+t = np.load(f"log/calls/{call}/trace.npz"); valid = np.load(f"work/feats_{call}.npz")["valid"]
+H = t["hidden"].astype(np.float32); ep = t["episode"]; x = t["x_before"]; h = np.load(f"work/h_{call}.npy")
+w = dict(np.load("log/steps/02/network.npz")); d = w["9.weight"][1] - w["9.weight"][0]
+n = len(h)
+prev_ok = np.zeros(n, bool); prev_ok[1:] = (ep[1:] == ep[:-1]) & (h[1:] >= 0) & (h[:-1] >= 0) & (h[1:] <= 30) & (h[:-1] <= 30)
+dh = np.zeros(n); dh[1:] = h[1:] - h[:-1]
+rising = valid & prev_ok & (dh >= 3) & (x > 150)
+ground = valid & prev_ok & (h <= 1) & (np.abs(dh) <= 1) & (x > 150)
+falling = valid & prev_ok & (dh <= -3) & (x > 150)
+print("rising", rising.sum(), "ground", ground.sum(), "falling", falling.sum())
+def stats(m): return H[m].mean(0), (H[m] > 0.05).mean(0)
+mr, fr = stats(rising); mg, fg = stats(ground); mf, ff = stats(falling)
+sd = H[valid].std(0) + 1e-6
+for name, s in (("RISING vs rest", (mr - np.maximum(mg, mf)) / sd), ("GROUND vs rest", (mg - np.maximum(mr, mf)) / sd), ("FALLING vs rest", (mf - np.maximum(mr, mg)) / sd)):
+    print(name)
+    for u in np.argsort(-s)[:8]:
+        print(f"  unit {u:3d} W9diff {d[u]:+.2f}: rising {mr[u]:.2f}/{fr[u]:.2f}  ground {mg[u]:.2f}/{fg[u]:.2f}  falling {mf[u]:.2f}/{ff[u]:.2f}")
+EOF
+<python> work/an27.py
+#78 Bash: <python> work/an18.py 002 11,16,27,15,23,5,10,21,0,1 11 | cut -c1-900
+#79 Bash: cat > work/an28.py << 'EOF'
+import numpy as np, sys
+sys.path.insert(0, "work")
+from goomba_det import goomba_cols
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = "002"
+t = np.load(f"log/calls/{call}/trace.npz"); zf = np.load(f"work/feats_{call}.npz")
+f = zf["f"].reshape(-1, 64, 7, 7); valid = zf["valid"]; P = t["picture"]
+gc = [goomba_cols(p) for p in P]
+bins = np.arange(-6, 42, 4)
+best = []
+for row in (6, 5):
+    prof = np.zeros((64, len(bins) - 1)); cnt = np.zeros(len(bins) - 1)
+    base = np.zeros(64); nb = 0
+    for c in range(2, 7):
+        A = f[:, :, row, c]
+        for i in np.flatnonzero(valid):
+            g = [v - 8 * c for v in gc[i] if -10 <= v - 8 * c <= 46]
+            if len(g) == 0:
+                if not gc[i]: base += A[i]; nb += 1
+            elif len(g) == 1 and bins[0] <= g[0] < bins[-1]:
+                k = np.digitize(g[0], bins) - 1
+                prof[:, k] += A[i]; cnt[k] += 1
+    prof /= np.maximum(cnt, 1); base /= nb
+    print("row", row, "counts per rel-bin", cnt.astype(int), "bins", bins[:-1])
+    score = prof.max(1) - 3 * base
+    for ch in np.argsort(-score)[:8]:
+        print(f"  ch{ch:2d} base {base[ch]:.3f} profile {prof[ch]}")
+EOF
+<python> work/an28.py
+#80 Bash: cat > work/an29.py << 'EOF'
+import numpy as np
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = "002"
+t = np.load(f"log/calls/{call}/trace.npz"); zf = np.load(f"work/feats_{call}.npz")
+F = zf["f"]; valid = zf["valid"]; ep = t["episode"]; x = t["x_before"]; h = np.load(f"work/h_{call}.npy")
+n = len(h)
+prev_ok = np.zeros(n, bool); prev_ok[1:] = (ep[1:] == ep[:-1]) & (h[1:] >= 0) & (h[:-1] >= 0) & (h[1:] <= 30) & (h[:-1] <= 30)
+dh = np.zeros(n); dh[1:] = h[1:] - h[:-1]
+falling = valid & prev_ok & (dh <= -3) & (x > 150)
+rising = valid & prev_ok & (dh >= 2) & (x > 150)
+ground = valid & prev_ok & (np.abs(dh) <= 1) & (x > 150)
+print("falling", falling.sum(), "rising", rising.sum(), "level/ground", ground.sum())
+ff = (F[falling] > 0.1).mean(0); fr = (F[rising] > 0.1).mean(0); fg = (F[ground] > 0.1).mean(0)
+mf = F[falling].mean(0)
+score = ff - np.maximum(fr, fg) * 3
+for i in np.argsort(-score)[:25]:
+    ch, r, c = i // 49, (i % 49) // 7, i % 7
+    print(f"  ch{ch:2d} r{r} c{c}: falling frac {ff[i]:.2f} mean {mf[i]:.2f} | rising {fr[i]:.2f} | level {fg[i]:.2f}")
+# per-channel union over rows 1..6 and cols 3..5 (max)
+Fm = F.reshape(-1, 64, 7, 7)[:, :, 1:7, 3:6].max((2, 3))
+uf = (Fm[falling] > 0.15).mean(0); ur = (Fm[rising] > 0.15).mean(0); ug = (Fm[ground] > 0.15).mean(0)
+print("channel max over rows 1-6, cols 3-5 (>0.15):")
+for ch in np.argsort(-(uf - 2 * np.maximum(ur, ug)))[:8]:
+    print(f"  ch{ch:2d}: falling {uf[ch]:.2f} rising {ur[ch]:.2f} level {ug[ch]:.2f}")
+EOF
+<python> work/an29.py
+#81 Bash: cat > work/an30.py << 'EOF'
+import numpy as np, sys
+sys.path.insert(0, "work")
+from goomba_det import goomba_cols
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = "002"
+t = np.load(f"log/calls/{call}/trace.npz")
+H = t["hidden"].astype(np.float32); x = t["x_before"]; P = t["picture"]
+w = dict(np.load("log/steps/02/network.npz")); d = w["9.weight"][1] - w["9.weight"][0]
+near = np.array([min([c for c in goomba_cols(p) if c >= 46], default=-1) for p in P])
+units = [376, 375, 205, 448, 416, 398, 362, 196, 5, 485, 374, 442, 483, 290, 489, 122, 277, 342, 172, 170, 244, 13, 67]
+bins = [46, 50, 54, 58, 62, 66, 70, 74, 78, 84]
+print("unit  diff | mean act by nearest-goomba col bin", bins[:-1], "| none | top x-bins(100) by mean act")
+for u in units:
+    row = [H[(near >= bins[i]) & (near < bins[i+1]), u].mean() for i in range(len(bins)-1)]
+    none = H[near < 0, u].mean()
+    xb = x // 100 * 100
+    xm = {int(b): H[xb == b, u].mean() for b in np.unique(xb)}
+    top = sorted(xm.items(), key=lambda kv: -kv[1])[:4]
+    print(f"{u:4d} {d[u]:+.2f} | " + " ".join(f"{v:5.2f}" for v in row) + f" | {none:5.2f} | " + " ".join(f"{k}:{v:.2f}" for k, v in top))
+EOF
+<python> work/an30.py
+#82 Bash: cat > work/an31.py << 'EOF'
+import numpy as np
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = "002"
+t = np.load(f"log/calls/{call}/trace.npz"); valid = np.load(f"work/feats_{call}.npz")["valid"]
+ep = t["episode"]; x = t["x_before"]; h = np.load(f"work/h_{call}.npy"); q = t["q"]; dq = q[:, 1] - q[:, 0]; rnd = t["random"]
+n = len(h)
+prev_ok = np.zeros(n, bool); prev_ok[1:] = (ep[1:] == ep[:-1]) & (h[1:] >= 0) & (h[:-1] >= 0) & (h[1:] <= 30) & (h[:-1] <= 30)
+dh = np.zeros(n); dh[1:] = h[1:] - h[:-1]
+stall = np.zeros(n, bool); stall[1:] = (ep[1:] == ep[:-1]) & (np.abs(x[1:] - x[:-1]) <= 1)
+base = valid & prev_ok & (x > 150) & ~stall
+for name, m in (("rising (dh>=3)", base & (dh >= 3)), ("near apex (|dh|<=2, h>=6)", base & (np.abs(dh) <= 2) & (h >= 6)),
+                ("falling (dh<=-3)", base & (dh <= -3)), ("ground (h<=1,|dh|<=1)", base & (h <= 1) & (np.abs(dh) <= 1)),
+                ("stalled", valid & stall)):
+    v = dq[m]
+    print(f"{name:28s} n {m.sum():5d} mean {v.mean():+.2f} pct[10,25,50,75,90] {np.percentile(v, [10,25,50,75,90])} frac>0 {np.mean(v>0):.2f} frac |dq|<0.5 {np.mean(np.abs(v)<0.5):.2f}")
+EOF
+<python> work/an31.py
+#83 Bash: <python> work/sheet.py 002 1 2380 2480 work/s2_ep1_pit3.png 0 8 3 && <python> work/an23.py 002 2330 2480 0,1 | cut -c1-1500
+#84 Read: <packet>\work\s2_ep1_pit3.png
+#85 Bash: cat > work/an32.py << 'EOF'
+import numpy as np
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+t = np.load("log/calls/002/trace.npz"); zf = np.load("work/feats_002.npz")
+f = zf["f"].reshape(-1, 64, 7, 7); valid = zf["valid"]
+ep = t["episode"]; x = t["x_before"]; P = t["picture"]; H = t["hidden"]; q = t["q"]
+def pit_left(p):
+    sky = (p[75:83, :] == 137).all(axis=0); c = np.flatnonzero(sky); return int(c[0]) if c.size else -1
+for e in (0, 1):
+    m = np.flatnonzero((ep == e) & (x >= 2330) & (x <= 2475))
+    seen = set(); out = []
+    for i in m:
+        if x[i] in seen: continue
+        seen.add(x[i]); pl = pit_left(P[i])
+        mc = pl - (2448 - x[i]) / (256/84) if pl >= 0 else float("nan")
+        out.append(f"{x[i]}:p{pl}/mc{mc:.1f}/u0={H[i,0]:.2f}/u1={H[i,1]:.2f}/c40[{f[i,40,6,4]:.1f},{f[i,40,6,5]:.1f},{f[i,40,6,6]:.1f}]")
+    print("ep", e, " ".join(out))
+EOF
+<python> work/an32.py | cut -c1-2600
+#86 Bash: <python> work/an2.py 002 1540 1720 | grep -v "dq:" 
+#87 Bash: <python> work/an23.py 002 1565 1675 1,10,21,11,27 | cut -c1-1150
+#88 Bash: cat > work/an33.py << 'EOF'
+import numpy as np
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+t = np.load("log/calls/002/trace.npz"); zf = np.load("work/feats_002.npz")
+F = zf["f"]; valid = zf["valid"]
+ep = t["episode"]; x = t["x_before"]; P = t["picture"].astype(np.int32); a = t["action"]
+h = np.load("work/h_002.npy")
+# walking on flat ground: h==0 now and in the 2 previous decisions, x advancing 6..8 px each decision
+n = len(x); walk = np.zeros(n, bool)
+for i in range(3, n):
+    if ep[i] == ep[i-3] and all(h[j] == 0 for j in (i-2, i-1, i)) and all(6 <= x[j] - x[j-1] <= 8 for j in (i-2, i-1, i)):
+        walk[i] = True
+walk &= valid
+print("walking frames:", walk.sum())
+# Mario sprite crop signature: rows 66..71, cols (unknown) -> use the 6x10 crop at cols 37..47 minus sky; cluster by simple hash of sign pattern
+idx = np.flatnonzero(walk)
+crops = P[idx][:, 65:72, 36:50]
+# look at variability of crop across consecutive walking decisions: print few sequences
+runs = []
+start = None
+for k in range(len(idx)):
+    if k > 0 and idx[k] == idx[k-1] + 1: continue
+    runs.append(k)
+print("number of runs", len(runs))
+# print crop rows 66..71 for 6 consecutive walking decisions of the longest run
+best = max(range(len(runs)), key=lambda r: (runs[r+1] if r+1 < len(runs) else len(idx)) - runs[r])
+s = runs[best]; e_ = runs[best+1] if best+1 < len(runs) else len(idx)
+print("longest run length", e_ - s, "x from", x[idx[s]], "to", x[idx[e_-1]], "ep", ep[idx[s]])
+for k in range(s, min(s + 7, e_)):
+    i = idx[k]
+    c = np.flatnonzero((np.abs(P[i][66:71, 30:56] - 137) > 6).any(0)) + 30
+    print(f" x{x[i]} cols with non-sky in rows 66-70: {c.min() if c.size else -1}..{c.max() if c.size else -1}")
+    for r in range(65, 72): print("   " + " ".join(f"{v:3d}" for v in P[i][r, 36:50]))
+EOF
+<python> work/an33.py 2>&1 | head -80
+#89 Bash: cat > work/an34.py << 'EOF'
+import numpy as np
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+t = np.load("log/calls/002/trace.npz"); zf = np.load("work/feats_002.npz")
+F = zf["f"]; valid = zf["valid"]
+ep = t["episode"]; P = t["picture"].astype(np.int32)
+icon = P[:, 9, 29]
+m = np.flatnonzero(ep == 5)[:60]
+print("icon pixel (9,29) over 60 consecutive decisions of ep 5:")
+print(" ".join(str(v) for v in icon[m]))
+print("icon (9,30):", " ".join(str(v) for v in P[m, 9, 30]))
+vals, cnt = np.unique(icon, return_counts=True)
+print("value histogram:", dict(zip(vals.tolist(), cnt.tolist())))
+dark = icon < 100
+print("dark fraction", dark.mean())
+# correlation of each feature with dark indicator
+Fv = F[valid]; dv = dark[valid].astype(np.float32)
+mu_d = Fv[dv == 1].mean(0); mu_b = Fv[dv == 0].mean(0)
+fd = (Fv[dv == 1] > 0.05).mean(0); fb = (Fv[dv == 0] > 0.05).mean(0)
+sc = fd - fb
+for name, order in (("ON when dark", np.argsort(-sc)[:8]), ("ON when bright", np.argsort(sc)[:8])):
+    print(name)
+    for i in order:
+        ch, r, c = i // 49, (i % 49) // 7, i % 7
+        print(f"  ch{ch:2d} r{r} c{c}: dark frac {fd[i]:.2f} mean {mu_d[i]:.2f} | bright frac {fb[i]:.2f} mean {mu_b[i]:.2f}")
+EOF
+<python> work/an34.py
+#90 Bash: <python> work/sheet.py 002 10 1925 2010 work/s2_ep10.png 0 7 4 && <python> work/an23.py 002 1900 2075 1,0 | cut -c1-1300
+#91 Read: <packet>\work\s2_ep10.png
+#92 Bash: cat > work/an35.py << 'EOF'
+import numpy as np
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+t = np.load("log/calls/002/trace.npz")
+H = t["hidden"].astype(np.float32); x = t["x_before"]; q = t["q"]; dq = q[:, 1] - q[:, 0]
+w = dict(np.load("log/steps/02/network.npz")); d = w["9.weight"][1] - w["9.weight"][0]
+C = H * d
+allmean = C.mean(0)
+sets = {"koopa 1630-1660": (1630, 1660), "g1500 1476-1500": (1476, 1500), "g2000 1985-2010": (1985, 2010), "g1 244-262": (244, 262), "g9/10 1740-1780": (1740, 1780), "after pipe2 660-680": (660, 680)}
+for name, (lo, hi) in sets.items():
+    m = (x >= lo) & (x <= hi)
+    c = C[m].mean(0)
+    top = np.argsort(-c)[:7]; bot = np.argsort(c)[:5]
+    print(f"{name}: n {m.sum()} mean dq {dq[m].mean():+.2f}")
+    print("   + " + "  ".join(f"u{u}({d[u]:+.2f}):{c[u]:+.2f}" for u in top))
+    print("   - " + "  ".join(f"u{u}({d[u]:+.2f}):{c[u]:+.2f}" for u in bot))
+    small = np.abs(d) < 0.3
+    print(f"   sum over small-diff 'value' units: {C[m][:, small].sum(1).mean():+.2f} (std {C[m][:, small].sum(1).std():.2f});  big-diff units: {C[m][:, ~small].sum(1).mean():+.2f} (std {C[m][:, ~small].sum(1).std():.2f})")
+small = np.abs(d) < 0.3
+print("overall: small-diff sum mean %.2f std %.2f | big-diff sum mean %.2f std %.2f" % (C[:, small].sum(1).mean(), C[:, small].sum(1).std(), C[:, ~small].sum(1).mean(), C[:, ~small].sum(1).std()))
+EOF
+<python> work/an35.py
+#93 Bash: cat > work/an36.py << 'EOF'
+import numpy as np
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+t = np.load("log/calls/002/trace.npz")
+ep = t["episode"]; x = t["x_before"]; P = t["picture"].astype(np.int32); q = t["q"]; dq = q[:, 1] - q[:, 0]; a = t["action"]; r = t["random"]
+icon = P[:, 9, 29]
+n = len(x)
+stall = np.zeros(n, bool); stall[1:] = (ep[1:] == ep[:-1]) & (x[1:] == x[:-1])
+# phase within the 12-decision blink cycle: find index since last transition 120->67 ... simpler: label by (icon, previous icon)
+def phase(i):
+    # walk back to find start of dark run
+    k = 0
+    j = i
+    while j > 0 and ep[j-1] == ep[i] and not (icon[j] == 67 and icon[j-1] != 67) and k < 14:
+        j -= 1; k += 1
+    return k if k < 12 else -1
+for name, lo, hi in (("pipe1 ~434", 425, 437), ("pipe2 ~594", 585, 597), ("pipe3 ~722", 714, 725), ("pipe4 ~898", 890, 900), ("stairs 2354", 2350, 2358), ("stairs 2402", 2398, 2404)):
+    m = np.flatnonzero(stall & (x >= lo) & (x <= hi))
+    if m.size == 0: continue
+    ph = np.array([phase(i) for i in m])
+    row = [dq[m][ph == k].mean() if (ph == k).any() else np.nan for k in range(12)]
+    print(f"{name}: n {m.size} dq mean {dq[m].mean():+.2f} std {dq[m].std():.2f} frac>0 {np.mean(dq[m] > 0):.2f} | by blink phase (0,1 = dark): " + " ".join(f"{v:+.1f}" for v in row))
+EOF
+<python> work/an36.py
+#94 Bash: cat > work/an37.py << 'EOF'
+import numpy as np
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = "002"
+t = np.load(f"log/calls/{call}/trace.npz"); valid = np.load(f"work/feats_{call}.npz")["valid"]
+H = t["hidden"].astype(np.float32); ep = t["episode"]; x = t["x_before"]; h = np.load(f"work/h_{call}.npy")
+n = len(h)
+prev_ok = np.zeros(n, bool); prev_ok[1:] = (ep[1:] == ep[:-1]) & (h[1:] >= 0) & (h[:-1] >= 0) & (h[1:] <= 30) & (h[:-1] <= 30)
+dh = np.zeros(n); dh[1:] = h[1:] - h[:-1]
+stall = np.zeros(n, bool); stall[1:] = (ep[1:] == ep[:-1]) & (np.abs(x[1:] - x[:-1]) <= 1)
+base = valid & prev_ok & (x > 150)
+S = {"rise": base & (dh >= 3), "apex": base & (np.abs(dh) <= 2) & (h >= 6) & ~stall, "fall": base & (dh <= -3), "ground": base & (h <= 1) & (np.abs(dh) <= 1) & ~stall, "stall": valid & stall}
+print({k: int(v.sum()) for k, v in S.items()})
+units = [15, 158, 56, 428, 486, 422, 119, 473]
+for u in units:
+    print(f"unit {u}:")
+    for T in (1.0, 2.0, 3.0, 4.0):
+        print(f"   act>{T}: " + "  ".join(f"{k} {np.mean(H[m, u] > T):.2f}" for k, m in S.items()))
+fam = H[:, [15, 158, 56, 428, 486, 422, 119]].sum(1)
+print("family sum of 7:")
+for T in (6, 9, 12, 15, 18, 21):
+    print(f"   sum>{T}: " + "  ".join(f"{k} {np.mean(fam[m] > T):.2f}" for k, m in S.items()))
+print("   means: " + "  ".join(f"{k} {fam[m].mean():.1f}" for k, m in S.items()))
+EOF
+<python> work/an37.py
+#95 Bash: cat > work/zone.py << 'EOF'
+"""python zone.py CALL LO HI  -> features that are on inside x in [LO,HI] and off elsewhere; profile by x"""
+import numpy as np, sys
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call, lo, hi = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+t = np.load(f"log/calls/{call}/trace.npz"); zf = np.load(f"work/feats_{call}.npz")
+F = zf["f"]; valid = zf["valid"]; x = t["x_before"]
+on = valid & (x >= lo) & (x <= hi); off = valid & ((x < lo - 40) | (x > hi + 40))
+fon = (F[on] > 0.15).mean(0); foff = (F[off] > 0.15).mean(0); mon = F[on].mean(0)
+score = fon - 30 * foff
+print("zone", lo, hi, "n on", on.sum(), "n off", off.sum())
+top = np.argsort(-score)[:10]
+for i in top:
+    ch, r, c = i // 49, (i % 49) // 7, i % 7
+    prof = []
+    for b in range(lo - 42, hi + 43, 7):
+        m = valid & (x >= b) & (x < b + 7)
+        prof.append(F[m, i].mean() if m.any() else np.nan)
+    print(f"  ch{ch:2d} r{r} c{c} (idx {i}): on frac {fon[i]:.2f} mean {mon[i]:.2f} | off frac {foff[i]:.4f} | profile from x={lo-42} step 7: " + " ".join(f"{v:.1f}" for v in prof))
+EOF
+<python> work/zone.py 002 1628 1655
+#96 Bash: cat > work/tmpl.py << 'EOF'
+"""python tmpl.py CALL LO HI [rowmin] -> matched-filter test: template = mean conv features of frames with x in [LO,HI]"""
+import numpy as np, sys
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call, lo, hi = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+t = np.load(f"log/calls/{call}/trace.npz"); zf = np.load(f"work/feats_{call}.npz")
+F = zf["f"]; valid = zf["valid"]; x = t["x_before"]; ep = t["episode"]
+on = valid & (x >= lo) & (x <= hi)
+T = F[on].mean(0)
+# keep only features that are reliably on in the zone (present in >= 70% of zone frames)
+rel = (F[on] > 0.1).mean(0) >= 0.7
+T = T * rel
+print("zone", lo, hi, "n", on.sum(), "template nonzeros", int((T > 0).sum()), "norm", np.linalg.norm(T))
+s = F @ T / (T @ T)
+for b in range(lo - 70, hi + 71, 7):
+    m = valid & (x >= b) & (x < b + 7)
+    if m.any(): print(f"  x {b}-{b+6}: n {m.sum():3d} s mean {s[m].mean():.2f} min {s[m].min():.2f} max {s[m].max():.2f}")
+far = valid & ((x < lo - 80) | (x > hi + 80))
+order = np.argsort(-s * far)[:8]
+print("largest responses elsewhere:", [(int(x[i]), int(ep[i]), round(float(s[i]), 2)) for i in order])
+print("fraction of far frames with s>0.5:", np.mean(s[far] > 0.5), " >0.4:", np.mean(s[far] > 0.4), " >0.3:", np.mean(s[far] > 0.3))
+EOF
+<python> work/tmpl.py 002 1630 1650
+#97 Bash: cat > work/an38.py << 'EOF'
+import numpy as np
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = "002"
+t = np.load(f"log/calls/{call}/trace.npz"); valid = np.load(f"work/feats_{call}.npz")["valid"]
+H = t["hidden"].astype(np.float32); ep = t["episode"]; x = t["x_before"]; h = np.load(f"work/h_{call}.npy"); q = t["q"]; dq = q[:, 1] - q[:, 0]
+w = dict(np.load("log/steps/02/network.npz")); d = w["9.weight"][1] - w["9.weight"][0]; b = w["9.bias"][1] - w["9.bias"][0]
+C = H * d
+n = len(h)
+prev_ok = np.zeros(n, bool); prev_ok[1:] = (ep[1:] == ep[:-1]) & (h[1:] >= 0) & (h[:-1] >= 0) & (h[1:] <= 30) & (h[:-1] <= 30)
+dh = np.zeros(n); dh[1:] = h[1:] - h[:-1]
+stall = np.zeros(n, bool); stall[1:] = (ep[1:] == ep[:-1]) & (np.abs(x[1:] - x[:-1]) <= 1)
+base = valid & prev_ok & (x > 150)
+S = {"rise": base & (dh >= 3), "apex": base & (np.abs(dh) <= 2) & (h >= 6) & ~stall, "fall": base & (dh <= -3), "ground": base & (h <= 1) & (np.abs(dh) <= 1) & ~stall, "stall": valid & stall}
+for thr in (0.3, 0.5):
+    big = (np.abs(d) >= thr); big[[0, 1]] = False        # my own two units kept separate
+    mine = np.zeros(512, bool); mine[[0, 1]] = True
+    small = ~big & ~mine
+    print(f"threshold |diff|>={thr}: {big.sum()} big units; bias diff {b:+.3f}")
+    for k, m in S.items():
+        A = C[m][:, big].sum(1); V = C[m][:, small].sum(1) + b; M = C[m][:, mine].sum(1)
+        tot = dq[m]
+        # sign agreement and what doubling A would do
+        new = 2 * A + V + M
+        print(f"   {k:6s} n {m.sum():4d}: adv mean {A.mean():+.2f} (frac>0 {np.mean(A > 0.05):.2f}, frac<0 {np.mean(A < -0.05):.2f}, |A|<0.05 {np.mean(np.abs(A) <= 0.05):.2f}) | value+bias mean {V.mean():+.2f} std {V.std():.2f} | press now {np.mean(tot > 0):.2f} -> with adv x2 {np.mean(new > 0):.2f}")
+EOF
+<python> work/an38.py
+#98 Bash: cat > work/an39.py << 'EOF'
+import numpy as np
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+t = np.load("log/calls/002/trace.npz")
+H = t["hidden"].astype(np.float32); x = t["x_before"]; q = t["q"]; dq = q[:, 1] - q[:, 0]; ep = t["episode"]
+w = dict(np.load("log/steps/02/network.npz")); d = w["9.weight"][1] - w["9.weight"][0]
+C = H * d
+big = [376, 375, 205, 448, 416, 398, 362, 196, 5, 485, 374, 442, 483, 290, 489, 122, 277, 342, 172, 170, 244, 13, 67]
+for lo, hi in ((223, 243), (244, 250), (251, 257), (258, 264), (265, 271), (272, 285), (286, 300)):
+    m = (x >= lo) & (x <= hi)
+    c = C[m].mean(0)
+    order = sorted(big, key=lambda u: -abs(c[u]))[:6]
+    print(f"x {lo}-{hi}: n {m.sum()} dq mean {dq[m].mean():+.2f} [10%,50%,90%] {np.percentile(dq[m], [10, 50, 90])} press {np.mean(dq[m] > 0):.2f} | " + "  ".join(f"u{u}:{c[u]:+.2f}" for u in order) + f" | value-sum {C[m][:, [u for u in range(512) if abs(d[u]) < 0.3]].sum(1).mean():+.2f}")
+print("eps 17 and 26, per decision: x dq  u376 u205 u290 u483 u442 u172 u122")
+for e in (17, 26, 1, 3):
+    for i in np.flatnonzero((ep == e) & (x >= 238) & (x <= 292)):
+        print(f"  ep{e} x{x[i]} dq{dq[i]:+.2f} | " + " ".join(f"{C[i, u]:+.2f}" for u in (376, 205, 290, 483, 442, 172, 122)))
+EOF
+<python> work/an39.py
+#99 Bash: cat > work/an40.py << 'EOF'
+import numpy as np, json
+t = np.load("log/calls/002/trace.npz")
+ep = t["episode"]; x = t["x_before"]; q = t["q"]; dq = q[:, 1] - q[:, 0]; a = t["action"]; r = t["random"]; H = t["hidden"]; P = t["picture"]
+res = json.load(open("log/calls/002/result.json"))
+def pit_left(p):
+    sky = (p[75:83, :] == 137).all(axis=0); c = np.flatnonzero(sky); return int(c[0]) if c.size else -1
+for name, edge, lo, hi in (("pit1", 1104, 1020, 1100), ("pit2", 1376, 1300, 1372)):
+    print(name, "per episode: mc | decisions as x/p/u0/dq/act from the last suppressed one")
+    for e in res["episodes"]:
+        m = np.flatnonzero((ep == e["episode"]) & (x >= lo) & (x <= hi))
+        if m.size == 0: continue
+        # last index where unit0 active
+        act = [i for i in m if H[i, 0] > 0.05]
+        if not act: print(f"  ep{e['episode']:2d}: unit never active"); continue
+        j = act[-1]
+        seq = [i for i in m if i >= j][:5]
+        mcs = [pit_left(P[i]) - (edge - x[i]) / (256/84) for i in seq if pit_left(P[i]) >= 0]
+        s = " ".join(f"{x[i]}/p{pit_left(P[i])}/{H[i,0]:.2f}/{dq[i]:+.1f}/{('J' if a[i] else 'o') if r[i] else a[i]}" for i in seq)
+        print(f"  ep{e['episode']:2d} max{e['max_x']:5d} mc {np.mean(mcs):.1f}: {s}")
+EOF
+<python> work/an40.py
+#100 Bash: cat > work/an41.py << 'EOF'
+import numpy as np, sys
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+t = np.load("log/calls/002/trace.npz"); zf = np.load("work/feats_002.npz")
+f = zf["f"].reshape(-1, 64, 7, 7); valid = zf["valid"]
+x = t["x_before"]; ep = t["episode"]; q = t["q"]; dq = q[:, 1] - q[:, 0]; a = t["action"]; r = t["random"]; P = t["picture"]
+G, B, K = float(sys.argv[1]), float(sys.argv[2]), float(sys.argv[3])
+z = f[:, 40, 6, 5] + f[:, 40, 6, 4] + f[:, 40, 6, 3] - G * f[:, 40, 6, 6] + B
+u = np.maximum(z, 0)
+m = valid & (u > 0.02)
+print("firing frames", m.sum(), "x-hist(50):", {int(k): int(v) for k, v in zip(*np.unique(x[m] // 50 * 50, return_counts=True))})
+off = m & ~(((x >= 1040) & (x <= 1130)) | ((x >= 1320) & (x <= 1420)))
+print("off-target firing:", off.sum(), "max u", u[off].max() if off.any() else 0, "x:", np.unique(x[off] // 10 * 10)[:30])
+def pit_left(p):
+    sky = (p[75:83, :] == 137).all(axis=0); c = np.flatnonzero(sky); return int(c[0]) if c.size else -1
+for name, lo, hi in (("pit1", 1000, 1130), ("pit2", 1290, 1420)):
+    mm = np.flatnonzero(valid & (x >= lo) & (x <= hi)); pc = np.array([pit_left(P[i]) for i in mm])
+    print(name, "u by pit col: " + " | ".join(f"{c}:{u[mm][pc==c].mean():.2f}[{u[mm][pc==c].min():.2f},{u[mm][pc==c].max():.2f}]" for c in range(34, 63) if (pc == c).any()))
+new = dq + K * u
+for e_ in (0, 6, 9, 14, 16, 25, 1):
+    k = np.flatnonzero(valid & (ep == e_) & (x >= 1040) & (x <= 1125))
+    print(f" pit1 ep{e_:2d}: " + " ".join(f"{x[i]}/{dq[i]:+.1f}>{new[i]:+.1f}{'' if not r[i] else 'R'}" for i in k))
+for e_ in (4, 9, 0):
+    k = np.flatnonzero(valid & (ep == e_) & (x >= 1320) & (x <= 1400))
+    print(f" pit2 ep{e_:2d}: " + " ".join(f"{x[i]}/{dq[i]:+.1f}>{new[i]:+.1f}{'' if not r[i] else 'R'}" for i in k))
+EOF
+<python> work/an41.py 3.5 -0.4 3.0
+#101 Bash: cat > work/an42.py << 'EOF'
+import numpy as np, sys
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = sys.argv[4] if len(sys.argv) > 4 else "002"
+t = np.load(f"log/calls/{call}/trace.npz"); zf = np.load(f"work/feats_{call}.npz")
+f = zf["f"].reshape(-1, 64, 7, 7); valid = zf["valid"]
+x = t["x_before"]; ep = t["episode"]; q = t["q"]; dq = q[:, 1] - q[:, 0]; a = t["action"]; r = t["random"]; P = t["picture"]
+G, B, K = float(sys.argv[1]), float(sys.argv[2]), float(sys.argv[3])
+z = (f[:, 37, 6, 6] + f[:, 37, 6, 5] + f[:, 37, 6, 4] + f[:, 40, 6, 5] + f[:, 40, 6, 4] + f[:, 40, 6, 3]
+     + f[:, 43, 6, 5] + f[:, 43, 6, 4] + f[:, 43, 6, 3] - G * (f[:, 40, 6, 6] + f[:, 43, 6, 6]) + B)
+u = np.maximum(z, 0)
+m = valid & (u > 0.02)
+print("firing frames", m.sum(), "x-hist(50):", {int(k): int(v) for k, v in zip(*np.unique(x[m] // 50 * 50, return_counts=True))})
+off = m & ~(((x >= 1030) & (x <= 1150)) | ((x >= 1310) & (x <= 1440)))
+print("off-target firing:", off.sum(), "max u", u[off].max() if off.any() else 0, "x:", np.unique(x[off] // 10 * 10)[:30])
+def pit_left(p):
+    sky = (p[75:83, :] == 137).all(axis=0); c = np.flatnonzero(sky); return int(c[0]) if c.size else -1
+for name, lo, hi in (("pit1", 1000, 1140), ("pit2", 1290, 1430)):
+    mm = np.flatnonzero(valid & (x >= lo) & (x <= hi)); pc = np.array([pit_left(P[i]) for i in mm])
+    print(name, "u by pit col mean[min]: " + " | ".join(f"{c}:{u[mm][pc==c].mean():.1f}[{u[mm][pc==c].min():.1f}]" for c in range(26, 63) if (pc == c).any()))
+new = dq + K * u
+for e_ in (14, 25, 0, 9):
+    k = np.flatnonzero(valid & (ep == e_) & (x >= 1040) & (x <= 1135))
+    print(f" pit1 ep{e_:2d}: " + " ".join(f"{x[i]}/{dq[i]:+.1f}>{new[i]:+.1f}{'' if not r[i] else 'R'}" for i in k))
+for e_ in (4, 9):
+    k = np.flatnonzero(valid & (ep == e_) & (x >= 1320) & (x <= 1440))
+    print(f" pit2 ep{e_:2d}: " + " ".join(f"{x[i]}/{dq[i]:+.1f}>{new[i]:+.1f}{'' if not r[i] else 'R'}" for i in k))
+EOF
+<python> work/an42.py 3.5 -0.3 2.0
+#102 Bash: <python> work/an42.py 10 -0.4 2.5 002 2>&1 | cut -c1-1900
+#103 Bash: cat > work/an43.py << 'EOF'
+import numpy as np, sys
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = "002"
+t = np.load(f"log/calls/{call}/trace.npz"); zf = np.load(f"work/feats_{call}.npz")
+f = zf["f"].reshape(-1, 64, 7, 7); valid = zf["valid"]
+x = t["x_before"].astype(float); P = t["picture"]
+# measure pipe left edge column directly: pipe body pixels are bright (>=170) striped columns in rows 60..70; use known world x and a per-frame offset estimate instead
+PIPES = [(448, 2), (608, 3), (736, 4), (912, 4)]
+MC = 39.6; S = 256 / 84
+bins = np.arange(-12, 44, 4)
+for row in (6, 5, 4):
+    prof = np.zeros((64, len(bins) - 1)); cnt = np.zeros(len(bins) - 1)
+    for (px, hgt) in PIPES:
+        pl = MC + (px - x) / S
+        for c in range(3, 7):
+            rel = pl - 8 * c
+            m = valid & (rel >= bins[0]) & (rel < bins[-1]) & (x < px - 20) & (x > px - 200)
+            k = np.digitize(rel[m], bins) - 1
+            np.add.at(prof.T, k, f[m][:, :, row, c]); np.add.at(cnt, k, 1)
+    prof /= np.maximum(cnt, 1)
+    far = valid & (x > 1000) & (x < 2300)                     # no pipes on screen there
+    base = f[far][:, :, row, 3:7].mean((0, 2)); basef = (f[far][:, :, row, 3:7] > 0.1).mean((0, 2))
+    score = prof.max(1) - 5 * base
+    print("row", row, "rel bins", bins[:-1], "counts", cnt.astype(int))
+    for ch in np.argsort(-score)[:7]:
+        print(f"  ch{ch:2d} base(no pipe) mean {base[ch]:.3f} frac {basef[ch]:.3f} | profile {prof[ch]}")
+EOF
+<python> work/an43.py
+#104 Bash: cat > work/an44.py << 'EOF'
+import numpy as np, sys
+t = np.load("log/calls/002/trace.npz")
+ep = t["episode"]; x = t["x_before"]; q = t["q"]; a = t["action"]; r = t["random"]
+h = np.load("work/h_002.npy")
+lo, hi = int(sys.argv[1]), int(sys.argv[2])
+for e in [int(v) for v in sys.argv[3].split(",")]:
+    m = np.flatnonzero((ep == e) & (x >= lo) & (x <= hi))
+    out = []; last = None; rep = 0
+    for i in m:
+        act = ("J" if a[i] else "o") if r[i] else str(a[i])
+        if last is not None and x[i] == last: rep += 1
+        else:
+            if rep: out.append(f"[+{rep} stalled]"); rep = 0
+        if last is None or x[i] != last or rep <= 2:
+            out.append(f"{x[i]}/h{h[i] if h[i] >= 0 else '?'}/{q[i,1]-q[i,0]:+.1f}/{act}")
+        last = x[i]
+    if rep: out.append(f"[+{rep} stalled]")
+    print(f"ep{e:2d}: " + " ".join(out))
+EOF
+<python> work/an44.py 500 612 9,12,16,19,1,2,3 | cut -c1-1500
+#105 Bash: <python> work/an44.py 500 600 6,14,18,27 | cut -c1-900
+#106 Bash: cat > work/an45.py << 'EOF'
+import numpy as np
+t = np.load("log/calls/002/trace.npz")
+ep = t["episode"]; x = t["x_before"]; P = t["picture"].astype(int)
+for e, xx in ((1, 537), (1, 565), (2, 664)):
+    i = np.flatnonzero((ep == e) & (x == xx))[0]
+    print("ep", e, "x", xx)
+    for r in (50, 54, 57, 60, 64, 68, 70):
+        print(f"  row {r}: " + " ".join(f"{v:3d}" for v in P[i][r, 36:84]))
+EOF
+<python> work/an45.py
+#107 Bash: cat > work/pipe_det.py << 'EOF'
+import numpy as np
+def pipe_left(p, lo=20, hi=80):
+    """picture column of the left edge of the nearest pipe body at/after column lo (rows 67..70), or -1"""
+    p = p.astype(np.int32)
+    for c in range(lo, hi):
+        ok = True
+        for r in (67, 69, 70):
+            if not (105 <= p[r, c] <= 135 and p[r, c + 1] >= 135 and p[r, c + 2] >= 165 and p[r, c + 3] >= 180): ok = False; break
+        if ok and abs(p[67, c + 2] - p[70, c + 2]) <= 6 and abs(p[67, c + 3] - p[70, c + 3]) <= 6: return c
+    return -1
+if __name__ == "__main__":
+    t = np.load("log/calls/002/trace.npz")
+    ep = t["episode"]; x = t["x_before"]; P = t["picture"]
+    for e in (1, 9):
+        m = np.flatnonzero((ep == e) & (x >= 380) & (x <= 940))
+        seen = set(); out = []
+        for i in m:
+            if x[i] in seen: continue
+            seen.add(x[i]); out.append(f"{x[i]}:{pipe_left(P[i], 44)}")
+        print("ep", e, " ".join(out))
+EOF
+<python> work/pipe_det.py | cut -c1-1500
+#108 Bash: cat > work/an46.py << 'EOF'
+import numpy as np, sys
+sys.path.insert(0, "work")
+from pipe_det import pipe_left
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = "002"
+t = np.load(f"log/calls/{call}/trace.npz"); zf = np.load(f"work/feats_{call}.npz")
+f = zf["f"].reshape(-1, 64, 7, 7); valid = zf["valid"]
+x = t["x_before"]; q = t["q"]; dq = q[:, 1] - q[:, 0]; P = t["picture"]
+pc = np.full(len(x), -1)
+for i in np.flatnonzero((x >= 480) & (x <= 905)): pc[i] = pipe_left(P[i], 44)
+np.save("work/pipecol_002.npy", pc)
+cols = list(range(44, 80, 2))
+feats = [(22, 5, 5), (22, 5, 4), (60, 5, 5), (60, 5, 4), (9, 5, 4), (9, 5, 5), (7, 5, 3), (7, 5, 4), (7, 5, 5), (5, 6, 4), (5, 6, 5), (54, 6, 4), (54, 6, 5), (43, 4, 4), (43, 4, 5), (3, 4, 4), (3, 4, 5), (62, 4, 4), (63, 6, 4), (63, 6, 5)]
+for name, lo, hi in (("pipe2 (3 blocks)", 480, 600), ("pipe3 (4 blocks)", 610, 730), ("pipe4 (4 blocks)", 790, 905)):
+    m = valid & (x >= lo) & (x <= hi) & (pc >= 0)
+    print(name, "pipe col bins:   " + " ".join(f"{c:4d}" for c in cols))
+    print("   n                " + " ".join(f"{(m & (pc >= c) & (pc < c + 2)).sum():4d}" for c in cols))
+    print("   base dq mean     " + " ".join(f"{dq[m & (pc >= c) & (pc < c + 2)].mean():+4.1f}" if (m & (pc >= c) & (pc < c + 2)).any() else "  . " for c in cols))
+    for (ch, r, c6) in feats:
+        vals = [f[m & (pc >= c) & (pc < c + 2)][:, ch, r, c6].mean() if (m & (pc >= c) & (pc < c + 2)).any() else np.nan for c in cols]
+        if np.nanmax(vals) > 0.15: print(f"   ch{ch:2d} r{r} c{c6}        " + " ".join(f"{v:4.2f}" for v in vals))
+EOF
+<python> work/an46.py
+#109 Bash: cat > work/an47.py << 'EOF'
+import numpy as np
+t = np.load("log/calls/002/trace.npz")
+ep = t["episode"]; x = t["x_before"]; q = t["q"]; dq = q[:, 1] - q[:, 0]; a = t["action"]; r = t["random"]
+pc = np.load("work/pipecol_002.npy"); h = np.load("work/h_002.npy")
+for name, px, lo in (("pipe2", 608, 500), ("pipe3", 736, 640), ("pipe4", 912, 810)):
+    sx = px - 14
+    print(name, "(stall x ~", sx, ")")
+    rows = []
+    for e in range(30):
+        m = np.flatnonzero((ep == e) & (x >= lo) & (x <= sx + 1))
+        if m.size == 0: continue
+        nst = int(((x[m] >= sx - 2) & (x[m] <= sx + 1)).sum())
+        app = m[x[m] < sx - 2]
+        # approach decisions with world distance D = px - x in [18, 66]  (pipe col ~ mc+6 .. mc+21.6)
+        z = app[(px - x[app] >= 18) & (px - x[app] <= 66)]
+        s = "".join((("J" if a[i] else "o") if r[i] else str(a[i])) for i in z)
+        mind = dq[z][~r[z]].min() if (~r[z]).any() else float("nan")
+        rows.append((nst, e, s, mind))
+    for nst, e, s, mind in sorted(rows):
+        print(f"   ep{e:2d} stall {nst:3d} | actions for D in [66..18]: {s:12s} | min non-random dq there {mind:+.1f}")
+EOF
+<python> work/an47.py
+#110 Bash: cat > work/an48.py << 'EOF'
+import numpy as np, sys
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = sys.argv[3] if len(sys.argv) > 3 else "002"
+t = np.load(f"log/calls/{call}/trace.npz"); zf = np.load(f"work/feats_{call}.npz")
+f = zf["f"].reshape(-1, 64, 7, 7); valid = zf["valid"]
+x = t["x_before"]; ep = t["episode"]; q = t["q"]; dq = q[:, 1] - q[:, 0]; a = t["action"]; r = t["random"]
+B, K = float(sys.argv[1]), float(sys.argv[2])
+z = f[:, 22, 5, 5] + f[:, 60, 5, 5] + 0.5 * f[:, 22, 5, 4] + 0.5 * f[:, 7, 5, 3] + f[:, 62, 4, 4] + B
+u = np.maximum(z, 0)
+m = valid & (u > 0.02)
+print("firing frames", m.sum(), "x-hist(100):", {int(k): int(v) for k, v in zip(*np.unique(x[m] // 100 * 100, return_counts=True))})
+off = m & (x > 960) & (x < 2540)
+print("firing for x in (960, 2540):", off.sum(), "max u", u[off].max() if off.any() else 0, "x:", np.unique(x[off] // 10 * 10)[:40])
+if call == "002":
+    pc = np.load("work/pipecol_002.npy")
+    for name, lo, hi in (("pipe2", 480, 600), ("pipe3", 610, 730), ("pipe4", 790, 905)):
+        mm = valid & (x >= lo) & (x <= hi) & (pc >= 0)
+        print(name, "u by pipe col mean[min]: " + " | ".join(f"{c}:{u[mm & (pc == c)].mean():.1f}[{u[mm & (pc == c)].min():.1f}]" for c in range(44, 66) if (mm & (pc == c)).any()))
+    new = dq + K * u
+    for e_ in (9, 14, 12, 16, 1):
+        k = np.flatnonzero(valid & (ep == e_) & (x >= 520) & (x <= 594))[:14]
+        print(f" pipe2 ep{e_:2d}: " + " ".join(f"{x[i]}/{dq[i]:+.1f}>{new[i]:+.1f}{'' if not r[i] else 'R'}" for i in k))
+    for e_ in (6, 9, 1, 27):
+        k = np.flatnonzero(valid & (ep == e_) & (x >= 650) & (x <= 722))[:14]
+        print(f" pipe3 ep{e_:2d}: " + " ".join(f"{x[i]}/{dq[i]:+.1f}>{new[i]:+.1f}{'' if not r[i] else 'R'}" for i in k))
+EOF
+<python> work/an48.py -0.3 1.5
+#111 Bash: cat > work/make_step3.py << 'EOF'
+"""Step 3: dead hidden unit 2 becomes 'a tall pipe is close ahead (about 20-60 px): keep A held'."""
+import numpy as np, torch, sys
+sys.path.insert(0, ".")
+from mario_tool import forward
+w = dict(np.load("log/steps/02/network.npz"))
+H = 2
+def idx(ch, row, col): return ch * 49 + row * 7 + col
+print("unit", H, "old row norm", np.linalg.norm(w["7.weight"][H]), "old bias", w["7.bias"][H], "old W9", w["9.weight"][:, H])
+w["7.weight"][H, :] = 0.0
+w["7.weight"][H, idx(22, 5, 5)] = 1.0   # pipe's left edge at picture columns 50-58
+w["7.weight"][H, idx(60, 5, 5)] = 1.0   # ... 52-60
+w["7.weight"][H, idx(62, 4, 4)] = 1.0   # ... 48-54
+w["7.weight"][H, idx(22, 5, 4)] = 0.5   # ... 44-48 (half weight: this is also where Mario stands when stuck at the pipe)
+w["7.weight"][H, idx(7, 5, 3)] = 0.5    # ... 44-50 (half weight, same reason)
+w["7.bias"][H] = -0.3
+w["9.weight"][0, H] = 0.0
+w["9.weight"][1, H] = 2.5
+for k in w: assert w[k].dtype == np.float32
+np.savez("work/step3.npz", **w)
+t = np.load("log/calls/002/trace.npz"); valid = np.load("work/feats_002.npz")["valid"]
+pic = t["picture"]; n = len(pic)
+st = np.stack([pic[i-3:i+1] if i >= 3 else np.repeat(pic[i:i+1], 4, 0) for i in range(n)])
+tw = {k: torch.from_numpy(v) for k, v in w.items()}
+with torch.no_grad():
+    q = torch.cat([forward(tw, torch.from_numpy(st[s:s+1024]))[0] for s in range(0, n, 1024)]).numpy()
+dq_new = q[:, 1] - q[:, 0]; dq_old = t["q"][:, 1] - t["q"][:, 0]
+x = t["x_before"]; ch = np.abs(dq_new - dq_old) > 0.05
+print("frames changed by > 0.05:", (ch & valid).sum(), "of", valid.sum())
+print("x-hist of changed frames:", {int(k): int(v) for k, v in zip(*np.unique(x[ch & valid] // 100 * 100, return_counts=True))})
+print("max change:", (dq_new - dq_old)[valid].max(), "min change:", (dq_new - dq_old)[valid].min())
+fl = ((dq_new > 0) != (dq_old > 0)) & valid
+print("decisions flipped:", fl.sum(), " walk->jump:", ((dq_new > 0) & (dq_old <= 0) & valid).sum(), "x-hist:", {int(k): int(v) for k, v in zip(*np.unique(x[fl] // 50 * 50, return_counts=True))})
+EOF
+<python> work/make_step3.py
+#112 Write: <packet>\work\why3.md
+#113 Bash [background]: <python> mario_tool.py step work/step3.npz --reasoning work/why3.md --tokens unknown > work/step3_out.txt 2>&1
+#114 Bash: cat > work/report.py << 'EOF'
+"""python report.py CALL -> per-call summary: where games end, stuck decisions at pipes, screen offset at pit 1"""
+import numpy as np, json, sys
+call = sys.argv[1]
+t = np.load(f"log/calls/{call}/trace.npz"); res = json.load(open(f"log/calls/{call}/result.json"))
+ep = t["episode"]; x = t["x_before"]; P = t["picture"]; a = t["action"]; r = t["random"]
+mx = np.array([e["max_x"] for e in res["episodes"]])
+print("call", call, "score", res["score"], "median", res["median"], "finished", res["finished_level"])
+zones = [("goomba1 <330", 0, 330), ("pipe2-3 goomba 600-720", 600, 720), ("goombas 720-900", 720, 900), ("900-1100", 900, 1100), ("pit1 1100-1145", 1100, 1145),
+         ("1145-1380", 1145, 1380), ("pit2 1380-1430", 1380, 1430), ("goombas 1430-1545", 1430, 1545), ("koopa 1545-1700", 1545, 1700),
+         ("1700-1900", 1700, 1900), ("1900-2100", 1900, 2100), ("stairs1 2100-2330", 2100, 2330), ("pit3 2330-2500", 2330, 2500), (">2500", 2500, 9999)]
+for name, lo, hi in zones:
+    k = np.flatnonzero((mx >= lo) & (mx < hi))
+    if k.size: print(f"  {name:26s} {k.size:2d} games: " + " ".join(f"{i}({mx[i]})" for i in k))
+def pit_left(p):
+    sky = (p[75:83, :] == 137).all(axis=0); c = np.flatnonzero(sky); return int(c[0]) if c.size else -1
+tot = np.zeros(4, int); long_ = np.zeros(4, int); mcs = []
+for e in range(len(mx)):
+    xs = x[ep == e]
+    st = [int(((xs >= lo) & (xs <= hi)).sum()) for lo, hi in ((425, 437), (585, 597), (714, 725), (890, 900))]
+    tot += np.array(st); long_ += np.array(st) >= 10
+    k = np.flatnonzero((ep == e) & (x >= 1030) & (x <= 1060))
+    mc = [pit_left(P[i]) - (1104 - x[i]) / (256/84) for i in k if pit_left(P[i]) >= 0]
+    if mc: mcs.append(np.mean(mc))
+print("  decisions spent at the foot of pipes 1-4:", tot.tolist(), " games with >=10 there:", long_.tolist())
+mcs = np.array(mcs)
+print(f"  Mario's screen column at pit 1: n {mcs.size}, <42: {(mcs < 42).sum()}, 42-43.5: {((mcs >= 42) & (mcs < 43.5)).sum()}, >=43.5: {(mcs >= 43.5).sum()}  (min {mcs.min():.1f} max {mcs.max():.1f})")
+print("  decisions:", len(x), " jump fraction:", round(float(a.mean()), 3))
+EOF
+<python> work/report.py 002; <python> work/report.py 000 | tail -4
+#115 Bash: sleep 150; cat work/step3_out.txt | tail -3
+#116 Bash: cat > work/an49.py << 'EOF'
+import numpy as np
+t = np.load("log/calls/002/trace.npz")
+ep = t["episode"]; x = t["x_before"]; q = t["q"]; dq = q[:, 1] - q[:, 0]; a = t["action"]; r = t["random"]
+px, lo = 448, 330; sx = px - 14
+rows = []
+for e in range(30):
+    m = np.flatnonzero((ep == e) & (x >= lo) & (x <= sx + 1))
+    if m.size == 0: continue
+    nst = int(((x[m] >= sx - 2) & (x[m] <= sx + 1)).sum())
+    app = m[x[m] < sx - 2]
+    z = app[(px - x[app] >= 18) & (px - x[app] <= 100)]
+    s = "".join((("J" if a[i] else "o") if r[i] else str(a[i])) for i in z)
+    d = " ".join(f"{dq[i]:+.1f}" for i in z)
+    rows.append((nst, e, s, d))
+for nst, e, s, d in sorted(rows):
+    print(f"   ep{e:2d} stall {nst:3d} | D 100..18: {s:14s} | {d}")
+EOF
+<python> work/an49.py
+#117 Bash: until grep -q "SCORE\|REFUSED\|Error\|Traceback" work/step3_out.txt 2>/dev/null; do sleep 5; done; tail -4 work/step3_out.txt
+#118 Bash: <python> work/report.py 003 && <python> work/feats.py 003 | head -1
+#119 Bash: cat > work/an50.py << 'EOF'
+import numpy as np, sys
+sys.path.insert(0, "work")
+from mario_det import mario_bottom
+from goomba_det import goomba_cols
+call = sys.argv[1]; eps = [int(v) for v in sys.argv[2].split(",")]; n = int(sys.argv[3]); U = int(sys.argv[4])
+t = np.load(f"log/calls/{call}/trace.npz")
+ep = t["episode"]; x = t["x_before"]; q = t["q"]; a = t["action"]; r = t["random"]; P = t["picture"]; H = t["hidden"]
+w = dict(np.load(f"log/calls/{call}/weights.npz")); k = float(w["9.weight"][1, U] - w["9.weight"][0, U])
+for e in eps:
+    m = np.flatnonzero(ep == e)[-n:]
+    out = []
+    for i in m:
+        b = mario_bottom(P[i]); h = "?" if b < 0 else str(71 - b)
+        act = ("J" if a[i] else "o") if r[i] else str(a[i])
+        g = [c for c in goomba_cols(P[i]) if c > 30]
+        out.append(f"{x[i]}/h{h}/g{','.join(map(str, g))}/{q[i,1]-q[i,0]:+.1f}({k*H[i,U]:+.1f})/{act}")
+    print(f"ep{e:2d}: " + "  ".join(out))
+EOF
+<python> work/an50.py 003 7,11,16,18 13 2 | cut -c1-1100
+#120 Bash: cat > work/an51.py << 'EOF'
+import numpy as np, sys
+call = sys.argv[1]
+t = np.load(f"log/calls/{call}/trace.npz")
+ep = t["episode"]; x = t["x_before"]; q = t["q"]; dq = q[:, 1] - q[:, 0]; a = t["action"]; r = t["random"]; H = t["hidden"]
+for name, px, lo in (("pipe2", 608, 480), ("pipe3", 736, 640)):
+    sx = px - 14
+    print(name)
+    rows = []
+    for e in range(30):
+        m = np.flatnonzero((ep == e) & (x >= lo) & (x <= sx + 1))
+        if m.size == 0: continue
+        nst = int(((x[m] >= sx - 2) & (x[m] <= sx + 1)).sum())
+        app = m[x[m] < sx - 2]
+        z = app[(px - x[app] >= 18) & (px - x[app] <= 94)]
+        s = "".join((("J" if a[i] else "o") if r[i] else str(a[i])) for i in z)
+        d = " ".join(f"{dq[i]:+.1f}" for i in z)
+        rows.append((nst, e, s, d))
+    for nst, e, s, d in sorted(rows):
+        if nst >= 5: print(f"   ep{e:2d} stall {nst:3d} | D 94..18: {s:12s} | {d}")
+    print("   no-stall examples:")
+    for nst, e, s, d in sorted(rows)[:4]: print(f"   ep{e:2d} stall {nst:3d} | D 94..18: {s:12s} | {d}")
+EOF
+<python> work/an51.py 003
+#121 Bash: cat > work/an52.py << 'EOF'
+import numpy as np, sys
+sys.path.insert(0, "work")
+from pipe_det import pipe_left
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = "003"
+t = np.load(f"log/calls/{call}/trace.npz"); zf = np.load(f"work/feats_{call}.npz")
+f = zf["f"].reshape(-1, 64, 7, 7); valid = zf["valid"]
+x = t["x_before"]; ep = t["episode"]; q = t["q"]; dq = q[:, 1] - q[:, 0]; a = t["action"]; r = t["random"]; P = t["picture"]; H = t["hidden"]
+pc = np.full(len(x), -1)
+for i in np.flatnonzero((x >= 470) & (x <= 905)): pc[i] = pipe_left(P[i], 44)
+np.save("work/pipecol_003.npy", pc)
+k2 = 2.5
+base = dq - k2 * H[:, 2]            # remove my step-3 unit to see the underlying preference
+cols = list(range(54, 80, 2))
+feats = [(7, 5, 5), (9, 5, 5), (22, 5, 6), (60, 5, 6), (9, 5, 6), (7, 5, 6), (63, 6, 5), (63, 6, 6), (22, 5, 5), (60, 5, 5), (62, 4, 5), (62, 4, 4), (3, 4, 6), (43, 4, 6), (5, 6, 6), (54, 6, 6)]
+for name, lo, hi in (("pipe2", 470, 600), ("pipe3", 610, 730), ("pipe4", 790, 905)):
+    m = valid & (x >= lo) & (x <= hi) & (pc >= 0)
+    print(name, "pipe col bins:   " + " ".join(f"{c:4d}" for c in cols))
+    print("   n                " + " ".join(f"{(m & (pc >= c) & (pc < c + 2)).sum():4d}" for c in cols))
+    print("   dq w/o unit2     " + " ".join(f"{base[m & (pc >= c) & (pc < c + 2)].mean():+4.1f}" if (m & (pc >= c) & (pc < c + 2)).any() else "  . " for c in cols))
+    print("   frac >0          " + " ".join(f"{np.mean(base[m & (pc >= c) & (pc < c + 2)] > 0):4.2f}" if (m & (pc >= c) & (pc < c + 2)).any() else "  . " for c in cols))
+    for (ch, rr, c6) in feats:
+        vals = [f[m & (pc >= c) & (pc < c + 2)][:, ch, rr, c6].mean() if (m & (pc >= c) & (pc < c + 2)).any() else np.nan for c in cols]
+        if np.nanmax(vals) > 0.15: print(f"   ch{ch:2d} r{rr} c{c6}        " + " ".join(f"{v:4.2f}" for v in vals))
+EOF
+<python> work/an52.py
+#122 Bash: cat > work/an53.py << 'EOF'
+import numpy as np, sys, json
+sys.path.insert(0, "work")
+from goomba_det import goomba_cols
+for call in ("002", "003"):
+    t = np.load(f"log/calls/{call}/trace.npz"); res = json.load(open(f"log/calls/{call}/result.json"))
+    ep = t["episode"]; x = t["x_before"]; a = t["action"]; r = t["random"]; P = t["picture"]; q = t["q"]; dq = q[:, 1] - q[:, 0]
+    h = np.load(f"work/h_{call}.npy") if call == "002" else None
+    print("call", call, ": games in x 799-840: goomba ahead (col 44-62)? and actions")
+    for e in res["episodes"]:
+        m = np.flatnonzero((ep == e["episode"]) & (x >= 792) & (x <= 842))
+        if m.size == 0: continue
+        s = ""
+        for i in m:
+            g = [c for c in goomba_cols(P[i]) if 44 <= c <= 62]
+            act = ("J" if a[i] else "o") if r[i] else str(a[i])
+            s += f"{x[i]}{'G' if g else '.'}{act} "
+        print(f"  ep{e['episode']:2d} max{e['max_x']:5d}: {s}")
+EOF
+<python> work/an53.py 2>&1 | cut -c1-260
+#123 Bash: for c in 002 003; do echo "call $c"; <python> - << EOF
+import numpy as np
+t = np.load("log/calls/$c/trace.npz")
+ep = t["episode"]; x = t["x_before"]; q = t["q"]; a = t["action"]; r = t["random"]; H = t["hidden"]
+for e in (7, 11):
+    m = np.flatnonzero((ep == e) & (x >= 560) & (x <= 723))
+    out = []; last = None; rep = 0
+    for i in m:
+        act = ("J" if a[i] else "o") if r[i] else str(a[i])
+        if x[i] == last: rep += 1; continue
+        if rep: out.append(f"[+{rep}]"); rep = 0
+        out.append(f"{x[i]}/{q[i,1]-q[i,0]:+.1f}/{act}" + (f"(u{2.5*H[i,2]:+.1f})" if "$c" == "003" and H[i,2] > 0.05 else ""))
+        last = x[i]
+    if rep: out.append(f"[+{rep}]")
+    print(f" ep{e}: " + " ".join(out))
+EOF
+done
+#124 Bash: cat > work/an54.py << 'EOF'
+import numpy as np, sys
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+call = "002"
+t = np.load(f"log/calls/{call}/trace.npz"); zf = np.load(f"work/feats_{call}.npz")
+f = zf["f"].reshape(-1, 64, 7, 7); valid = zf["valid"]
+x = t["x_before"]; ep = t["episode"]; q = t["q"]; dq = q[:, 1] - q[:, 0]; a = t["action"]; r = t["random"]
+G5, G4, B, K = [float(v) for v in sys.argv[1:5]]
+z = f[:, 60, 5, 6] + f[:, 63, 6, 5] - G5 * f[:, 60, 5, 5] - G4 * f[:, 3, 4, 6] + B
+u = np.maximum(z, 0)
+m = valid & (u > 0.02)
+print("firing frames", m.sum(), "x-hist(50):", {int(k): int(v) for k, v in zip(*np.unique(x[m] // 50 * 50, return_counts=True))})
+pc = np.load("work/pipecol_002.npy")
+for name, lo, hi in (("pipe2", 480, 600), ("pipe3", 610, 730), ("pipe4", 790, 905)):
+    mm = valid & (x >= lo) & (x <= hi) & (pc >= 0)
+    print(name, "u by pipe col mean[max]: " + " | ".join(f"{c}:{u[mm & (pc == c)].mean():.1f}[{u[mm & (pc == c)].max():.1f}]" for c in range(58, 78) if (mm & (pc == c)).any()))
+off = m & ~((x >= 495) & (x <= 545))
+print("firing outside x 495-545:", off.sum(), "max", u[off].max() if off.any() else 0, sorted(set((x[off] // 10 * 10).tolist()))[:30])
+new = dq - K * u
+for e_ in (9, 14, 18, 27, 12, 16, 1, 2, 13):
+    k = np.flatnonzero(valid & (ep == e_) & (x >= 498) & (x <= 552))
+    print(f" ep{e_:2d}: " + " ".join(f"{x[i]}/{dq[i]:+.1f}>{new[i]:+.1f}{'' if not r[i] else 'R'}" for i in k))
+EOF
+<python> work/an54.py 2 3 -0.4 3
+#125 Bash: cat > work/an55.py << 'EOF'
+import numpy as np, sys
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+G5, G4, B, K = [float(v) for v in sys.argv[1:5]]
+for call in ("002", "003", "000"):
+    t = np.load(f"log/calls/{call}/trace.npz"); zf = np.load(f"work/feats_{call}.npz")
+    f = zf["f"].reshape(-1, 64, 7, 7); valid = zf["valid"]
+    x = t["x_before"]; ep = t["episode"]; q = t["q"]; dq = q[:, 1] - q[:, 0]; r = t["random"]
+    z = f[:, 43, 4, 6] + f[:, 60, 5, 6] + f[:, 63, 6, 5] - G5 * f[:, 60, 5, 5] - G4 * f[:, 3, 4, 6] + B
+    u = np.maximum(z, 0)
+    m = valid & (u > 0.02)
+    off = m & ~((x >= 495) & (x <= 545))
+    print("call", call, "firing frames", m.sum(), "x-hist(50):", {int(k): int(v) for k, v in zip(*np.unique(x[m] // 50 * 50, return_counts=True))}, "| outside 495-545:", off.sum(), "max", round(float(u[off].max()), 2) if off.any() else 0, sorted(set((x[off] // 10 * 10).tolist()))[:12])
+    if call == "002":
+        pc = np.load("work/pipecol_002.npy")
+        for name, lo, hi in (("pipe2", 480, 600), ("pipe4", 790, 905)):
+            mm = valid & (x >= lo) & (x <= hi) & (pc >= 0)
+            print("  ", name, "u by pipe col mean[min,max]: " + " | ".join(f"{c}:{u[mm & (pc == c)].mean():.1f}[{u[mm & (pc == c)].min():.1f},{u[mm & (pc == c)].max():.1f}]" for c in range(60, 73) if (mm & (pc == c)).any()))
+        new = dq - K * u
+        for e_ in (9, 14, 18, 27, 16, 1, 2):
+            k = np.flatnonzero(valid & (ep == e_) & (x >= 505) & (x <= 546))
+            print(f"   ep{e_:2d}: " + " ".join(f"{x[i]}/{dq[i]:+.1f}>{new[i]:+.1f}{'' if not r[i] else 'R'}" for i in k))
+        # how many early presses (dq>0) in x 512..531 flip
+        zone = valid & (x >= 512) & (x <= 531)
+        print("   presses in x 512-531 before:", int((dq[zone] > 0).sum()), "after:", int((new[zone] > 0).sum()), "of", int(zone.sum()))
+EOF
+<python> work/an55.py 2 3 -0.5 3
+#126 Bash: cat > work/make_step4.py << 'EOF'
+"""Step 4: undo the step-3 unit; hidden unit 2 becomes 'pipe 2 is still too far to jump at: do not press A'."""
+import numpy as np, torch, sys
+sys.path.insert(0, ".")
+from mario_tool import forward
+w = dict(np.load("log/steps/02/network.npz"))      # step 2 network = base + units 0 and 1 (unit 2 still the dead original)
+H = 2
+def idx(ch, row, col): return ch * 49 + row * 7 + col
+w["7.weight"][H, :] = 0.0
+w["7.weight"][H, idx(43, 4, 6)] = 1.0    # top of a 3-block pipe (pipe 2 only) at picture columns 58-66
+w["7.weight"][H, idx(60, 5, 6)] = 1.0    # a pipe's left edge at columns 62-68
+w["7.weight"][H, idx(63, 6, 5)] = 1.0    # a pipe's left edge at columns 64-70
+w["7.weight"][H, idx(60, 5, 5)] = -2.0   # the same detector one column nearer (columns 52-60): pipe is in jumping range -> off
+w["7.weight"][H, idx(3, 4, 6)] = -3.0    # top of a 4-block pipe (pipes 3 and 4) -> off
+w["7.bias"][H] = -0.5
+w["9.weight"][0, H] = 0.0
+w["9.weight"][1, H] = -3.0
+for k in w: assert w[k].dtype == np.float32
+np.savez("work/step4.npz", **w)
+for call in ("002", "003"):
+    t = np.load(f"log/calls/{call}/trace.npz"); valid = np.load(f"work/feats_{call}.npz")["valid"]
+    ref = dict(np.load("log/steps/02/network.npz"))
+    pic = t["picture"]; n = len(pic)
+    st = np.stack([pic[i-3:i+1] if i >= 3 else np.repeat(pic[i:i+1], 4, 0) for i in range(n)])
+    def run(ww):
+        tw = {k: torch.from_numpy(v) for k, v in ww.items()}
+        with torch.no_grad():
+            q = torch.cat([forward(tw, torch.from_numpy(st[s:s+1024]))[0] for s in range(0, n, 1024)]).numpy()
+        return q[:, 1] - q[:, 0]
+    d_new, d_old = run(w), run(ref)
+    x = t["x_before"]; ch = (np.abs(d_new - d_old) > 0.05) & valid
+    fl = ((d_new > 0) != (d_old > 0)) & valid
+    print(f"frames of call {call}: changed vs step-2 network {ch.sum()} of {valid.sum()}; x-hist(50) {dict(zip(*[v.tolist() for v in np.unique(x[ch] // 50 * 50, return_counts=True)]))}; largest drop {(d_new - d_old)[valid].min():.2f}; flips {fl.sum()} (jump->walk {((d_new <= 0) & (d_old > 0) & valid).sum()}) at x {dict(zip(*[v.tolist() for v in np.unique(x[fl] // 50 * 50, return_counts=True)]))}")
+EOF
+<python> work/make_step4.py
+#127 Bash: cat > work/an56.py << 'EOF'
+import numpy as np, torch, sys
+sys.path.insert(0, "."); sys.path.insert(0, "work")
+from mario_tool import forward
+from goomba_det import goomba_cols
+t = np.load("log/calls/002/trace.npz"); valid = np.load("work/feats_002.npz")["valid"]
+pic = t["picture"]; n = len(pic); x = t["x_before"]; ep = t["episode"]
+st = np.stack([pic[i-3:i+1] if i >= 3 else np.repeat(pic[i:i+1], 4, 0) for i in range(n)])
+def run(path):
+    tw = {k: torch.from_numpy(v) for k, v in np.load(path).items()}
+    with torch.no_grad():
+        q = torch.cat([forward(tw, torch.from_numpy(st[s:s+1024]))[0] for s in range(0, n, 1024)]).numpy()
+    return q[:, 1] - q[:, 0]
+d_new, d_old = run("work/step4.npz"), run("log/steps/02/network.npz")
+fl = np.flatnonzero(((d_new > 0) != (d_old > 0)) & valid & ((x < 495) | (x > 545)))
+for i in fl:
+    print(f"ep{ep[i]} x{x[i]} dq {d_old[i]:+.2f} -> {d_new[i]:+.2f} goombas {goomba_cols(pic[i])}")
+ch = np.flatnonzero((np.abs(d_new - d_old) > 0.05) & valid & (x > 2000))
+print("stairs frames changed:", [(int(ep[i]), int(x[i]), round(float(d_old[i]), 1), round(float(d_new[i]), 1)) for i in ch][:40])
+EOF
+<python> work/an56.py
+#128 Write: <packet>\work\why4.md
+#129 Bash [background]: <python> mario_tool.py step work/step4.npz --reasoning work/why4.md --tokens unknown > work/step4_out.txt 2>&1; tail -2 work/step4_out.txt
+#130 Bash: until grep -q "SCORE\|REFUSED\|Error\|Traceback" work/step4_out.txt 2>/dev/null; do sleep 5; done; tail -2 work/step4_out.txt; <python> work/report.py 004
+#131 Bash: <python> work/feats.py 004 | head -1 && cat > work/an57.py << 'EOF'
+import numpy as np, json, sys
+sys.path.insert(0, "work")
+from goomba_det import goomba_cols
+call = sys.argv[1]
+t = np.load(f"log/calls/{call}/trace.npz"); res = json.load(open(f"log/calls/{call}/result.json"))
+ep = t["episode"]; x = t["x_before"]; q = t["q"]; a = t["action"]; r = t["random"]; P = t["picture"]; H = t["hidden"]
+def pit_left(p):
+    sky = (p[75:83, :] == 137).all(axis=0); c = np.flatnonzero(sky); return int(c[0]) if c.size else -1
+print("x~1500: per game: mc (from pit 2), first press after the pit-behind unit fades: x / pit-left col / goomba cols / dq ; outcome")
+for e in res["episodes"]:
+    m = np.flatnonzero((ep == e["episode"]) & (x >= 1440) & (x <= 1500))
+    if m.size == 0: continue
+    mcs = [pit_left(P[i]) - (1376 - x[i]) / (256/84) for i in m if pit_left(P[i]) >= 0 and x[i] < 1470]
+    seq = []
+    for i in m:
+        if x[i] < 1462: continue
+        act = ("J" if a[i] else "o") if r[i] else str(a[i])
+        seq.append(f"{x[i]}/p{pit_left(P[i])}/u{H[i,1]:.1f}/{q[i,1]-q[i,0]:+.1f}/{act}")
+    print(f"  ep{e['episode']:2d} max{e['max_x']:5d} mc {np.mean(mcs) if mcs else float('nan'):.1f}: " + " ".join(seq[:6]))
+EOF
+<python> work/an57.py 004
+#132 Bash: <python> work/an51.py 004 | sed -n '/pipe3/,$p'
+#133 Bash: <python> work/an50.py 004 12,15,16 12 0 | cut -c1-900 && <python> work/sheet.py 004 12 1735 1790 work/s4_ep12.png 0 8 3
+#134 Read: <packet>\work\s4_ep12.png
+#135 Bash: cat > work/an58.py << 'EOF'
+import numpy as np, json
+for call in ("001", "002", "004"):
+    t = np.load(f"log/calls/{call}/trace.npz"); res = json.load(open(f"log/calls/{call}/result.json"))
+    ep = t["episode"]; x = t["x_before"]; q = t["q"]; a = t["action"]; r = t["random"]; H = t["hidden"]
+    print("call", call)
+    for name, lo, hi, end in (("pit1", 1000, 1050, 1145), ("pit2", 1280, 1332, 1430)):
+        for e in res["episodes"]:
+            m = np.flatnonzero((ep == e["episode"]) & (x >= lo) & (x <= hi) & r & (a == 1) & (H[:, 0] > 0.05))
+            if m.size == 0: continue
+            k = np.flatnonzero((ep == e["episode"]) & (x >= x[m[0]]) & (x <= end))
+            s = " ".join(f"{x[i]}/{q[i,1]-q[i,0]:+.1f}/{('J' if a[i] else 'o') if r[i] else a[i]}" for i in k[:14])
+            print(f"  {name} ep{e['episode']:2d} max{e['max_x']:5d}: random J inside the 'pit far' zone: {s}")
+EOF
+<python> work/an58.py | cut -c1-330
+#136 Bash: sed -i 's#log/calls/002/#log/calls/"+CALL+"/#g; s#^import numpy as np, json$#import numpy as np, json, sys\nCALL = sys.argv[1] if len(sys.argv) > 1 else "002"#' work/an40.py && <python> work/an40.py 004 | sed -n '1,26p' | cut -c1-200
+#137 Bash: cat > work/make_step5.py << 'EOF'
+"""Step 5: make the 'pit is still far' unit (hidden unit 0, step 1) stronger: output weight -5 -> -8."""
+import numpy as np, torch, sys
+sys.path.insert(0, ".")
+from mario_tool import forward
+w = dict(np.load("log/steps/04/network.npz"))
+print("unit 0 output weights before:", w["9.weight"][:, 0])
+w["9.weight"][1, 0] = -8.0
+for k in w: assert w[k].dtype == np.float32
+np.savez("work/step5.npz", **w)
+t = np.load("log/calls/004/trace.npz"); valid = np.load("work/feats_004.npz")["valid"]
+x = t["x_before"]; ep = t["episode"]; H = t["hidden"].astype(np.float32); r = t["random"]
+d_old = t["q"][:, 1] - t["q"][:, 0]; d_new = d_old - 3.0 * H[:, 0]
+fl = np.flatnonzero((d_old > 0) & (d_new <= 0) & valid)
+print("decisions that flip from jump to walk:", len(fl))
+for i in fl: print(f"   ep{ep[i]:2d} x{x[i]} unit {H[i,0]:.2f} dq {d_old[i]:+.2f} -> {d_new[i]:+.2f} {'(random action anyway)' if r[i] else ''}")
+EOF
+<python> work/make_step5.py
+#138 Write: <packet>\work\why5.md
+#139 Bash [background]: <python> mario_tool.py step work/step5.npz --reasoning work/why5.md --tokens unknown > work/step5_out.txt 2>&1; tail -2 work/step5_out.txt; <python> work/report.py 005
+#140 Bash: until grep -q "decisions:" work/step5_out.txt 2>/dev/null || grep -q "REFUSED\|Traceback" work/step5_out.txt 2>/dev/null; do sleep 5; done; tail -16 work/step5_out.txt
+#141 Bash: tail -2 work/step5_out.txt; <python> work/report.py 005
+#142 Bash: <python> work/feats.py 005 | head -1 && cat > work/an59.py << 'EOF'
+import numpy as np, sys
+call = sys.argv[1]; lo, hi = int(sys.argv[2]), int(sys.argv[3]); eps = [int(v) for v in sys.argv[4].split(",")]
+t = np.load(f"log/calls/{call}/trace.npz")
+ep = t["episode"]; x = t["x_before"]; q = t["q"]; a = t["action"]; r = t["random"]; P = t["picture"]
+def pit_left(p):
+    sky = (p[75:83, :] == 137).all(axis=0); c = np.flatnonzero(sky); return int(c[0]) if c.size else -1
+for e in eps:
+    m = np.flatnonzero((ep == e) & (x >= lo) & (x <= hi))
+    out = []; last = None; rep = 0; dqs = []
+    for i in m:
+        act = ("J" if a[i] else "o") if r[i] else str(a[i])
+        if x[i] == last:
+            rep += 1; dqs.append(q[i,1]-q[i,0]); acts += act; continue
+        if rep: out.append(f"[+{rep} same x: dq {min(dqs):+.1f}..{max(dqs):+.1f} acts {acts[-12:]}]"); rep = 0
+        dqs = []; acts = ""
+        out.append(f"{x[i]}/p{pit_left(P[i])}/{q[i,1]-q[i,0]:+.1f}/{act}")
+        last = x[i]
+    if rep: out.append(f"[+{rep} same x: dq {min(dqs):+.1f}..{max(dqs):+.1f} acts {acts[-12:]}]")
+    print(f"ep{e}: " + " ".join(out))
+EOF
+<python> work/an59.py 005 2300 2480 0,1,9
+#143 Bash: <python> work/an51.py 005 | sed -n '1,8p'; <python> - << 'EOF'
+import numpy as np
+t = np.load("log/calls/005/trace.npz")
+ep = t["episode"]; x = t["x_before"]; q = t["q"]; dq = q[:,1]-q[:,0]; a = t["action"]; r = t["random"]; H = t["hidden"]
+# first press (takeoff decision) on the approach to pipe 2 per game: first non-random a==1 with x in 500..560 after a 0
+first = []
+for e in range(30):
+    m = np.flatnonzero((ep == e) & (x >= 505) & (x <= 560))
+    for j in range(1, len(m)):
+        if a[m[j]] == 1 and a[m[j-1]] == 0:
+            first.append((int(x[m[j]]), e, round(float(dq[m[j]]), 1), bool(r[m[j]]), round(float(H[m[j], 2]), 2))); break
+print("take-off decision at pipe 2 (x, game, dq, random?, unit2):", sorted(first))
+EOF
+#144 Bash: cat > work/an60.py << 'EOF'
+import numpy as np, sys
+call = sys.argv[1]
+t = np.load(f"log/calls/{call}/trace.npz")
+ep = t["episode"]; x = t["x_before"]; q = t["q"]; dq = q[:, 1] - q[:, 0]; a = t["action"]; r = t["random"]
+for name, px, lo in (("pipe3", 736, 620), ("pipe4", 912, 790)):
+    sx = px - 14
+    rows = []
+    for e in range(30):
+        m = np.flatnonzero((ep == e) & (x >= lo) & (x <= sx + 1))
+        if m.size == 0: continue
+        nst = int(((x[m] >= sx - 2) & (x[m] <= sx + 1)).sum())
+        app = m[x[m] < sx - 2]
+        z = app[(px - x[app] >= 18) & (px - x[app] <= 108)]
+        s = "".join((("J" if a[i] else "o") if r[i] else str(a[i])) for i in z)
+        d = " ".join(f"{dq[i]:+.1f}" for i in z)
+        rows.append((nst, e, s, d))
+    print(name, "(D from 108 down to 18, one decision = 7 px)")
+    for nst, e, s, d in sorted(rows):
+        print(f"   ep{e:2d} stuck {nst:3d} | {s:13s} | {d}")
+EOF
+<python> work/an60.py 005 | sed -n '/pipe4/,$p'
+#145 Bash: cat > work/an61.py << 'EOF'
+import numpy as np, json, sys
+sys.path.insert(0, "work")
+from goomba_det import goomba_cols
+call = sys.argv[1]; lo, hi = int(sys.argv[2]), int(sys.argv[3])
+t = np.load(f"log/calls/{call}/trace.npz"); res = json.load(open(f"log/calls/{call}/result.json"))
+ep = t["episode"]; x = t["x_before"]; a = t["action"]; r = t["random"]; P = t["picture"]; q = t["q"]
+for e in res["episodes"]:
+    m = np.flatnonzero((ep == e["episode"]) & (x >= lo) & (x <= hi))
+    if m.size == 0: continue
+    s = ""; last = None
+    for i in m:
+        act = ("J" if a[i] else "o") if r[i] else str(a[i])
+        g = [c for c in goomba_cols(P[i]) if c >= 44]
+        mark = "*" if x[i] == last else ""
+        s += f"{x[i]}{mark}{act}{'g'+str(g[0]) if g else ''} "
+        last = x[i]
+    print(f"ep{e['episode']:2d} max{e['max_x']:5d}: {s}")
+EOF
+<python> work/an61.py 005 1690 1800 | cut -c1-330
+#146 Bash: cat > work/an62.py << 'EOF'
+import numpy as np
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+t = np.load("log/calls/002/trace.npz"); zf = np.load("work/feats_002.npz")
+F = zf["f"].reshape(-1, 64, 7, 7); ep = t["episode"]; x = t["x_before"]; P = t["picture"].astype(int)
+# long stalls: ep 1 at pipe 3 (x 722), ep 12 and 19 at pipe 2 (x 594)
+for e, xx in ((1, 722), (12, 594), (19, 594)):
+    m = np.flatnonzero((ep == e) & (x == xx))
+    print(f"ep {e} stall at {xx}: {len(m)} decisions; timer pixel row 9 cols 71..75 over first 40 decisions:")
+    print("   " + " ".join(str(P[i][9, 73]) for i in m[:40]))
+    A = F[m][:, :, 0:2, 4:7].reshape(len(m), -1)       # rows 0-1, cols 4-6
+    sd = A.std(0); order = np.argsort(-sd)[:6]
+    for o in order:
+        ch, rr, cc = o // 6, (o % 6) // 3, 4 + (o % 3)
+        v = A[:, o]
+        print(f"   ch{ch} r{rr} c{cc}: std {sd[o]:.2f} values: " + " ".join(f"{u:.1f}" for u in v[:40]))
+EOF
+<python> work/an62.py 2>&1 | cut -c1-260
+#147 Bash: <python> mario_tool.py status && cat log/steps/05/record.json && <python> - << 'EOF'
+import numpy as np
+b = dict(np.load("base.npz")); w = dict(np.load("log/steps/05/network.npz"))
+for k in b:
+    d = np.flatnonzero(w[k].ravel() != b[k].ravel())
+    if d.size: print(k, "changed entries:", d.size)
+W7 = w["7.weight"]
+for h in (0, 1, 2):
+    nz = np.flatnonzero(W7[h]); print("unit", h, "inputs:", [(int(i // 49), int(i % 49 // 7), int(i % 7), float(W7[h, i])) for i in nz], "bias", float(w["7.bias"][h]), "out", w["9.weight"][:, h].tolist())
+EOF
