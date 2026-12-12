@@ -55,6 +55,8 @@ J3 = NETWORKS / "2026-12-09_j3-weight-editing-rebuilt"   # rebuilt from base + e
 B4 = PROJECT / "runs" / "stage-7-innovation" / "b4"
 C1 = NETWORKS / "2026-12-11_j3-c1-opus"   # J3 C1: three weight-editing attempts; hashes = its SHA256SUMS.txt
 C1_ATTEMPTS = ("attempt1-a2", "attempt2-a3", "attempt3-a4")
+CF = NETWORKS / "2026-12-12_j3-c1-fable"   # J3 Fable round: C1 again on claude-fable-5-2; hashes = its SHA256SUMS.txt
+CF_ATTEMPTS = ("attempt1-a5", "attempt2-a6", "attempt3-a7")
 C3 = NETWORKS / "2026-12-11_j3-c3"        # J3 C3: edit then train, 200k steps; hashes = its SHA256SUMS.txt
 C3_RUNS = tuple(f"c3_{arm}_s{s}" for arm in ("agent", "base", "random") for s in (100, 101, 102))
 # pinned sha256 for files without a SHA256SUMS.txt (fill family)
@@ -66,6 +68,9 @@ PINNED = {
     C1 / "attempt1-a2" / "final-agent" / "checkpoint_final.pt": "d5fad0403265182691e4f7f739d4f07d86a454ac7ae820715e19315c955a61a3",
     C1 / "attempt2-a3" / "final-agent" / "checkpoint_final.pt": "d0eb0e6d66e20ced101684c19e185c4422f900b993c3f86c4fd315ff07099401",
     C1 / "attempt3-a4" / "final-agent" / "checkpoint_final.pt": "5fadb9bed653e5f3cf0d5cebea96deb00d4cc428a5822de8024bef6ce50c1a25",
+    CF / "attempt1-a5" / "final-agent" / "checkpoint_final.pt": "17bfa42300b0001d552b47a02b3db481e7b2067634cbc027dfb999ab2fd36620",
+    CF / "attempt2-a6" / "final-agent" / "checkpoint_final.pt": "bd8190ab4840972cb00c8aafdd6b1407399041504d4896c8edbd5eb660738505",
+    CF / "attempt3-a7" / "final-agent" / "checkpoint_final.pt": "d3ae7be2c3fa7f4852b4fd00018d6f396af5d1273c6e49d0cdde627762a3249c",
     C3 / "c3_agent_s100" / "checkpoint_final.pt": "17a96e56c2b0a7ec5aaa0eb359596137da5a9531675575fd7cc9a2215e5ffc89",
     C3 / "c3_agent_s101" / "checkpoint_final.pt": "8230d44c0b23e96e08d2503640a83046626a00d298478d59e80c7eb813a66313",
     C3 / "c3_agent_s102" / "checkpoint_final.pt": "b7660ad6cd7537fb8c1f7fba757350c83159a8411c58ec844f7963c1257d198d",
@@ -172,6 +177,9 @@ def find_networks() -> list[dict]:
     for i, t in enumerate(C1_ATTEMPTS, 1):   # the edit with the best practice score (seed 3000) of each attempt
         nets.append({"family": "fill", "group": "wsp_c1", "network": f"wsp_c1_a{i}", "kind": "ddqn",
                      "actions": "right2", **pinned_file(C1 / t / "final-agent" / "checkpoint_final.pt")})
+    for i, t in zip((5, 6, 7), CF_ATTEMPTS):   # Fable round: the edit each agent named as its last step
+        nets.append({"family": "fill", "group": "wsp_fable", "network": f"wsp_fable_a{i}", "kind": "ddqn",
+                     "actions": "right2", **pinned_file(CF / t / "final-agent" / "checkpoint_final.pt")})
     for r in C3_RUNS:
         nets.append({"family": "fill", "group": f"wsp_c3_{r.split('_')[1]}", "network": f"wsp_{r}", "kind": "ddqn",
                      "actions": "right2", **pinned_file(C3 / r / "checkpoint_final.pt")})
@@ -218,6 +226,9 @@ FILL_REPRO = [
     *({"network": f"wsp_c1_a{i}", "mode": "greedy", "condition": "plain", "level": "1-1", "nominal": nom,
        "ref": COMMS / "2026-12-11_j3-c1-opus" / t / "step3" / "final-agent" / "episodes.csv", "where": {}}
       for i, t, nom in ((1, C1_ATTEMPTS[0], 1235.6), (2, C1_ATTEMPTS[1], 1306.4), (3, C1_ATTEMPTS[2], 1287.6))),
+    *({"network": f"wsp_fable_a{i}", "mode": "greedy", "condition": "plain", "level": "1-1", "nominal": nom,
+       "ref": COMMS / "2026-12-12_j3-c1-fable" / t / "step3" / "final-agent" / "episodes.csv", "where": {}}
+      for i, t, nom in ((5, CF_ATTEMPTS[0], 1533.2), (6, CF_ATTEMPTS[1], 1312.3), (7, CF_ATTEMPTS[2], 1454.1))),
     *({"network": f"wsp_{r}", "mode": "greedy", "condition": "plain", "level": "1-1", "nominal": None,
        "ref": COMMS / "2026-12-11_j3-c3" / "scores" / r.replace("c3_", "c3e_") / "eval_levels.csv", "where": {}}
       for r in C3_RUNS),
@@ -251,7 +262,7 @@ def fill_specs(nets: list[dict]) -> list[tuple]:
         elif grp in ("wsp_repair", "wsp_base"):
             specs += [(n, "greedy", c, lv, "F") for c in ("plain", "dark_sky") for lv in ("1-1", "1-2", "1-3")
                       + TEST_LEVELS]
-        elif grp == "wsp_c1" or grp.startswith("wsp_c3"):
+        elif grp in ("wsp_c1", "wsp_fable") or grp.startswith("wsp_c3"):
             specs += [(n, "greedy", "dark_sky", "1-1", "F")]
             specs += [(n, "greedy", "plain", lv, "F") for lv in ("1-1", "1-2", "1-3") + TEST_LEVELS]
         elif grp == "b4_fine":
