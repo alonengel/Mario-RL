@@ -78,4 +78,6 @@ Check: `check/states_from_scratch.py`, GTX 1080, runs with the same reward, x an
 | 1-1, 1-3, 8-1 | 0.03-0.4% | 0.03-0.4% |
 
 Still different: the first picture of an episode on many levels (a few dozen of 7,056 pixels in the status bar).
-Not re-measured: training speed. The GPU game is still not used for any result.
+PPO trains end to end on it (one short run: 262,144 steps, 512 games, 128-step rollouts, batch 2,048, 1,767 steps/s on
+the GTX 1080; not the settings of the 12-09 speed rows, so not comparable with them). Default CPU training is
+bit-identical with and without this branch (4,096 steps). The GPU game is still not used for any result.
