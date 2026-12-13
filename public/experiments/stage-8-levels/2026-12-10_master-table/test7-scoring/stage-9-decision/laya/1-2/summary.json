@@ -1,0 +1,55 @@
+{
+ "stage": "stage-9-decision-models",
+ "decider": "laya",
+ "args": {
+  "decider": "laya",
+  "levels": "1-2",
+  "episodes": 30,
+  "eval_seed": 1000,
+  "eps": 0.05,
+  "random_start_max": 30,
+  "max_steps_per_episode": 2000,
+  "out": "A:/mario-rl/runs/stage-9-decision/laya/1-2"
+ },
+ "actions": [
+  "NOOP",
+  "right",
+  "right+A",
+  "right+B",
+  "right+A+B",
+  "A",
+  "left"
+ ],
+ "protocol": {
+  "episodes": 30,
+  "seed": 1000,
+  "eps": 0.05,
+  "random_start_max": 30,
+  "start_mode": "mixed",
+  "max_steps_per_episode": 2000,
+  "level": "1-2",
+  "resize_backend": "torch",
+  "obs_type": "grid",
+  "n_actions": 7,
+  "episode_rng": "np.random.default_rng([seed, episode])"
+ },
+ "git": {
+  "commit": "8a4130d47db4a364bd7d505fad370049d5d6ac6f",
+  "branch": "baruh/decision-models",
+  "source": ".git"
+ },
+ "levels": {
+  "1-2": {
+   "max_x_mean": 324.47,
+   "flags": 0,
+   "steps": 2865,
+   "wall_time_s": 168.39
+  }
+ },
+ "wall_time_s": 168.4,
+ "decision_latency_ms": {
+  "median": 68.98,
+  "p90": 72.0,
+  "n": 2279
+ }
+}
