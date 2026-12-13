@@ -47,10 +47,19 @@ def random_edit(base: dict, diff: dict, rng: np.random.Generator) -> dict:
 def structured_edit(base: dict, agent: dict, rng: np.random.Generator) -> dict:
     """The agent's changes on randomly chosen units: one shuffle of the hidden units shared by the layers around
     them, one of the input features, possibly the two actions swapped, and a random sign per hidden unit."""
-    streams = ([("7", "9")] if "9.weight" in base else
+    grid = "1.weight" in base  # write-from-zero: the two convolutions are the agent's too
+    streams = ([("6", "8")] if grid else [("7", "9")] if "9.weight" in base else
                [("7.value.0", "7.value.2"), ("7.advantage.0", "7.advantage.2")])
     features = rng.permutation(base[f"{streams[0][0]}.weight"].shape[1])
     new = {k: v.copy() for k, v in base.items()}
+    if grid:  # the same for the filters: shuffled (shared by both layers), a random sign each, random input channels
+        inputs = rng.permutation(base["1.weight"].shape[1])
+        for name in ("1", "3"):
+            filters = rng.permutation(len(base[f"{name}.weight"]))
+            sign = rng.choice(np.float32([-1, 1]), len(filters))
+            new[f"{name}.weight"] = agent[f"{name}.weight"][filters][:, inputs] * sign[:, None, None, None]
+            new[f"{name}.bias"] = agent[f"{name}.bias"][filters] * sign
+            inputs = filters
     for first, last in streams:
         d = {f"{n}.{p}": agent[f"{n}.{p}"].astype(np.float64) - base[f"{n}.{p}"]
              for n in (first, last) for p in ("weight", "bias")}
@@ -75,11 +84,12 @@ def probe_pictures(pt, n: int = 500) -> torch.Tensor:
     from generalization.loaders import load_checkpoint
 
     policy, rng, pics = load_checkpoint(pt, "cpu"), np.random.default_rng(4000), []
-    env = make_env("1-1")
+    grid = policy.obs_type == "grid"  # the all-zero network only holds right: random play sees more of the level
+    env = make_env("1-1", obs_type=policy.obs_type)
     obs, _ = env.reset(seed=4000)
     while len(pics) < n:
         pics.append(np.asarray(obs).copy())
-        a = int(rng.integers(2)) if rng.random() < 0.2 else int(policy(obs))
+        a = int(rng.integers(2)) if grid or rng.random() < 0.2 else int(policy(obs))
         obs, _, term, trunc, _ = env.step(a)
         if term or trunc:
             obs, _ = env.reset()

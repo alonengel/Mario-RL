@@ -16,7 +16,10 @@ All commands: public/project/scripts/weight_editing.py (it finds src by itself; 
 5. selfcheck [--networks FILE.pt ...] [--only CHECK ...]      (see selfcheck.py)
 
 Selection is the same for the agent and for the control: the best seed-3000 score among the edited networks.
-Networks: node-networks/checkpoints/2026-11-21_stage2-ddqn-1M/stage2_ddqn_s0, s1, s2, one attempt each, so no
+Arm C2, write from zero: build --from-zero instead of --checkpoint. The network is the object-grid DDQN network
+(object_grid.net, single head) with every weight 0, every array editable; steps 2 to 4 are the same commands.
+
+Networks (C1): node-networks/checkpoints/2026-11-21_stage2-ddqn-1M/stage2_ddqn_s0, s1, s2, one attempt each, so no
 network is picked by its score. They were trained with --fast-layers, so training from them (--init-from) needs
 --fast-layers, and --eps-start 0.05 --eps-min 0.05 (a new run otherwise starts with fully random play).
 """
