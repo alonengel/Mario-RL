@@ -9,7 +9,9 @@ the others improve it.
 ## Rules
 1. No training: no gradients, no optimizer, no fitting (regression, least squares, imitation of recorded games), no
    automated search over weights. Computing statistics to understand the game and the network is fine. A script may
-   fill in weights that you designed, for example the same detector at every position of the map.
+   fill in weights that you designed, for example the same detector at every position of the map. You may run
+   `forward()` on recorded maps to check that a network you designed does what you meant, but no script may try several
+   values of a weight and choose between them, on recorded maps or on scores.
 2. You may write all arrays: @EDITABLE@. Their shapes and the layers between them are fixed.
 3. Play the game only with the commands of `mario_tool.py` (do not import it to play; `forward()` is fine). It counts every scoring call and you have @MAX_CALLS@ in total
    (a step uses one). Do not change `mario_tool.py`, `grid.py`, `config.json`, `base.npz` or anything in `log/`.
@@ -43,18 +45,21 @@ Other commands: `status`, `baseline` (score the all-zero network), `score FILE.n
 - The score is the **mean, over the test games, of the furthest x reached**.
 - Two actions: **0 = hold right**, **1 = hold right and A (jump)**. Mario cannot stop or go left.
 - One decision lasts 4 frames (1/15 second). Holding A longer makes a higher jump. A jump starts only when A goes
-  from released to pressed while Mario stands on something: after landing, action 0 is needed once before the next
-  jump.
+  from released to pressed while Mario stands on something. If A is still held when he lands (also if it was pressed
+  again in the air), nothing happens until one decision with action 0. If it was released in the air, action 1 jumps
+  at the first decision on the ground.
 - Mario dies by touching an enemy from the side, by falling into a pit, or when the clock runs out (400 units).
   Pipes and stairs block him until he jumps over them. Landing on most enemies kills them.
-- Test games differ in two ways: 0 to 30 random actions at the start, and each later decision is replaced by a
+- Test games differ in two ways: 0 to 30 random actions at the start (right, right and A, or no
+  button; they count as decisions, so `step` in the trace starts at their number), and each later decision is replaced by a
   random action with probability 0.05. A game also stops after 2000 decisions.
 
 ## The input: a map of the screen
 The last 4 maps, oldest first, one per decision: shape (4, 13, 16), whole numbers. Each cell is 16 x 16 screen pixels:
 **0 = empty, 1 = solid (ground, pipes, blocks), 2 = enemy, 3 = Mario**. Row 0 is the top of the screen, row 12 the
 bottom, col 0 the left. The view scrolls with Mario, a whole column at a time. Mario fills 1 cell when he is small.
-`grid.py` is the exact code that makes the map, with all details. Right after the start, the 4 maps are equal.
+`grid.py` is the exact code that makes the map, with all details. The 4 maps are equal only at the
+very beginning; you take over after the random start, so they usually differ already.
 
 ## The network
 Output: 2 numbers, Q[0] and Q[1], one per action. Mario takes the action with the larger number, so **only the
@@ -77,7 +82,9 @@ Arrays in `base.npz` (all float32; a conv weight has shape (outputs, inputs, row
 
 @ARRAYS@
 
-`forward()` in `mario_tool.py` is the exact computation. An array of 0s passes nothing on, so a first network needs
+`forward()` in `mario_tool.py` is the exact computation; it takes torch tensors:
+`q, hidden = forward({k: torch.from_numpy(v) for k, v in w.items()}, torch.from_numpy(maps))`, maps uint8 (B, 4, 13, 16).
+An array of 0s passes nothing on, so a first network needs
 weights in every layer.
 
 ## What a scoring call saves

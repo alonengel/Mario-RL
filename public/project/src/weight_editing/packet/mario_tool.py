@@ -252,7 +252,7 @@ def play(w: dict, kind: str) -> dict:
                 action = int(rng.integers(2)) if rand else int(q.argmax(dim=1).item())
                 for key, v in (("episode", ep), ("step", length), ("x_before", x), ("q", q[0].numpy()),
                                ("action", action), ("random", rand),
-                               ("hidden", hidden[0].numpy().astype(np.float16)), ("picture", obs[-1].copy())):
+                               ("hidden", hidden[0].numpy().astype(np.float32 if GRID else np.float16)), ("picture", obs[-1].copy())):
                     trace[key].append(v)
                 obs, _, term, trunc, info = env.step(action)
                 length, x = length + 1, int(info["x_pos"])

@@ -35,9 +35,7 @@ blocks become channels, then a 2x2 convolution with stride 1. They are protected
 PACKAGES = ("numpy", "torch", "gymnasium", "gym-super-mario-bros", "nes-py")
 
 
-def build(checkpoint, packet, manifest, episodes: int = 30, max_steps: int = 10, max_calls: int = 20,
-          python: str = "python") -> dict:
-    packet, manifest, checkpoint = Path(packet).resolve(), Path(manifest).resolve(), Path(checkpoint).resolve()
+def check_paths(packet: Path, manifest: Path) -> None:
     for path in (packet, manifest):
         if path.exists():
             raise SystemExit(f"{path} already exists")
@@ -46,6 +44,12 @@ def build(checkpoint, packet, manifest, episodes: int = 30, max_steps: int = 10,
         raise SystemExit(f"{packet} is inside the git repository {repo}; the editing agent must not see one")
     if packet in manifest.parents:
         raise SystemExit("the manifest names the source network; it must not be inside the packet")
+
+
+def build(checkpoint, packet, manifest, episodes: int = 30, max_steps: int = 10, max_calls: int = 20,
+          python: str = "python") -> dict:
+    packet, manifest, checkpoint = Path(packet).resolve(), Path(manifest).resolve(), Path(checkpoint).resolve()
+    check_paths(packet, manifest)
     if not 1 <= max_steps <= max_calls or episodes < 1:
         raise SystemExit("need episodes >= 1 and 1 <= max steps <= max calls")
     ckpt = load_source(checkpoint)
@@ -105,6 +109,7 @@ def main(argv=None) -> int:
                    "its path is shown to the agent, so use one that does not name the course")
     a = p.parse_args(argv)
     if a.from_zero:
+        check_paths(Path(a.packet).resolve(), Path(a.manifest).resolve())  # before anything is written
         a.checkpoint = Path(a.manifest).with_suffix(".zero.pt")
         if a.checkpoint.exists():
             raise SystemExit(f"{a.checkpoint} already exists")

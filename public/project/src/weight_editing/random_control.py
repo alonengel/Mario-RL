@@ -5,7 +5,12 @@ the unedited network. Two kinds, because equal size does not mean equal effect:
   scattered   random weights, random changes
   structured  the agent's own changes, moved to random units and input features, with a random sign per hidden unit.
               An edit of one whole unit stays an edit of one whole unit; only WHICH unit and which way is random.
-Every record also has action_flips: the share of 500 fixed pictures where the edit changes the chosen action, for the
+Write from zero (arm C2): there is no trained network to disturb. A scattered network almost always ignores the map and
+plays one action, so it only shows that the score is not free. Moving units or flipping signs would either rename units
+or silence them, so structured is the agent's own network looking at the wrong places: the 9 positions inside the
+first convolution's 3x3 filters and the 56 cells of the last convolution's output are shuffled (one shuffle each, for
+all filters). Same weights, same size. (The cells alone are not enough: "a wall next to Mario, anywhere" survives it.)
+Every record also has action_flips: the share of 500 fixed pictures where the edit changes the chosen action (from zero: where it jumps; 0 or 1 = one action only), for the
 agent's edit and for the random one. Read the scores together with it.
 Resumable: a try whose result exists is not played again."""
 from __future__ import annotations
@@ -47,19 +52,15 @@ def random_edit(base: dict, diff: dict, rng: np.random.Generator) -> dict:
 def structured_edit(base: dict, agent: dict, rng: np.random.Generator) -> dict:
     """The agent's changes on randomly chosen units: one shuffle of the hidden units shared by the layers around
     them, one of the input features, possibly the two actions swapped, and a random sign per hidden unit."""
-    grid = "1.weight" in base  # write-from-zero: the two convolutions are the agent's too
-    streams = ([("6", "8")] if grid else [("7", "9")] if "9.weight" in base else
+    if "1.weight" in base:  # write from zero
+        new, places, cells = {k: v.copy() for k, v in agent.items()}, rng.permutation(9), rng.permutation(56)
+        for k, shape, p in (("1.weight", (32, 16, 9), places), ("6.weight", (512, 64, 56), cells)):
+            new[k] = np.ascontiguousarray(agent[k].reshape(shape)[:, :, p].reshape(agent[k].shape))
+        return new
+    streams = ([("7", "9")] if "9.weight" in base else
                [("7.value.0", "7.value.2"), ("7.advantage.0", "7.advantage.2")])
     features = rng.permutation(base[f"{streams[0][0]}.weight"].shape[1])
     new = {k: v.copy() for k, v in base.items()}
-    if grid:  # the same for the filters: shuffled (shared by both layers), a random sign each, random input channels
-        inputs = rng.permutation(base["1.weight"].shape[1])
-        for name in ("1", "3"):
-            filters = rng.permutation(len(base[f"{name}.weight"]))
-            sign = rng.choice(np.float32([-1, 1]), len(filters))
-            new[f"{name}.weight"] = agent[f"{name}.weight"][filters][:, inputs] * sign[:, None, None, None]
-            new[f"{name}.bias"] = agent[f"{name}.bias"][filters] * sign
-            inputs = filters
     for first, last in streams:
         d = {f"{n}.{p}": agent[f"{n}.{p}"].astype(np.float64) - base[f"{n}.{p}"]
              for n in (first, last) for p in ("weight", "bias")}

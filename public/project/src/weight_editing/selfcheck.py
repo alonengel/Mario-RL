@@ -317,6 +317,9 @@ def check_zero(tmp: Path, networks: list[Path]) -> str:
     from generalization.loaders import load_checkpoint
 
     from .build_packet import main as build_main
+    from .reference_networks import REFERENCES
+
+    notes = []
 
     pk, mf = tmp / "packet", tmp / "m.json"
     with contextlib.redirect_stdout(io.StringIO()):
@@ -371,6 +374,26 @@ def check_zero(tmp: Path, networks: list[Path]) -> str:
         for k, d in r["agent_edit_size"].items():
             got = r["edit_size"][k]
             assert got["changed"] == d["changed"] and abs(got["l2"] / d["l2"] - 1) < 1e-3, (kind, k, got, d)
+    # sparse hand-written networks: most structured controls use both actions, and decide differently from the original
+    maps_t = torch.cat(maps)
+    for name, fn in REFERENCES.items():
+        ref, both, other = fn(), 0, 0
+        with torch.no_grad():
+            own = tool.forward({k: torch.from_numpy(v) for k, v in ref.items()}, maps_t)[0].argmax(1)
+        for seed in range(20):
+            c = random_control.structured_edit(base, ref, np.random.default_rng(seed))
+            assert {k: s["changed"] for k, s in tool.diff_of(c, base)[1].items()} == \
+                {k: s["changed"] for k, s in tool.diff_of(ref, base)[1].items()}
+            with torch.no_grad():
+                a = tool.forward({k: torch.from_numpy(v) for k, v in c.items()}, maps_t)[0].argmax(1)
+            both += 0 < a.sum().item() < len(a)
+            other += not torch.equal(a, own)
+        assert both >= 10 and other >= 15, (name, both, other)
+        notes.append(f"{name}: {both}/20 controls use both actions, {other}/20 decide differently")
+    for bad in (["--packet", str(pk), "--manifest", str(tmp / "n.json")],
+                ["--packet", str(tmp / "p9"), "--manifest", str(tmp / "p9/n.json")]):
+        refused(build_main, ["--from-zero", "--python", "python", *bad])
+    assert not (tmp / "n.zero.pt").exists() and not (tmp / "p9").exists()  # a refused build leaves nothing behind
     before, final_score.FINAL_EPISODES = final_score.FINAL_EPISODES, 1
     try:
         for arm in (["--base"], ["--packet", str(pk)], ["--random", str(tmp / "structured")]):
@@ -384,7 +407,7 @@ def check_zero(tmp: Path, networks: list[Path]) -> str:
     trained = {**ckpt, "model": {k: v + 1 for k, v in ckpt["model"].items()}}
     torch.save(trained, tmp / "trained.pt")
     assert "only the all-zero one" in refused(load_source, tmp / "trained.pt")
-    return f"packet games = mario_common.evaluate; {len(maps)} maps; it jumps in {jumps:.0%} of its decisions; control sizes match"
+    return f"packet games = mario_common.evaluate; {len(maps)} maps; it jumps in {jumps:.0%} of its decisions; control sizes match; {'; '.join(notes)}"
 
 
 def check_initfrom(tmp: Path, networks: list[Path]) -> str:

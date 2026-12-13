@@ -1,4 +1,4 @@
-"""Weight-space programming: build | random | final | selfcheck (described in src/weight_editing/__init__.py). CPU only."""
+"""Weight-space programming: build | random | final | reference | selfcheck (described in src/weight_editing/__init__.py). CPU only."""
 import os
 import sys
 from pathlib import Path
@@ -16,8 +16,10 @@ if __name__ == "__main__":
         from weight_editing.random_control import main
     elif cmd == "final":
         from weight_editing.final_score import main
+    elif cmd == "reference":
+        from weight_editing.reference_networks import main
     elif cmd == "selfcheck":
         from weight_editing.selfcheck import main
     else:
-        sys.exit(f"{__doc__}\nusage: weight_editing.py build|random|final|selfcheck --help")
+        sys.exit(f"{__doc__}\nusage: weight_editing.py build|random|final|reference|selfcheck --help")
     sys.exit(main(sys.argv[2:]))
