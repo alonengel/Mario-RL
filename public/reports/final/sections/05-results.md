@@ -293,4 +293,29 @@ not a fair race against the pixel agents: it reads game memory and memorises 1-1
 against 1740 for its PPO parent. The gain is below PPO's seed SD (225), our criterion for continuing, so we stopped.
 <!-- src: experiments/stage-7-innovation/2026-12-07_b3-hybrid/README.md -->
 
-[[TBD: object-grid state (running on Alon's node), language-model weight editing (pilot sent), fresh-seed confirmation]]
+**A language model edits the weights.** A Claude model got our main DDQN (seed 0), a scoring tool and the rules
+of the game in an isolated folder, and changed weights by hand: no gradients and no search over values [[TBD:
+reference, "Sparks of Weight-Space Programming"]]. It chose its edits on practice games; the table shows 30 other games.
+
+Table: Weight editing on 1-1 (mean over three attempts; gain per attempt over the unedited network, same 30 games). All attempts
+start from one network, so they are not independent training seeds. {#tbl:wsp}
+
+| Network | 1-1 | Gain per attempt | 1-2 | 1-3 |
+|---|---|---|---|---|
+| Unedited DDQN | 1105 | – | 502 | 374 |
+| Edited by Opus 5.5 | 1277 | +131 / +202 / +183 | 510 | 403 |
+| Edited by Fable 5.2 | **1433** | +429 / +208 / +350 | 484 | 558 |
+
+<!-- src: experiments/stage-8-levels/2026-12-11_j2-j8-c1-scores, 2026-12-12_j3-fable-scores; gains from Alon's records on comms -->
+
+Every attempt gained on 1-1, and none helped on 1-2. As a control, each scored edit was matched by random edits with
+the same number of changed weights and the same L2 norm, and the best one on the practice games was kept. At the size of the
+final edit, random edits wrecked the play in five of the six attempts (354–600 on practice games, unedited 1149): they
+change 39–60% of the decisions, the model's edits 2–7%. The kept controls are therefore mostly the smallest edits, which
+change almost nothing. So the gain does not come from the size of the change or from picking the best of several tries, but we did
+not test random edits that change equally few decisions.
+After 200k more training steps the edited network was not clearly better (1492 ± 155) than a nearly
+unedited one (1382 ± 102).
+<!-- src: experiments/stage-8-levels/2026-12-13_random-edit-sizes, 2026-12-11_j3-c3-scores -->
+
+[[TBD: object-grid state, writing a network from zero (waiting for the pilot), fresh-seed confirmation]]
