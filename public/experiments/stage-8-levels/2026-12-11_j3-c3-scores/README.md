@@ -1,5 +1,10 @@
 # J3 C3 (edit, then train): all levels
 
+> **Correction, 2026-12-13.** The `random` arm below is *not* a random edit of the same size as the AI's final edit. It
+> started from the kept control, try 1: 3,136 changed weights (L2 2.3) against 25,088 (L2 15.4), and it changes
+> only 0.6% of the decisions. Read it as almost a second unedited arm. Scores and verdict are unchanged; details in
+> `../2026-12-13_random-edit-sizes/README.md`. The text below is as first written.
+
 | Field | Value |
 |---|---|
 | Stage / date | stage 8, 2026-12-11. Adds to `2026-12-11_j2-j8-c1-scores`, which is unchanged |
