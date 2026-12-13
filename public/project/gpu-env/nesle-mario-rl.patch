@@ -79,7 +79,7 @@ index 075b8fc..4c5c13e 100644
          .def("frames_device", &CudaBatchBinding::frames_device, py::keep_alive<0, 1>())
          .def("rewards_device", &CudaBatchBinding::rewards_device, py::keep_alive<0, 1>())
 diff --git a/cpp/include/nesle/cuda/batch_render.cuh b/cpp/include/nesle/cuda/batch_render.cuh
-index 8229ada..1ce5d91 100644
+index 8229ada..bfea9d7 100644
 --- a/cpp/include/nesle/cuda/batch_render.cuh
 +++ b/cpp/include/nesle/cuda/batch_render.cuh
 @@ -19,45 +19,46 @@
@@ -161,3 +161,66 @@ index 8229ada..1ce5d91 100644
  };
  #endif
  
+@@ -150,12 +151,16 @@ NESLE_CUDA_RENDER_HD NESLE_CUDA_RENDER_INLINE std::uint8_t batch_pattern_pixel(c
+     return static_cast<std::uint8_t>(((low >> bit) & 0x01) | (((high >> bit) & 0x01) << 1));
+ }
+ 
++// Mario-RL: "no background pixel here". Not 0: palette value $00 is a real colour (grey), used by the castle bricks,
++// and returning 0 for both painted it with the backdrop (black).
++constexpr std::uint8_t kTransparentBackground = 0xFF;
++
+ NESLE_CUDA_RENDER_HD NESLE_CUDA_RENDER_INLINE std::uint8_t batch_background_color(const BatchBuffers& buffers,
+                                                                 std::uint32_t env,
+                                                                 std::uint16_t x,
+                                                                 std::uint16_t y) {
+     if ((buffers.ppu.mask[env] & 0x08) == 0 || ((buffers.ppu.mask[env] & 0x02) == 0 && x < 8)) {
+-        return 0;
++        return kTransparentBackground;
+     }
+ 
+     const auto scroll_x = buffers.ppu.scroll_x != nullptr ? buffers.ppu.scroll_x[env] : 0;
+@@ -183,7 +188,7 @@ NESLE_CUDA_RENDER_HD NESLE_CUDA_RENDER_INLINE std::uint8_t batch_background_colo
+         fine_x,
+         fine_y);
+     if (color == 0) {
+-        return 0;
++        return kTransparentBackground;
+     }
+ 
+     const auto attribute = batch_ppu_memory_read(
+@@ -251,7 +256,7 @@ NESLE_CUDA_RENDER_HD NESLE_CUDA_RENDER_INLINE void render_batch_rgb_frame_env_im
+         auto& src = (static_cast<int>(y) < split_y) ? hud : play;
+         for (std::uint16_t x = 0; x < kFrameWidth; ++x) {
+             const auto color = batch_background_color(src, env, x, y);
+-            if (color != 0) {
++            if (color != kTransparentBackground) {
+                 write_batch_rgb(frame, y * kFrameWidth + x, color);
+             }
+         }
+@@ -291,7 +296,7 @@ NESLE_CUDA_RENDER_HD NESLE_CUDA_RENDER_INLINE void render_batch_rgb_frame_env_im
+                         buffers,
+                         env,
+                         static_cast<std::uint16_t>(x),
+-                        static_cast<std::uint16_t>(y)) != 0) {
++                        static_cast<std::uint16_t>(y)) != kTransparentBackground) {
+                     continue;
+                 }
+ 
+@@ -378,7 +383,7 @@ NESLE_CUDA_RENDER_HD NESLE_CUDA_RENDER_INLINE void render_batch_rgb_pixel_env(Ba
+ 
+     auto& bg_src = (static_cast<int>(y) < split_y) ? hud : play;
+     auto color = batch_background_color(bg_src, env, x, y);
+-    if (color == 0) {
++    if (color == kTransparentBackground) {
+         color = batch_palette_entry(play, env, 0);
+     }
+ 
+@@ -400,7 +405,7 @@ NESLE_CUDA_RENDER_HD NESLE_CUDA_RENDER_INLINE void render_batch_rgb_pixel_env(Ba
+                 continue;
+             }
+             const auto attributes = oam[base + 2];
+-            if ((attributes & 0x20) != 0 && batch_background_color(buffers, env, x, y) != 0) {
++            if ((attributes & 0x20) != 0 && batch_background_color(buffers, env, x, y) != kTransparentBackground) {
+                 continue;
+             }
+             const auto sprite_color = batch_sprite_pattern_pixel(

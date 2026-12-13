@@ -48,3 +48,34 @@ files are repaired on first use). Check: `check/states_from_scratch.py` (states 
 
 Same totals as Alon's on the RX 7900 XTX (right2 8/12 -> 12/12, simple7 20/24 after). Still open: 1-2 and 4-2
 (both start with the walk into a pipe), and the 6-4 pictures (about half the pixels differ; 1-4 shows the same).
+
+## 2026-12-13: both open points solved
+**1-2 and 4-2 (and 2-2, 7-2).** They do not start with a walk into a pipe; Mario drops in from the top. nes-py's RAM
+after `reset()` is a snapshot from the middle of the game's NMI routine: the frame counter is up, the 7 random-number
+bytes are partly shifted, and that frame's sprites and game logic have not run. The idle-loop states of 12-10 skipped
+that rest. Where Mario stands still at the start this changes nothing visible; where he is falling the GPU game was
+one frame late. `make_states()` now resumes inside the routine, at the byte where nes-py stopped (program counter,
+X, Y, carry). It finds the byte per level by playing nes-py's first 24 frames and raises unless exactly one fits.
+State files are now `<level>.nmi.fcs`; older ones are ignored.
+
+**Castle pictures (1-4, 6-4, all x-4).** A bug in NeSLE's renderer: "no background here" was the value 0, but `$00`
+is also a colour (grey, the brick shadows), so those pixels got the black backdrop. `nesle-mario-rl.patch` now uses
+a separate value. **The module must be rebuilt** for this one.
+
+Check: `check/states_from_scratch.py`, GTX 1080, runs with the same reward, x and episode end.
+
+| Buttons | Levels | Action seeds | Same |
+|---|---|---|---|
+| simple7 | the 8 of 12-10 | 11, 12, 13 (400 steps) | 24/24 (12-10: 20/24) |
+| right2 | the same 8 | 11, 12, 13 (400 steps) | 24/24 |
+| simple7 | all 32 | 21, 22, 23 (500 steps) | 96/96 |
+| right2 | all 32 | 21, 22, 23 (500 steps) | 96/96 |
+
+| Observation pixels that differ | Before | After |
+|---|---|---|
+| 1-4, 6-4 | 44-51% | 1.4-1.6% |
+| 1-2, 2-2, 4-2 | 0.4-1.7% | 0.4-1.7% |
+| 1-1, 1-3, 8-1 | 0.03-0.4% | 0.03-0.4% |
+
+Still different: the first picture of an episode on many levels (a few dozen of 7,056 pixels in the status bar).
+Not re-measured: training speed. The GPU game is still not used for any result.

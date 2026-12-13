@@ -17,9 +17,8 @@ evaluated, unchanged, on the original nes-py environment:
 - Observation: frame -> gymnasium luma grayscale -> torch bilinear antialiased 84x84, rounded -> stack of 4,
   as LumaGrayscaleObservation + TorchResizeObservation + FrameStackObservation (padding with the reset frame).
 
-Measured differences to nes-py (gpu-env/check/): CPU RAM equal at every level start; gameplay identical on 14 of 32
-levels over two random 500-step runs, elsewhere an enemy 1 px off or spawning a frame apart (lag-frame timing).
-Frames equal to nes-py's except for <= 0.03 % of pixels.
+Measured against make_env (gpu-env/check/states_from_scratch.py, 2026-12-13, see gpu-env/README.md): same reward, x and
+episode end at every step on all 32 levels with random play. Observations differ in 0.03-1.7 % of pixels.
 """
 from __future__ import annotations
 
@@ -75,35 +74,74 @@ def _fcs_fields(data: bytes) -> dict[int, dict[str, tuple[int, int]]]:
     return out
 
 
-def _idle_registers(data: bytes) -> bytes:
-    """Put the processor where nes-py's RAM says the game is: in the idle loop, NMI on.
+def _resume_points(data: bytes, rom: bytes) -> list[tuple[str, bytes]]:
+    """Every place in the game's NMI routine where nes-py's reset snapshot can have stopped, as console states.
 
-    Found and fixed by Alon (comms 2026-12-10T0747_gpu-port-amd.md, checks/make_states_idle.py): the boot in
-    make_states() stops with the processor inside the game's once-per-frame NMI routine (PC $810E-$8117, S $FC, NMI
-    off), while the RAM copied from nes-py belongs to "NMI finished, waiting in the endless loop". The console then
-    finishes the old NMI on the new RAM, takes the next NMI in the same frame, and runs one frame ahead of nes-py
-    (1-1: Mario dies at step 40 on the CPU but not on the GPU). The five values below are those of NeSLE's own
-    docs/data/smb_level1_1.state, which waits in the loop; the PPU control register is the game's own copy at
-    RAM $0778 with the NMI bit set. Everything else (RAM included) is left as exported."""
-    out = bytearray(data)
-    f = _fcs_fields(out)
-    cpu, ppu = f[1], f[3]
-    ram0, ppur = cpu["RAM"][0], ppu["PPUR"][0]
-    out[cpu["PC"][0]:cpu["PC"][0] + 2] = (0x8057).to_bytes(2, "little")  # the game's endless wait loop
-    out[cpu["S"][0]] = 0xFF  # empty stack: not inside the NMI routine
-    out[cpu["P"][0]] = 0xA5  # processor flags of the docs state
-    out[ppur] = out[ram0 + 0x778] | 0x80  # PPU control: the game's copy, NMI on
-    out[ppur + 2] = 0x40  # PPU status of the docs state
-    return bytes(out)
+    nes-py's RAM after reset() is a snapshot from the MIDDLE of the once-per-frame NMI routine: the frame counter is
+    already up, but some or all of the 7 random-number bytes ($07A7-$07AD, a 56-bit register shifted one byte per loop
+    pass) are not shifted yet, and the sprites and the game logic of that frame have not run. How many bytes are done
+    (k = 0..7) differs per level. The state as built has the right stack (S $FC, return to the idle loop) and the NMI
+    off; only the program counter, X, Y and the carry flag depend on k. The carry is the bit that fell out of byte
+    k-1. It is not in the RAM, so both values are candidates for k = 1..6.
+
+    History: the first version stopped anywhere in the routine (found by Alon, comms 2026-12-10T0747); the second put
+    every level in the idle loop, which skipped the rest of this frame: invisible on 1-1, one frame late where Mario
+    starts in the air (1-2, 2-2, 4-2)."""
+    prg = rom[16:16 + 0x8000]
+    head = prg.index(bytes.fromhex("E609A200A007ADA707")) + 2   # after INC FrameCounter: LDX #0, LDY #7, LDA $07A7
+    loop = prg.index(bytes.fromhex("7EA707E888D0F9"), head)     # ROR $07A7,X / INX / DEY / BNE
+    f = _fcs_fields(data)[1]
+
+    def at(pc: int, k: int = 0, carry: int = 0) -> bytes:
+        out = bytearray(data)
+        out[f["PC"][0]:f["PC"][0] + 2] = (0x8000 + pc).to_bytes(2, "little")
+        out[f["S"][0]] = 0xFC
+        out[f["X"][0]], out[f["Y"][0]] = k, 7 - k
+        out[f["P"][0]] = (out[f["P"][0]] & 0xFE) | carry
+        return bytes(out)
+
+    return ([("k0", at(head))] + [(f"k{k}c{c}", at(loop, k, c)) for k in range(1, 7) for c in (0, 1)]
+            + [("k7", at(loop + 7, 7))])
+
+
+# RAM the choice of the resume point is judged on: everything but the stack page and the sprite buffer
+_JUDGED = np.r_[0x000:0x100, 0x300:0x800]
+
+
+def _pick_resume_point(level: str, data: bytes, rom: bytes, frames: int = 24) -> bytes:
+    """The resume point from which the GPU game plays nes-py's first frames with the same RAM (stack and sprite
+    buffer aside). At most one byte may differ in a frame: the two emulators end a frame a few CPU cycles apart, so
+    now and then a byte is read just before or after its update and is equal again one frame later. A wrong resume
+    point differs in many bytes. Raises unless exactly one point fits."""
+    import gym_super_mario_bros
+    from nesle._cuda_core import CudaBatch
+
+    names, states = zip(*_resume_points(data, rom))
+    n = len(states)
+    b = CudaBatch(n, 1, rom, list(states), np.arange(n, dtype=np.uint8))
+    b.reset()
+    env = gym_super_mario_bros.make(f"SuperMarioBros-{level}-v0")
+    env.reset(seed=0)
+    bad = np.zeros((frames, n), dtype=np.int64)
+    for t in range(frames):
+        mask = 0x80 if t % 8 < 6 else 0x81
+        env.unwrapped.step(mask)
+        b.step(np.full(n, mask, np.uint8), render_frame=False, copy_obs=False)
+        bad[t] = (np.asarray(b.ram())[:, _JUDGED] != np.array(env.unwrapped.ram)[_JUDGED]).sum(1)
+    env.close()
+    fit = np.nonzero((bad <= 1).all(0))[0]
+    if len(fit) != 1:
+        raise RuntimeError(f"{level}: {len(fit)} resume points reproduce nes-py; RAM differences {dict(zip(names, bad.sum(0).tolist()))}")
+    return states[int(fit[0])]
 
 
 def make_states(levels: Sequence[str], out_dir: str | Path) -> dict[str, Path]:
-    """One reset state per level, written once to out_dir/<level>.fcs (reused if present).
+    """One reset state per level, written once to out_dir/<level>.nmi.fcs (reused if present).
 
     Boots NeSLE from power-on into the level as nes-py's _skip_start_screen does, then copies nes-py's CPU RAM
-    after reset() into it, so the episode starts from the same RAM. The processor and PPU registers are then set to
-    the game's idle loop with the NMI on (_idle_registers), which is where nes-py's RAM says the game is. Files
-    already in out_dir get the same correction, so a folder built before the fix is repaired on first use."""
+    after reset() into it, so the episode starts from the same RAM. The processor is then put where nes-py stopped
+    inside the NMI routine, found by playing nes-py's first frames (_pick_resume_point). Files of earlier versions
+    (<level>.fcs) are ignored."""
     import gym_super_mario_bros
     from nesle._cuda_core import CudaBatch
 
@@ -111,13 +149,9 @@ def make_states(levels: Sequence[str], out_dir: str | Path) -> dict[str, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     rom, paths = rom_bytes(), {}
     for lv in levels:
-        path = out_dir / f"{lv}.fcs"
+        path = out_dir / f"{lv}.nmi.fcs"
         paths[lv] = path
         if path.is_file():
-            data = path.read_bytes()
-            fixed = _idle_registers(data)
-            if fixed != data:
-                path.write_bytes(fixed)
             continue
         env = gym_super_mario_bros.make(f"SuperMarioBros-{lv}-v0")
         env.reset(seed=0)
@@ -156,7 +190,7 @@ def make_states(levels: Sequence[str], out_dir: str | Path) -> dict[str, Path]:
             b.poke_ram(int(a), int(target[a]))
         if not np.array_equal(b.ram()[0], target):
             raise RuntimeError(f"{lv}: could not match nes-py's start RAM")
-        path.write_bytes(_idle_registers(bytes(b.export_fcs(0))))
+        path.write_bytes(_pick_resume_point(lv, bytes(b.export_fcs(0)), rom))
     return paths
 
 
