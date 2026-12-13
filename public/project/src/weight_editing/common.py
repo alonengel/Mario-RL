@@ -11,6 +11,7 @@ import numpy as np
 import torch
 
 PACKET_FILES = Path(__file__).with_name("packet")
+GRID_DIM = (4, 13, 16)
 DEV_SEED, FINAL_SEED, FINAL_EPISODES, LEVEL = 3000, 1000, 30, "1-1"
 
 
@@ -31,11 +32,26 @@ def load_tool(folder):
 
 
 def load_source(path) -> dict:
-    """A pixel DDQN checkpoint; refuses anything else."""
+    """A pixel DDQN checkpoint, or the all-zero object-grid one of build --from-zero; refuses anything else."""
     ckpt = torch.load(path, map_location="cpu", weights_only=True)
-    if (not isinstance(ckpt, dict) or "model" not in ckpt or tuple(ckpt["state_dim"]) != (4, 84, 84)
+    if (not isinstance(ckpt, dict) or "model" not in ckpt or tuple(ckpt["state_dim"]) not in ((4, 84, 84), GRID_DIM)
             or ckpt["n_actions"] != 2):
         raise SystemExit(f"{path}: not a 2-action pixel DDQN checkpoint")
+    if is_grid(ckpt) and any(v.any() for v in ckpt["model"].values()):
+        raise SystemExit(f"{path}: a trained object-grid network; only the all-zero one (build --from-zero) is supported")
+    return ckpt
+
+
+def is_grid(ckpt: dict) -> bool:
+    return tuple(ckpt["state_dim"]) == GRID_DIM
+
+
+def zero_checkpoint() -> dict:
+    """The object-grid DDQN network (baseline_ddqn, single head) with every weight 0: write-from-zero starts here."""
+    from baseline_ddqn.agent import DDQNAgent, DDQNConfig
+
+    ckpt = DDQNAgent(GRID_DIM, 2, DDQNConfig(buffer_size=100, obs_type="grid"), torch.device("cpu")).checkpoint()
+    ckpt["model"] = {k: torch.zeros_like(v) for k, v in ckpt["model"].items()}
     return ckpt
 
 
@@ -127,8 +143,9 @@ def evaluate_checkpoint(path, seed: int, episodes: int) -> dict:
     from mario_common.evaluate import evaluate
 
     torch.set_num_threads(1)
-    return evaluate(load_checkpoint(path, "cpu"), episodes=episodes, seed=seed, eps=0.05, random_start_max=30,
-                    start_mode="mixed", max_steps_per_episode=2000, level=LEVEL)
+    policy = load_checkpoint(path, "cpu")
+    return evaluate(policy, episodes=episodes, seed=seed, eps=0.05, random_start_max=30,
+                    start_mode="mixed", max_steps_per_episode=2000, level=LEVEL, obs_type=policy.obs_type)
 
 
 def write_json(path, obj) -> None:

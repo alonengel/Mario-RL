@@ -5,7 +5,12 @@ the unedited network. Two kinds, because equal size does not mean equal effect:
   scattered   random weights, random changes
   structured  the agent's own changes, moved to random units and input features, with a random sign per hidden unit.
               An edit of one whole unit stays an edit of one whole unit; only WHICH unit and which way is random.
-Every record also has action_flips: the share of 500 fixed pictures where the edit changes the chosen action, for the
+Write from zero (arm C2): there is no trained network to disturb. A scattered network almost always ignores the map and
+plays one action, so it only shows that the score is not free. Moving units or flipping signs would either rename units
+or silence them, so structured is the agent's own network looking at the wrong places: the 9 positions inside the
+first convolution's 3x3 filters and the 56 cells of the last convolution's output are shuffled (one shuffle each, for
+all filters). Same weights, same size. (The cells alone are not enough: "a wall next to Mario, anywhere" survives it.)
+Every record also has action_flips: the share of 500 fixed pictures where the edit changes the chosen action (from zero: where it jumps; 0 or 1 = one action only), for the
 agent's edit and for the random one. Read the scores together with it.
 Resumable: a try whose result exists is not played again."""
 from __future__ import annotations
@@ -47,6 +52,11 @@ def random_edit(base: dict, diff: dict, rng: np.random.Generator) -> dict:
 def structured_edit(base: dict, agent: dict, rng: np.random.Generator) -> dict:
     """The agent's changes on randomly chosen units: one shuffle of the hidden units shared by the layers around
     them, one of the input features, possibly the two actions swapped, and a random sign per hidden unit."""
+    if "1.weight" in base:  # write from zero
+        new, places, cells = {k: v.copy() for k, v in agent.items()}, rng.permutation(9), rng.permutation(56)
+        for k, shape, p in (("1.weight", (32, 16, 9), places), ("6.weight", (512, 64, 56), cells)):
+            new[k] = np.ascontiguousarray(agent[k].reshape(shape)[:, :, p].reshape(agent[k].shape))
+        return new
     streams = ([("7", "9")] if "9.weight" in base else
                [("7.value.0", "7.value.2"), ("7.advantage.0", "7.advantage.2")])
     features = rng.permutation(base[f"{streams[0][0]}.weight"].shape[1])
@@ -75,11 +85,12 @@ def probe_pictures(pt, n: int = 500) -> torch.Tensor:
     from generalization.loaders import load_checkpoint
 
     policy, rng, pics = load_checkpoint(pt, "cpu"), np.random.default_rng(4000), []
-    env = make_env("1-1")
+    grid = policy.obs_type == "grid"  # the all-zero network only holds right: random play sees more of the level
+    env = make_env("1-1", obs_type=policy.obs_type)
     obs, _ = env.reset(seed=4000)
     while len(pics) < n:
         pics.append(np.asarray(obs).copy())
-        a = int(rng.integers(2)) if rng.random() < 0.2 else int(policy(obs))
+        a = int(rng.integers(2)) if grid or rng.random() < 0.2 else int(policy(obs))
         obs, _, term, trunc, _ = env.step(a)
         if term or trunc:
             obs, _ = env.reset()

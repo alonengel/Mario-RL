@@ -8,6 +8,8 @@ protected   edits of protected layers, NaN, wrong types and changed files are re
             tool and again by our side; every scoring call counts, interrupted ones too; limits hold
 pipeline    packet -> a scripted edit -> random control (same size) -> final scorer; the packet's games equal
             mario_common.evaluate's; the final checkpoint trains with --init-from
+zero        build --from-zero: the packet's map, network and games equal the project's; both controls have the same
+            size; the final scorer, the loader and --init-from take the result
 initfrom    both trainers really start from the given weights with a fresh optimizer; mismatches are refused
 resume      a run with --init-from, hard-killed and resumed, equals an uninterrupted one; another file is refused
 defaults    without the flag: bit-identical weights, logs and resume hash compared with origin/main
@@ -310,6 +312,104 @@ def check_pipeline(tmp: Path, networks: list[Path]) -> str:
     return f"source {src.name}; packet games = mario_common.evaluate; random size matches; init-from loads the result"
 
 
+def check_zero(tmp: Path, networks: list[Path]) -> str:
+    from baseline_ddqn.env import make_env
+    from generalization.loaders import load_checkpoint
+
+    from .build_packet import main as build_main
+    from .reference_networks import REFERENCES
+
+    notes = []
+
+    pk, mf = tmp / "packet", tmp / "m.json"
+    with contextlib.redirect_stdout(io.StringIO()):
+        build_main(["--from-zero", "--packet", str(pk), "--manifest", str(mf), "--episodes", "3", "--python", "python"])
+    m, ckpt, base = read_manifest(mf)
+    assert not any(v.any() for v in base.values()) and m["editable"] == list(base) and "grid.py" in m["files"]
+    text = (pk / "README.md").read_text(encoding="utf-8")
+    assert "@" not in text and str(tmp) not in text and "Mario-RL" not in text
+    tool, cli = load_tool(pk), [sys.executable, pk / "mario_tool.py"]
+
+    # a network with weights in every layer (in place of the language model): same Q values as the project's network
+    rng = np.random.default_rng(0)
+    w = {k: (rng.standard_normal(v.shape) * (rng.random(v.shape) < 0.3) * 0.1).astype(np.float32) for k, v in base.items()}
+    env, maps = make_env("1-1", obs_type="grid"), []
+    obs, _ = env.reset(seed=0)
+    for _ in range(300):
+        maps.append(torch.from_numpy(np.asarray(obs).copy()).unsqueeze(0))
+        obs, _, term, trunc, _ = env.step(int(rng.integers(2)))
+        if term or trunc:
+            obs, _ = env.reset()
+    env.close()
+    tw = {k: torch.from_numpy(v) for k, v in w.items()}  # shares memory with w
+    with torch.no_grad():
+        q = torch.cat([tool.forward(tw, x)[0] for x in maps])
+    w["8.bias"][0] += (q[:, 1] - q[:, 0]).median().item()  # so that it uses both actions
+    torch.save(to_checkpoint(ckpt, w, {"arm": "test"}), tmp / "w.pt")
+    pol = load_checkpoint(tmp / "w.pt")
+    assert pol.obs_type == "grid"
+    with torch.no_grad():
+        assert all(torch.equal(pol.net(x), tool.forward(tw, x)[0]) for x in maps)
+
+    # the packet's games are the project's, for the zero network and for this one
+    np.savez(pk / "work/w.npz", **w)
+    (pk / "work/why.md").write_text("test", encoding="utf-8")
+    for cmd in (["baseline"], ["step", pk / "work/w.npz", "--reasoning", pk / "work/why.md", "--tokens", "1"]):
+        rc, text = call([*cli, *cmd])
+        assert rc == 0, text
+    for i, pt in enumerate((m["checkpoint"], tmp / "w.pt")):
+        theirs = json.loads((pk / f"log/calls/{i:03d}/result.json").read_text())["episodes"]
+        for a, b in zip(evaluate_checkpoint(pt, DEV_SEED, 3)["rows"], theirs, strict=True):
+            assert all(a[k] == b[k] for k in ("episode", "start_steps", "length", "max_x")), (a, b)
+    trace = np.load(pk / "log/calls/000/trace.npz")
+    assert trace["picture"].shape[1:] == (13, 16) and not trace["action"][~trace["random"]].any()  # equal Q: hold right
+
+    played = np.load(pk / "log/calls/001/trace.npz")
+    jumps = played["action"][~played["random"]].mean()
+    assert 0.05 < jumps < 0.95, f"the test network uses one action only ({jumps})"
+
+    for kind in ("scattered", "structured"):
+        r = random_control.run(mf, pk, tmp / kind, kind=kind)["records"][0]
+        assert r["edit_size"].keys() == r["agent_edit_size"].keys() == base.keys()
+        for k, d in r["agent_edit_size"].items():
+            got = r["edit_size"][k]
+            assert got["changed"] == d["changed"] and abs(got["l2"] / d["l2"] - 1) < 1e-3, (kind, k, got, d)
+    # sparse hand-written networks: most structured controls use both actions, and decide differently from the original
+    maps_t = torch.cat(maps)
+    for name, fn in REFERENCES.items():
+        ref, both, other = fn(), 0, 0
+        with torch.no_grad():
+            own = tool.forward({k: torch.from_numpy(v) for k, v in ref.items()}, maps_t)[0].argmax(1)
+        for seed in range(20):
+            c = random_control.structured_edit(base, ref, np.random.default_rng(seed))
+            assert {k: s["changed"] for k, s in tool.diff_of(c, base)[1].items()} == \
+                {k: s["changed"] for k, s in tool.diff_of(ref, base)[1].items()}
+            with torch.no_grad():
+                a = tool.forward({k: torch.from_numpy(v) for k, v in c.items()}, maps_t)[0].argmax(1)
+            both += 0 < a.sum().item() < len(a)
+            other += not torch.equal(a, own)
+        assert both >= 10 and other >= 15, (name, both, other)
+        notes.append(f"{name}: {both}/20 controls use both actions, {other}/20 decide differently")
+    for bad in (["--packet", str(pk), "--manifest", str(tmp / "n.json")],
+                ["--packet", str(tmp / "p9"), "--manifest", str(tmp / "p9/n.json")]):
+        refused(build_main, ["--from-zero", "--python", "python", *bad])
+    assert not (tmp / "n.zero.pt").exists() and not (tmp / "p9").exists()  # a refused build leaves nothing behind
+    before, final_score.FINAL_EPISODES = final_score.FINAL_EPISODES, 1
+    try:
+        for arm in (["--base"], ["--packet", str(pk)], ["--random", str(tmp / "structured")]):
+            with contextlib.redirect_stdout(io.StringIO()):
+                assert final_score.main(["--manifest", str(mf), "--out", str(tmp / ("final" + arm[0])), *arm]) == 0
+    finally:
+        final_score.FINAL_EPISODES = before
+    final = tmp / "final--packet/checkpoint_final.pt"
+    out = train("ddqn", tmp / "c3", [*SHORT["ddqn"][0], "--obs-type", "grid", "--init-from", final])
+    assert equal(*(torch.load(f, weights_only=True)["model"] for f in (out / "checkpoint_final.pt", final)))
+    trained = {**ckpt, "model": {k: v + 1 for k, v in ckpt["model"].items()}}
+    torch.save(trained, tmp / "trained.pt")
+    assert "only the all-zero one" in refused(load_source, tmp / "trained.pt")
+    return f"packet games = mario_common.evaluate; {len(maps)} maps; it jumps in {jumps:.0%} of its decisions; control sizes match; {'; '.join(notes)}"
+
+
 def check_initfrom(tmp: Path, networks: list[Path]) -> str:
     n = 0
     for algo, (args, name) in SHORT.items():
@@ -410,7 +510,7 @@ def check_defaults(tmp: Path, networks: list[Path]) -> str:
     return f"origin/main {commit[:7]}; " + "; ".join(notes)
 
 
-CHECKS = {"roundtrip": check_roundtrip, "protected": check_protected, "pipeline": check_pipeline,
+CHECKS = {"roundtrip": check_roundtrip, "protected": check_protected, "pipeline": check_pipeline, "zero": check_zero,
           "initfrom": check_initfrom, "resume": check_resume, "defaults": check_defaults}
 
 
