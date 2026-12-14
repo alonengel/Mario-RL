@@ -39,3 +39,32 @@ games, for both kinds.
 The `structured` kind was corrected twice before any attempt: the first version nearly always played one action, the
 second shuffled only the map positions and gave back the references' own decisions (its final score, 1,891.1, is
 discarded). Now the positions inside the first filters are shuffled too.
+
+---
+# Result of the pilot (added 2026-12-14)
+
+**A real result under the rule above.** One attempt by `claude-fable-5-2` (xhigh) on Alon's PC: 7 of 10 steps, 8 of 20
+scoring calls, 86 minutes, no training.
+
+| On the 30 final games of 1-1 | Mean furthest x | SE | Finished |
+|---|---|---|---|
+| **Written from zero** | **2,908.3** | 107.7 | 24 of 30 |
+| Trained map DDQN | 2,264.2 | | |
+| Hazard | 1,891.1 | 128.7 | 5 of 30 |
+| Random controls, scattered / structured | 482.0 / 877.2 | | 0 |
+
+Game by game against Hazard: +1,017.2 (SE 170.4); 23 better, 3 worse, 4 equal. That is 6 standard errors; the rule
+asked for 2.
+
+- **Practice score by step:** 2,222, 1,961, 2,227, 2,429, 2,529, 2,702, 2,768.
+- **How it works:** the convolutions mark Mario's feet, solid cells, walls and enemies. 488 of the 512 hidden units are one
+  readable rule each, such as "pit edge ahead: press A" or "just landed badly: release A". They read only the map and no
+  position in the level, but they were designed on 1-1's obstacles.
+- **Rules of the job:** Alon's agent audited all 119 tool calls and found no read outside the packet. We read the
+  network builder and the rule-comparison scripts and checked file access in all 31 scripts: they open only the tool's
+  recorded games, none imports the game, and no weight is picked by score. The agent compared old
+  and new rules on recorded games and then decided by hand, which we count as allowed.
+- **Setup differences from the Fable repair round:** file tools limited to the packet, temporary files inside it.
+- **Scores on all levels and 100 extra games:** `../../stage-8-levels/2026-12-14_write-from-zero-scores/`.
+
+It is still one attempt. How often it works is unknown.
