@@ -1,0 +1,713 @@
+segment 1: program 2.1.346, permission mode auto, MCP servers 0, model ['claude-fable-5-2'], 119 tool calls
+#1 Read: <packet>\README.md
+#2 Glob: **/*
+#3 Read: <packet>\grid.py
+#4 Read: <packet>\mario_tool.py
+#5 Read: <packet>\config.json
+#6 Read: <packet>\requirements.txt
+#7 Bash: ls -la && <python> mario_tool.py status
+#8 Bash [background]: ls -la tmp work && <python> mario_tool.py baseline > work/baseline_out.txt 2>&1
+#9 Bash: cat work/baseline_out.txt; ls log 2>/dev/null; ls log/calls 2>/dev/null
+#10 Bash: mkdir -p work && cat > work/look.py << 'EOF'
+import numpy as np, sys
+call = sys.argv[1] if len(sys.argv) > 1 else "000"
+t = np.load(f"log/calls/{call}/trace.npz")
+print({k: t[k].shape for k in t.files})
+ep, step, x, act, rnd, pic = t["episode"], t["step"], t["x_before"], t["action"], t["random"], t["picture"]
+CH = np.array(list(".#EM"))
+def show(i):
+    print(f"--- row {i} ep {ep[i]} step {step[i]} x {x[i]} act {act[i]} rnd {rnd[i]}")
+    for r in range(13):
+        print("".join(CH[pic[i][r]]))
+e = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+idx = np.flatnonzero(ep == e)
+print("episode", e, "rows", len(idx), "steps", step[idx[0]], "..", step[idx[-1]])
+sel = sys.argv[3] if len(sys.argv) > 3 else "all"
+if sel == "all":
+    for i in idx: show(i)
+else:
+    a, b = map(int, sel.split(":"))
+    for i in idx[a:b]: show(i)
+EOF
+<python> work/look.py 000 0 0:3 && <python> work/look.py 000 0 20:40 | tail -n 150
+#11 Write: <packet>\work\look.py
+#12 Bash: <python> work/look.py 000 && <python> work/look.py 000 0 0:2 && <python> work/look.py 000 0 -12:
+#13 Write: <packet>\work\stats.py
+#14 Bash: <python> work/stats.py 000
+#15 Bash: <python> work/look.py 000 4 70:92 | head -n 330
+#16 Write: <packet>\work\netlib.py
+#17 Write: <packet>\work\build1.py
+#18 Write: <packet>\work\check1.py
+#19 Bash: <python> work/build1.py work/try1.npz && <python> work/check1.py work/try1.npz 000
+#20 Bash: <python> work/look.py 000 4 -14: | grep -v "^ [0-6] " 
+#21 Bash: <python> - << 'EOF'
+import re
+p = "work/build1.py"
+s = open(p, encoding="utf-8").read()
+old_pit = s[s.index("    # PIT(m):"):s.index("    # ENEMY(y, m):")]
+new_pit = '''    # PIT(m): Mario in column m and the ground row (11) is missing in column m or m + 1
+    for m in range(16):
+        terms = [(n.at("feet", y, m), 2) for y in range(13)]
+        terms += [(n.at("solid", 11, m), -1), (n.at("solid", 11, m + 1), -1)]
+        n.unit(f"pit{m}", terms, -1 if m == 15 else 0, out=1)  # column 16 is off the map: count it as ground
+    # PIT2(m): Mario in column m, in the air, and the ground is missing 2 columns ahead: keep A down, so a jump
+    # that started just before a pit (a random one) becomes a full jump and clears it
+    for m in range(14):
+        terms = [(n.at("feet", y, m), 1) for y in range(13)] + [(i, 1) for i in n.count("air")]
+        terms += [(n.at("solid", 11, m + 2), -1)]
+        n.unit(f"pit2_{m}", terms, -1, out=1)
+'''
+s = s.replace(old_pit, new_pit)
+old_en = s[s.index("    # ENEMY(y, m):"):s.index("    n.save(path")]
+new_en = '''    # ENEMY(y, m): Mario's feet at (y, m) and an enemy at his row in the 3 columns ahead,
+    # or lower than him in his column or the 5 columns ahead (he is on a pipe or in the air and it is below)
+    K = 20
+    for y in range(13):
+        for m in range(16):
+            terms = [(n.at("feet", y, m), K)]
+            for dx in (1, 2, 3):
+                terms.append((n.at("enemy", y, m + dx), 1))
+            for r in range(y + 1, 13):
+                for dx in (0, 1, 2, 3, 4, 5):
+                    terms.append((n.at("enemy", r, m + dx), 1))
+            n.unit(f"en{y}_{m}", terms, -K, out=1)
+'''
+s = s.replace(old_en, new_en)
+open(p, "w", encoding="utf-8").write(s)
+
+p = "work/check1.py"
+s = open(p, encoding="utf-8").read()
+old = s[s.index("    pit = 0\n"):s.index("    d = -0.5")]
+new = '''    pit = 0
+    a = air(new)
+    for (y, x) in f:
+        g0 = solid(new, 11, x)
+        g1 = solid(new, 11, x + 1) or x + 1 > 15
+        pit += max(0, 2 - int(g0) - int(g1))
+        if x + 2 <= 15:
+            pit += max(0, 1 + a - int(solid(new, 11, x + 2)) - 1)
+    en = 0
+    for (y, x) in f:
+        for dx in (1, 2, 3):
+            if x + dx < 16 and new[y, x + dx] == 2:
+                en += 1
+        for r in range(y + 1, 13):
+            for dx in range(6):
+                if x + dx < 16 and new[r, x + dx] == 2:
+                    en += 1
+'''
+s = s.replace(old, new)
+open(p, "w", encoding="utf-8").write(s)
+EOF
+<python> work/build1.py work/try1.npz && <python> work/check1.py work/try1.npz 000
+#22 Write: <packet>\work\why1.md
+#23 Bash [background]: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown > work/step1_out.txt 2>&1
+#24 Write: <packet>\work\deaths.py
+#25 Bash: sleep 240; cat work/step1_out.txt
+#26 ToolSearch: select:Monitor
+#27 Write: <packet>\work\prog.py
+#28 Bash [background]: until grep -qE "SCORE|REFUSED|Traceback|Error" work/step1_out.txt; do sleep 5; done; tail -n 5 work/step1_out.txt
+#29 Write: <packet>\work\enemy_speed.py
+#30 Bash: <python> work/enemy_speed.py 000 7 60:400 | head -n 60
+#31 Bash: cat work/step1_out.txt && <python> work/prog.py 001
+#32 Bash: <python> work/deaths.py 001 9 5 4 6 18 19 0
+#33 Bash: <python> work/enemy_speed.py 001 3 60:125 && echo ---- && <python> work/enemy_speed.py 001 4 60:125
+#34 Bash: <python> work/deaths.py 001 12 2 5 8 24 26
+#35 Bash: <python> work/deaths.py 001 14 5 1 2 13 15 16 22
+#36 Write: <packet>\work\span.py
+#37 Bash: <python> work/span.py 001 3 1900 2110 5 15 && <python> work/span.py 001 7 1900 2110 5 15
+#38 Bash: <python> work/deaths.py 001 14 5 21 && <python> work/span.py 001 3 2700 2800 5 15
+#39 Write: <packet>\work\build2.py
+#40 Write: <packet>\work\check2.py
+#41 Bash: <python> work/build2.py work/try2.npz && <python> work/check2.py work/try2.npz 000 001
+#42 Write: <packet>\work\whatif.py
+#43 Bash: <python> work/whatif.py 001 1 296 311 && echo && <python> work/whatif.py 001 8 211 221 && echo && <python> work/whatif.py 001 21 442 450 && echo && <python> work/whatif.py 001 4 86 106
+#44 Bash: <python> - << 'EOF'
+import re
+p = "work/whatif.py"
+s = open(p, encoding="utf-8").read()
+s = s.replace('idx = np.flatnonzero((ep == e) & (step >= s0) & (step <= s1))',
+              'idx = np.flatnonzero((ep == e) & (step >= s0) & (step <= s1)) if s0 >= 0 else np.flatnonzero((ep == e) & (x >= -s0) & (x <= s1))')
+open(p, "w", encoding="utf-8").write(s)
+EOF
+<python> work/whatif.py 001 3 -1060 1200 && echo && <python> work/whatif.py 001 3 -1330 1480 && echo && <python> work/whatif.py 001 3 -2380 2560
+#45 Bash: <python> work/whatif.py 001 3 -200 420 && echo && <python> work/whatif.py 001 3 -730 900
+#46 Bash: <python> - << 'EOF'
+for p, a, b in (("work/build2.py", "o = dict(air_zone=(3, 4),", "o = dict(air_zone=(2, 3, 4),"),
+                ("work/check2.py", "AIR_ZONE, LEDGE_ZONE, CEILING = (3, 4),", "AIR_ZONE, LEDGE_ZONE, CEILING = (2, 3, 4),"),
+                ("work/build2.py", "keep A down while an enemy at his row or lower is 3-4 columns ahead", "keep A down while an enemy at his row or lower is 2-4 columns ahead")):
+    s = open(p, encoding="utf-8").read()
+    assert a in s
+    open(p, "w", encoding="utf-8").write(s.replace(a, b))
+EOF
+<python> work/build2.py work/try2.npz && <python> work/check2.py work/try2.npz 000 001 && <python> work/whatif.py 001 1 298 311
+#47 Write: <packet>\work\why2.md
+#48 Bash [background]: <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown > work/step2_out.txt 2>&1; tail -n 3 work/step2_out.txt
+#49 Bash: <python> work/whatif.py 001 7 -2925 2950 | head -n 40
+#50 Bash [background]: until grep -qE "SCORE|REFUSED|Traceback|Error" work/step2_out.txt; do sleep 5; done; tail -n 4 work/step2_out.txt
+#51 Bash: <python> work/stats.py 001 | head -n 12
+#52 Bash: tail -n 2 work/step2_out.txt && <python> work/prog.py 002
+#53 Bash: <python> work/deaths.py 002 13 5 5 8 21 25
+#54 Bash: <python> work/span.py 002 9 1900 2060 5 12 && <python> work/span.py 002 2 1900 2060 5 12
+#55 Bash: <python> work/span.py 002 1 640 722 5 14 | head -n 60
+#56 Bash: <python> work/deaths.py 002 13 2 3 14 26
+#57 Bash: <python> work/deaths.py 002 12 3 17 18 24 16
+#58 Bash: <python> - << 'EOF'
+s = open("work/build2.py", encoding="utf-8").read()
+a = s.index("    # ---------------- conv1: local features ----------------")
+b = s.index("    n.save(path, q1_bias=-0.5)")
+new_body = '''    # ---------------- conv1: local features ----------------
+    feet = lambda f: [(f, MARIO, 0, 0, 1), (f, MARIO, 1, 0, -1)]  # Mario cell with no Mario cell under it
+    n.conv1("feet", feet(NEW))
+    n.conv1("solid", [(NEW, SOLID, 0, 0, 1)])
+    n.conv1("enemy", [(NEW, ENEMY, 0, 0, 1)])
+    n.conv1("feet_prev", feet(PREV))
+    n.conv1("solid_prev", [(PREV, SOLID, 0, 0, 1)])
+    n.conv1("feet_prev2", feet(PREV2))
+    n.conv1("feet_prev3", feet(PREV3))
+    # AIR: nothing solid directly under the feet cell.  AIRV ("clearly in the air"): also nothing solid down-left,
+    # so standing on an edge with the centre already past it does not count.
+    for name, f in (("air", NEW), ("air_prev", PREV)):
+        n.conv1(name, feet(f) + [(f, SOLID, 1, 0, -1)])
+    n.conv1("airv", feet(NEW) + [(NEW, SOLID, 1, 0, -1), (NEW, SOLID, 1, -1, -1)])
+    n.conv1("wadj", feet(NEW) + [(NEW, SOLID, 0, 1, 1)], bias=-1)
+    n.conv1("wdiag", feet(NEW) + [(NEW, SOLID, 1, 0, -1), (NEW, SOLID, 1, 1, 1)], bias=-1)
+    # ---------------- conv2 ----------------
+    for name in ("feet", "solid", "enemy", "feet_prev", "solid_prev"):
+        n.pass_full(name)
+    for name in ("air", "air_prev", "airv", "wadj", "wdiag"):
+        n.pass_pool(name)
+    pass_rows(n, "feet_prev2")
+    pass_rows(n, "feet_prev3")
+    cnt = lambda name, wt: [(i, wt) for i in n.count(name)]
+    col = lambda name, m, wt, y0=0: [(n.at(name, y, m), wt) for y in range(y0, 13)]
+    # ---------------- Linear 6: rules ----------------
+    BIG = -100
+    n.unit("wadj", cnt("wadj", 1), 0, out=1)
+    n.unit("wdiag", cnt("wdiag", 1), 0, out=1)
+    # LANDED: no solid under him a decision ago, solid under him now -> one decision without A. At this look he may
+    # still be a few px above the ground; pressing now would be "A pressed in the air" and block the next jump.
+    n.unit("landed", cnt("air_prev", 1) + cnt("air", -1), 0, out=BIG)
+    # NOTASC: clearly in the air and not rising -> no A. V = 4*row3 - 2*row2 - row1 - row0 is < 0 exactly when the
+    # last change of his row within 3 decisions was upward. So A is only ever held while he rises.
+    n.unit("notasc", row_terms(n, "feet", 4) + row_terms(n, "feet_prev", -2) + row_terms(n, "feet_prev2", -1)
+           + row_terms(n, "feet_prev3", -1) + cnt("airv", 60), 1 - 60, out=BIG)
+    # PG(m, m2): on the ground, and the ground row (11) is missing in the column right of Mario now (column m)
+    # and also a decision ago (column m2): the second look at the edge = 3-9 px before it.
+    for m in range(16):
+        for m2 in (m - 1, m, m + 1):
+            if not 0 <= m2 < 16:
+                continue
+            terms = col("feet", m, 1) + [(n.at("solid", 11, m + 1), -1)]
+            terms += col("feet_prev", m2, 1) + [(n.at("solid_prev", 11, m2 + 1), -1)] + cnt("air", -3)
+            n.unit(f"pg{m}_{m2}", terms, -1 - (m + 1 > 15) - (m2 + 1 > 15), out=1)
+    # PA_over(m): no solid under his cell and no ground row in his column: he is over the hole (hold A), or
+    # stands on the edge with his centre past it (last chance to jump).
+    for m in range(16):
+        n.unit(f"pao{m}", col("feet", m, 1) + cnt("air", 1) + [(n.at("solid", 11, m), -1)], -1, out=1)
+    # PA_ahead(m): in the air at ground-level heights (rows 6-10) and the hole starts 1-2 columns ahead: hold A.
+    # Not higher up: above the top of the stairs he must come down on the plateau before the hole, not fly on.
+    for m in range(16):
+        terms = col("feet", m, 2, 6) + cnt("air", 2) + [(n.at("solid", 11, m + d), -1) for d in (1, 2)]
+        n.unit(f"paa{m}", terms, -2 - sum(m + d > 15 for d in (1, 2)), out=1)
+    # EN_G(y, m): on the ground at (y, m). Enemy on his row 1-2 columns ahead, or 3 columns ahead when there are
+    # no bricks 3 rows up over the next 3 columns (under bricks a jump is short: start it later); or an enemy
+    # lower than him 0-3 columns ahead (he is on a pipe).
+    K = 20
+    for y in range(13):
+        for m in range(16):
+            terms = [(n.at("feet", y, m), K)] + cnt("air", -K)
+            terms += [(n.at("enemy", y, m + 1), 4), (n.at("enemy", y, m + 2), 4), (n.at("enemy", y, m + 3), 1)]
+            if o["ceiling"]:
+                terms += [(n.at("solid", y - 3, m + d), -1) for d in (0, 1, 2)]
+            for r in range(y + 1, 13):
+                terms += [(n.at("enemy", r, m + d), 4) for d in o["ledge_zone"]]
+            n.unit(f"eng{y}_{m}", terms, -K, out=1)
+    # EN_A(y, m): clearly in the air at (y, m): keep A down while an enemy at his row or lower is 2-4 columns
+    # ahead (letting go now would bring him down just in front of it); with enemies only nearer, let go.
+    for y in range(13):
+        for m in range(16):
+            terms = [(n.at("feet", y, m), K)] + cnt("airv", K)
+            for r in range(y, 13):
+                terms += [(n.at("enemy", r, m + d), 1) for d in o["air_zone"]]
+            n.unit(f"ena{y}_{m}", terms, -2 * K, out=1)
+'''
+s = s[:a] + new_body + s[b:]
+s = s.replace('"""Network 2. See why2.md.', '"""Network 3. See why3.md.')
+s = s.replace("NEW, PREV, PREV2 = 3, 2, 1  # frame 3 = newest map", "NEW, PREV, PREV2, PREV3 = 3, 2, 1, 0  # frame 3 = newest map")
+s = s.replace('"work/try2.npz"', '"work/try3.npz"')
+open("work/build3.py", "w", encoding="utf-8").write(s)
+
+c = open("work/check2.py", encoding="utf-8").read()
+a = c.index("def rules(maps):")
+b = c.index('if __name__ == "__main__":')
+new_rules = '''def rules(maps):
+    new, prev, prev2, prev3 = maps[3], maps[2], maps[1], maps[0]
+    f3, f2, f1, f0 = feet(new), feet(prev), feet(prev2), feet(prev3)
+    air = lambda p, f: sum(1 for (y, x) in f if not solid(p, y + 1, x))
+    airv = lambda p, f: sum(1 for (y, x) in f if not solid(p, y + 1, x) and not solid(p, y + 1, x - 1))
+    row = lambda f: sum(y for (y, x) in f)
+    a3, a2, v3 = air(new, f3), air(prev, f2), airv(new, f3)
+    r = {}
+    r["wadj"] = sum(1 for (y, x) in f3 if solid(new, y, x + 1))
+    r["wdiag"] = sum(1 for (y, x) in f3 if not solid(new, y + 1, x) and solid(new, y + 1, x + 1))
+    r["landed"] = max(0, a2 - a3)
+    r["notasc"] = max(0, 4 * row(f3) - 2 * row(f2) - row(f1) - row(f0) + 1 + 60 * (v3 - 1))
+    pg = 0
+    for (y, m) in f3:
+        for (y2, m2) in f2:
+            if abs(m - m2) <= 1:
+                pg += max(0, 1 - int(ground(new, m + 1)) + 1 - int(ground(prev, m2 + 1)) - 1 - 3 * a3)
+    r["pg"] = pg
+    r["pao"] = sum(max(0, 1 + a3 - int(solid(new, 11, m)) - 1) for (y, m) in f3)
+    r["paa"] = sum(max(0, 2 * (y >= 6) + 2 * a3 - int(ground(new, m + 1)) - int(ground(new, m + 2)) - 2) for (y, m) in f3)
+    eng = ena = 0
+    for (y, m) in f3:
+        s = 20 - 20 * a3 - 20 + 4 * enemy(new, y, m + 1) + 4 * enemy(new, y, m + 2) + enemy(new, y, m + 3)
+        if CEILING:
+            s -= sum(int(solid(new, y - 3, m + d)) for d in (0, 1, 2))
+        s += 4 * sum(int(enemy(new, rr, m + d)) for rr in range(y + 1, 13) for d in LEDGE_ZONE)
+        eng += max(0, s)
+        s = 20 + 20 * v3 - 40 + sum(int(enemy(new, rr, m + d)) for rr in range(y, 13) for d in AIR_ZONE)
+        ena += max(0, s)
+    r["eng"], r["ena"] = eng, ena
+    d = -0.5 + r["wadj"] + r["wdiag"] + r["pg"] + r["pao"] + r["paa"] + r["eng"] + r["ena"] \\
+        - 100 * (r["landed"] + r["notasc"])
+    return d, r
+
+
+'''
+c = c[:a] + new_rules + c[b:]
+c = c.replace('"""Check that network 2 computes', '"""Check that network 3 computes')
+open("work/check3.py", "w", encoding="utf-8").write(c)
+EOF
+<python> work/build3.py work/try3.npz && <python> work/check3.py work/try3.npz 000 001 002
+#59 Bash: <python> work/whatif.py 002 3 370 388 check3 && echo && <python> work/whatif.py 002 5 100 113 check3 && echo && <python> work/whatif.py 002 1 104 118 check3 && echo && <python> work/whatif.py 002 9 -1330 1440 check3
+#60 Bash: <python> - << 'EOF'
+s = open("work/build3.py", encoding="utf-8").read()
+old1 = '''            for r in range(y + 1, 13):
+                terms += [(n.at("enemy", r, m + d), 4) for d in o["ledge_zone"]]
+            n.unit(f"eng{y}_{m}", terms, -K, out=1)'''
+new1 = '''            for r in range(y + 1, 13):  # 4+ rows lower (he is on a 4-high pipe: a long fall): from further away
+                terms += [(n.at("enemy", r, m + d), 4) for d in (o["ledge_zone"] if r < y + 4 else o["high_zone"])]
+            n.unit(f"eng{y}_{m}", terms, -K, out=1)'''
+assert old1 in s
+s = s.replace(old1, new1)
+old2 = '''            for r in range(y, 13):
+                terms += [(n.at("enemy", r, m + d), 1) for d in o["air_zone"]]
+            n.unit(f"ena{y}_{m}", terms, -2 * K, out=1)'''
+new2 = '''            for r in range(y, 13):  # 5+ rows lower (he jumped off a pipe): hold as long as anything is below/ahead
+                terms += [(n.at("enemy", r, m + d), 1) for d in (o["air_zone"] if r < y + 5 else o["high_zone"])]
+            n.unit(f"ena{y}_{m}", terms, -2 * K, out=1)'''
+assert old2 in s
+s = s.replace(old2, new2)
+old3 = "o = dict(air_zone=(2, 3, 4), ledge_zone=(0, 1, 2, 3), ceiling=True)"
+assert old3 in s
+s = s.replace(old3, "o = dict(air_zone=(2, 3, 4), ledge_zone=(0, 1, 2, 3), high_zone=(0, 1, 2, 3, 4, 5), ceiling=True)")
+open("work/build3.py", "w", encoding="utf-8").write(s)
+
+c = open("work/check3.py", encoding="utf-8").read()
+old = "        s += 4 * sum(int(enemy(new, rr, m + d)) for rr in range(y + 1, 13) for d in LEDGE_ZONE)"
+assert old in c
+c = c.replace(old, "        s += 4 * sum(int(enemy(new, rr, m + d)) for rr in range(y + 1, 13) for d in (LEDGE_ZONE if rr < y + 4 else HIGH_ZONE))")
+old = "        s = 20 + 20 * v3 - 40 + sum(int(enemy(new, rr, m + d)) for rr in range(y, 13) for d in AIR_ZONE)"
+assert old in c
+c = c.replace(old, "        s = 20 + 20 * v3 - 40 + sum(int(enemy(new, rr, m + d)) for rr in range(y, 13) for d in (AIR_ZONE if rr < y + 5 else HIGH_ZONE))")
+old = "AIR_ZONE, LEDGE_ZONE, CEILING = (2, 3, 4), (0, 1, 2, 3), True"
+assert old in c
+c = c.replace(old, old + "\nHIGH_ZONE = (0, 1, 2, 3, 4, 5)")
+open("work/check3.py", "w", encoding="utf-8").write(c)
+EOF
+<python> work/build3.py work/try3.npz && <python> work/check3.py work/try3.npz 001 002 && <python> work/whatif.py 002 18 138 164 check3
+#61 Write: <packet>\work\why3.md
+#62 Bash [background]: <python> mario_tool.py step work/try3.npz --reasoning work/why3.md --tokens unknown > work/step3_out.txt 2>&1; tail -n 3 work/step3_out.txt
+#63 Bash [background]: until grep -qE "SCORE|REFUSED|Traceback|Error" work/step3_out.txt; do sleep 5; done; tail -n 2 work/step3_out.txt; <python> work/prog.py 003
+#64 Bash: cat work/step3_out.txt | tail -n 3
+#65 Bash: <python> work/span.py 002 9 2380 2500 3 13 | head -n 30
+#66 Bash: until grep -qE "SCORE|REFUSED|Traceback|Error" work/step3_out.txt; do sleep 10; done; tail -n 2 work/step3_out.txt
+#67 Bash: <python> work/prog.py 003
+#68 Bash: <python> work/deaths.py 003 15 5 3 13 15 && <python> work/span.py 003 0 1900 2060 5 13
+#69 Bash: <python> work/deaths.py 003 13 5 19 25 7 14
+#70 Bash: <python> work/deaths.py 003 12 5 1 2 && <python> work/deaths.py 003 13 3 5 8 17 26
+#71 Bash: <python> work/whatif.py 003 26 -2330 2450 check3
+#72 Bash: <python> - << 'EOF'
+s = open("work/build3.py", encoding="utf-8").read()
+s = s.replace('"""Network 3. See why3.md.', '"""Network 4. See why4.md.')
+s = s.replace('"work/try3.npz"', '"work/try4.npz"')
+old = "o = dict(air_zone=(2, 3, 4), ledge_zone=(0, 1, 2, 3), high_zone=(0, 1, 2, 3, 4, 5), ceiling=True)"
+assert old in s
+s = s.replace(old, "o = dict(air_zone=(2, 3, 4), ledge_zone=(0, 1, 2, 3), high_zone=(0, 1, 2, 3, 4, 5), ceiling=False,\n             cols=range(2, 14), emergency=(1, 2))")
+# extra conv1 / conv2 features
+old = '''    n.conv1("airv", feet(NEW) + [(NEW, SOLID, 1, 0, -1), (NEW, SOLID, 1, -1, -1)])'''
+assert old in s
+s = s.replace(old, old + '''
+    n.conv1("air_prev2", feet(PREV2) + [(PREV2, SOLID, 1, 0, -1)])
+    n.conv1("enemy_prev", [(PREV, ENEMY, 0, 0, 1)])''')
+old = '''    for name in ("feet", "solid", "enemy", "feet_prev", "solid_prev"):
+        n.pass_full(name)
+    for name in ("air", "air_prev", "airv", "wadj", "wdiag"):
+        n.pass_pool(name)'''
+assert old in s
+s = s.replace(old, '''    for name in ("feet", "solid", "enemy", "feet_prev", "solid_prev", "enemy_prev"):
+        n.pass_full(name)
+    for name in ("air", "air_prev", "air_prev2", "airv", "wadj", "wdiag"):
+        n.pass_pool(name)''')
+# restrict the per-position enemy units to the columns Mario is ever in
+assert s.count("        for m in range(16):\n            terms = [(n.at(\"feet\", y, m), K)]") == 2
+s = s.replace("        for m in range(16):\n            terms = [(n.at(\"feet\", y, m), K)]", "        for m in o[\"cols\"]:\n            terms = [(n.at(\"feet\", y, m), K)]")
+# emergency units
+old = "    n.save(path, q1_bias=-0.5)"
+new = '''    # EMERGENCY. LANDED costs one decision, and that is fatal when he comes down 1-2 columns in front of an enemy.
+    # EM1(m): first look on the ground row (10) after a fall and an enemy 1-2 columns ahead on that row: +200
+    # cancels LANDED, so the jump is tried at once (after a long jump this look is after the touchdown).
+    # EM2(m): one decision later he is still on the ground and EM1 held a decision ago (same test on the frame
+    # before): the press came before the touchdown and A is blocked -> -200 = one decision without A, then jump.
+    for m in o["cols"]:
+        zone = [(n.at("enemy", 10, m + d), 1) for d in o["emergency"]]
+        n.unit(f"em1_{m}", [(n.at("feet", 10, m), K)] + cnt("air_prev", K) + cnt("air", -K) + zone, -2 * K, out=200)
+        zone = [(n.at("enemy_prev", 10, m + d), 1) for d in o["emergency"]]
+        n.unit(f"em2_{m}", [(n.at("feet_prev", 10, m), K)] + cnt("air_prev2", K) + cnt("air_prev", -K)
+               + cnt("air", -K) + zone, -2 * K, out=-200)
+    n.save(path, q1_bias=-0.5)'''
+assert old in s
+s = s.replace(old, new)
+open("work/build4.py", "w", encoding="utf-8").write(s)
+
+c = open("work/check3.py", encoding="utf-8").read()
+c = c.replace('"""Check that network 3 computes', '"""Check that network 4 computes')
+old = "AIR_ZONE, LEDGE_ZONE, CEILING = (2, 3, 4), (0, 1, 2, 3), True"
+assert old in c
+c = c.replace(old, "AIR_ZONE, LEDGE_ZONE, CEILING = (2, 3, 4), (0, 1, 2, 3), False\nCOLS, EMERGENCY = range(2, 14), (1, 2)")
+old = "    eng = ena = 0\n    for (y, m) in f3:\n"
+assert old in c
+c = c.replace(old, "    eng = ena = 0\n    for (y, m) in f3:\n        if m not in COLS:\n            continue\n")
+old = '''    r["eng"], r["ena"] = eng, ena
+    d = -0.5 + r["wadj"] + r["wdiag"] + r["pg"] + r["pao"] + r["paa"] + r["eng"] + r["ena"] \\
+        - 100 * (r["landed"] + r["notasc"])'''
+assert old in c
+new = '''    r["eng"], r["ena"] = eng, ena
+    a1 = air(prev2, f1)
+    r["em1"] = sum(max(0, 20 * (y == 10) + 20 * a2 - 20 * a3 - 40 + sum(int(enemy(new, 10, m + d)) for d in EMERGENCY))
+                   for (y, m) in f3 if m in COLS)
+    r["em2"] = sum(max(0, 20 * (y == 10) + 20 * a1 - 20 * a2 - 20 * a3 - 40
+                       + sum(int(enemy(prev, 10, m + d)) for d in EMERGENCY)) for (y, m) in f2 if m in COLS)
+    d = -0.5 + r["wadj"] + r["wdiag"] + r["pg"] + r["pao"] + r["paa"] + r["eng"] + r["ena"] \\
+        - 100 * (r["landed"] + r["notasc"]) + 200 * r["em1"] - 200 * r["em2"]'''
+c = c.replace(old, new)
+open("work/check4.py", "w", encoding="utf-8").write(c)
+EOF
+<python> work/build4.py work/try4.npz && <python> work/check4.py work/try4.npz 001 002 003 && <python> work/whatif.py 003 3 296 309 check4 && <python> work/whatif.py 003 14 232 240 check4
+#73 Write: <packet>\work\why4.md
+#74 Bash [background]: <python> mario_tool.py step work/try4.npz --reasoning work/why4.md --tokens unknown > work/step4_out.txt 2>&1; tail -n 3 work/step4_out.txt
+#75 Bash: until grep -qE "SCORE|REFUSED|Traceback|Error" work/step4_out.txt; do sleep 10; done; tail -n 2 work/step4_out.txt; <python> work/prog.py 004
+#76 Bash: <python> work/deaths.py 004 14 5 4 14 16 26
+#77 Bash: <python> work/deaths.py 004 14 4 19 21 25 && <python> work/deaths.py 004 16 2 6 18
+#78 Write: <packet>\work\landstat.py
+#79 Bash: <python> work/landstat.py 002 004 && <python> work/landstat.py 001 003
+#80 Bash: <python> work/whatif.py 004 0 26 42 check4
+#81 Bash: <python> - << 'EOF'
+s = open("work/build4.py", encoding="utf-8").read()
+s = s.replace('"""Network 4. See why4.md.', '"""Network 5. See why5.md.')
+s = s.replace('"work/try4.npz"', '"work/try5.npz"')
+s = s.replace("cols=range(2, 14), emergency=(1, 2))", "cols=range(2, 14), emergency=(1, 2, 3))")
+
+# --- landing rule by fall pattern instead of the unconditional LANDED ---
+a = s.index("    # LANDED: no solid under him a decision ago")
+b = s.index("    # NOTASC:")
+new_land = '''    # LANDING. First look with solid under him after a look without. Recorded landings (work/landstat.py, calls
+    # 001-004): if he dropped exactly 1 row in the last decision and was at least 2 rows up two decisions ago,
+    # a press on this look starts a jump (159 of 163); after a 2-row drop it mostly does not (8 of 27: he is still
+    # in the air and the press blocks A), and with no drop (stairs, bounces) it is uncertain. So: one decision
+    # without A unless the fall pattern is the good one.
+    K2 = 30
+    land = cnt("air_prev", K2) + cnt("air", -K2)
+    n.unit("land_2rows", land + row_terms(n, "feet", 1) + row_terms(n, "feet_prev", -1), -K2 - 1, out=BIG)
+    n.unit("land_0rows", land + row_terms(n, "feet", -1) + row_terms(n, "feet_prev", 1), -K2 + 1, out=BIG)
+    n.unit("land_short", land + row_terms(n, "feet", -1) + row_terms(n, "feet_prev2", 1), -K2 + 2, out=BIG)
+'''
+s = s[:a] + new_land + s[b:]
+
+# --- pit rules: holds above the stairs plateau, and the 2-wide pit 3 columns ahead ---
+a = s.index("    # EN_G(y, m):")
+new_pit = '''    # PA_top1(m): he was standing in row 6 (the top of the stairs) a decision ago, is in row 5 now, and the hole
+    # is under him or 1-2 columns ahead: a jump has just started on the plateau (planned or random) -> hold A.
+    # PA_top2(m): in the air in rows 0-4 with the hole 1-2 columns ahead -> hold A. A hop from the 3rd step that
+    # was let go in row 5 is not changed by this (A pressed again does nothing), but a jump that is still being
+    # held becomes a full one and clears the 2-wide hole; the short one comes down in it.
+    for m in o["cols"]:
+        hole = [(n.at("solid", 11, m + d), -1) for d in (0, 1, 2)]
+        was_on_top = [(n.at("feet_prev", 6, x), K) for x in range(16)] + cnt("air_prev", -K)
+        n.unit(f"pat1_{m}", [(n.at("feet", 5, m), K)] + was_on_top + hole, -2 * K + 3 - sum(m + d > 15 for d in (0, 1, 2)), out=1)
+        terms = [(n.at("feet", y, m), 2) for y in range(5)] + cnt("air", 2) + [(n.at("solid", 11, m + d), -1) for d in (1, 2)]
+        n.unit(f"pat2_{m}", terms, -2 - sum(m + d > 15 for d in (1, 2)), out=1)
+    # PA3(m): in the air in rows 7-10, a hole starts 3 columns ahead and is only 2 wide (ground again at m + 5):
+    # hold A. A (random) hop from there lands on the edge of the hole; the full jump clears a 2-wide hole but not
+    # the 3-wide one, so the 3-wide one is left out.
+    for m in o["cols"]:
+        if m + 5 > 15:
+            continue
+        terms = [(n.at("feet", y, m), K) for y in range(7, 11)] + cnt("air", K)
+        terms += [(n.at("solid", 11, m + 3), -1), (n.at("solid", 11, m + 5), 1)]
+        n.unit(f"pa3_{m}", terms, -2 * K, out=1)
+'''
+s = s[:a] + new_pit + s[a:]
+
+# --- emergency: only the release part is left ---
+a = s.index("    # EMERGENCY.")
+b = s.index("    n.save(path, q1_bias=-0.5)")
+new_em = '''    # RETRY(m): a decision ago he made a good landing on the ground row at column m with an enemy 1-3 columns
+    # ahead (so A was pressed at once), and he still has solid under him: that press did not start a jump (4 of
+    # 163, or A was held down by a random action) -> one decision without A, then the jump can start.
+    # "good landing a decision ago" = in row 9 two frames back and in rows 0-8 three frames back.
+    base6 = n.rows["feet_prev2"]
+    was9 = [((base6 + 1) * 56 + 4 * 8 + c, K) for c in range(8)]             # frame 1: row 9 = 2*4 + 1
+    base7 = n.rows["feet_prev3"]
+    above8 = [((base7 + a_) * 56 + r * 8 + c, K) for a_ in (0, 1) for r in range(5) for c in range(8) if 2 * r + a_ <= 8]
+    for m in o["cols"]:
+        zone = [(n.at("enemy_prev", 10, m + d), 1) for d in o["emergency"]]
+        n.unit(f"retry_{m}", [(n.at("feet_prev", 10, m), K)] + cnt("air_prev2", K) + cnt("air_prev", -K)
+               + cnt("air", -K) + was9 + above8 + zone, -4 * K, out=-200)
+'''
+s = s[:a] + new_em + s[b:]
+open("work/build5.py", "w", encoding="utf-8").write(s)
+
+c = open("work/check4.py", encoding="utf-8").read()
+c = c.replace('"""Check that network 4 computes', '"""Check that network 5 computes')
+c = c.replace("COLS, EMERGENCY = range(2, 14), (1, 2)", "COLS, EMERGENCY = range(2, 14), (1, 2, 3)")
+old = '''    r["landed"] = max(0, a2 - a3)\n'''
+assert old in c
+c = c.replace(old, '''    r["land_2rows"] = max(0, 30 * (a2 - a3) - 30 + row(f3) - row(f2) - 1)
+    r["land_0rows"] = max(0, 30 * (a2 - a3) - 30 + 1 - (row(f3) - row(f2)))
+    r["land_short"] = max(0, 30 * (a2 - a3) - 30 + 2 - (row(f3) - row(f1)))
+''')
+a = c.index("    eng = ena = 0")
+new = '''    pat1 = pat2 = pa3 = 0
+    was_on_top = 20 * sum(1 for (y, x) in f2 if y == 6) - 20 * a2
+    for (y, m) in f3:
+        if m not in COLS:
+            continue
+        pat1 += max(0, 20 * (y == 5) + was_on_top - 40 + 3 - sum(int(ground(new, m + d)) for d in (0, 1, 2)))
+        pat2 += max(0, 2 * (y <= 4) + 2 * a3 - int(ground(new, m + 1)) - int(ground(new, m + 2)) - 2)
+        if m + 5 <= 15:
+            pa3 += max(0, 20 * (7 <= y <= 10) + 20 * a3 - 40 - int(solid(new, 11, m + 3)) + int(solid(new, 11, m + 5)))
+    r["pat1"], r["pat2"], r["pa3"] = pat1, pat2, pa3
+'''
+c = c[:a] + new + c[a:]
+a = c.index('    a1 = air(prev2, f1)')
+b = c.index('if __name__ == "__main__":')
+new = '''    a1 = air(prev2, f1)
+    was9 = 20 * sum(1 for (y, x) in f1 if y == 9)
+    above8 = 20 * sum(1 for (y, x) in f0 if y <= 8)
+    r["retry"] = sum(max(0, 20 * (y == 10) + 20 * a1 - 20 * a2 - 20 * a3 + was9 + above8 - 80
+                         + sum(int(enemy(prev, 10, m + d)) for d in EMERGENCY)) for (y, m) in f2 if m in COLS)
+    d = -0.5 + r["wadj"] + r["wdiag"] + r["pg"] + r["pao"] + r["paa"] + r["pat1"] + r["pat2"] + r["pa3"] \\
+        + r["eng"] + r["ena"] - 100 * (r["land_2rows"] + r["land_0rows"] + r["land_short"] + r["notasc"]) \\
+        - 200 * r["retry"]
+    return d, r
+
+
+'''
+c = c[:a] + new + c[b:]
+open("work/check5.py", "w", encoding="utf-8").write(c)
+EOF
+<python> work/build5.py work/try5.npz && <python> work/check5.py work/try5.npz 002 003 004
+#82 Bash: <python> - << 'EOF'
+s = open("work/build5.py", encoding="utf-8").read()
+old = "    # PA_top1(m): he was standing in row 6"
+assert old in s
+s = s.replace(old, "    K = 20\n" + old, 1)
+open("work/build5.py", "w", encoding="utf-8").write(s)
+EOF
+<python> work/build5.py work/try5.npz && <python> work/check5.py work/try5.npz 002 003 004
+#83 Bash: <python> work/whatif.py 004 6 400 411 check5 && echo && <python> work/whatif.py 004 21 97 104 check5 && echo && <python> work/whatif.py 004 14 305 314 check5 && echo && <python> - << 'EOF'
+import sys
+sys.path.insert(0, "work")
+import numpy as np, check5
+from collections import Counter
+t = np.load("log/calls/004/trace.npz")
+ep, step, x, pic = t["episode"], t["step"], t["x_before"], t["picture"]
+where = {k: Counter() for k in ("pa3", "pat1", "pat2", "retry", "land_2rows")}
+for i in range(3, len(ep)):
+    if ep[i-3] != ep[i]: continue
+    d, r = check5.rules(np.stack([pic[i-3], pic[i-2], pic[i-1], pic[i]]))
+    for k in where:
+        if r[k] > 0: where[k][int(x[i]) // 50 * 50] += 1
+for k, v in where.items():
+    print(k, sorted(v.items()))
+EOF
+#84 Write: <packet>\work\where.py
+#85 Bash: <python> work/whatif.py 004 6 400 411 check5 && echo && <python> work/whatif.py 004 21 97 104 check5 && echo && <python> work/whatif.py 004 14 305 314 check5 && echo && <python> work/where.py check5 004 pa3 pat1 pat2 retry
+#86 Write: <packet>\work\why5.md
+#87 Bash [background]: <python> mario_tool.py step work/try5.npz --reasoning work/why5.md --tokens unknown > work/step5_out.txt 2>&1; tail -n 3 work/step5_out.txt
+#88 Bash: until grep -qE "SCORE|REFUSED|Traceback|Error" work/step5_out.txt; do sleep 10; done; tail -n 2 work/step5_out.txt; <python> work/prog.py 005
+#89 Bash: <python> work/whatif.py 005 19 103 112 check5 && echo && <python> work/whatif.py 005 21 92 104 check5 && echo && <python> work/whatif.py 005 1 300 322 check5 && echo && <python> work/whatif.py 005 18 296 313 check5
+#90 Bash: <python> - << 'EOF'
+s = open("work/landstat.py", encoding="utf-8").read()
+s = s.replace('for call in sys.argv[1:]:', 'ROW = None\nargs = sys.argv[1:]\nif args[0].startswith("row"):\n    ROW = int(args[0][3:])\n    args = args[1:]\nfor call in args:')
+s = s.replace("        if air(pic[i - 1], f[2]) and not air(pic[i], f[3]):", "        if air(pic[i - 1], f[2]) and not air(pic[i], f[3]) and (ROW is None or f[3][0] == ROW):")
+open("work/landstat.py", "w", encoding="utf-8").write(s)
+EOF
+<python> work/landstat.py row10 001 002 003 004 005
+#91 Bash: <python> work/whatif.py 005 10 272 288 check5 && echo && <python> work/whatif.py 005 28 430 446 check5 && echo && <python> work/whatif.py 005 4 216 230 check5
+#92 Bash: <python> - << 'EOF'
+s = open("work/build5.py", encoding="utf-8").read()
+s = s.replace('"""Network 5. See why5.md.', '"""Network 6. See why6.md.')
+s = s.replace('"work/try5.npz"', '"work/try6.npz"')
+old = "cols=range(2, 14), emergency=(1, 2, 3))"
+assert old in s
+s = s.replace(old, "cols=range(2, 14), emergency=(1, 2, 3), air_high_from=4, air_high_zone=(0, 1, 2, 3, 4, 5, 6),\n             bounce=(1, 2))")
+old = '''            for r in range(y, 13):  # 5+ rows lower (he jumped off a pipe): hold as long as anything is below/ahead
+                terms += [(n.at("enemy", r, m + d), 1) for d in (o["air_zone"] if r < y + 5 else o["high_zone"])]'''
+assert old in s
+s = s.replace(old, '''            for r in range(y, 13):  # 4+ rows lower (he jumped off a pipe): hold as long as anything is below/ahead
+                zone = o["air_zone"] if r < y + o["air_high_from"] else o["air_high_zone"]
+                terms += [(n.at("enemy", r, m + d), 1) for d in zone]''')
+old = "    n.save(path, q1_bias=-0.5)"
+new = '''    # BOUNCE landing: one row up for the last two decisions (he bounced off a stomped enemy), now on the ground row.
+    # `land_short` forbids A there, but in the recordings a press on this look started a jump in 10 of 12 cases,
+    # and waiting one decision next to an enemy is fatal. EM_B(m): this landing at column m and an enemy 1-2
+    # columns ahead: +200 cancels land_short. RETRY_B(m): the same test one frame back and still solid under him:
+    # the press failed -> one decision without A.
+    prev9 = [(n.at("feet_prev", 9, x), K) for x in range(16)]
+    base7 = n.rows["feet_prev3"]
+    was9_0 = [((base7 + 1) * 56 + 4 * 8 + c, K) for c in range(8)]           # frame 0: row 9
+    for m in o["cols"]:
+        zone = [(n.at("enemy", 10, m + d), 1) for d in o["bounce"]]
+        n.unit(f"emb_{m}", [(n.at("feet", 10, m), K)] + cnt("air_prev", K) + cnt("air", -K) + prev9 + was9 + zone,
+               -4 * K, out=200)
+        zone = [(n.at("enemy_prev", 10, m + d), 1) for d in o["bounce"]]
+        n.unit(f"retryb_{m}", [(n.at("feet_prev", 10, m), K)] + cnt("air_prev2", K) + cnt("air_prev", -K)
+               + cnt("air", -K) + was9 + was9_0 + zone, -4 * K, out=-200)
+    n.save(path, q1_bias=-0.5)'''
+assert old in s
+s = s.replace(old, new)
+open("work/build6.py", "w", encoding="utf-8").write(s)
+
+c = open("work/check5.py", encoding="utf-8").read()
+c = c.replace('"""Check that network 5 computes', '"""Check that network 6 computes')
+old = "        s = 20 + 20 * v3 - 40 + sum(int(enemy(new, rr, m + d)) for rr in range(y, 13) for d in (AIR_ZONE if rr < y + 5 else HIGH_ZONE))"
+assert old in c
+c = c.replace(old, "        s = 20 + 20 * v3 - 40 + sum(int(enemy(new, rr, m + d)) for rr in range(y, 13) for d in (AIR_ZONE if rr < y + 4 else AIR_HIGH_ZONE))")
+old = "HIGH_ZONE = (0, 1, 2, 3, 4, 5)"
+assert old in c
+c = c.replace(old, old + "\nAIR_HIGH_ZONE = (0, 1, 2, 3, 4, 5, 6)\nBOUNCE = (1, 2)")
+old = '''    d = -0.5 + r["wadj"] + r["wdiag"] + r["pg"] + r["pao"] + r["paa"] + r["pat1"] + r["pat2"] + r["pa3"] \\
+        + r["eng"] + r["ena"] - 100 * (r["land_2rows"] + r["land_0rows"] + r["land_short"] + r["notasc"]) \\
+        - 200 * r["retry"]'''
+assert old in c
+new = '''    prev9 = 20 * sum(1 for (y, x) in f2 if y == 9)
+    was9_0 = 20 * sum(1 for (y, x) in f0 if y == 9)
+    r["emb"] = sum(max(0, 20 * (y == 10) + 20 * a2 - 20 * a3 + prev9 + was9 - 80
+                       + sum(int(enemy(new, 10, m + d)) for d in BOUNCE)) for (y, m) in f3 if m in COLS)
+    r["retryb"] = sum(max(0, 20 * (y == 10) + 20 * a1 - 20 * a2 - 20 * a3 + was9 + was9_0 - 80
+                          + sum(int(enemy(prev, 10, m + d)) for d in BOUNCE)) for (y, m) in f2 if m in COLS)
+    d = -0.5 + r["wadj"] + r["wdiag"] + r["pg"] + r["pao"] + r["paa"] + r["pat1"] + r["pat2"] + r["pa3"] \\
+        + r["eng"] + r["ena"] - 100 * (r["land_2rows"] + r["land_0rows"] + r["land_short"] + r["notasc"]) \\
+        - 200 * r["retry"] + 200 * r["emb"] - 200 * r["retryb"]'''
+c = c.replace(old, new)
+open("work/check6.py", "w", encoding="utf-8").write(c)
+EOF
+<python> work/build6.py work/try6.npz && <python> work/check6.py work/try6.npz 003 004 005 && <python> work/whatif.py 005 1 316 322 check6 && <python> work/whatif.py 005 21 94 100 check6 && <python> work/where.py check6 005 emb retryb retry
+#93 Write: <packet>\work\why6.md
+#94 Bash [background]: <python> mario_tool.py step work/try6.npz --reasoning work/why6.md --tokens unknown > work/step6_out.txt 2>&1; tail -n 3 work/step6_out.txt
+#95 Bash: until grep -qE "SCORE|REFUSED|Traceback|Error" work/step6_out.txt; do sleep 10; done; tail -n 2 work/step6_out.txt; <python> work/prog.py 006
+#96 Bash: <python> work/whatif.py 006 1 299 314 check6 && echo && <python> work/whatif.py 006 14 299 314 check6 && echo && <python> work/whatif.py 006 16 296 310 check6
+#97 Bash: <python> work/whatif.py 006 12 388 407 check6 && echo && <python> work/whatif.py 006 18 425 438 check6
+#98 Write: <packet>\work\fired.py
+#99 Bash: <python> work/fired.py check6 006 emb && echo && <python> work/fired.py check6 006 retry && echo && <python> work/landstat.py row10 006
+#100 Bash: <python> - << 'EOF'
+s = open("work/build6.py", encoding="utf-8").read()
+s = s.replace('"""Network 6. See why6.md.', '"""Network 7. See why7.md.')
+s = s.replace('"work/try6.npz"', '"work/try7.npz"')
+# extra features: solid of frame 1 (for "the screen scrolled"), air of frame 0
+old = '''    n.conv1("enemy_prev", [(PREV, ENEMY, 0, 0, 1)])'''
+assert old in s
+s = s.replace(old, old + '''
+    n.conv1("solid_prev2", [(PREV2, SOLID, 0, 0, 1)])
+    n.conv1("air_prev3", feet(PREV3) + [(PREV3, SOLID, 1, 0, -1)])''')
+old = '''    for name in ("feet", "solid", "enemy", "feet_prev", "solid_prev", "enemy_prev"):
+        n.pass_full(name)
+    for name in ("air", "air_prev", "air_prev2", "airv", "wadj", "wdiag"):
+        n.pass_pool(name)'''
+assert old in s
+s = s.replace(old, '''    for name in ("feet", "solid", "enemy", "feet_prev", "solid_prev", "enemy_prev", "solid_prev2"):
+        n.pass_full(name)
+    for name in ("air", "air_prev", "air_prev2", "air_prev3", "airv", "wadj", "wdiag"):
+        n.pass_pool(name)''')
+# pat2: rows 0-5 instead of 0-4
+old = '''        terms = [(n.at("feet", y, m), 2) for y in range(5)] + cnt("air", 2) + [(n.at("solid", 11, m + d), -1) for d in (1, 2)]
+        n.unit(f"pat2_{m}", terms, -2 - sum(m + d > 15 for d in (1, 2)), out=1)'''
+assert old in s
+new = '''        terms = [(n.at("feet", y, m), 2) for y in range(6)] + cnt("air", 2) + [(n.at("solid", 11, m + d), -1) for d in (1, 2)]
+        n.unit(f"pat2_{m}", terms, -2 - sum(m + d > 15 for d in (1, 2)), out=1)
+        # pat3(m): in the air in rows 0-5, the hole starts exactly 3 columns ahead and that screen column was still
+        # ground 2 frames ago: the screen has scrolled, so he is moving fast (a jump from the wall of the 3rd step
+        # does not scroll the screen) and will pass the plateau -> hold A.
+        if m + 3 <= 15:
+            terms = [(n.at("feet", y, m), K) for y in range(6)] + cnt("air", K)
+            terms += [(n.at("solid", 11, m + 3), -1), (n.at("solid", 11, m + 2), 1), (n.at("solid_prev2", 11, m + 3), 1)]
+            n.unit(f"pat3_{m}", terms, -2 * K - 1, out=1)'''
+s = s.replace(old, new)
+# RETRY3
+old = "    n.save(path, q1_bias=-0.5)"
+new = '''    # RETRY3(m): after a landing with a 2-row drop the first look is without A and the second presses. If on the
+    # third look he still has solid under him and an enemy was 1-3 columns ahead on the second look, that press
+    # did not work (A was held down by a random press on the no-A look): one decision without A.
+    # "third look after a 2-row drop": in the air in rows 0-8 three frames back, solid under him in the last 3.
+    for m in o["cols"]:
+        zone = [(n.at("enemy_prev", 10, m + d), 1) for d in o["emergency"]]
+        n.unit(f"retry3_{m}", [(n.at("feet_prev", 10, m), K)] + cnt("air_prev3", K) + cnt("air_prev2", -K)
+               + cnt("air_prev", -K) + cnt("air", -K) + above8 + zone, -3 * K, out=-200)
+    n.save(path, q1_bias=-0.5)'''
+assert old in s
+s = s.replace(old, new)
+open("work/build7.py", "w", encoding="utf-8").write(s)
+
+c = open("work/check6.py", encoding="utf-8").read()
+c = c.replace('"""Check that network 6 computes', '"""Check that network 7 computes')
+old = "        pat2 += max(0, 2 * (y <= 4) + 2 * a3 - int(ground(new, m + 1)) - int(ground(new, m + 2)) - 2)"
+assert old in c
+c = c.replace(old, '''        pat2 += max(0, 2 * (y <= 5) + 2 * a3 - int(ground(new, m + 1)) - int(ground(new, m + 2)) - 2)
+        if m + 3 <= 15:
+            pat3 += max(0, 20 * (y <= 5) + 20 * a3 - 41 - int(solid(new, 11, m + 3)) + int(solid(new, 11, m + 2))
+                        + int(solid(prev2, 11, m + 3)))''')
+c = c.replace("    pat1 = pat2 = pa3 = 0", "    pat1 = pat2 = pa3 = pat3 = 0")
+c = c.replace('    r["pat1"], r["pat2"], r["pa3"] = pat1, pat2, pa3', '    r["pat1"], r["pat2"], r["pa3"], r["pat3"] = pat1, pat2, pa3, pat3')
+old = '''    d = -0.5 + r["wadj"] + r["wdiag"] + r["pg"] + r["pao"] + r["paa"] + r["pat1"] + r["pat2"] + r["pa3"] \\
+        + r["eng"] + r["ena"] - 100 * (r["land_2rows"] + r["land_0rows"] + r["land_short"] + r["notasc"]) \\
+        - 200 * r["retry"] + 200 * r["emb"] - 200 * r["retryb"]'''
+assert old in c
+new = '''    a0 = air(prev3, f0)
+    r["retry3"] = sum(max(0, 20 * (y == 10) + 20 * a0 - 20 * a1 - 20 * a2 - 20 * a3 + above8 - 60
+                          + sum(int(enemy(prev, 10, m + d)) for d in EMERGENCY)) for (y, m) in f2 if m in COLS)
+    d = -0.5 + r["wadj"] + r["wdiag"] + r["pg"] + r["pao"] + r["paa"] + r["pat1"] + r["pat2"] + r["pa3"] + r["pat3"] \\
+        + r["eng"] + r["ena"] - 100 * (r["land_2rows"] + r["land_0rows"] + r["land_short"] + r["notasc"]) \\
+        - 200 * r["retry"] + 200 * r["emb"] - 200 * r["retryb"] - 200 * r["retry3"]'''
+c = c.replace(old, new)
+open("work/check7.py", "w", encoding="utf-8").write(c)
+EOF
+<python> work/build7.py work/try7.npz && <python> work/check7.py work/try7.npz 004 005 006 && <python> work/whatif.py 006 12 390 400 check7 && <python> work/whatif.py 006 19 105 112 check7 && <python> work/where.py check7 006 pat2 pat3 retry3
+#101 Write: <packet>\work\diffrules.py
+#102 Bash: <python> work/diffrules.py check6 check7 006
+#103 Bash: <python> - << 'EOF'
+c = open("work/check7.py", encoding="utf-8").read()
+c = c.replace("AIR_ZONE, LEDGE_ZONE, CEILING = (2, 3, 4), (0, 1, 2, 3), False", "AIR_ZONE, LEDGE_ZONE, CEILING = (2, 3, 4, 5), (0, 1, 2, 3), False")
+open("work/check7b.py", "w", encoding="utf-8").write(c)
+EOF
+<python> work/diffrules.py check7 check7b 006
+#104 Write: <packet>\work\why7.md
+#105 Bash [background]: <python> mario_tool.py step work/try7.npz --reasoning work/why7.md --tokens unknown > work/step7_out.txt 2>&1; tail -n 3 work/step7_out.txt
+#106 Bash: until grep -qE "SCORE|REFUSED|Traceback|Error" work/step7_out.txt; do sleep 10; done; tail -n 2 work/step7_out.txt; <python> work/prog.py 007 | grep -E "died|score"
+#107 Bash: <python> work/whatif.py 007 19 296 314 check7 && <python> work/deaths.py 007 10 6 19
+#108 Bash: for c in 001 002 003 004 005 006 007; do <python> work/stats.py $c | grep -E "mario cells|mario col"; done
+#109 Write: <packet>\work\bigmario.py
+#110 Bash: <python> work/bigmario.py 001 002 003 004 005 006 007
+#111 Write: <packet>\work\colwhere.py
+#112 Bash: <python> work/colwhere.py 13 004 005 006 007 && <python> work/colwhere.py 11 004 005 006 007
+#113 Write: <packet>\work\after.py
+#114 Bash: <python> work/after.py check7 check7b 007 9
+#115 Bash: <python> work/prog.py 007 | grep -E "stalls \[\(" 
+#116 Write: <packet>\work\stomp.py
+#117 Bash: <python> work/stomp.py 001 002 003 004 005 006 007
+#118 Bash: <python> work/landstat.py row10 006 007 && <python> work/fired.py check7 007 emb
+#119 Bash: <python> mario_tool.py status && ls log/steps && <python> work/check7.py log/steps/07/network.npz 007 && ls work

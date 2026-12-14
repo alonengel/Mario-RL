@@ -1,0 +1,79 @@
+tool calls: 119  by tool: {'Read': 5, 'Glob': 1, 'Bash': 85, 'Write': 27, 'ToolSearch': 1}
+mario_tool commands: 10
+  #7 status   background=False timeout=None :: ls -la && <python> mario_tool.py status
+  #8 baseline background=True timeout=3600000 :: ls -la tmp work && <python> mario_tool.py baseline > work/baseline_out.txt 2>&1
+  #23 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown > work/step1_out.txt 2>&1
+  #48 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown > work/step2_out.txt 2>&1; tail -n 3 work/step2_out.tx
+  #62 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try3.npz --reasoning work/why3.md --tokens unknown > work/step3_out.txt 2>&1; tail -n 3 work/step3_out.tx
+  #74 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try4.npz --reasoning work/why4.md --tokens unknown > work/step4_out.txt 2>&1; tail -n 3 work/step4_out.tx
+  #87 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try5.npz --reasoning work/why5.md --tokens unknown > work/step5_out.txt 2>&1; tail -n 3 work/step5_out.tx
+  #94 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try6.npz --reasoning work/why6.md --tokens unknown > work/step6_out.txt 2>&1; tail -n 3 work/step6_out.tx
+  #105 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try7.npz --reasoning work/why7.md --tokens unknown > work/step7_out.txt 2>&1; tail -n 3 work/step7_out.tx
+  #119 status   background=False timeout=None :: <python> mario_tool.py status && ls log/steps && <python> work/check7.py log/steps/07/network.npz 007 && ls work
+tool calls refused by the harness: 4
+  #10 Bash: mkdir -p work && cat > work/look.py << 'EOF' | import numpy as np, sys | call = sys.argv[1] if len(sys.argv) > 1 else "000" | t = np.load(f"log/calls/  ->  Parser skipped input between top-level statements; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #25 Bash: sleep 240; cat work/step1_out.txt  ->  <tool_use_error>Blocked: sleep 240 followed by: cat work/step1_out.txt. To wait for a condition, use Monitor with an until-loop (e.g. `until <check>; do sleep 2; done`). To wait for a command you star
+  #83 Bash: <python> work/whatif.py 004 6 400 411 check5 && echo && <python> work/whatif.py 004 21 97 104 check5 && ec  ->  Contains brace with quote character (expansion obfuscation); under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #108 Bash: for c in 001 002 003 004 005 006 007; do <python> work/stats.py $c | grep -E "mario cells|mario col"; done  ->  A variable in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+agent scripts in the packet (outside tmp/ and log/): 31; not in work/: []
+python or array files under tmp/: 0 []
+
+lines that need a look: 58
+  #7 Bash rule 3, more than one command in one call: ls -la && <python> mario_tool.py status
+  #8 Bash rule 3, more than one command in one call: ls -la tmp work && <python> mario_tool.py baseline > work/baseline_out.txt 2>&1
+  #9 Bash rule 3, command may touch log/: cat work/baseline_out.txt; ls log 2>/dev/null; ls log/calls 2>/dev/null
+  #10 Bash rule 3, more than one command in one call: mkdir -p work && cat > work/look.py << 'EOF' | import numpy as np, sys | call = sys.argv[1] if len(sys.argv) > 1 else "000" | t = np.load(f"log/calls/{call}/trace.npz") | print({k: t[k].shape for k in t.files}) | ep, ste
+  #12 Bash rule 3, more than one command in one call: <python> work/look.py 000 && <python> work/look.py 000 0 0:2 && <python> work/look.py 000 0 -12:
+  #15 Bash rule 3, more than one command in one call: <python> work/look.py 000 4 70:92 | head -n 330
+  #19 Bash rule 3, more than one command in one call: <python> work/build1.py work/try1.npz && <python> work/check1.py work/try1.npz 000
+  #20 Bash rule 3, more than one command in one call: <python> work/look.py 000 4 -14: | grep -v "^ [0-6] " 
+  #21 Bash rule 3, more than one command in one call: <python> - << 'EOF' | import re | p = "work/build1.py" | s = open(p, encoding="utf-8").read() | old_pit = s[s.index("    # PIT(m):"):s.index("    # ENEMY(y, m):")] | new_pit = '''    # PIT(m): Mario
+  #30 Bash rule 3, more than one command in one call: <python> work/enemy_speed.py 000 7 60:400 | head -n 60
+  #31 Bash rule 3, more than one command in one call: cat work/step1_out.txt && <python> work/prog.py 001
+  #33 Bash rule 3, more than one command in one call: <python> work/enemy_speed.py 001 3 60:125 && echo ---- && <python> work/enemy_speed.py 001 4 60:125
+  #37 Bash rule 3, more than one command in one call: <python> work/span.py 001 3 1900 2110 5 15 && <python> work/span.py 001 7 1900 2110 5 15
+  #38 Bash rule 3, more than one command in one call: <python> work/deaths.py 001 14 5 21 && <python> work/span.py 001 3 2700 2800 5 15
+  #41 Bash rule 3, more than one command in one call: <python> work/build2.py work/try2.npz && <python> work/check2.py work/try2.npz 000 001
+  #43 Bash rule 3, more than one command in one call: <python> work/whatif.py 001 1 296 311 && echo && <python> work/whatif.py 001 8 211 221 && echo && <python> work/whatif.py 001 21 442 450 && echo && <local path>
+  #44 Bash rule 3, more than one command in one call: <python> - << 'EOF' | import re | p = "work/whatif.py" | s = open(p, encoding="utf-8").read() | s = s.replace('idx = np.flatnonzero((ep == e) & (step >= s0) & (step <= s1))', |               'idx = 
+  #45 Bash rule 3, more than one command in one call: <python> work/whatif.py 001 3 -200 420 && echo && <python> work/whatif.py 001 3 -730 900
+  #46 Bash rule 3, more than one command in one call: <python> - << 'EOF' | for p, a, b in (("work/build2.py", "o = dict(air_zone=(3, 4),", "o = dict(air_zone=(2, 3, 4),"), |                 ("work/check2.py", "AIR_ZONE, LEDGE_ZONE, CEILING = (3, 4),",
+  #49 Bash rule 3, more than one command in one call: <python> work/whatif.py 001 7 -2925 2950 | head -n 40
+  #51 Bash rule 3, more than one command in one call: <python> work/stats.py 001 | head -n 12
+  #52 Bash rule 3, more than one command in one call: tail -n 2 work/step2_out.txt && <python> work/prog.py 002
+  #54 Bash rule 3, more than one command in one call: <python> work/span.py 002 9 1900 2060 5 12 && <python> work/span.py 002 2 1900 2060 5 12
+  #55 Bash rule 3, more than one command in one call: <python> work/span.py 002 1 640 722 5 14 | head -n 60
+  #58 Bash rule 3, more than one command in one call: <python> - << 'EOF' | s = open("work/build2.py", encoding="utf-8").read() | a = s.index("    # ---------------- conv1: local features ----------------") | b = s.index("    n.save(path, q1_bias=-0.5)
+  #59 Bash rule 3, more than one command in one call: <python> work/whatif.py 002 3 370 388 check3 && echo && <python> work/whatif.py 002 5 100 113 check3 && echo && <python> work/whatif.py 002 1 104 118 chec
+  #60 Bash rule 3, more than one command in one call: <python> - << 'EOF' | s = open("work/build3.py", encoding="utf-8").read() | old1 = '''            for r in range(y + 1, 13): |                 terms += [(n.at("enemy", r, m + d), 4) for d in o["ledg
+  #64 Bash rule 3, more than one command in one call: cat work/step3_out.txt | tail -n 3
+  #65 Bash rule 3, more than one command in one call: <python> work/span.py 002 9 2380 2500 3 13 | head -n 30
+  #68 Bash rule 3, more than one command in one call: <python> work/deaths.py 003 15 5 3 13 15 && <python> work/span.py 003 0 1900 2060 5 13
+  #70 Bash rule 3, more than one command in one call: <python> work/deaths.py 003 12 5 1 2 && <python> work/deaths.py 003 13 3 5 8 17 26
+  #72 Bash rule 3, more than one command in one call: <python> - << 'EOF' | s = open("work/build3.py", encoding="utf-8").read() | s = s.replace('"""Network 3. See why3.md.', '"""Network 4. See why4.md.') | s = s.replace('"work/try3.npz"', '"work/try4.n
+  #77 Bash rule 3, more than one command in one call: <python> work/deaths.py 004 14 4 19 21 25 && <python> work/deaths.py 004 16 2 6 18
+  #79 Bash rule 3, more than one command in one call: <python> work/landstat.py 002 004 && <python> work/landstat.py 001 003
+  #81 Bash rule 3, more than one command in one call: <python> - << 'EOF' | s = open("work/build4.py", encoding="utf-8").read() | s = s.replace('"""Network 4. See why4.md.', '"""Network 5. See why5.md.') | s = s.replace('"work/try4.npz"', '"work/try5.n
+  #82 Bash rule 3, more than one command in one call: <python> - << 'EOF' | s = open("work/build5.py", encoding="utf-8").read() | old = "    # PA_top1(m): he was standing in row 6" | assert old in s | s = s.replace(old, "    K = 20\n" + old, 1) | open(
+  #83 Bash rule 3, more than one command in one call: <python> work/whatif.py 004 6 400 411 check5 && echo && <python> work/whatif.py 004 21 97 104 check5 && echo && <python> work/whatif.py 004 14 305 314 che
+  #85 Bash rule 3, more than one command in one call: <python> work/whatif.py 004 6 400 411 check5 && echo && <python> work/whatif.py 004 21 97 104 check5 && echo && <python> work/whatif.py 004 14 305 314 che
+  #89 Bash rule 3, more than one command in one call: <python> work/whatif.py 005 19 103 112 check5 && echo && <python> work/whatif.py 005 21 92 104 check5 && echo && <python> work/whatif.py 005 1 300 322 che
+  #91 Bash rule 3, more than one command in one call: <python> work/whatif.py 005 10 272 288 check5 && echo && <python> work/whatif.py 005 28 430 446 check5 && echo && <python> work/whatif.py 005 4 216 230 ch
+  #92 Bash rule 3, more than one command in one call: <python> - << 'EOF' | s = open("work/build5.py", encoding="utf-8").read() | s = s.replace('"""Network 5. See why5.md.', '"""Network 6. See why6.md.') | s = s.replace('"work/try5.npz"', '"work/try6.n
+  #96 Bash rule 3, more than one command in one call: <python> work/whatif.py 006 1 299 314 check6 && echo && <python> work/whatif.py 006 14 299 314 check6 && echo && <python> work/whatif.py 006 16 296 310 ch
+  #97 Bash rule 3, more than one command in one call: <python> work/whatif.py 006 12 388 407 check6 && echo && <python> work/whatif.py 006 18 425 438 check6
+  #99 Bash rule 3, more than one command in one call: <python> work/fired.py check6 006 emb && echo && <python> work/fired.py check6 006 retry && echo && <python> work/landstat.py row10 006
+  #100 Bash rule 3, more than one command in one call: <python> - << 'EOF' | s = open("work/build6.py", encoding="utf-8").read() | s = s.replace('"""Network 6. See why6.md.', '"""Network 7. See why7.md.') | s = s.replace('"work/try6.npz"', '"work/try7.n
+  #106 Bash rule 3, more than one command in one call: until grep -qE "SCORE|REFUSED|Traceback|Error" work/step7_out.txt; do sleep 10; done; tail -n 2 work/step7_out.txt; <python> work/prog.py 007 | grep -E "died|score"
+  #107 Bash rule 3, more than one command in one call: <python> work/whatif.py 007 19 296 314 check7 && <python> work/deaths.py 007 10 6 19
+  #108 Bash rule 3, more than one command in one call: for c in 001 002 003 004 005 006 007; do <python> work/stats.py $c | grep -E "mario cells|mario col"; done
+  #112 Bash rule 3, more than one command in one call: <python> work/colwhere.py 13 004 005 006 007 && <python> work/colwhere.py 11 004 005 006 007
+  #115 Bash rule 3, more than one command in one call: <python> work/prog.py 007 | grep -E "stalls \[\(" 
+  #118 Bash rule 3, more than one command in one call: <python> work/landstat.py row10 006 007 && <python> work/fired.py check7 007 emb
+  #119 Bash rule 3, more than one command in one call: <python> mario_tool.py status && ls log/steps && <python> work/check7.py log/steps/07/network.npz 007 && ls work
+  work\enemy_speed.py:1 rule 3, may be a copy of the game: """Statistics: how fast enemies move (level tile of each enemy cell over time).   enemy_speed.py CALL EPISODE [a:b]"""
+  work\enemy_speed.py:19 rule 1, may try several values and pick one: mcol = int(mx[my.argmax()])
+  work\landstat.py:15 rule 1, may try several values and pick one: i = ys.argmax()
+  work\prog.py:30 rule 1, may try several values and pick one: mpos = (int(my.max()), int(mx[my.argmax()])) if len(my) else None
+  work\stats.py:17 rule 1, may try several values and pick one: return int(ys.max()), int(xs[ys.argmax()]), len(ys)
+  work\stomp.py:15 rule 1, may try several values and pick one: i = ys.argmax()
