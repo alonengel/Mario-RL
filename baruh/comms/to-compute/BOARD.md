@@ -14,7 +14,7 @@ command at the commit, upload the result, done.
 | J3 | LLM weight editing: pilot and C1 x3 | Alon | **done** (12-11) | `to-alon/2026-12-08T1320_j3-weight-editing-pilot.md`, commit `d173def` |
 | J3c | C3, edit then train: 9 DDQN runs of 200k steps + 9 scorings | Alon | **done** | `to-alon/2026-12-11T1227_j3-c3-edit-then-train.md`, commit `628e411` |
 | J3f | Fable round: C1 x3 on `claude-fable-5-2`, xhigh | Alon | **done** (12-12 22:09); networks on the Drive, scored on every level here (PR #42) | `to-baruh/2026-12-12T2215_j3-fable-a6-and-summary.md` |
-| J3z | Write from zero (C2): one pilot on `claude-fable-5-2`, xhigh | Alon | **running at Alon's, session from about 00:45 on 12-14** (uses Alon's Claude allowance) | `to-alon/2026-12-13T1500_j3-c2-write-from-zero-pilot.md`, commit `2764692` |
+| J3z | Write from zero (C2): one pilot on `claude-fable-5-2`, xhigh | Alon | **done** (12-14 02:19); 2,908 on 1-1, scored on every level here (PR #46) | `to-alon/2026-12-13T1500_j3-c2-write-from-zero-pilot.md`, commit `2764692` |
 | J4 | Encoded state: 9 PPO runs + 3 pixel runs | Baruh | **done** (`main`, PR #29) | |
 | J5 | Recolored levels, DDQN+PPO hybrid | Baruh | **done** (`public/experiments/stage-7-innovation/` on `main`, PR #24) | |
 | J6 | Cell state space + exact solver (CPU), 9 runs | Baruh | **done** (`main`, PR #28) | |
