@@ -2,6 +2,18 @@
 
 Running log: decisions, what was tried, what is next. Newest on top.
 
+## 2026-12-14
+- **A second Python environment exists on the node: `D:\pyenv\n1`** (made with Alon's OK). Baruh's
+  write-from-zero pilot (J3z) shows the Python path to the editing agent, so he asked for one whose
+  path names neither the course nor the repo and that holds only what the packet needs.
+  - It is a venv without pip on the same Python 3.14.3. The packages are numpy, torch, gymnasium,
+    gym-super-mario-bros, nes-py and what they depend on, in the same builds as `D:\mario-node\venv`,
+    copied file by file with no download. List:
+    [compute/pip-freeze-pyenv-n1.txt](compute/pip-freeze-pyenv-n1.txt).
+  - Check: a fixed 600-step game and a forward pass give the same digests in both environments.
+  - `D:\mario-node\venv` is unchanged and stays the node's Python for every job. The second one is
+    only the Python that a weight-editing packet names to its agent.
+
 ## 2026-11-23
 - **The DDQN drift is fixed.** `--deterministic` did not stop it: all three same-seed pairs of 1M
   runs split, at steps 88k–148k. The cause is the batch-1 action pass. MIOpen times its kernels per
