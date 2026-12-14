@@ -47,6 +47,8 @@ Test levels: 2-1, 3-3, 4-2, 5-1, 6-2, 6-4, 7-1. `test7_ratio` = per network, the
 - Dark sky costs every pixel network about half or more of its 1-1 score (e.g. many22 2109 -> 1030, color22 2700 -> 926); the box solver (reads RAM) is unchanged by it
   (2605.5 vs its recorded plain 1-1).
 - `ppo_6levels` is trained on 4-2; without 4-2 it is 1.230, still the best 2-button row on the test levels.
+  **Correction (2026-12-14):** 2-1 is also one of its six training levels. Without 2-1 and 4-2 it is **1.076** (1.071 / 1.058 / 1.098,
+  top action, 5 levels), so the 1.230 overstates how well it carries over. Computed from `summary.csv` and the 2-button random scores.
 - The WSP repair (J3 step 1) gains on 1-1 plain (1284.6 vs 1104.5), little under dark sky (704.6 vs 674.1), and
   not on the test levels (1.024 vs 1.038).
 
