@@ -59,6 +59,10 @@ CF = NETWORKS / "2026-12-12_j3-c1-fable"   # J3 Fable round: C1 again on claude-
 CF_ATTEMPTS = ("attempt1-a5", "attempt2-a6", "attempt3-a7")
 C3 = NETWORKS / "2026-12-11_j3-c3"        # J3 C3: edit then train, 200k steps; hashes = its SHA256SUMS.txt
 C3_RUNS = tuple(f"c3_{arm}_s{s}" for arm in ("agent", "base", "random") for s in (100, 101, 102))
+CZ = NETWORKS / "2026-12-14_j3z-write-from-zero"   # J3z: a network written from zero; hash = its SHA256SUMS.txt
+CZ_REFS = PROJECT / "runs" / "weight-editing" / "2026-12-13_c2-references"   # our hand-written hop and hazard
+CZ_FILES = {"wsp_zero": CZ / "attempt-z1" / "final-agent", "ref_hop": CZ_REFS / "final-hop",
+            "ref_hazard": CZ_REFS / "final-hazard"}
 # pinned sha256 for files without a SHA256SUMS.txt (fill family)
 # B4 hashes: taken 2026-12-10 from runs/stage-7-innovation/b4; that these are the recorded networks is confirmed by
 # the FILL_REPRO check below (b4_fine_s0 dark sky 1-1 == its recorded plain 1-1 episodes, episode-identical)
@@ -80,6 +84,9 @@ PINNED = {
     C3 / "c3_random_s100" / "checkpoint_final.pt": "593baee5c1a2a5a605cf736484a3ace419779eae9c0eceebb3994128ef001f27",
     C3 / "c3_random_s101" / "checkpoint_final.pt": "666981648d457c4321487c1f13d8e5a706fc6aebfa5733cb5f322467fe04e7eb",
     C3 / "c3_random_s102" / "checkpoint_final.pt": "c72c56d22ec33a8575f916bd38e411604a834ef90de888bfac562c027ed07657",
+    CZ_FILES["wsp_zero"] / "checkpoint_final.pt": "a3b9f72a21b9385ef0e01b3ca4683db233e61ad26cbc2059eb0d001a572b2174",
+    CZ_FILES["ref_hop"] / "checkpoint_final.pt": "3da8124512cd8955709cf322983f313830634117426c15be60f8360a1acf7ce8",
+    CZ_FILES["ref_hazard"] / "checkpoint_final.pt": "0776323c888977a8b3c8804f40c7ce5c648a7a149c132b5b396b23e0a8c6bfe3",
     B4 / "b4_fine_s0" / "table_final.npz": "1cca19d5d0dcd4691523d51dfd767480ac3e48e07de422e6a7c8368ff7502922",
     B4 / "b4_fine_s1" / "table_final.npz": "937b50e672fc62aee60d8722e06c863bf45dfc399684e0f83a5911a492489a3e",
     B4 / "b4_fine_s2" / "table_final.npz": "dbdc6b2d28e2d6a2fba167edc304c7ddf4a8e2482b8c0ebf1d6492db98a6a14c",
@@ -183,6 +190,9 @@ def find_networks() -> list[dict]:
     for r in C3_RUNS:
         nets.append({"family": "fill", "group": f"wsp_c3_{r.split('_')[1]}", "network": f"wsp_{r}", "kind": "ddqn",
                      "actions": "right2", **pinned_file(C3 / r / "checkpoint_final.pt")})
+    for name, folder in CZ_FILES.items():   # weights written by hand, no training (object grid, reads RAM)
+        nets.append({"family": "fill", "group": name, "network": name, "kind": "ddqn", "actions": "right2",
+                     **pinned_file(folder / "checkpoint_final.pt")})
     for s in range(3):   # B4 box solver, fine cells (falls back to medium, coarse, then right+A)
         nets.append({"family": "fill", "group": "b4_fine", "network": f"b4_fine_s{s}", "kind": "cells",
                      "actions": "right2", **pinned_file(B4 / f"b4_fine_s{s}" / "table_final.npz")})
@@ -232,6 +242,11 @@ FILL_REPRO = [
     *({"network": f"wsp_{r}", "mode": "greedy", "condition": "plain", "level": "1-1", "nominal": None,
        "ref": COMMS / "2026-12-11_j3-c3" / "scores" / r.replace("c3_", "c3e_") / "eval_levels.csv", "where": {}}
       for r in C3_RUNS),
+    {"network": "wsp_zero", "mode": "greedy", "condition": "plain", "level": "1-1", "nominal": 2908.3,
+     "ref": COMMS / "2026-12-14_j3z-write-from-zero/attempt-z1/step3/final-agent/episodes.csv", "where": {}},
+    *({"network": f"ref_{k}", "mode": "greedy", "condition": "plain", "level": "1-1", "nominal": nom,
+       "ref": PUBLIC / f"experiments/stage-7-innovation/2026-12-13_write-from-zero/references/{k}.csv", "where": {}}
+      for k, nom in (("hop", 1038.4), ("hazard", 1891.1))),
     # the box solver reads RAM: dark sky 1-1 must equal its recorded plain 1-1 episodes
     {"network": "b4_fine_s0", "mode": "greedy", "condition": "dark_sky", "level": "1-1", "nominal": 2595,
      "ref": EXP7 / "2026-12-08_b4-exact-solver/episodes.csv", "where": {"run": "b4_fine_s0"}},
@@ -262,7 +277,7 @@ def fill_specs(nets: list[dict]) -> list[tuple]:
         elif grp in ("wsp_repair", "wsp_base"):
             specs += [(n, "greedy", c, lv, "F") for c in ("plain", "dark_sky") for lv in ("1-1", "1-2", "1-3")
                       + TEST_LEVELS]
-        elif grp in ("wsp_c1", "wsp_fable") or grp.startswith("wsp_c3"):
+        elif grp in ("wsp_c1", "wsp_fable", *CZ_FILES) or grp.startswith("wsp_c3"):
             specs += [(n, "greedy", "dark_sky", "1-1", "F")]
             specs += [(n, "greedy", "plain", lv, "F") for lv in ("1-1", "1-2", "1-3") + TEST_LEVELS]
         elif grp == "b4_fine":
