@@ -318,4 +318,24 @@ After 200k more training steps the edited network was not clearly better (1492 �
 unedited one (1382 ± 102).
 <!-- src: experiments/stage-8-levels/2026-12-13_random-edit-sizes, 2026-12-11_j3-c3-scores -->
 
-[[TBD: object-grid state, writing a network from zero (waiting for the pilot), fresh-seed confirmation]]
+**A language model writes the whole network.** Fable 5.2 then got a network that reads a 13 × 16 object map from game
+memory, with every weight set to 0, and wrote the weights by hand in one 86-minute attempt. We fixed the
+bar beforehand: a three-rule network, also hand-written, that jumps at a wall, an enemy or a pit.
+
+Table: Networks that read the object map (30 games per level and network; "7 test levels" = mean of distance divided by random play's). {#tbl:zero}
+
+| Network | 1-1 | 1-2 | 1-3 | 7 test levels |
+|---|---|---|---|---|
+| Written from zero (1 network) | **2908** | 808 | 566 | **2.10** |
+| Three hand-written rules | 1891 | 865 | 632 | 1.69 |
+| DDQN trained on 1-1 (3 seeds) | 2264 | 594 | 384 | 1.23 |
+| Random play | 845 | 648 | 333 | 1.00 |
+
+<!-- src: experiments/stage-7-innovation/2026-12-13_write-from-zero, stage-8-levels/2026-12-14_write-from-zero-scores, 2026-12-11_j2-j8-c1-scores -->
+
+It finished 1-1 in 24 of 30 games and beat the three rules by 1017 (SE 170) game by game. Its 488 hidden units
+are readable rules, such as "pit edge ahead: press jump". This is one attempt, so we cannot say how often it works.
+The model may also know the game from its own training, and it was told the game's rules; our trained agents had neither
+advantage. On 1-2 and 1-3 the three simple rules did slightly better.
+
+[[TBD: object-grid training details, fresh-seed confirmation]]
