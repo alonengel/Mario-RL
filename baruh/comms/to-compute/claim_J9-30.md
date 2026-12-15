@@ -2,7 +2,7 @@
 from: baruh
 type: claim
 job: J9-30
-status: running
-updated: 2026-12-15T13:46+0200
+status: done
+updated: 2026-12-15T15:31+0200
 ---
-cells-fine-b12_s0: running on Baruh's PC.
+cells-fine-b12_s0: done on Baruh's PC.
