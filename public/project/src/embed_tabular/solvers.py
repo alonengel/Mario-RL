@@ -21,7 +21,7 @@ import heapq
 
 import numpy as np
 
-from cell_solver.table import N_ACTIONS, CellTable
+from cell_solver.table import N_ACTIONS, CellTable, best_action, untried_action
 
 ALGOS = ("vi", "mbie", "psweep", "qlearn")
 
@@ -40,31 +40,24 @@ class Base(CellTable):
             self.q = np.concatenate([self.q, np.zeros(m - len(self.q))])
 
     def state_value(self, s: int) -> float:
-        n0, n1 = self.n[2 * s] > 0, self.n[2 * s + 1] > 0
-        if not (n0 or n1) or 2 * s + 1 >= len(self.q):
+        i = N_ACTIONS * s
+        if i >= len(self.q):
             return 0.0
-        return max(self.q[2 * s + a] for a, ok in ((0, n0), (1, n1)) if ok)
+        # numpy floats on purpose: sum() adds plain Python floats differently, which would change old runs
+        return max((self.q[i + a] for a, k in enumerate(self.n[i:i + N_ACTIONS].tolist()) if k > 0), default=0.0)
 
     def greedy(self, s):
         """Over the tried actions, from self.q. Ties go to right+A."""
-        if s is None or 2 * s + 1 >= len(self.q):
+        if s is None or N_ACTIONS * s >= len(self.q):
             return None, 0
-        ok0, ok1 = bool(self.n[2 * s] > 0), bool(self.n[2 * s + 1] > 0)
-        if ok0 and ok1:
-            return int(self.q[2 * s + 1] >= self.q[2 * s]), 2
-        if ok0 or ok1:
-            return int(ok1), 1
-        return None, 0
+        i = N_ACTIONS * s
+        return best_action(self.q[i:i + N_ACTIONS], self.n[i:i + N_ACTIONS] > 0)
 
     def explore_action(self, s: int, eps: float, rng: np.random.Generator) -> int:
         if rng.random() < eps:
             return int(rng.integers(N_ACTIONS))
-        tried0, tried1 = self.n[2 * s] > 0, self.n[2 * s + 1] > 0
-        if tried0 != tried1:
-            return int(tried0)
-        if not tried0:
-            return int(rng.integers(N_ACTIONS))
-        return self.greedy(s)[0]
+        new = untried_action(self.n[N_ACTIONS * s:N_ACTIONS * (s + 1)], rng)
+        return self.greedy(s)[0] if new is None else new
 
     def observe(self, s, a, r, s2) -> None:
         self.add(s, a, r, s2)
@@ -122,11 +115,13 @@ class MBIE(VI):
         return {"sweeps": sweeps, "delta": delta}
 
     def explore_action(self, s, eps, rng):
-        if 2 * s + 1 >= len(self.q_opt):                # new since the last optimistic solve
-            tried0, tried1 = self.n[2 * s] > 0, self.n[2 * s + 1] > 0
-            return int(tried0) if tried0 != tried1 else int(rng.integers(N_ACTIONS))
-        q0, q1 = self.q_opt[2 * s], self.q_opt[2 * s + 1]
-        return int(rng.integers(N_ACTIONS)) if q0 == q1 else int(q1 > q0)
+        i = N_ACTIONS * s
+        if i >= len(self.q_opt):                        # new since the last optimistic solve
+            new = untried_action(self.n[i:i + N_ACTIONS], rng)
+            return int(rng.integers(N_ACTIONS)) if new is None else new
+        q = self.q_opt[i:i + N_ACTIONS]
+        top = np.flatnonzero(q == q.max())
+        return int(top[0] if len(top) == 1 else top[rng.integers(len(top))])
 
     def tick(self, step: int) -> None:
         if step % self.kw["optimistic_every"] == 0:
@@ -156,7 +151,7 @@ class PSweep(Base):
     def observe(self, s, a, r, s2) -> None:
         self.add(s, a, r, s2)
         self._ensure_q()
-        sa = 2 * s + a
+        sa = N_ACTIONS * s + a
         if s2 is not None:
             d = self.succ.setdefault(sa, {})
             d[s2] = d.get(s2, 0) + 1
@@ -170,7 +165,7 @@ class PSweep(Base):
                 break
             _, x = heapq.heappop(heap)
             self.q[x] = self.backup_value(x)
-            for y in self.pred.get(x >> 1, ()):
+            for y in self.pred.get(x // N_ACTIONS, ()):
                 py = abs(self.backup_value(y) - self.q[y])
                 if py > theta:
                     heapq.heappush(heap, (-py, y))
@@ -189,7 +184,7 @@ class QLearn(Base):
     def observe(self, s, a, r, s2) -> None:
         self.add(s, a, r, s2)
         self._ensure_q()
-        sa = 2 * s + a
+        sa = N_ACTIONS * s + a
         target = r if s2 is None else r + self.gamma * self.state_value(s2)
         self.q[sa] += (target - self.q[sa]) / self.n[sa] ** 0.6
 

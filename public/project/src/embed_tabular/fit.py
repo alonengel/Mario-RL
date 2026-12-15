@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -30,10 +31,11 @@ def collect(out: str, policy: str, steps: int, seed: int) -> None:
 
     rng = np.random.default_rng(seed)
     env = make_env(level="1-1")
+    n_act = int(env.action_space.n)
     b4 = None
     if policy.startswith("b4"):
         eps = float(policy.split(":")[1])
-        b4 = CellPolicy(FALLBACK["fine"], load_tables(Path(B4_TABLE), FALLBACK["fine"]))
+        b4 = CellPolicy(FALLBACK["fine"], load_tables(Path(os.environ.get("MARIO_B4_TABLE", B4_TABLE)), FALLBACK["fine"]))
         b4.env = env
     frames = np.zeros((steps, 84, 84), np.uint8)
     cols = {k: np.zeros(steps, np.int32) for k in ("first", "action", "x", "y", "vertical", "yvel", "next_ok")}
@@ -42,7 +44,7 @@ def collect(out: str, policy: str, steps: int, seed: int) -> None:
     while i < steps:
         obs, info = env.reset()
         for _ in range(int(rng.integers(0, 31))):            # mixed starts, like the evaluator
-            obs, _, term, trunc, info = env.step(int(rng.integers(2)))
+            obs, _, term, trunc, info = env.step(int(rng.integers(n_act)))
             if term or trunc:
                 obs, info = env.reset()
         first = True
@@ -55,7 +57,7 @@ def collect(out: str, policy: str, steps: int, seed: int) -> None:
             cols["yvel"][i] = int(ram[0x9F]) - 256 if ram[0x9F] > 127 else int(ram[0x9F])
             b4key[i] = cell_key(f, "fine")
             if b4 is None or rng.random() < eps:
-                a = int(rng.integers(2))
+                a = int(rng.integers(n_act))
             else:
                 a = b4()
             cols["action"][i] = a

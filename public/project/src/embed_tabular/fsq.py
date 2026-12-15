@@ -11,7 +11,9 @@ from __future__ import annotations
 import torch
 from torch import nn
 
-N_ACTIONS = 2
+import action_set
+
+N_ACTIONS = len(action_set.current())
 
 
 def round_ste(z: torch.Tensor) -> torch.Tensor:

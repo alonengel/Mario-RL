@@ -19,6 +19,17 @@ def current() -> list:
     return SETS[os.environ.get(ENV, "right2")]
 
 
+def config_entry() -> dict:
+    """For a run's saved config: {} for the default buttons, so old configs and their hashes stay valid."""
+    name = os.environ.get(ENV, "right2")
+    return {} if name == "right2" else {"action_set": name}
+
+
+def default_action() -> int:
+    """Index of right + A: what the table solvers press in an unknown state, and their choice on a tie."""
+    return current().index(["right", "A"])
+
+
 def take_flag(argv: list) -> None:
     """Remove `--actions NAME` from argv and select that set."""
     if "--actions" in argv:

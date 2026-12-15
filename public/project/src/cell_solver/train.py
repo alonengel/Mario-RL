@@ -35,6 +35,8 @@ from pathlib import Path
 
 import numpy as np
 
+import action_set
+
 from baseline_ddqn.env import ACTIONS, SkipFrame
 from mario_common import EVAL_COLUMNS, MetricsWriter, aggregate, evaluate
 from mario_common.cpu import keep_on_fast_cores, set_torch_threads
@@ -46,7 +48,7 @@ from mario_common.snapshot import (SnapshotWriter, check_config, clear_stale_log
 from shaping.rewards import make_shaped_env
 
 from .cells import FALLBACK, SIZES, keys_for
-from .table import CellTable
+from .table import DEFAULT_ACTION, N_ACTIONS, CellTable
 
 METRIC_COLUMNS = ["episode", "steps", "return", "length", "max_x", "flag_get", "epsilon", "cells",
                   "wall_time", "end_reason", *EPISODE_STAT_COLUMNS]
@@ -109,10 +111,10 @@ class CellPolicy:
             action, n_solved = table.greedy(table.index.get(key))
             if i == 0:
                 self.unseen_cell += n_solved == 0
-                self.untried_action += n_solved < 2
+                self.untried_action += n_solved < N_ACTIONS
             if action is not None:
                 return action
-        return 1  # right+A
+        return DEFAULT_ACTION  # right+A
 
 
 def plan_check(env, policy: CellPolicy, gamma: float, max_steps: int = 2000) -> dict:
@@ -157,7 +159,7 @@ class Trainer:
         self.sizes = FALLBACK[args.cells]
         self.tables = [CellTable() for _ in self.sizes]   # [0] acts and is scored; the rest is the fallback
         self.rng = np.random.default_rng(args.seed)
-        self.config = trajectory_config(args, exclude=("fast_cores",))
+        self.config = trajectory_config(args, exclude=("fast_cores",)) | action_set.config_entry()
         self.hash = config_hash(self.config)
         # everything in `state` is JSON and goes into the snapshot as it is
         self.state = {"step": 0, "episode": 0, "points": [], "episode_rows": [], "started_at": utc_now(),

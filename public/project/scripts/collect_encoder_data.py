@@ -13,6 +13,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+import action_set  # noqa: E402
+
+if __name__ == "__main__":   # --actions NAME, before the game is imported (action_set.py)
+    action_set.take_flag(sys.argv)
+
 from state_encoder.data import collect_stream, save_dataset, streams  # noqa: E402
 
 
@@ -21,8 +26,10 @@ def main() -> int:
     p.add_argument("--runs", required=True, help="the runs folder the policies' checkpoints are relative to")
     p.add_argument("--out", required=True)
     p.add_argument("--workers", type=int, default=10)
+    p.add_argument("--policies", nargs=5, default=None, metavar="PATH",
+                   help="5 checkpoints relative to --runs instead of PRIMARY_POLICIES (needed with --actions)")
     a = p.parse_args()
-    specs = {d: streams(d, a.runs) for d in ("1-1", "1-2")}
+    specs = {d: streams(d, a.runs, a.policies) for d in ("1-1", "1-2")}
     missing = [s["checkpoint"] for s in specs["1-1"] if s["checkpoint"] and not Path(s["checkpoint"]).is_file()]
     if missing:
         p.error(f"checkpoints not found: {missing}")

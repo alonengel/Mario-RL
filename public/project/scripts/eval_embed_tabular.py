@@ -20,9 +20,13 @@ from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 sys.path.insert(0, str(SRC))
+import action_set  # noqa: E402
+
+if __name__ == "__main__":   # --actions NAME, before the game is imported; worker processes inherit it
+    action_set.take_flag(sys.argv)
 TEST7 = ("2-1", "3-3", "4-2", "5-1", "6-2", "6-4", "7-1")
 CELLS = [("plain", "1-1"), ("dark_sky", "1-1"), ("plain", "1-2"), ("plain", "1-3")] + [("plain", lv) for lv in TEST7]
-RANDOM_REF = Path(r"A:\courses\reinforcement learning\project\runs\stage-8-levels\random-ref\right2\metrics.csv")
+RANDOM_REF = Path(r"A:\courses\reinforcement learning\project\runs\stage-8-levels\random-ref") / os.environ.get("MARIO_ACTIONS", "right2") / "metrics.csv"
 _cache: dict = {}
 
 
@@ -37,6 +41,9 @@ def load(run: Path):
         if c["status"] != "finished":
             raise RuntimeError(f"{run.name}: status {c['status']}")
         c = c["config"]["run"]
+        have = os.environ.get("MARIO_ACTIONS", "right2")
+        if c.get("action_set", "right2") != have:
+            raise RuntimeError(f"{run.name}: trained with {c.get('action_set', 'right2')}, this process has {have} (--actions)")
         a = argparse.Namespace(**c)
         fe = make_frontend(a.frontend, "cuda" if a.frontend.startswith("dino") else "cpu")
         _cache.clear()
@@ -49,8 +56,6 @@ def play(run: Path, cond: str, level: str, seed: int, episodes: int):
     from innovation_eval.master_table import recolored_env
     from mario_common import evaluate
 
-    if os.environ.get("MARIO_ACTIONS", "right2") != "right2":
-        raise RuntimeError("these agents use the right2 buttons")
     fe, tables = load(run)
     pol = EmbedPolicy(fe, tables)
     res = evaluate(pol, make_env_fn=lambda: recolored_env(cond, level, "pixels"), episodes=episodes, seed=seed,
