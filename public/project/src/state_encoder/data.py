@@ -43,14 +43,14 @@ FRAME_FIELDS = ("action", "x", "screen_x", "y", "airborne", "xvel", "yvel")
 ALLOWED_LEVELS = ("1-1", "1-2")  # 5-1 and 6-1 are reserved for the final test
 
 
-def streams(dataset: str, runs: str | Path) -> list[dict]:
+def streams(dataset: str, runs: str | Path, policies=None) -> list[dict]:
     """The fixed stream list of "1-1" (training + validation) or "1-2" (measurement only)."""
     if dataset == "1-2":
         return [{"name": "random", "level": "1-2", "checkpoint": None, "eps": 1.0, "steps": STREAM_STEPS, "seed": 200}]
     out = [{"name": f"random{i}", "level": "1-1", "checkpoint": None, "eps": 1.0, "steps": STREAM_STEPS, "seed": i}
            for i in range(N_RANDOM_STREAMS)]
     out += [{"name": f"policy{i}", "level": "1-1", "checkpoint": str(Path(runs) / p), "eps": POLICY_EPS,
-             "steps": STREAM_STEPS, "seed": 100 + i} for i, p in enumerate(PRIMARY_POLICIES)]
+             "steps": STREAM_STEPS, "seed": 100 + i} for i, p in enumerate(policies or PRIMARY_POLICIES)]
     return out
 
 

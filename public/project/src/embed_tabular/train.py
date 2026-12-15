@@ -23,7 +23,10 @@ from pathlib import Path
 
 import numpy as np
 
+import action_set
+
 from baseline_ddqn.env import ACTIONS, make_env
+from cell_solver.table import DEFAULT_ACTION, N_ACTIONS
 from mario_common import EVAL_COLUMNS, MetricsWriter, aggregate, evaluate
 from mario_common.cpu import keep_on_fast_cores, set_torch_threads
 from mario_common.episode_stats import EPISODE_STAT_COLUMNS, EpisodeTracker
@@ -93,12 +96,12 @@ class EmbedPolicy:
             action, n = t.greedy(t.index.get(key))
             if i == 0:
                 self.unseen += n == 0
-                self.untried += n < 2
+                self.untried += n < N_ACTIONS
             if action is not None:
                 self.fallback += i > 0
                 return action
         self.fallback += 1
-        return 1  # right+A
+        return DEFAULT_ACTION  # right+A
 
 
 def save_tables(path: Path, tables) -> None:
@@ -119,7 +122,7 @@ class Trainer:
         self.tables = [make_table(args.algo, args.gamma, **self.kw) for _ in LEVELS]
         self.frontend = make_frontend(args.frontend, args.device)
         self.rng = np.random.default_rng(args.seed)
-        self.config = trajectory_config(args, exclude=("fast_cores", "device"))
+        self.config = trajectory_config(args, exclude=("fast_cores", "device")) | action_set.config_entry()
         self.hash = config_hash(self.config)
         self.state = {"step": 0, "episode": 0, "points": [], "episode_rows": [], "started_at": utc_now(),
                       "wall": 0.0, "eval_wall_s": 0.0, "eval_steps": 0, "resumes": [], "frontend_s": 0.0,

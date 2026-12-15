@@ -39,6 +39,7 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parents[1] / "src"
 sys.path.insert(0, str(SRC))
 
+import action_set  # noqa: E402
 from innovation_eval import (EPISODES, NETWORKS, PROTOCOL, TEST_SEED, cpu_only, find_network, is_done,  # noqa: E402
                              read_csv, run_jobs)
 
@@ -361,7 +362,7 @@ def evaluate_job(job: dict) -> list[dict]:
                             s.layer[i] += 1
                             return a
                     s.layer[-1] += 1
-                    return 1  # right+A
+                    return action_set.default_action()
 
                 def on_episode_start(s):
                     s.marks.append(list(s.layer))
