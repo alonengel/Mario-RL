@@ -71,10 +71,8 @@ statement. Transfer is the ratio max-x(1-2) / max-x(1-1) read with the differenc
 is flat) are heuristics that point to curves and videos.
 
 ## Compute {#sec:compute}
-The emulator runs on the CPU at about 1,300 steps/s per environment, so training is
-environment-bound. Stage 2 and the PPO arm of stage 3 ran on an **AMD RX 7900 XTX** (PPO 479–863,
-DDQN 123–130 agent steps/s); the stage-2 replication and the DDQN arm of stage 3 on an **NVIDIA GTX
-1080** (PPO 535–788, DDQN 72.5–80.2 steps/s).
+The emulator runs on the CPU, so training is environment-bound. Stage 2 and the PPO arm of stage 3 ran on an **AMD RX 7900 XTX**,
+the stage-2 replication and the DDQN arm of stage 3 on an **NVIDIA GTX 1080**.
 <!-- src: experiments/stage-2-dqn-vs-ppo/2026-11-22_node-decisions/analysis/scores.csv train_steps_per_s
 (DDQN 122.8 / 130.0 / 130.0; PPO 1/15 726.3 / 731.0 / 479.3); experiments/stage-3-reward-shaping/2026-11-24_node-ppo
 analysis/scores.csv (shaped PPO 841.8 / 841.4 / 863.1); compute.md (1,332 / 1,297 env steps/s);

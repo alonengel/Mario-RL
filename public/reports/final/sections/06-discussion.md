@@ -22,8 +22,6 @@ S3p summary; S4 summary -->
   the short-horizon problem of surviving the next Goomba better than PPO's 0.99; DDQN at 0.99 lost
   422 with every seed, and PPO at 0.9 later gained in all six settings tested (@sec:res-later).
   <!-- src: S2 section 2 decision 2 -->
-- **Data reuse.** DDQN replayed each transition about 10 times, PPO 4 times, which may count at a small budget.
-  <!-- src: stage2_ddqn_s*/summary.json totals.updates = 330000 -->
 
 ## Generalization failure modes {#sec:disc-gen}
 The 1-2 results fit the overfitting picture of @zhang2018 and @cobbe2019. 1-2 reverses 1-1's contrast and starts
@@ -38,14 +36,14 @@ The black-sky test (@sec:res-innovation) shows that the look alone is often enou
 rescales once, whereas reward normalisation tracks the returns as they grow, which supports adaptive
 normalisation (PopArt [@vanhasselt2016popart]; [@engstrom2020; @huang2022]) without testing PopArt itself.
 **Perturbing one level bought little transfer:** the diversity transfer needs [@cobbe2019; @kirk2023] did not
-come from variations of 1-1, nor from six training levels.
+come from variations of 1-1, nor from six training levels; with 22 it was still not proven (@tbl:levels).
 <!-- src: S6 sections 1 and 2, Findings 2-4; stages/stage-3-reward-shaping/README.md (clip to [-15, +15] per frame);
 stages/stage-6-novelty/README.md section 3 (VecNormalize, norm_reward only) -->
 
 ## What changing the state adds {#sec:disc-state}
-On 1-1, states that make the next state predictable did better: the next-state code beat the other codes, and
-finer cells beat coarse ones. Redrawing the picture was no better than a random code. None of this transferred: the
-encoder saw only 1-1, and on 1-2 its prediction is worse than guessing that nothing changes.
+On 1-1, states that make the next state predictable did better: the next-state code was the best small code on average, and
+finer cells beat coarse ones. Redrawing the picture was no better than a random code. On unseen levels only the object map
+helped clearly: it gives the agent directly what a picture agent must learn to recognise in every new palette.
 <!-- src: stage-7-innovation/2026-12-08_b2-encoders (probe.json), 2026-12-08_b4-exact-solver -->
 
 ## Practical impact {#sec:impact}
@@ -62,8 +60,8 @@ attractive where computing power is limited.
   main score (1175.9) looks high: the rerun gave 848.7 and 13 earlier runs average 1013.8. Compared arms ran on one GPU, but some
   baselines come from another day and commit.
   <!-- src: S2 section 4; S3m Reproducibility; S6 Limits; S3t Limits -->
-- **Scope.** Mostly one training and one test level, two actions and one evaluation seed. The exact planner reads
-  game memory, so it is not comparable with the pixel agents.
+- **Scope.** Most studies use one training level, two actions and one evaluation seed. The exact planner and the map agents read
+  game memory, so they are not comparable with the pixel agents.
 
 ## Comparison with prior work {#sec:disc-prior}
 There is no published number on our setup (@sec:bg-mario). Following @machado2018 and @agarwal2021 changes the

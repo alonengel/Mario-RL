@@ -29,7 +29,7 @@ mean max-x ranges from 558.2 to 793.9 across three seeds [@henderson2018; @agarw
 <!-- src: reports/stage-1-baseline/baselines-and-pilot.md (Random s0-s2, 30 episodes each) -->
 
 The work ran in **stages**: (1) non-learning baselines and the DDQN port, (2) DDQN vs PPO, (3) reward shaping and
-tuning, (4) zero-shot transfer, (6) two novelty studies and (7) our innovation. The open settings of stage 2 were
+tuning, (4) zero-shot transfer, (6) two novelty studies, (7) our innovation and (8) training on many levels. The open settings of stage 2 were
 tested with three seeds each before the team fixed them as numbered **decisions**.
 <!-- src: stages/stage-2-dqn-vs-ppo/README.md (decisions 1-9, decided 2026-11-22);
 reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md; reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md -->
@@ -49,5 +49,6 @@ reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md; reports/stage-3-reward-shapi
 5. **Two novelty studies** (@sec:res-novelty): adaptive reward normalisation turns collapsed PPO into
    a strong 1-1 agent, which still does not transfer to 1-2.
    <!-- src: reports/stage-6-novelty/main-node-2026-11-27.md (summary) -->
-6. **A study of the state itself** (@sec:res-innovation): an encoder that predicts the next state, exact
-   planning on small state spaces, and a test that changes only the level's look.
+6. **A study of the state itself** (@sec:res-innovation): a next-state encoder, exact
+   planning on small state spaces, an object map, a 22/7 split of training and test levels, and networks whose weights
+   a language model edited or wrote by hand.
