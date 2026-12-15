@@ -33,11 +33,15 @@ from pathlib import Path
 import numpy as np
 import torch
 
+import action_set
+
 from . import final_score, random_control
 from .build_packet import build
 from .common import (DEV_SEED, check_arrays, evaluate_checkpoint, load_source, load_tool, read_attempt, read_manifest,
                      to_arrays, to_checkpoint)
 
+N_ACTIONS = len(action_set.current())
+FLAG = ["--actions", os.environ.get(action_set.ENV, "right2")]
 PROJECT = Path(__file__).resolve().parents[2]
 SCRIPTS = PROJECT / "scripts"
 DDQN = ["--device", "cpu", "--torch-threads", "2", "--print-every", "0"]
@@ -57,7 +61,7 @@ def resume_tools():
 def trainer(algo: str, out: Path, args: list, project: Path = PROJECT) -> list[str]:
     script = {"ddqn": "train_baseline_ddqn.py", "ppo": "train_ppo.py"}[algo]
     return [sys.executable, str(project / "scripts" / script), "--out", str(out),
-            *map(str, args), *(DDQN if algo == "ddqn" else PPO)]
+            *map(str, args), *(FLAG if N_ACTIONS > 2 else []), *(DDQN if algo == "ddqn" else PPO)]
 
 
 def call(cmd: list) -> tuple[int, str]:
@@ -83,7 +87,7 @@ def new_checkpoint(path: Path, seed: int = 0, **cfg) -> Path:
     from baseline_ddqn.agent import DDQNAgent, DDQNConfig
 
     torch.manual_seed(seed)
-    torch.save(DDQNAgent((4, 84, 84), 2, DDQNConfig(buffer_size=100, **cfg), torch.device("cpu")).checkpoint(), path)
+    torch.save(DDQNAgent((4, 84, 84), N_ACTIONS, DDQNConfig(buffer_size=100, **cfg), torch.device("cpu")).checkpoint(), path)
     return path
 
 
@@ -107,7 +111,7 @@ def check_roundtrip(tmp: Path, networks: list[Path]) -> str:
     obs, _ = env.reset(seed=0)
     for _ in range(300):
         pics.append(np.asarray(obs).copy())
-        obs, _, term, trunc, _ = env.step(int(rng.integers(2)))
+        obs, _, term, trunc, _ = env.step(int(rng.integers(N_ACTIONS)))
         if term or trunc:
             obs, _ = env.reset()
     env.close()
@@ -317,7 +321,7 @@ def check_zero(tmp: Path, networks: list[Path]) -> str:
     from generalization.loaders import load_checkpoint
 
     from .build_packet import main as build_main
-    from .reference_networks import REFERENCES
+    from .reference_networks import JUMP, REFERENCES, RIGHT
 
     notes = []
 
@@ -333,18 +337,21 @@ def check_zero(tmp: Path, networks: list[Path]) -> str:
     # a network with weights in every layer (in place of the language model): same Q values as the project's network
     rng = np.random.default_rng(0)
     w = {k: (rng.standard_normal(v.shape) * (rng.random(v.shape) < 0.3) * 0.1).astype(np.float32) for k, v in base.items()}
-    env, maps = make_env("1-1", obs_type="grid"), []
+    env, maps = make_env("1-1", obs_type="grid"), []  # right and right + A only, with every button set: same maps
     obs, _ = env.reset(seed=0)
     for _ in range(300):
         maps.append(torch.from_numpy(np.asarray(obs).copy()).unsqueeze(0))
-        obs, _, term, trunc, _ = env.step(int(rng.integers(2)))
+        obs, _, term, trunc, _ = env.step((RIGHT, JUMP)[int(rng.integers(2))])
         if term or trunc:
             obs, _ = env.reset()
     env.close()
     tw = {k: torch.from_numpy(v) for k, v in w.items()}  # shares memory with w
     with torch.no_grad():
         q = torch.cat([tool.forward(tw, x)[0] for x in maps])
-    w["8.bias"][0] += (q[:, 1] - q[:, 0]).median().item()  # so that it uses both actions
+    if N_ACTIONS == 2:
+        w["8.bias"][0] += (q[:, 1] - q[:, 0]).median().item()  # so that it uses both actions
+    else:
+        w["8.bias"] -= q.median(0).values.numpy()
     torch.save(to_checkpoint(ckpt, w, {"arm": "test"}), tmp / "w.pt")
     pol = load_checkpoint(tmp / "w.pt")
     assert pol.obs_type == "grid"
@@ -362,11 +369,11 @@ def check_zero(tmp: Path, networks: list[Path]) -> str:
         for a, b in zip(evaluate_checkpoint(pt, DEV_SEED, 3)["rows"], theirs, strict=True):
             assert all(a[k] == b[k] for k in ("episode", "start_steps", "length", "max_x")), (a, b)
     trace = np.load(pk / "log/calls/000/trace.npz")
-    assert trace["picture"].shape[1:] == (13, 16) and not trace["action"][~trace["random"]].any()  # equal Q: hold right
+    assert trace["picture"].shape[1:] == (13, 16) and not trace["action"][~trace["random"]].any()  # equal Q: action 0
 
     played = np.load(pk / "log/calls/001/trace.npz")
-    jumps = played["action"][~played["random"]].mean()
-    assert 0.05 < jumps < 0.95, f"the test network uses one action only ({jumps})"
+    jumps = (played["action"][~played["random"]] != 0).mean()
+    assert 0.05 < jumps and len(np.unique(played["action"][~played["random"]])) > 1 and (N_ACTIONS > 2 or jumps < 0.95), f"the test network uses one action only ({jumps})"
 
     for kind in ("scattered", "structured"):
         r = random_control.run(mf, pk, tmp / kind, kind=kind)["records"][0]
@@ -386,7 +393,7 @@ def check_zero(tmp: Path, networks: list[Path]) -> str:
                 {k: s["changed"] for k, s in tool.diff_of(ref, base)[1].items()}
             with torch.no_grad():
                 a = tool.forward({k: torch.from_numpy(v) for k, v in c.items()}, maps_t)[0].argmax(1)
-            both += 0 < a.sum().item() < len(a)
+            both += len(a.unique()) > 1
             other += not torch.equal(a, own)
         assert both >= 10 and other >= 15, (name, both, other)
         notes.append(f"{name}: {both}/20 controls use both actions, {other}/20 decide differently")
@@ -407,7 +414,7 @@ def check_zero(tmp: Path, networks: list[Path]) -> str:
     trained = {**ckpt, "model": {k: v + 1 for k, v in ckpt["model"].items()}}
     torch.save(trained, tmp / "trained.pt")
     assert "only the all-zero one" in refused(load_source, tmp / "trained.pt")
-    return f"packet games = mario_common.evaluate; {len(maps)} maps; it jumps in {jumps:.0%} of its decisions; control sizes match; {'; '.join(notes)}"
+    return f"packet games = mario_common.evaluate; {len(maps)} maps; it takes another action than 0 in {jumps:.0%} of its decisions; control sizes match; {'; '.join(notes)}"
 
 
 def check_initfrom(tmp: Path, networks: list[Path]) -> str:

@@ -10,6 +10,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
+import action_set
+
 from .common import PACKET_FILES, is_grid, load_source, load_tool, sha256, to_arrays, zero_checkpoint
 
 CONVS = """picture (4, 84, 84)
@@ -19,12 +21,12 @@ CONVS = """picture (4, 84, 84)
  -> flatten                                    3136 features: feature c*49 + row*7 + col
 """
 PLAIN = "```\n" + CONVS + """ -> Linear 7: 512 outputs -> ReLU              "hidden"       editable
- -> Linear 9: 2 outputs = Q[0], Q[1]                          editable
+ -> Linear 9: @LAST@                          editable
 ```
 Row 0 is the top of the screen and col 0 the left. Hidden unit h adds
-`hidden[h] * (W9[1, h] - W9[0, h])` to Q[1] - Q[0], where W9 is `9.weight`."""
+@EFFECT@, where W9 is `9.weight`."""
 DUELING = "```\n" + CONVS + """ -> value stream:     Linear 512 -> ReLU -> Linear 1 = V      editable
- -> advantage stream: Linear 512 -> ReLU -> Linear 2 = A      editable
+ -> advantage stream: Linear 512 -> ReLU -> Linear @N@ = A      editable
 Q = V + A - mean(A)
 ```
 Row 0 is the top of the screen and col 0 the left. V does not affect which action wins."""
@@ -32,6 +34,39 @@ FAST = """
 
 The first two convolutions are stored in an equivalent form (`0.conv`, `2.conv`): the input's stride x stride
 blocks become channels, then a 2x2 convolution with stride 1. They are protected, so this does not affect you."""
+TWO = {
+    "N": "2", "OUTPUTS": "2 numbers, Q[0] and Q[1]", "LAST": "2 outputs = Q[0], Q[1]",
+    "ACTIONS": "- Two actions: **0 = hold right**, **1 = hold right and A (jump)**. Mario cannot stop or go left.",
+    "RELEASE": "action 0 is needed", "WITHOUT_A": "with action 0", "WITH_A": "action 1",
+    "RANDOM": "right, right and A, or no\n  button",
+    "CHOICE": "Mario takes the action with the larger number, so **only the difference Q[1] - Q[0] matters**.",
+    "CHOICE_ZERO": "Mario takes the action with the larger number, so **only the\ndifference Q[1] - Q[0] matters**. "
+                   "When they are equal he takes action 0.",
+    "ZERO": "As it is, both outputs are always equal and Mario only holds right.",
+    "EFFECT": "`hidden[h] * (W9[1, h] - W9[0, h])` to Q[1] - Q[0]"}
+
+
+def action_texts(buttons: list) -> dict:
+    """The README's sentences about the actions. With right and right + A they are the original ones, word for word."""
+    if buttons == action_set.SETS["right2"]:
+        return TWO
+    n = len(buttons)
+    names = [" + ".join(b) if b != ["NOOP"] else "no button" for b in buttons]
+    largest = "Mario takes the action with the largest number, so **only the differences between them matter**."
+    tie = "On a tie he takes the tied action with the lowest number."
+    return {
+        "N": str(n), "OUTPUTS": f"{n} numbers, Q[0] to Q[{n - 1}]", "LAST": f"{n} outputs = Q[0] to Q[{n - 1}]",
+        "ACTIONS": f"- {n} actions, the buttons held during one decision: "
+                   + ", ".join(f"**{i} = {name}**" for i, name in enumerate(names)) + ".\n"
+                   "  A jumps. B makes Mario run: he gets faster while he holds it on the ground, and a running jump goes farther.\n"
+                   "  Down crouches, and enters a pipe that can be entered; up climbs a vine. The view never scrolls back to the left.",
+        "RELEASE": "one decision without A is needed", "WITHOUT_A": "without A", "WITH_A": "an action with A",
+        "RANDOM": f"any of the {n}, or no\n  button", "CHOICE": f"{largest} {tie}", "CHOICE_ZERO": f"{largest}\n{tie}",
+        "ZERO": f"As it is, all {n} outputs are always equal, so Mario takes action 0 and presses nothing."
+                if names[0] == "no button" else f"As it is, all {n} outputs are always equal, so Mario only takes action 0.",
+        "EFFECT": "`hidden[h] * W9[a, h]` to Q[a], for every action a"}
+
+
 PACKAGES = ("numpy", "torch", "gymnasium", "gym-super-mario-bros", "nes-py")
 
 
@@ -53,7 +88,7 @@ def build(checkpoint, packet, manifest, episodes: int = 30, max_steps: int = 10,
     if not 1 <= max_steps <= max_calls or episodes < 1:
         raise SystemExit("need episodes >= 1 and 1 <= max steps <= max calls")
     ckpt = load_source(checkpoint)
-    arrays = to_arrays(ckpt)
+    arrays, buttons = to_arrays(ckpt), action_set.current()
     grid = is_grid(ckpt)  # write-from-zero: every array is editable
     dueling = not grid and "9.weight" not in arrays
     editable = [k for k in arrays if grid or int(k.split(".")[0]) >= 7]  # else everything after the convolutions
@@ -66,7 +101,8 @@ def build(checkpoint, packet, manifest, episodes: int = 30, max_steps: int = 10,
     (packet / "requirements.txt").write_text(
         "".join(f"{p}=={version(p).split('+')[0]}\n" for p in PACKAGES), encoding="utf-8")
     config = {"base_sha": "", "editable": editable, "episodes": episodes, "max_steps": max_steps,
-              "max_calls": max_calls, **({"obs": "grid"} if grid else {})}
+              "max_calls": max_calls, **({"obs": "grid"} if grid else {}),
+              **({} if buttons == action_set.SETS["right2"] else {"buttons": buttons})}
     (packet / "config.json").write_text(json.dumps(config), encoding="utf-8")  # the tool reads it at import
     config["base_sha"] = load_tool(packet).weights_sha(arrays)
     (packet / "config.json").write_text(json.dumps(config, indent=1), encoding="utf-8")
@@ -83,7 +119,8 @@ def build(checkpoint, packet, manifest, episodes: int = 30, max_steps: int = 10,
             "EDITABLE": ", ".join(f"`{k}`" for k in editable), "ARRAYS": "\n".join(table), "EXAMPLE": editable[-1],
             "HIDDEN": "the value stream's 512 activations, then the advantage stream's 512" if dueling
             else f"the 512 activations of Linear {6 if grid else 7} after ReLU",
-            "NETWORK": (DUELING if dueling else PLAIN) + (FAST if "0.conv.weight" in arrays else "")}.items():
+            "NETWORK": (DUELING if dueling else PLAIN) + (FAST if "0.conv.weight" in arrays else ""),
+            **action_texts(buttons)}.items():
         text = text.replace(f"@{key}@", str(value))
     (packet / "README.md").write_text(text, encoding="utf-8")
 

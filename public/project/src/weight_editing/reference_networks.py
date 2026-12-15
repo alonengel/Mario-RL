@@ -13,9 +13,12 @@ from pathlib import Path
 
 import numpy as np
 
+import action_set
+
 from .common import to_arrays, zero_checkpoint
 
 EMPTY, SOLID, ENEMY, MARIO = range(4)
+RIGHT, JUMP = action_set.current().index(["right"]), action_set.default_action()
 NEW, BEFORE = 12, 8  # first input channel of the newest map and of the one before it
 
 
@@ -31,14 +34,16 @@ def finish(w: dict, filters: int) -> dict:
     for k in range(filters):
         w["3.weight"][k, k, 1:3, 1:3] = 1
     w["6.weight"][0, :56], w["6.weight"][0, 56:112] = 1, -1
-    w["8.weight"][1, 0] = -10
+    w["8.weight"][JUMP, 0] = -10
+    if len(action_set.current()) > 2:  # the same two-button player: every other button set can never win
+        w["8.bias"][[i for i in range(len(action_set.current())) if i not in (RIGHT, JUMP)]] = -1000
     return w
 
 
 def hop() -> dict:
     w = to_arrays(zero_checkpoint())
     grounded(w)
-    w["8.bias"][1] = 1
+    w["8.bias"][JUMP] = 1
     return finish(w, 2)
 
 
@@ -53,7 +58,7 @@ def hazard() -> dict:
     c[4, NEW + MARIO, 1, 0], c[4, NEW + EMPTY, 2, 1], c[4, NEW + SOLID, 2, 0], b[4] = 2, 1, 1, -3  # at the edge of a pit
     w["6.weight"][1, 3 * 56:5 * 56] = 1                             # hidden 1: one of these two
     w["6.weight"][2, 2 * 56:3 * 56], w["6.weight"][2, :56] = 1, -1  # hidden 2: in the air
-    w["8.weight"][1, 1:3], w["8.bias"][0] = (5, 3), 1
+    w["8.weight"][JUMP, 1:3], w["8.bias"][RIGHT] = (5, 3), 1
     return finish(w, 5)
 
 

@@ -10,6 +10,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
+import action_set
+
 PACKET_FILES = Path(__file__).with_name("packet")
 GRID_DIM = (4, 13, 16)
 DEV_SEED, FINAL_SEED, FINAL_EPISODES, LEVEL = 3000, 1000, 30, "1-1"
@@ -35,8 +37,8 @@ def load_source(path) -> dict:
     """A pixel DDQN checkpoint, or the all-zero object-grid one of build --from-zero; refuses anything else."""
     ckpt = torch.load(path, map_location="cpu", weights_only=True)
     if (not isinstance(ckpt, dict) or "model" not in ckpt or tuple(ckpt["state_dim"]) not in ((4, 84, 84), GRID_DIM)
-            or ckpt["n_actions"] != 2):
-        raise SystemExit(f"{path}: not a 2-action pixel DDQN checkpoint")
+            or ckpt["n_actions"] != len(action_set.current())):
+        raise SystemExit(f"{path}: not a {len(action_set.current())}-action pixel DDQN checkpoint (--actions picks the buttons)")
     if is_grid(ckpt) and any(v.any() for v in ckpt["model"].values()):
         raise SystemExit(f"{path}: a trained object-grid network; only the all-zero one (build --from-zero) is supported")
     return ckpt
@@ -50,7 +52,7 @@ def zero_checkpoint() -> dict:
     """The object-grid DDQN network (baseline_ddqn, single head) with every weight 0: write-from-zero starts here."""
     from baseline_ddqn.agent import DDQNAgent, DDQNConfig
 
-    ckpt = DDQNAgent(GRID_DIM, 2, DDQNConfig(buffer_size=100, obs_type="grid"), torch.device("cpu")).checkpoint()
+    ckpt = DDQNAgent(GRID_DIM, len(action_set.current()), DDQNConfig(buffer_size=100, obs_type="grid"), torch.device("cpu")).checkpoint()
     ckpt["model"] = {k: torch.zeros_like(v) for k, v in ckpt["model"].items()}
     return ckpt
 
@@ -71,6 +73,8 @@ def to_checkpoint(ckpt: dict, arrays: dict, note: dict) -> dict:
 def read_manifest(path) -> tuple[dict, dict, dict]:
     """(manifest, source checkpoint, original arrays), checked against the recorded checksum."""
     m = json.loads(Path(path).read_text(encoding="utf-8"))
+    if m.get("buttons", action_set.SETS["right2"]) != action_set.current():
+        raise SystemExit(f"{path} was built with other buttons; pass the same --actions as for build")
     if sha256(m["checkpoint"]) != m["checkpoint_sha256"]:
         raise SystemExit(f"{m['checkpoint']} is not the network the packet was built from")
     ckpt = load_source(m["checkpoint"])

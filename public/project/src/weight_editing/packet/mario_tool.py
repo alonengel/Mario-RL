@@ -28,6 +28,8 @@ LEVEL, SEED, EPS, START_MAX, MAX_STEPS = "1-1", 3000, 0.05, 30, 2000
 EPISODES = CONFIG["episodes"]
 GRID = CONFIG.get("obs") == "grid"  # the input is a (4, 13, 16) map of the screen instead of pictures
 NOOP = -1
+BUTTONS = CONFIG.get("buttons", [["right"], ["right", "A"]])  # one entry per action
+N_ACTIONS = len(BUTTONS)
 
 
 class Refused(Exception):
@@ -131,7 +133,7 @@ def diff_of(w: dict, base: dict) -> tuple[dict, dict]:
 
 
 def forward(w: dict, x):
-    """torch: uint8 pictures (B, 4, 84, 84) -> (Q values (B, 2), hidden activations after ReLU).
+    """torch: uint8 pictures (B, 4, 84, 84) -> (Q values (B, number of actions), hidden activations after ReLU).
     With a map as input: uint8 maps (B, 4, 13, 16)."""
     import torch
     import torch.nn.functional as F
@@ -192,7 +194,7 @@ def make_env():
             x = F.interpolate(x, size=(84, 84), mode="bilinear", antialias=True, align_corners=False)
             return x[0, 0].round_().clamp_(0, 255).to(torch.uint8).numpy()
 
-    pad = JoypadSpace(gym_super_mario_bros.make(f"SuperMarioBros-{LEVEL}-v0"), [["right"], ["right", "A"]])
+    pad = JoypadSpace(gym_super_mario_bros.make(f"SuperMarioBros-{LEVEL}-v0"), BUTTONS)
     pad._action_map[NOOP] = 0  # no button: only used by the random start
     pad._action_meanings[NOOP] = "NOOP"
     if GRID:
@@ -208,8 +210,8 @@ def random_start(env, rng):
         obs, info = env.reset(seed=int(rng.integers(2**31 - 1)))
         max_x, ended = int(info.get("x_pos", 0)), False
         for _ in range(k):
-            a = int(rng.integers(3))
-            obs, _, term, trunc, info = env.step(NOOP if a == 2 else a)
+            a = int(rng.integers(N_ACTIONS + 1))
+            obs, _, term, trunc, info = env.step(NOOP if a == N_ACTIONS else a)
             max_x = max(max_x, int(info["x_pos"]))
             if term or trunc or info.get("flag_get"):
                 ended = True
@@ -249,7 +251,7 @@ def play(w: dict, kind: str) -> dict:
                 with torch.no_grad():
                     q, hidden = forward(tw, torch.from_numpy(obs.copy()).unsqueeze(0))
                 rand = bool(rng.random() < EPS)
-                action = int(rng.integers(2)) if rand else int(q.argmax(dim=1).item())
+                action = int(rng.integers(N_ACTIONS)) if rand else int(q.argmax(dim=1).item())
                 for key, v in (("episode", ep), ("step", length), ("x_before", x), ("q", q[0].numpy()),
                                ("action", action), ("random", rand),
                                ("hidden", hidden[0].numpy().astype(np.float32 if GRID else np.float16)), ("picture", obs[-1].copy())):
