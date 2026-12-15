@@ -1,4 +1,5 @@
-"""Weight-space programming: build | random | final | reference | selfcheck (described in src/weight_editing/__init__.py). CPU only."""
+"""Weight-space programming: build | random | final | reference | selfcheck (described in src/weight_editing/__init__.py). CPU only.
+`--actions complex12` (any place, the same for every command of one attempt): all 12 button choices instead of 2."""
 import os
 import sys
 from pathlib import Path
@@ -9,6 +10,9 @@ sys.path = [p for p in sys.path if Path(p or ".").resolve() != Path(__file__).re
 # is also the package's name: the scripts folder must not be searched for it
 
 if __name__ == "__main__":
+    import action_set
+
+    action_set.take_flag(sys.argv)  # before the game is imported
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "build":
         from weight_editing.build_packet import main

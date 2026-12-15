@@ -36,9 +36,9 @@ that is not a step), `tokens STEP N`. Sizes of all edits are measured against `b
 ## The game
 - Mario starts at the left of the level (x = 40). The flag, the end of the level, is at about x = 3160.
 - The score is the **mean, over the test games, of the furthest x reached**.
-- Two actions: **0 = hold right**, **1 = hold right and A (jump)**. Mario cannot stop or go left.
+@ACTIONS@
 - One decision lasts 4 frames (1/15 second). Holding A longer makes a higher jump. A jump starts only when A goes
-  from released to pressed while Mario stands on something: after landing, action 0 is needed once before the next
+  from released to pressed while Mario stands on something: after landing, @RELEASE@ once before the next
   jump.
 - Mario dies by touching an enemy from the side, by falling into a pit, or when the clock runs out (400 units).
   Pipes and stairs block him until he jumps over them. Landing on most enemies kills them.
@@ -48,8 +48,8 @@ that is not a step), `tokens STEP N`. Sizes of all edits are measured against `b
 ## The network
 Input: the last 4 pictures, oldest first, 84 x 84 grayscale, values 0 to 1: shape (4, 84, 84).
 The whole screen is squeezed into the picture, so 1 picture pixel is about 3 x 3 screen pixels.
-Output: 2 numbers, Q[0] and Q[1], one per action: its estimate of the discounted future reward (discount @GAMMA@).
-Mario takes the action with the larger number, so **only the difference Q[1] - Q[0] matters**.
+Output: @OUTPUTS@, one per action: its estimate of the discounted future reward (discount @GAMMA@).
+@CHOICE@
 
 @NETWORK@
 
@@ -61,7 +61,7 @@ Arrays in `base.npz` (all float32; a Linear weight has shape (outputs, inputs)):
 
 ## What a scoring call saves
 In `log/calls/NNN/`: `weights.npz`, `diff.npz` (changed weights), `result.json` (every game), and `trace.npz`, one
-row per decision: `episode`, `step`, `x_before`, `q` (2), `action`, `random` (the action was forced at random),
+row per decision: `episode`, `step`, `x_before`, `q` (@N@), `action`, `random` (the action was forced at random),
 `hidden` (@HIDDEN@), `picture` (the newest 84 x 84 picture, values 0 to 255).
 
 Run Python as `@PYTHON@`. It already has every package you need; do not install anything.

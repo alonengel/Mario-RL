@@ -22,6 +22,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
+import action_set
+
 from .common import (DEV_SEED, evaluate_checkpoint, load_tool, read_attempt, read_manifest, sha256, to_checkpoint,
                      write_json)
 
@@ -51,7 +53,7 @@ def random_edit(base: dict, diff: dict, rng: np.random.Generator) -> dict:
 
 def structured_edit(base: dict, agent: dict, rng: np.random.Generator) -> dict:
     """The agent's changes on randomly chosen units: one shuffle of the hidden units shared by the layers around
-    them, one of the input features, possibly the two actions swapped, and a random sign per hidden unit."""
+    them, one of the input features, the actions shuffled, and a random sign per hidden unit."""
     if "1.weight" in base:  # write from zero
         new, places, cells = {k: v.copy() for k, v in agent.items()}, rng.permutation(9), rng.permutation(56)
         for k, shape, p in (("1.weight", (32, 16, 9), places), ("6.weight", (512, 64, 56), cells)):
@@ -90,7 +92,7 @@ def probe_pictures(pt, n: int = 500) -> torch.Tensor:
     obs, _ = env.reset(seed=4000)
     while len(pics) < n:
         pics.append(np.asarray(obs).copy())
-        a = int(rng.integers(2)) if grid or rng.random() < 0.2 else int(policy(obs))
+        a = int(rng.integers(len(action_set.current()))) if grid or rng.random() < 0.2 else int(policy(obs))
         obs, _, term, trunc, _ = env.step(a)
         if term or trunc:
             obs, _ = env.reset()

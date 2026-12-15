@@ -1,7 +1,7 @@
 # Write a neural network by hand
 
 `base.npz` holds a small neural network in which **every weight is 0**. It is meant to play the first level of Super
-Mario Bros. from a map of the screen. As it is, both outputs are always equal and Mario only holds right.
+Mario Bros. from a map of the screen. @ZERO@
 **Your job: write its weights so that Mario gets as far as possible, if you can to the end of the level.**
 You decide the weights by reasoning about the game and the network. You have @MAX_STEPS@ steps: the first writes the network,
 the others improve it.
@@ -43,15 +43,14 @@ Other commands: `status`, `baseline` (score the all-zero network), `score FILE.n
 ## The game
 - Mario starts at the left of the level (x = 40). The flag, the end of the level, is at about x = 3160.
 - The score is the **mean, over the test games, of the furthest x reached**.
-- Two actions: **0 = hold right**, **1 = hold right and A (jump)**. Mario cannot stop or go left.
+@ACTIONS@
 - One decision lasts 4 frames (1/15 second). Holding A longer makes a higher jump. A jump starts only when A goes
   from released to pressed while Mario stands on something. If A is still held when he lands (also if it was pressed
-  again in the air), nothing happens until one decision with action 0. If it was released in the air, action 1 jumps
+  again in the air), nothing happens until one decision @WITHOUT_A@. If it was released in the air, @WITH_A@ jumps
   at the first decision on the ground.
 - Mario dies by touching an enemy from the side, by falling into a pit, or when the clock runs out (400 units).
   Pipes and stairs block him until he jumps over them. Landing on most enemies kills them.
-- Test games differ in two ways: 0 to 30 random actions at the start (right, right and A, or no
-  button; they count as decisions, so `step` in the trace starts at their number), and each later decision is replaced by a
+- Test games differ in two ways: 0 to 30 random actions at the start (@RANDOM@; they count as decisions, so `step` in the trace starts at their number), and each later decision is replaced by a
   random action with probability 0.05. A game also stops after 2000 decisions.
 
 ## The input: a map of the screen
@@ -62,8 +61,7 @@ bottom, col 0 the left. The view scrolls with Mario, a whole column at a time. M
 very beginning; you take over after the random start, so they usually differ already.
 
 ## The network
-Output: 2 numbers, Q[0] and Q[1], one per action. Mario takes the action with the larger number, so **only the
-difference Q[1] - Q[0] matters**. When they are equal he takes action 0.
+Output: @OUTPUTS@, one per action. @CHOICE_ZERO@
 
 ```
 map (4, 13, 16)
@@ -72,7 +70,7 @@ map (4, 13, 16)
  -> conv `3`: 64 filters 3x3, stride 2, padding 1 -> ReLU                             (64, 7, 8)
  -> flatten                                          3584 features: feature c*56 + row*8 + col
  -> Linear `6`: 512 outputs -> ReLU                  "hidden"
- -> Linear `8`: 2 outputs = Q[0], Q[1]
+ -> Linear `8`: @LAST@
 ```
 Cell (r, c) of conv `3`'s output is centred on cell (2r, 2c) of its input: kernel entry [i, j] reads the input cell
 (2r + i - 1, 2c + j - 1). Cells outside the map count as 0.
@@ -89,7 +87,7 @@ weights in every layer.
 
 ## What a scoring call saves
 In `log/calls/NNN/`: `weights.npz`, `diff.npz` (the weights that are not 0), `result.json` (every game), and
-`trace.npz`, one row per decision: `episode`, `step`, `x_before`, `q` (2), `action`, `random` (the action was forced at
+`trace.npz`, one row per decision: `episode`, `step`, `x_before`, `q` (@N@), `action`, `random` (the action was forced at
 random), `hidden` (@HIDDEN@), `picture` (the newest map, 13 x 16).
 
 Run Python as `@PYTHON@`. It already has every package you need; do not install anything.
