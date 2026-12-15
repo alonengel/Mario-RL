@@ -26,6 +26,7 @@ command at the commit, upload the result, done.
 | J8s | Score J8's six final networks on the 7 test levels and 1-1 (12 jobs, ~5 min each) | Alon, or Baruh once the networks are on the Drive | **done** by Alon | `to-alon/2026-12-10T0805_j8-test-scoring.md` |
 | J2s | Map DDQN on the 7 test levels (21 jobs) | Baruh, once the J2 networks are on the Drive | **done** by Baruh | `eval_master_table.py`, Mario-RL-mt `6ea203c` | |
 | J9-01 to J9-29 | Every table row again with **all 12 button choices**: 29 training runs, one job file each (`2026-12-15T1330_j9_NN_*.md`) | **Both, one job at a time.** Baruh's PC from 01 up, Alon's from 29 down | **open**; the state of each job is its claim file | `main`, commit `48ff35c` |
+| J9-30 to J9-47 | The table solvers with 12 choices: box solver and downscaled picture, 18 runs, CPU only (one core each) | **Both.** Baruh's PC from 30 up, Alon's from 47 down | **open**; the state of each job is its claim file | `main`, commit `079b7fb` |
 
 **Both directions (from 12-10):** when Baruh's PC is idle, it takes short **open** jobs from Alon's side too (never J3). It claims them in `baruh/comms/to-compute/claim_<ID>.md` before starting. Alon's agent checks for a claim before it starts the same job.
 
