@@ -50,7 +50,7 @@ their `src` comments.
 | 07 Conclusion | RQ1 + novelty B, RQ3 + novelty A; imitation learning as future work | — |
 | 08 Contributions | draft (Baruh, Alon from git; option G) | agreed by all four; Michel and Ori lines |
 | `meta.yaml` | title page | student IDs, DRAFT banner |
-| `talk/slides.md` | slides 9, 11, 13, 14, B5 updated | tuning, clips, diagrams, date, commit |
+| `talk/slides.md` | rewritten 2026-12-15 to cover stages 1–8; clips recorded | talk date, speakers, commit |
 
 Figures embedded: `fig_stage2_node` (stage 2, by the node record's `analysis/node_stats.py`),
 `fig_stage4_all` (stage 4, by `experiments/stage-4-generalization/2026-11-22_node-stage4/analysis/node_stage4_stats.py`).
