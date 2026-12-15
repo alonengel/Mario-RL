@@ -30,7 +30,7 @@ pictures on which the edited network picks another action.
 - **What the control shows:** the agent's gain does not come from the size of the change, or from trying N times and
   keeping the best. Where the weights are changed matters.
 - **What it does not show:** how a random edit would score that changes as many decisions as the agent's (0.2-6.6%).
-  No such control was run.
+  No such control was run. **Update 2026-12-14:** it was, see `2026-12-14_same-decisions-control`: the agent beats 418 of 420 such edits.
 
 ## Correction to C3 (edit, then train)
 The `random` arm started from the kept scattered control of Opus attempt 3, which is try 1, not a random edit of the

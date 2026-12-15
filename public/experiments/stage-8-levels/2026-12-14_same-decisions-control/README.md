@@ -8,6 +8,32 @@
 | Machine | Baruh's PC, CPU only, no training, no Claude tokens |
 | Code | `run_control.py` (`prepare`, `play`, `table`), run in this order |
 
+## Result: shown, 7 of 7 attempts pass
+
+Gain over the unedited network (1104.5) on the 30 final games of 1-1. Random columns: mean of 20 edits.
+
+| Attempt | Decisions changed | Agent | scattered | structured | rule | Best of 60 | Below the agent | Best of N by practice |
+|---|---|---|---|---|---|---|---|---|
+| Fable pilot | 2.4% | **+180** | +33 | −17 | −31 | +134 | 60 of 60 | −5 (N = 1) |
+| Opus 1 | 2.6% | **+131** | +41 | −5 | −25 | +139 | 59 of 60 | +55 (N = 6) |
+| Opus 2 | 1.6% | **+202** | +50 | +13 | −31 | +132 | 60 of 60 | +21 (N = 4) |
+| Opus 3 | 2.2% | **+183** | +13 | +34 | +9 | +248 | 59 of 60 | +88 (N = 7) |
+| Fable a5 | 11.1% | **+429** | −0 | −4 | −204 | +194 | 60 of 60 | +49 (N = 6) |
+| Fable a6 | 2.9% | **+208** | +57 | −28 | −5 | +142 | 60 of 60 | +54 (N = 5) |
+| Fable a7 | 4.5% | **+350** | +26 | +7 | −104 | +137 | 60 of 60 | +24 (N = 7) |
+
+- **The agent's edit beats 418 of the 420 random edits** that change just as many decisions. The two exceptions are one scattered edit in
+  Opus 1 (+139 against +131) and one random rule in Opus 3 (+247 against +183).
+- **On average random edits of this effect gain nothing:** scattered +31, structured +0, rule −56 (140 edits each).
+- **Trying N times and keeping the best does not explain the gain either:** it would give +21 to +88 for the six full attempts, the agents got +131 to +429.
+- **So the gain comes from which decisions are changed, and to what.** This closes the gap left by `2026-12-13_random-edit-sizes`.
+- **Checks:** the unedited network and all 7 agents replay their recorded final scores; 428 networks x 60 games, none missing.
+- **Still true:** one starting network, level 1-1 only. The edits did not help on 1-2 or on the 7 test levels.
+
+Files: `summary.json`, `results.csv` (every network: changed share, how clear the changed decisions were, both scores). Networks and games:
+`A:\mario-rl\runs\weight-editing\2026-12-14_j3r-same-decisions`. `prepare` is not bit-identical between runs (multi-threaded sums), so the saved
+networks are the record.
+
 ## Why
 The old control matched the **size** of the change. Such random edits change 28-60% of the decisions and wreck the play, while the
 agent's change 0.2-6.6%. So it was open whether any edit with a small effect would have helped.
