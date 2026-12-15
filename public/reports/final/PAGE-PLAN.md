@@ -13,6 +13,12 @@ Owner: Baruh (agent draft 2026-11-24, applied and measured 2026-11-25). Source o
   `sections/90-*.md` file is created. `build_report.py` reports "references+appendix"; with no
   appendix that number is the reference list only.
 
+## Update 2026-12-15
+**Body 20 pages** (limit 20), 1 figure, 11 tables, 46 references. Added: 22 training levels and the object map (@tbl:levels), fresh seeds, weight
+editing with both random controls, the network written from zero, the corrected encoder numbers (9 networks per kind).
+Removed for space: @tbl:novelty (now prose), @tbl:enc (now prose), rows 5, 6, 8 and T of @tbl:alts, compute detail. They are in the stage reports.
+Open: Ori's ID, the contribution lines (last), the final commit hash, and the two new write-from-zero attempts. The sections below are history.
+
 ## Update 2026-12-08
 Update 2026-12-08: stage-7 innovation, later settings, practical impact and names added. Word count: **body 20 pages** (the last one has 6 lines, so about 0.8 page is free), 1 figure, 10 tables, 45 references. The longer 23-page text is in the previous commit of this branch. Open: object grid, weight editing, fresh seeds.
 

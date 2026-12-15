@@ -21,7 +21,7 @@ runs/stage-2-dqn-vs-ppo/main-gtx1080/*/summary.json -->
    different palette and layout?
 
 ## Scope {#sec:scope}
-Level 1-2 is never used for training, tuning or checkpoint selection. Actions are {right, right+A},
+In the main comparison, level 1-2 is never used for training, tuning or checkpoint selection. Actions are {right, right+A},
 as in the PyTorch Mario tutorial [@feng2020]. Each run gets 1M agent steps (4M frames; DQN used 50M
 per Atari game [@mnih2015]), three seeds per configuration, on consumer GPUs. Success is completion
 and x-progress, never the training return, and every seed is reported, because even random play's

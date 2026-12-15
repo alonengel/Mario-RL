@@ -59,7 +59,7 @@ differences "ddqn_main - ppo_main_rs15 (PRIMARY)"; vs random = mean - 844.6 -->
 ![Stage 2 on the RX 7900 XTX. (a) Evaluation mean max-x every 50k agent steps (10 episodes per
 point; greedy DDQN, top-action PPO); line = seed mean, band = min–max over 3 seeds for the main arms;
 shaded = final window; dashed = random play under the same protocol. (b) Training-episode max-x
-(100-episode moving mean). Also shown: PPO at reward scale 1 and DDQN with 7 actions.](../figures/fig_stage2_node.png){#fig:eval width=72%}
+(100-episode moving mean). Also shown: PPO at reward scale 1 and DDQN with 7 actions.](../figures/fig_stage2_node.png){#fig:eval width=64%}
 
 **PPO stability (decision 9).** Unscaled, every PPO seed collapsed early (approximate KL up to
 0.87–1.08 against a clip range of 0.1, entropy 0.000–0.006 nats; uniform: 0.69). At 1/15 no seed
@@ -84,11 +84,10 @@ change at a time). Evaluation mode, PPO architecture and number of environments 
 | 3 | Actions (DDQN) | 2 | 7 (`SIMPLE_MOVEMENT`): **1532.9 ± 115.0 (+357.0)** |
 | 9 | PPO reward scale | 1/15 | 1.0: 637.5 ± 145.2 (−155.7) |
 
-<!-- src: S2 section 2 table (vs agreed = alternative - agreed); groups.csv; rows T: S3t sections 1 and 2,
-stats.json ddqn (minus_default), ddqn_summary.range_of_config_means, ppo_screen (minus_anchor) -->
+<!-- src: S2 section 2 table (vs agreed = alternative - agreed); groups.csv -->
 
 Every agreed-ε seed beats every seed of each other schedule, and $\gamma$ = 0.99 is worse for all
-three DDQN seeds. The **action set is the largest effect**: 7 actions add
+three DDQN seeds. The **action set gives the largest gain**: 7 actions add
 +357.0 [+222.8, +491.2] and give the only evaluation completions (2 of 90), an extra result outside
 the main comparison.
 <!-- src: S2 section 2 readings 1-3; seed_stats.json "ddqn_7actions - ddqn_main (decision 3)", "ddqn_main - ddqn_gamma099" (sign flipped) -->
@@ -127,8 +126,7 @@ shaped_minus_default, totals.flag_gets 3/5/4 vs 11/10/4) -->
 - **No detectable difference with 3 seeds, on either algorithm.** The per-seed differences change sign,
   both CIs cover 0, and effects below about 240–330 are undetectable.
   <!-- src: S3m section 2; S3p section 1 (noise) -->
-- **No collapse and no reward hacking** was flagged in the 12 runs. The bonus and stall terms rarely fired, so the
-  shaped reward acted mostly as a progress signal, like the default one.
+- **No collapse and no reward hacking** was flagged in the 12 runs. The bonus and stall terms rarely fired.
   <!-- src: S3m section 3 (hacking.run_flags; metrics.csv components); S3p section 2 -->
 
 ## Zero-shot generalization 1-1 → 1-2 (stage 4) {#sec:res-gen}
@@ -137,8 +135,7 @@ episodes per checkpoint, mode and level, with the same perturbations and referen
 <!-- src: S4 protocol; summary.json args of all jobs; S3p section 3 -->
 
 Table: Stage 4: mean max-x on 1-1 and 1-2 (final checkpoints, 30 episodes; mean ± std over 3 seeds;
-references = one 30-episode run). The shaped agents are in the stage-4 report. "Right+jump" = the
-fixed action. Ratio = 1-2 mean / 1-1 mean. The 7-action DDQN is compared with random play over 7
+references = one 30-episode run). The shaped agents are in the stage-4 report. Ratio = 1-2 mean / 1-1 mean. The 7-action DDQN is compared with random play over 7
 actions (553.9). "x < 200" = share of 1-2 episodes that end before the first Goomba pair. {#tbl:gen}
 
 | Group | 1-1 | 1-2 | Ratio | 1-2 − rand. | x < 200 |
@@ -148,7 +145,6 @@ actions (553.9). "x < 200" = share of 1-2 episodes that end before the first Goo
 | PPO sampled | 853.4 ± 75.5 | **573.5 ± 66.1** | 0.67 | −74.7 | 0.30 |
 | DDQN 7 act. | **1559.5 ± 87.6** | 364.9 ± 149.0 | 0.23 | −189.0 | 0.50 |
 | Random | 844.6 | 648.2 | 0.77 | 0 | 0.23 |
-| Right+jump | 474.5 | 390.6 | 0.82 | −257.6 | 0.53 |
 
 <!-- src: S4 table; node_stage4_stats.json groups / references (share_x_lt_200_1-2); shaped PPO rows:
 S3p section 3, 2026-11-24_node-ppo/analysis/stats.json stage4 -->
@@ -182,9 +178,6 @@ contrasts_stage4 "B1' ppo_nr top action - ddqn_base | 1-2" (ci95_unpaired) -->
 score by 314–408. Only all three together may help on 1-2 (584.0, still below random; +136.6, paired CI [+40.4, +224.3], unpaired [−35.4, +307.9]): suggestive, not shown.
 <!-- src: S6 section 2; stats.json contrasts_1-1 "A ..." (-313.8 to -407.6), runs vs ddqn_base min 1077.2;
 contrasts_stage4 "A ... | 1-2" (-83.1 to +27.7), "A4 ddqn_all - ddqn_base | 1-2"; stage4 "ddqn_all | greedy" -->
-
-**Decision.** The main comparison stays as fixed in advance: DDQN received no comparable fix.
-<!-- src: S6 summary "Decision (Baruh, 2026-11-27)"; stages/stage-6-novelty/README.md status -->
 
 ## Later settings and longer training {#sec:res-later}
 After the main comparison we tested stronger settings of both algorithms on the RX 7900 XTX.
@@ -223,7 +216,7 @@ stage-3-reward-shaping/2026-11-28_node-tuning; stage-2-dqn-vs-ppo/2026-11-27_nod
 ## Our innovation: changing the state {#sec:res-innovation}
 All agents above see four gray frames. From one exact game state, two actions lead to at most two next
 states, yet the agent must find this structure in 28,224 pixels. We therefore changed what the agent
-sees; training and evaluation stay as in @sec:eval.
+sees; unless stated, training and evaluation stay as in @sec:eval.
 
 **Looks or layout?** We replayed 1-1 with a black sky: same layout and physics, new look. Four of five
 agent groups fell to about random play (844.6) or below: the main DDQN from 1122 to 546, the 3-step
@@ -253,12 +246,12 @@ memorises 1-1, so it is not a fair race against the pixel agents.
 <!-- src: experiments/stage-7-innovation/2026-12-08_b4-exact-solver/README.md -->
 
 **Many levels, and a map instead of the picture.** To test generalization properly we split the game before any result: 22
-training levels and 7 test levels (2-1, 3-3, 4-2, 5-1, 6-2, 6-4, 7-1). Normalised PPO trained for 10M steps with 7 actions, and a
+training levels (1-1, 1-2 and 1-3 among them) and 7 test levels (2-1, 3-3, 4-2, 5-1, 6-2, 6-4, 7-1). Normalised PPO trained for 10M steps with 7 actions, and a
 control got the same training on 1-1 only. We also replaced the picture by a 13 × 16 map of objects (empty, solid, enemy, Mario)
 read from game memory, which looks the same in every level.
 
 Table: Training on many levels and reading a map (final networks, 30 games per level, mean ± std over 3 seeds). "Test levels" = mean over the 7 unseen
-levels of distance divided by random play's with the same actions; 1.00 = random. {#tbl:levels}
+levels of distance divided by random play's with the same actions (DDQN 2, PPO 7, so compare ratios within an algorithm); 1.00 = random. {#tbl:levels}
 
 | Agent | Sees | Trained on | 1-1 | Test levels |
 |---|---|---|---|---|
@@ -272,17 +265,19 @@ levels of distance divided by random play's with the same actions; 1.00 = random
 <!-- src: experiments/stage-8-levels/2026-12-11_j2-j8-c1-scores, 2026-12-10_master-table; 1-1 of the 22-level agents: runs/stage-8-levels/master-table
 (2109.4/1981.8/2031.0; 2699.7/2048.0/2198.6; 2492.7/2394.6/2840.7), control j8-metrics/one22 (2101.4/2439.8/2004.2); map DDQN: comms 2026-12-09T1243 -->
 
-**What the agent sees matters more than how many levels it trains on.** Every map seed beats every picture seed on the test levels. The 22 levels
+**On new levels the map helps more than the extra levels.** Among the agents trained on 22 levels, every map seed beats every picture seed. The 22 levels
 alone are not proven to help: our rule, fixed beforehand, asked every 22-level seed to beat every control seed, and the weakest (1.131)
-is just below the best control (1.138). Colour adds nothing clear. The map is privileged information, so this shows what a
-good state is worth, not that pixels cannot work.
+is just below the best control (1.138). Colour adds nothing clear. One picture run with 12 actions reached 1.62, but against a weaker
+random reference and with one seed. On 1-1 the map helps DDQN (five fresh picture seeds: 1757 ± 149), not clearly PPO. The map is
+privileged information: it shows what a good state is worth, not that pixels cannot work.
 
 **Combining PPO and DDQN.** Adding DDQN's values to PPO's log-probabilities gave 1901 on 1-1 against 1740 for PPO alone, less than
 PPO's seed SD (225), our criterion for continuing.
 <!-- src: experiments/stage-7-innovation/2026-12-07_b3-hybrid/README.md -->
 
 **A language model edits the weights.** A Claude model got our main DDQN (seed 0), a scoring tool and the rules
-of the game in an isolated folder, and changed weights by hand: no gradients and no search over values, as proposed by @takehi2026. It chose its edits on practice games; the table shows 30 other games.
+of the game in an isolated folder, and changed weights by hand, following the idea of @takehi2026 that language models can read and write weights
+directly. We allowed no gradients and no search over values. It chose its edits on practice games; the table shows 30 other games.
 
 Table: Weight editing on 1-1 (mean over three attempts; gain per attempt over the unedited network, same 30 games). All attempts
 start from one network, so they are not independent training seeds. {#tbl:wsp}
@@ -298,12 +293,12 @@ start from one network, so they are not independent training seeds. {#tbl:wsp}
 Every attempt gained on 1-1, and none helped on 1-2. We ran two random controls. Random edits of the **same size** (number of
 weights and L2 norm) change far more decisions and usually wreck the play. Random edits that change the **same share of decisions**
 (2–11%) are the fairer test: 60 per attempt, including random rules written into one unused unit, as the model did. Counting a short pilot,
-the model's edit beat 418 of 420 of them, which gained −8 on average. So what matters is which decisions are changed, not how many or by how much.
-After 200k more training steps the edited network was not clearly better (1492 ± 155) than a nearly
-unedited one (1382 ± 102).
+the model's edit beat 418 of 420 of them, which gained −8 on average (all on the same 30 games). So what matters is which decisions are changed, not how many.
+After 200k more training steps the edited network (1492 ± 155) passed our rule against the unedited one (1139 ± 304) by 1 point
+and failed it against a nearly unedited one (1382 ± 102), so a head start is not shown.
 <!-- src: experiments/stage-8-levels/2026-12-14_same-decisions-control, 2026-12-13_random-edit-sizes, 2026-12-11_j3-c3-scores -->
 
-**A language model writes the whole network.** Fable 5.2 then got a network that reads a 13 × 16 object map from game
+**A language model writes the whole network**, also an idea of @takehi2026. Fable 5.2 got a network that reads a 13 × 16 object map from game
 memory, with every weight set to 0, and wrote the weights by hand in one 86-minute attempt. We fixed the
 bar beforehand: a three-rule network, also hand-written, that jumps at a wall, an enemy or a pit.
 

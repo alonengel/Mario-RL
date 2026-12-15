@@ -9,7 +9,7 @@ S3t = reports/stage-3-reward-shaping/tuning-2026-11-27.md, S6 = reports/stage-6-
 In the main comparison, Double DQN learns more of 1-1 than PPO within 1M agent steps, about 330 above random play.
 The largest effects lie outside the algorithm choice: reward normalisation (+1226) and the discount (+263 to +1101) for PPO,
 3-step returns (about +830) and 7 actions (+357) for DDQN (@tbl:all). Reward shaping gave no detectable
-gain. The most robust finding on transfer is negative: every group mean is below random play on 1-2.
+gain. The most robust finding on transfer is negative: trained on 1-1 or on up to six levels, every group mean is below random play on 1-2.
 <!-- src: S2 summary; S2 section 2 (7 actions); S6 section 1 (H5 +1225.7); S3t findings; S3m summary;
 S3p summary; S4 summary -->
 
@@ -42,15 +42,14 @@ stages/stage-6-novelty/README.md section 3 (VecNormalize, norm_reward only) -->
 
 ## What changing the state adds {#sec:disc-state}
 On 1-1, states that make the next state predictable did better: the next-state code was the best small code on average, and
-finer cells beat coarse ones. Redrawing the picture was no better than a random code. On unseen levels only the object map
-helped clearly: it gives the agent directly what a picture agent must learn to recognise in every new palette.
+finer cells beat coarse ones. Redrawing the picture was no better than a random code. On unseen levels the object map
+helped most: it gives the agent directly what a picture agent must learn to recognise in every new palette.
 <!-- src: stage-7-innovation/2026-12-08_b2-encoders (probe.json), 2026-12-08_b4-exact-solver -->
 
 ## Practical impact {#sec:impact}
 The failures matter beyond games. A controller that scores well where it was trained can fall to the level
 of random actions when only the colours around it change, so a robot or vehicle policy should be tested under changed
-looks, against a random baseline, before it is trusted. Training only 75k weights on a frozen code is also
-attractive where computing power is limited.
+looks, against a random baseline, before it is trusted.
 
 ## Limitations and threats to validity {#sec:disc-limits}
 - **Statistics.** With n = 3 seeds per arm the CIs are crude; only effects larger than about

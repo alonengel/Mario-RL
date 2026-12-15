@@ -15,12 +15,12 @@ reports/stage-3-reward-shaping/tuning-2026-11-27.md findings -->
 run-to-run noise), and no reward hacking flagged.
 <!-- src: S3m summary; S3p = reports/stage-3-reward-shaping/ppo-node-2026-11-24.md summary; S3 -->
 
-**RQ3, generalization.** No agent trained on 1-1 or on six levels transfers: on 1-2 every group mean is below random play.
-Training on 22 levels gives 1.21 times random play on seven unseen levels with the picture and 1.75 times with an object map.
+**RQ3, generalization.** No agent trained on 1-1 or on six levels beats random play on 1-2. On seven other unseen levels, PPO trained on
+1-1 only gets 1.07 times random play, on 22 levels 1.21 times, and 1.75 times when it reads an object map.
 <!-- src: S4 summary; reports/stage-6-novelty/main-node-2026-11-27.md sections 1 and 2 -->
 
-**Our innovation.** What the agent sees mattered more than the algorithm. A black sky alone brings four of five agent groups to about
-random play or below, while an object map is the only input that clearly helps on new levels. An exact plan over small game-memory cells
+**Our innovation.** What the agent sees mattered a lot. A black sky alone brings four of five agent groups to about
+random play or below, while an object map clearly beats the picture on new levels. An exact plan over small game-memory cells
 finishes 1-1 in 57 of 90 episodes, and a network whose weights a language model wrote by hand in 24 of 30.
 <!-- src: experiments/stage-7-innovation/ -->
 
