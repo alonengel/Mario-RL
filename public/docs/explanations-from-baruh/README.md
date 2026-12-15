@@ -10,5 +10,4 @@ if a page and a record disagree, the record is right.
 **To open it:** pull the repo and open `index.html` in a browser (GitHub only shows the source). Nothing to install. Without
 internet only the fonts look different.
 
-**Still to come:** two more write-from-zero attempts (J3z2) and a second random control for weight repair (J3r). The page gets
-updated when they are done.
+**Still to come:** two more write-from-zero attempts (J3z2). The page gets updated when they are done.
