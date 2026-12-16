@@ -75,7 +75,8 @@ def fit_decoder(ds: Dataset, z: torch.Tensor, epochs: int, seed: int) -> Decoder
 def prediction_errors(ds: Dataset, z: torch.Tensor, pred: Predictor, split: str) -> dict:
     i = torch.from_numpy(ds.transition_indices(split)).to(ds.device)
     act, nxt, valid = ds.windows(i, K)
-    model, flipped = pred.rollout(z[i], act), pred.rollout(z[i], 1 - act)
+    # "flipped": always a wrong action, half the button list away (with 2 buttons: the other one, 1 - act)
+    model, flipped = pred.rollout(z[i], act), pred.rollout(z[i], (act + pred.n_actions // 2) % pred.n_actions)
     out = {}
     for k in range(K):
         t, v = z[nxt[:, k]], valid[:, k]
