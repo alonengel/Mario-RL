@@ -27,6 +27,9 @@ PPO: deterministic ("top", the headline) and sampled; hybrid and vietnh1009: arg
                  on the next call. Table solvers on pictures have their own scorer (eval_embed_tabular.py).
                  test7 rows as for F, plus test7_distance (mean max_x): ratios of different button sets can't be
                  compared, because random play with 12 buttons is weaker
+                 Also the 3 DDQN + PPO pairs with 12 buttons (hybrid-b12), once eval_hybrid.py has chosen beta.
+  H  buttons     finished 2- and 7-button agents without test7 scores (basic DDQN, DDQN n3 + dueling, PPO with reward
+                 scaling, picture PPO on 1-1 for 10M steps), same cells as G; --only buttons (added 2026-12-16)
 "Dark sky" = innovation_eval.recolor's dark_sky: the 1-1 sky color (104, 136, 252) -> black on the RGB emulator frame,
 before each network's own preprocessing (innovation_eval.master_table). Finished jobs are skipped on a rerun;
 a CSV appears only when its job is complete (temp file + rename). At the end: repro.csv and summary.csv in --out.
@@ -54,11 +57,13 @@ OUT = PROJECT / "runs" / "master-table"
 EXP7 = PUBLIC / "experiments" / "stage-7-innovation"
 B3 = EXP7 / "2026-12-07_b3-hybrid"
 TEST_LEVELS = ("2-1", "3-3", "4-2", "5-1", "6-2", "6-4", "7-1")   # stage 8 test levels (5-1 is one here)
-FAMILIES = ("b2_next", "hybrid", "levels22", "viet", "repro", "fill", "b12")
+FAMILIES = ("b2_next", "hybrid", "levels22", "viet", "repro", "fill", "b12", "buttons")
 RANDOM_REF = PROJECT / "runs" / "stage-8-levels" / "random-ref"       # <actions>/metrics.csv (30 eps per level)
 COMMS = PROJECT / "Mario-RL-comms" / "alon" / "compute" / "results" / "to-baruh"
 J3 = NETWORKS / "2026-12-09_j3-weight-editing-rebuilt"   # rebuilt from base + edits.py, file sha256 = the pilot's
 B12 = PROJECT / "runs" / "j9-twelve-buttons"   # J9: one folder per run, <group>_s<seed>
+B12_HYBRID = PROJECT / "runs" / "j9-scores" / "hybrid" / "chosen_beta.json"   # eval_hybrid.py --actions complex12
+B12_PAIRS = PROJECT / "node-networks" / "b12-pairs"
 B12_FILES = {"ppo": "checkpoint_final.zip", "ddqn": "checkpoint_final.pt", "cells": "table_final.npz"}
 B4 = PROJECT / "runs" / "stage-7-innovation" / "b4"
 C1 = NETWORKS / "2026-12-11_j3-c1-opus"   # J3 C1: three weight-editing attempts; hashes = its SHA256SUMS.txt
@@ -160,7 +165,26 @@ def b12_networks() -> list[dict]:
             continue
         nets.append({"family": "b12", "group": d.name.rsplit("_s", 1)[0], "network": d.name, "kind": kind,
                      "actions": "complex12", **plain_file(d / B12_FILES[kind])})
+    if B12_HYBRID.is_file():      # the DDQN + PPO pairs, with the beta and scales eval_hybrid.py chose on seed 2000
+        chosen = json.loads(B12_HYBRID.read_text(encoding="utf-8"))
+        for s in range(3):
+            ppo, ppo_sha = find_network(B12_PAIRS, f"j9/ppo-nr-b12_s{s}")
+            ddqn, ddqn_sha = find_network(B12_PAIRS, f"j9/ddqn-n3duel-b12_s{s}")
+            if ppo and ddqn:
+                nets.append({"family": "b12", "group": "hybrid-b12", "network": f"hybrid-b12_s{s}", "kind": "hybrid",
+                             "actions": "complex12", "path": ppo, "ddqn": ddqn, "scale": chosen["scales"][f"b12s{s}"],
+                             "beta": chosen["beta"], "sha256": f"{ppo_sha}+{ddqn_sha}", "info": "verified (SHA256SUMS.txt)"})
     return nets
+
+
+def button_networks() -> list[dict]:
+    """Finished agents with 2 or 7 buttons that were never scored on the 7 test levels (H, for the tables per button set)."""
+    groups = {"ddqn_base": ("2026-11-21_stage2-ddqn-1M/stage2_ddqn_s", "ddqn", "right2"),
+              "ddqn_n3duel": ("2026-11-30_groups-1-3/ddqn_nstep3_dueling_s", "ddqn", "right2"),
+              "ppo_nr": ("2026-11-26_stage6-and-ppo-tuning/s6_ppo_nr_s", "ppo", "right2"),
+              "ppo_one22": ("2026-12-09_j8-many-levels/ppo-one22_s", "ppo", "simple7")}
+    return [{"family": "buttons", "group": g, "network": f"{g}_s{s}", "kind": kind, "actions": acts, **node_network(f"{run}{s}")}
+            for g, (run, kind, acts) in groups.items() for s in range(3)]
 
 
 def find_networks() -> list[dict]:
@@ -218,7 +242,7 @@ def find_networks() -> list[dict]:
     for s in range(3):   # B4 box solver, fine cells (falls back to medium, coarse, then right+A)
         nets.append({"family": "fill", "group": "b4_fine", "network": f"b4_fine_s{s}", "kind": "cells",
                      "actions": "right2", **pinned_file(B4 / f"b4_fine_s{s}" / "table_final.npz")})
-    return nets + b12_networks()
+    return nets + b12_networks() + button_networks()
 
 
 # --- reproduction checks: (network, mode, condition, level) -> recorded episodes + the reported number -------------
@@ -316,7 +340,7 @@ def plan_jobs(nets: list[dict], out: Path, episodes: int) -> list[dict]:
     by_name = {n["network"]: n for n in nets}
     specs = []                              # (net, mode, condition, level, cell)
     for n in nets:
-        if n["family"] in ("repro", "fill", "b12"):
+        if n["family"] in ("repro", "fill", "b12", "buttons"):
             continue
         modes = {"ppo": ["deterministic", "sampled"], "hybrid": ["greedy"], "viet": ["deterministic"], "viet7": ["deterministic"]}[n["kind"]]
         if n["kind"] == "viet7":                         # test levels only (B7)
@@ -337,10 +361,11 @@ def plan_jobs(nets: list[dict], out: Path, episodes: int) -> list[dict]:
     specs += [(by_name[r["network"]], r["mode"], r["condition"], r["level"], "F", "fill") for r in FILL_REPRO
               if r["network"] in by_name and by_name[r["network"]]["family"] != "b12"]
     for n in nets:
-        if n["family"] == "b12":
+        if n["family"] in ("b12", "buttons"):
+            cell = "G" if n["family"] == "b12" else "H"
             m = "deterministic" if n["kind"] == "ppo" else "greedy"
-            specs += [(n, m, "plain", lv, "G", "b12") for lv in ("1-1", "1-2", "1-3") + TEST_LEVELS]
-            specs.append((n, m, "dark_sky", "1-1", "G", "b12"))
+            specs += [(n, m, "plain", lv, cell, n["family"]) for lv in ("1-1", "1-2", "1-3") + TEST_LEVELS]
+            specs.append((n, m, "dark_sky", "1-1", cell, n["family"]))
     jobs, seen = [], set()
     for n, mode, cond, level, cell, fam in specs:
         key = (n["network"], mode, cond, level)
@@ -350,7 +375,7 @@ def plan_jobs(nets: list[dict], out: Path, episodes: int) -> list[dict]:
         jobs.append({"cell": cell, "family": fam or ("repro" if cell == "check" else n["family"]), "group": n["group"],
                      "network": n["network"], "kind": n["kind"], "actions": n["actions"], "mode": mode,
                      "condition": cond, "level": level, "sha256": n.get("sha256", ""), "path": n["path"],
-                     "ddqn": n.get("ddqn"), "scale": n.get("scale"), "episodes": episodes,
+                     "ddqn": n.get("ddqn"), "scale": n.get("scale"), "beta": n.get("beta", BETA), "episodes": episodes,
                      "csv": out / "jobs" / f"{cond}__{level}__{n['network']}__{mode}.csv"})
     return jobs
 
@@ -416,7 +441,7 @@ def evaluate_job(job: dict) -> list[dict]:
         if job["kind"] == "hybrid":
             from innovation_eval.hybrid import HybridPolicy
 
-            pol = HybridPolicy(job["path"], job["ddqn"], BETA, job["scale"])
+            pol = HybridPolicy(job["path"], job["ddqn"], job["beta"], job["scale"])
             obs_type, extra = "pixels", pol.stats
         else:
             from generalization.loaders import load_checkpoint
@@ -523,10 +548,10 @@ def fill_test7(jobs: list[dict]) -> list[dict]:
     ref, rows = random_ref(), []
     groups: dict[tuple, list[dict]] = {}
     for j in jobs:
-        if j["cell"] in ("F", "G") and j["level"] in TEST_LEVELS:
+        if j["cell"] in ("F", "G", "H") and j["level"] in TEST_LEVELS:
             groups.setdefault((j["cell"], j["group"], j["mode"], j["condition"], j["actions"]), []).append(j)
     for (cell, group, mode, cond, acts), js in sorted(groups.items()):
-        if cell == "G":      # runs arrive one by one: use the networks whose 7 levels are done
+        if cell in ("G", "H"):      # runs arrive one by one: use the networks whose 7 levels are done
             js = [j for j in js if all(Path(k["csv"]).is_file() for k in js if k["network"] == j["network"])]
         if not js or not all(Path(j["csv"]).is_file() for j in js) or acts not in ref:
             continue
@@ -547,7 +572,7 @@ def fill_test7(jobs: list[dict]) -> list[dict]:
                          "n_networks": len(ms), "n_networks_planned": len(per),
                          "episodes_per_network": f"{len(lvs)} levels x random {acts}",
                          "per_network": ";".join(f"{n}={v:.3f}" for n, v in sorted(sc.items()))})
-        if cell == "G":
+        if cell in ("G", "H"):
             sc = {n: mean([v[l] for l in TEST_LEVELS]) for n, v in per.items()}
             ms = list(sc.values())
             rows.append({"cell": cell, "group": group, "mode": mode, "level": "test7_distance", "condition": cond,
