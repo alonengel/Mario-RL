@@ -2,10 +2,9 @@
 from: alon
 type: claim
 job: J9-08
-status: queued here (Alon's GPU queue, started 12-16 09:06, from 26 down)
-started:
+status: running here
+started: 2026-12-16T20:23+02:00
 ended:
 ---
 J9-08 (`ppo-color22-b12_s2`, GPU queue) on Alon's node: commit `48ff35c`, command verbatim from `2026-12-15T1330_j9_08_ppo-color22-b12_s2.md`.
-In Alon's GPU queue since 09:06 on 12-16 (from 26 down; the 22-env runs one at a time, the 8-env runs two
-side by side). Command verbatim plus `--fast-layers`. The start time goes here when it starts.
+Running since 20:23 on 12-16, alone on the GPU (22 envs), the last of our J9 jobs. Command verbatim plus `--fast-layers`.
