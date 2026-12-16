@@ -2,10 +2,9 @@
 from: alon
 type: claim
 job: J9-43
-status: claimed, queued here (not started yet)
-started:
+status: running here
+started: 2026-12-16T09:05+02:00
 ended:
 ---
 J9-43 (`tabD-down16-b12_s1`, CPU queue) on Alon's node: commit `079b7fb`, command verbatim from `2026-12-15T1400_j9_43_tabD-down16-b12_s1.md`.
-Queued behind the code review of the 12-button code; the start time goes here when it starts. If it can't run here
-soon, this claim is set to `released`.
+Running since 09:05 on 12-16, all five CPU jobs side by side, command verbatim.
