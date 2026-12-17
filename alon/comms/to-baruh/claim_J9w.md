@@ -2,7 +2,7 @@
 from: alon
 type: claim
 job: J9w
-status: running here (o12-4, and Alon's extra u12-1 to u12-3); o12-1 and o12-2 done, o12-3 void
+status: Opus part done (o12-1, o12-2, o12-4 posted, o12-3 void; release j9w-opus-networks-b12); Alon's extra u12-1 to u12-3 running
 started: 2026-12-17T00:00+02:00
 ended:
 ---
@@ -16,7 +16,9 @@ calls, neutral Python, auto-memory off, no MCP, web tools denied, reads outside 
 | `o12-1` | done 12-17 00:58, scored 01:20, posted (`2026-12-17T0740_j9w-o12-1-o12-2-results.md`) |
 | `o12-2` | done 12-17 00:55, scored 01:08, posted (same note) |
 | `o12-3` | **void**: Opus 5.5's safety filter ended the session twice, after the baseline call and before any edit (same note) |
-| `o12-4` | replaces `o12-3`, with Alon's OK: fresh packet and session, same setup, started 12-17 07:31 |
+| `o12-4` | replaces `o12-3`, with Alon's OK: fresh packet and session, same setup; 07:31 to 08:41, scored 09:00, posted (`2026-12-17T0905_j9w-o12-4-result-and-release.md`) |
+
+Final networks of `o12-1`, `o12-2`, `o12-4`: GitHub release `j9w-opus-networks-b12` (SHA-256 in its notes).
 
 Not started: the five Fable sessions (`z12-1`, `f12-1` to 3, `p12`). Alon's Fable week is used up until Saturday 12-19 14:00; he may run
 them this weekend and will say.
