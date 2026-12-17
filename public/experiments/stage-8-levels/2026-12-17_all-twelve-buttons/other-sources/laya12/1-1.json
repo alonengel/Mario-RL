@@ -1,0 +1,60 @@
+{
+ "stage": "stage-9-decision-models",
+ "decider": "laya",
+ "args": {
+  "decider": "laya",
+  "levels": "1-1",
+  "episodes": 30,
+  "eval_seed": 1000,
+  "eps": 0.05,
+  "random_start_max": 30,
+  "max_steps_per_episode": 2000,
+  "out": "A:/mario-rl/runs/stage-9-decision/laya12/1-1"
+ },
+ "actions": [
+  "NOOP",
+  "right",
+  "right+A",
+  "right+B",
+  "right+A+B",
+  "A",
+  "left",
+  "left+A",
+  "left+B",
+  "left+A+B",
+  "down",
+  "up"
+ ],
+ "protocol": {
+  "episodes": 30,
+  "seed": 1000,
+  "eps": 0.05,
+  "random_start_max": 30,
+  "start_mode": "mixed",
+  "max_steps_per_episode": 2000,
+  "level": "1-1",
+  "resize_backend": "torch",
+  "obs_type": "grid",
+  "n_actions": 12,
+  "episode_rng": "np.random.default_rng([seed, episode])"
+ },
+ "git": {
+  "commit": "6dd41122fed9d8be19ae9a54a734c83672ca8a56",
+  "branch": "baruh/twelve-buttons",
+  "source": ".git"
+ },
+ "levels": {
+  "1-1": {
+   "max_x_mean": 469.67,
+   "flags": 0,
+   "steps": 3305,
+   "wall_time_s": 362.77
+  }
+ },
+ "wall_time_s": 362.8,
+ "decision_latency_ms": {
+  "median": 115.25,
+  "p90": 178.48,
+  "n": 2679
+ }
+}

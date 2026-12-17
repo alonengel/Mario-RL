@@ -27,7 +27,8 @@ PPO: deterministic ("top", the headline) and sampled; hybrid and vietnh1009: arg
                  on the next call. Table solvers on pictures have their own scorer (eval_embed_tabular.py).
                  test7 rows as for F, plus test7_distance (mean max_x): ratios of different button sets can't be
                  compared, because random play with 12 buttons is weaker
-                 Also the 3 DDQN + PPO pairs with 12 buttons (hybrid-b12), once eval_hybrid.py has chosen beta.
+                 Also the 3 DDQN + PPO pairs with 12 buttons (hybrid-b12), once eval_hybrid.py has chosen beta, and
+                 the AI repair networks of J9w (wsp-opus-b12; added 2026-12-17).
   H  buttons     finished 2- and 7-button agents without test7 scores (basic DDQN, DDQN n3 + dueling, PPO with reward
                  scaling, picture PPO on 1-1 for 10M steps), same cells as G; --only buttons (added 2026-12-16)
 "Dark sky" = innovation_eval.recolor's dark_sky: the 1-1 sky color (104, 136, 252) -> black on the RGB emulator frame,
@@ -64,6 +65,10 @@ J3 = NETWORKS / "2026-12-09_j3-weight-editing-rebuilt"   # rebuilt from base + e
 B12 = PROJECT / "runs" / "j9-twelve-buttons"   # J9: one folder per run, <group>_s<seed>
 B12_HYBRID = PROJECT / "runs" / "j9-scores" / "hybrid" / "chosen_beta.json"   # eval_hybrid.py --actions complex12
 B12_PAIRS = PROJECT / "node-networks" / "b12-pairs"
+B12_AI = PROJECT / "node-networks" / "b12-ai"       # J9w: the final networks of the AI repair sessions, 12 buttons
+B12_OPUS = {"o12-1": "16e693b3e579057aca6b15dba9999151234d026329a8a924d2863a036bf8c31a",   # release j9w-opus-networks-b12
+            "o12-2": "dc955c23ad9e80627559ba882f2fdb0b5e8b3879ffb8935032806831f21b4038",   # (o12-3 is void: no edit)
+            "o12-4": "3066f0fb698678b103dbd6d6b4b1ea861e3f9eb531ecc1e1b3c6decc7eed1039"}
 B12_FILES = {"ppo": "checkpoint_final.zip", "ddqn": "checkpoint_final.pt", "cells": "table_final.npz"}
 B4 = PROJECT / "runs" / "stage-7-innovation" / "b4"
 C1 = NETWORKS / "2026-12-11_j3-c1-opus"   # J3 C1: three weight-editing attempts; hashes = its SHA256SUMS.txt
@@ -165,6 +170,13 @@ def b12_networks() -> list[dict]:
             continue
         nets.append({"family": "b12", "group": d.name.rsplit("_s", 1)[0], "network": d.name, "kind": kind,
                      "actions": "complex12", **plain_file(d / B12_FILES[kind])})
+    for a, want in B12_OPUS.items():                  # J9w, Opus repair: each attempt's final network
+        net = plain_file(B12_AI / "opus" / f"j9w-{a}_final-agent_checkpoint_final.pt")
+        if net["path"] and net["sha256"] != want:
+            raise ValueError(f"{net['path']}: sha256 {net['sha256']} != {want}")
+        if net["path"]:
+            nets.append({"family": "b12", "group": "wsp-opus-b12", "network": f"wsp-{a}-b12", "kind": "ddqn",
+                         "actions": "complex12", **net, "info": "verified (release notes)"})
     if B12_HYBRID.is_file():      # the DDQN + PPO pairs, with the beta and scales eval_hybrid.py chose on seed 2000
         chosen = json.loads(B12_HYBRID.read_text(encoding="utf-8"))
         for s in range(3):
