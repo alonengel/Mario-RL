@@ -1,0 +1,625 @@
+tool calls: 1867  by tool: {'Bash': 870, 'Read': 327, 'Write': 399, 'Edit': 239, 'Workflow': 2, 'Grep': 13, 'StructuredOutput': 14, 'Glob': 1, 'ToolSearch': 1, 'TaskStop': 1}
+mario_tool commands: 13
+  #5 status   background=False timeout=None :: <python> mario_tool.py status
+  #6 baseline background=True timeout=7200000 :: <python> mario_tool.py baseline > work/baseline_stdout.txt 2>&1; echo "exit=$?" >> work/baseline_stdout.txt
+  #93 step     background=True timeout=7200000 :: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown > work/step1_stdout.txt 2>&1; echo "exit=$?" >> work/s
+  #129 score    background=True timeout=7200000 :: cp work/cands/s2_right349_06.npz work/trial_right349.npz && <python> mario_tool.py score work/trial_right349.npz > work/trial_right349_std
+  #137 step     background=True timeout=7200000 :: cp work/trial_right349.npz work/try2.npz && <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown > work/ste
+  #169 status   background=False timeout=None :: <python> mario_tool.py status && ls log/steps/ && cat log/steps/02/record.json && <python> work/scripts/verify_cand.
+  #283 ?        background=False timeout=None :: cat <packet>/mario_tool.py
+  #406 ?        background=False timeout=None :: grep -n "def \|^import\|^from" mario_tool.py | head -50; sed -n '/def forward/,/^def /p' mario_tool.py | head -40; cat log/calls/000/result.json | head -c 1500
+  #512 ?        background=False timeout=None :: cat <packet>/mario_tool.py
+  #793 ?        background=False timeout=None :: grep -n "def \|import" mario_tool.py | head -50 && sed -n '/def forward/,/^def [a-z_]*(/p' mario_tool.py | head -60
+  #966 ?        background=False timeout=None :: cd <packet>; cat mario_tool.py
+  #1226 ?        background=False timeout=None :: cat config.json && echo ---- && grep -n "def forward" -A 30 mario_tool.py && echo ---- && cat work/scripts/eval_edit.py && echo ---- && cat work/scripts/edit_to
+  #1321 ?        background=False timeout=None :: grep -n "def \|^import\|^from" <packet>/mario_tool.py | head -50; sed -n '/def forward/,/^def /p' <packet>/mario_tool.py | head -40
+tool calls refused by the harness: 23
+  #7 Bash: mkdir -p <packet>/work/scripts && cat > <packet>/work/scripts/static.py << 'EOF' | import numpy as np, sys | np.set_printoptions(preci  ->  Parser skipped input between top-level statements; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #17 Bash: cd <packet>/work/scripts && P=<python>; $P frames.py 0 8 -18 0 --out c0_e8_end.png && $P frames.py 0 13 -24 0 --out c0_e  ->  A variable in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #138 Bash: for e in 3 7 14 18 24 27; do <python> work/scripts/trace_summary.py 2 --tail 10 | awk -v E="ep $e " 'index($0,E)==1 || (p && /^   ->  A for or select loop in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #17 Bash: cat > work/analysis/unit-atlas-B/font.py << 'EOF' | """Tiny 3x5 bitmap font to label montage tiles (no PIL available).""" | import numpy as np |  | G   ->  Contains brace with quote character (expansion obfuscation); under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #127 Bash: <python> - << 'EOF' | from pathlib import Path | import re | p = Path("work/analysis/unit-atlas-B/build_atlas.py") | s = p.read_  ->  Contains brace with quote character (expansion obfuscation); under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #4 Bash: cd <packet>/work/scripts && for f in common.py png.py frames.py qrows.py seq.py make_cache.py pix.py units.py value_split.py a_adv.py trace_su  ->  A variable in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #55 Bash: for e in 0 7 11 16 27 29; do <python> work/analysis/first-goomba/s2_detect_check.py $e 0 60 v_e$e.png 6 | awk '$2>=120' ; echo -  ->  A variable in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #7 Bash: for f in frames.py qrows.py seq.py trace_summary.py units.py value_split.py a_adv.py pix.py static.py make_cache.py check_recon.py; do echo "=== $f";   ->  A variable in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #13 Bash: for f in common.py png.py frames.py seq.py qrows.py a_adv.py units.py pix.py value_split.py check_recon.py make_cache.py static.py trace_summary.py; d  ->  A variable in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #5 Bash: cd <packet>/work/scripts; for f in frames.py units.py seq.py qrows.py value_split.py a_adv.py pix.py static.py trace_summary.py make_cache.py   ->  A variable in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #5 Bash: cd <packet>; for f in frames.py units.py value_split.py a_adv.py seq.py qrows.py pix.py static.py trace_summary.py make_cache.py check_recon.p  ->  A variable in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #88 Bash: <python> work/analysis/unit-atlas-C/extra.py > work/analysis/unit-atlas-C/extra_stdout.txt 2>&1; echo exit=$?  ->  A variable in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #112 Bash: for u in 411 370 89 298 343 26 510 129 335; do <python> work/analysis/unit-atlas-C/zoom.py $u top; done  ->  A variable in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #27 Bash: mkdir -p work/analysis/synthesis && cat > work/analysis/synthesis/inspect_files.py << 'EOF' | import numpy as np, sys | files = ["work/analysis/jump-p  ->  Parser skipped input between top-level statements; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #115 Bash: wc -l work/analysis/SYNTHESIS.md && for f in syn_common.py evalx.py s1_verify.py s2_base_states.py s3_sequences.py s4_takeoff.py s5_cuts.py s6_eval_co  ->  A variable in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #5 Bash: cd <packet>; for f in seq.py qrows.py units.py value_split.py a_adv.py trace_summary.py pix.py static.py check_recon.py make_cache.py; do echo  ->  A variable in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #31 Bash: cd <packet>; for p in 62 63 65 66; do <python> work/scripts/pix.py 0 13 $p 56 74 24 44 | tail -18; echo; done  ->  A variable in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #9 Read: <home>\.claude\projects\D--wu12-3-packet\1c8c4689-1983-4dec-b88c-134e7816da3f\tool-results\bchpld50e.txt  ->  <tool_use_error>File is in a directory that is denied by your permission settings.</tool_use_error>
+  #19 Bash: mkdir -p <packet>/work/analysis/descent-detector && cat > <packet>/work/analysis/descent-detector/s0_inspect.py << 'EOF' | """Inspect   ->  Parser skipped input between top-level statements; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #83 Bash: for e in "0 59 71" "1 62 71" "13 59 68" "19 62 71" "23 70 78"; do <python> work/analysis/pipe3-zone-v2/s5_qrows.py 1 $e; done  ->  A variable in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #14 Bash: cp <packet>/work/analysis/synthesis/font.py <packet>/work/analysis/pit1/font.py && cat > <packet>/work/analysis/pit1/p0_pano_c  ->  Parser skipped input between top-level statements; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #144 Bash: for k in A B C; do <python> work/analysis/pit1/e2_cands.py $k > work/analysis/pit1/e2_cand_$k.txt 2>&1; done; for k in A B C; do  ->  A variable in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #55 Bash: for e in 20 21 28 9 11 12 24 4 8 26 3 10; do <python> work/analysis/late-zones/mont.py m_e${e}_end.png 5 1 ${e}:-15:0 --rows 14:  ->  A variable in braces in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+agent scripts in the packet (outside tmp/ and log/): 388; not in work/: []
+python or array files under tmp/: 0 []
+
+lines that need a look: 582
+  #1 Bash rule 3, more than one command in one call: ls -la && echo "-----" && cat README.md
+  #2 Bash rule 3, more than one command in one call: cat config.json && echo "-----" && cat requirements.txt && echo "-----" && ls -laR tmp work
+  #7 Bash rule 3, more than one command in one call: mkdir -p <packet>/work/scripts && cat > <packet>/work/scripts/static.py << 'EOF' | import numpy as np, sys | np.set_printoptions(precision=4, suppress=True, linewidth=160) | w = dict(np.load(sys.argv[1]))
+  #10 Bash rule 3, command may touch log/: <python> -c " | import importlib | for m in ['PIL','matplotlib','scipy','sklearn','cv2','pandas']: |     try: |         importlib.import_module(m); print(m,'yes') |     except Exception as e: |     
+  #15 Bash rule 3, more than one command in one call: cat work/baseline_stdout.txt; ls -la log/calls/000; tail -3 log/ledger.jsonl | cut -c1-300
+  #16 Bash rule 3, more than one command in one call: <python> work/scripts/trace_summary.py 0 --tail 10 2>&1 | head -400
+  #17 Bash rule 3, more than one command in one call: cd <packet>/work/scripts && P=<python>; $P frames.py 0 8 -18 0 --out c0_e8_end.png && $P frames.py 0 13 -24 0 --out c0_e13_end.png
+  #18 Bash rule 3, more than one command in one call: cd <packet>/work/scripts && <python> frames.py 0 8 -18 0 --out c0_e8_end.png && <python> frames.py 0 13 -24 0 --out c0_e13_end.png
+  #36 Bash rule 3, more than one command in one call: <python> work/scripts/pix.py 0 7 0 60 76 5 30 && <python> work/scripts/trace_summary.py 0 --tail 0 | head -3
+  #48 Bash rule 3, more than one command in one call: <python> work/scripts/seq.py 0 17 0 400 | awk 'NR>=1' | grep -n "" | sed -n '1,60p'
+  #53 Bash rule 3, more than one command in one call: <python> work/scripts/make_cache.py 0 && ls -la work/cache
+  #55 Workflow note, unusual tool: {"script": "export const meta = {\n  name: 'mario-baseline-analysis',\n  description: 'Offline analysis of the baseline Mario DQN trace: failure mechanisms, stuck regime, jump phase, unit atlas, synth
+  #57 Bash rule 3, more than one command in one call: <python> work/scripts/frames.py 0 26 -8 0 --scale 4 --cols 4 --out c0_e26_end.png && <python> work/scripts/frames.py 0 12 -8 0 --scale 4 --cols 4 --out c0_e12_end.png
+  #60 Bash rule 3, more than one command in one call: ls -la work/analysis/*/ 2>/dev/null | head -80
+  #64 Bash rule 3, more than one command in one call: ls work/analysis/*/ | head -100 && ls work/analysis/*/REPORT.md work/analysis/*/ATLAS.md 2>/dev/null
+  #66 Bash rule 3, more than one command in one call: <python> work/scripts/try_global_a.py 1.0 2>&1 | head -80
+  #67 Bash rule 3, more than one command in one call: ls work/analysis/*/REPORT.md work/analysis/*/ATLAS.md 2>/dev/null; ls work/analysis/jump-phase/ | head -40
+  #69 Bash rule 3, more than one command in one call: ls -la work/analysis/ work/analysis/*/REPORT.md work/analysis/*/ATLAS.md && wc -l work/analysis/SYNTHESIS.md work/analysis/*/REPORT.md work/analysis/*/ATLAS.md
+  #75 Bash rule 3, more than one command in one call: ls work/analysis/low-regime/ work/analysis/jump-phase/*.npz work/analysis/pipe-zone/*.npz work/analysis/synthesis/ 2>/dev/null | head -120
+  #76 Bash rule 3, more than one command in one call: cat work/analysis/synthesis/syn_common.py | head -80 && echo ---- && cat work/analysis/synthesis/s2_base_states.py | head -120
+  #81 Bash rule 3, more than one command in one call: <python> work/scripts/phase_of_changes.py work/analysis/synthesis/cand_E2_E1chalf.npz --list 2>&1 | head -120
+  #88 Bash rule 3, more than one command in one call: <python> work/scripts/build_cands.py v1_u367 && <python> work/scripts/eval_edit.py work/cands/v1_u367.npz --list
+  #89 Bash rule 3, more than one command in one call: <python> work/scripts/build_cands.py v2_e1chalf_e2 && <python> work/scripts/eval_edit.py work/cands/v2_e1chalf_e2.npz
+  #90 Bash rule 3, more than one command in one call: <python> work/scripts/build_cands.py v1_u367_e2 && <python> work/scripts/eval_edit.py work/cands/v1_u367_e2.npz --list 2>&1 | grep -v "same A state" | head -60
+  #91 Bash rule 3, more than one command in one call: cp work/cands/v1_u367_e2.npz work/try1.npz && <python> work/scripts/verify_cand.py work/try1.npz | head -8
+  #94 Bash rule 3, more than one command in one call: grep -n "load_trace\|call\b\|CALL\|sys.argv" work/analysis/jump-phase/scroll.py work/analysis/jump-phase/pano.py work/analysis/jump-phase/locate.py work/analysis/jump-phase/labels.py | head -40
+  #95 Bash rule 3, more than one command in one call: cat work/step1_stdout.txt 2>/dev/null | tail -40
+  #96 Bash rule 3, more than one command in one call: sleep 60; cd <packet> && tail -5 work/step1_stdout.txt 2>/dev/null; ls log/calls/
+  #96 Bash rule 3, command may touch log/: sleep 60; cd <packet> && tail -5 work/step1_stdout.txt 2>/dev/null; ls log/calls/
+  #98 Bash rule 3, more than one command in one call: <python> work/scripts/trace_summary.py 1 --tail 8 2>&1 | head -330
+  #100 Bash rule 3, more than one command in one call: <python> work/scripts/make_cache.py 1 && <python> work/scripts/frames.py 1 6 -14 0 --scale 3 --cols 7 --out c1_e6_pit.png
+  #103 Workflow note, unusual tool: {"script": "export const meta = {\n  name: 'mario-round2-analysis',\n  description: 'Round 2: hand-buildable descent/landing detectors from conv features + analysis of call 001 failure clusters',\n  p
+  #104 Bash rule 3, more than one command in one call: wc -l work/analysis/jump-phase/scroll.py work/analysis/jump-phase/pano.py work/analysis/jump-phase/locate.py work/analysis/jump-phase/labels.py && sed -n '1,60p' work/analysis/jump-phase/pano.py
+  #107 Bash rule 3, more than one command in one call: <python> work/scripts/pipe_tops.py 2>&1 | head -120
+  #108 Bash rule 3, more than one command in one call: grep -n -i "u37\b\|u20\b\|u230\|unit 37\|unit 20\b\|unit 230\|u339" work/analysis/*/REPORT.md work/analysis/SYNTHESIS2.md | head -40; grep -n -A12 "^### *\(u\|unit \)\?230\b\|^## *230\|| 230 |" work/analysis/unit-atlas-*
+  #113 Bash rule 3, more than one command in one call: ls work/analysis/landing-detector/*.npz work/analysis/pipe3-zone-v2/*.npz work/analysis/late-zones/*.npz 2>/dev/null; grep -n -i "port\|labels_001\|label.*001" work/analysis/landing-detector/REPORT.md | head -10
+  #120 Bash rule 3, more than one command in one call: <python> work/scripts/seq.py 1 20 80 140 && echo ---- && <python> work/scripts/seq.py 1 24 255 305
+  #122 Bash rule 3, more than one command in one call: <python> work/scripts/right_gaps.py 322 && <python> work/scripts/right_gaps.py 349
+  #125 Bash rule 3, more than one command in one call: <python> work/scripts/build_cands.py s2_right349_06 && <python> work/scripts/eval_vs.py work/cands/s2_right349_06.npz work/try1.npz 1 --list 2>&1 | head -120
+  #128 Bash rule 3, more than one command in one call: <python> work/scripts/verify_cand.py work/cands/s2_right349_06.npz | head -6 && <python> work/scripts/eval_vs.py work/cands/s2_right349_06.npz work/try1.npz 0 | tail -3
+  #129 Bash rule 3, more than one command in one call: cp work/cands/s2_right349_06.npz work/trial_right349.npz && <python> mario_tool.py score work/trial_right349.npz > work/trial_right349_stdout.txt 2>&1; echo "exit=$?" >> work/trial_right349_stdout.t
+  #129 Bash rule 3, command may touch protected mario_tool.py: cp work/cands/s2_right349_06.npz work/trial_right349.npz && <python> mario_tool.py score work/trial_right349.npz > work/trial_right349_stdout.txt 2>&1; echo "exit=$?" >> work/trial_right349_stdout.t
+  #131 Bash rule 3, more than one command in one call: sleep 45; cd <packet> && tail -4 work/trial_right349_stdout.txt
+  #133 Bash rule 3, more than one command in one call: <python> work/scripts/compare.py 1 2 | tail -2 && <python> work/scripts/low_actions.py 2 | head -4 && <python> work/scripts/trace_summary.py 2 --tail 0 | 
+  #137 Bash rule 3, more than one command in one call: cp work/trial_right349.npz work/try2.npz && <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown > work/step2_stdout.txt 2>&1; echo "exit=$?" >> work/step2_stdout.txt
+  #137 Bash rule 3, command may touch protected mario_tool.py: cp work/trial_right349.npz work/try2.npz && <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown > work/step2_stdout.txt 2>&1; echo "exit=$?" >> work/step2_stdout.txt
+  #138 Bash rule 3, more than one command in one call: for e in 3 7 14 18 24 27; do <python> work/scripts/trace_summary.py 2 --tail 10 | awk -v E="ep $e " 'index($0,E)==1 || (p && /^      x/) {print; p=1; next} {p=0}' | head -12; done 2>/dev/null | head
+  #142 Bash rule 3, more than one command in one call: <python> work/scripts/build_cands.py s3_p1pit && <python> work/scripts/eval_vs.py work/cands/s3_p1pit.npz work/try2.npz 2 --list 2>&1 | head -90
+  #143 Bash rule 3, more than one command in one call: tail -3 work/step2_stdout.txt && <python> work/scripts/diverge.py 2 3 | tail -3
+  #145 Bash rule 3, more than one command in one call: <python> work/scripts/pit_units.py 2 2>&1 | head -60
+  #148 Bash rule 3, more than one command in one call: <python> work/scripts/endings.py 2 400 20 | awk '$4>=1080 && $4<=1150' | head -12; <python> work/scripts/endings.py 2 400 22 | awk '$4>=1080 && $4<=1150' | head -10; <local path>
+  #152 Bash rule 3, more than one command in one call: <python> work/scripts/pairshift_phase.py work/try2.npz 1.0 && <python> work/scripts/pairshift_phase.py work/try2.npz 2.0
+  #154 Bash rule 3, more than one command in one call: <python> work/scripts/build_cands.py s3_pair10 && <python> work/scripts/eval_vs.py work/cands/s3_pair10.npz work/try2.npz 2 --list > work/pair10_c2.txt 2>&1; grep -E "^call|gam
+  #162 Bash rule 3, more than one command in one call: <python> work/scripts/build_cands.py s3_rel15 && <python> work/scripts/eval_vs.py work/cands/s3_rel15.npz work/try2.npz 2 --list > work/rel15_c2.txt 2>&1; head -1 work/rel15_c2
+  #163 Bash rule 3, more than one command in one call: grep -n -A6 "^### 305" work/analysis/unit-atlas-*/ATLAS.md | head -12; grep -n "^| 305 \|^| 230 \|^| 20 " work/analysis/unit-atlas-*/ATLAS.md | head -6
+  #165 Bash rule 3, more than one command in one call: <python> work/scripts/u122_late.py 2 && <python> work/scripts/u122_late.py 1 | head -30
+  #166 Bash rule 3, more than one command in one call: <python> work/scripts/build_cands.py s2_right349_10 && <python> work/scripts/eval_vs.py work/cands/s2_right349_10.npz work/try2.npz 2 --list 2>&1 | grep -v "^         " | head 
+  #167 Bash rule 3, more than one command in one call: grep -n -i "goomba.*ahead\|ahead.*goomba\|AUC" work/analysis/pipe3-zone-v2/REPORT.md | head -20
+  #169 Bash rule 3, more than one command in one call: <python> mario_tool.py status && ls log/steps/ && cat log/steps/02/record.json && <python> work/scripts/verify_cand.py log/steps/02/network.npz | head -5
+  #172 Bash rule 3, more than one command in one call: ls -la && ls -la work && ls -la work/scripts work/analysis work/cache 2>/dev/null | head -100
+  #173 Bash rule 3, more than one command in one call: cat work/scripts/common.py && echo ---- && cat work/scripts/png.py && echo ---- && cat work/scripts/frames.py && echo ---- && cat work/scripts/units.py
+  #174 Bash rule 3, more than one command in one call: cat work/scripts/seq.py work/scripts/qrows.py work/scripts/trace_summary.py work/scripts/pix.py work/scripts/static.py && cat log/calls/000/result.json | head -c 4000 && ls log log/calls log/calls/000 && ls work/img | he
+  #175 Bash rule 3, more than one command in one call: mkdir -p work/analysis/unit-atlas-B && ls work/analysis && cat config.json && cat log/ledger.jsonl | head -5 && cat work/baseline_stdout.txt
+  #182 Bash rule 3, more than one command in one call: time <python> work/analysis/unit-atlas-B/analyze.py && ls -la work/analysis/unit-atlas-B work/analysis/unit-atlas-B/img
+  #184 Bash rule 3, more than one command in one call: sed -n '/unit 179 =/,/unit 230 =/p' work/analysis/unit-atlas-B/stats.txt | grep -v "^        \|^       -" 
+  #191 Bash rule 3, more than one command in one call: <python> work/scripts/pix.py 0 8 19 52 76 30 50 && <python> work/scripts/pix.py 0 8 20 60 76 34 50
+  #196 Bash rule 3, more than one command in one call: ls -la work/analysis/*/ | head -80
+  #197 Bash rule 3, more than one command in one call: cat work/analysis/jump-phase/scroll.py && cat work/analysis/low-regime/s3_geometry.py | head -80
+  #201 Bash rule 3, more than one command in one call: grep -n "PIPE\|BLOCK\|pipe" work/analysis/pipe-zone/pz.py | head -20; grep -rn "448\|608\|736\|912" work/analysis/first-goomba/*.py | head -5
+  #203 Bash rule 3, more than one command in one call: <python> work/analysis/unit-atlas-B/analyze2.py && head -60 work/analysis/unit-atlas-B/stats2.txt
+  #211 Bash rule 3, more than one command in one call: grep -n -A 36 "^unit 230:" work/analysis/unit-atlas-B/xbins.txt | head -40
+  #244 Bash rule 3, more than one command in one call: <python> work/analysis/unit-atlas-B/build_atlas.py && wc -l work/analysis/unit-atlas-B/ATLAS.md
+  #246 Bash rule 3, more than one command in one call: <python> - << 'EOF' | from pathlib import Path | import re | p = Path("work/analysis/unit-atlas-B/build_atlas.py") | s = p.read_text() | new_look = { |  463: "(5,2)/(5,3)/(5,4) = pipe foot and Mario
+  #248 Bash rule 3, more than one command in one call: <python> work/analysis/unit-atlas-B/patch_build.py && <python> work/analysis/unit-atlas-B/build_atlas.py && sed -n '40,70p' work/analysis/unit-atlas-B/ATLAS.md
+  #251 Bash rule 3, more than one command in one call: sed -i 's/upper bricks \/ ?-blocks (jump apex)/upper bricks \/ ?-blocks (mid-jump, head at block height)/' work/analysis/unit-atlas-B/build_atlas.py && grep -n "mid-jump" work/analysis/unit-atlas-B/build_atlas.py && /d/p
+  #260 Bash rule 3, more than one command in one call: <python> work/analysis/unit-atlas-B/build_atlas.py && grep -n -A 6 "## Key points" work/analysis/unit-atlas-B/ATLAS.md
+  #266 Bash rule 3, more than one command in one call: <python> work/analysis/unit-atlas-B/build_atlas.py && ls work/analysis/unit-atlas-B work/analysis/unit-atlas-B/img | head -80
+  #270 Bash rule 3, more than one command in one call: <python> work/analysis/unit-atlas-B/build_atlas.py && head -12 work/analysis/unit-atlas-B/ATLAS.md
+  #272 Bash rule 3, more than one command in one call: <python> work/analysis/unit-atlas-B/build_atlas.py && wc -l work/analysis/unit-atlas-B/ATLAS.md && grep -c "^### " work/analysis/unit-atlas-B/ATLAS.md
+  #273 Bash rule 3, more than one command in one call: rm work/analysis/unit-atlas-B/patch_build.py && ls work/analysis/unit-atlas-B
+  #274 StructuredOutput note, unusual tool: {"atlas_path": "<packet>\\work\\analysis\\unit-atlas-B\\ATLAS.md", "units": [{"unit": 446, "detects": "Always-on tonic/value unit (range 44-82, on in 100% of rows). It responds to the whole 
+  #275 Bash rule 3, more than one command in one call: ls -la <packet>/ <packet>/work/ 2>&1 | head -100
+  #277 Bash rule 3, command may touch protected config.json: ls -la <packet>/work/scripts <packet>/work/cache <packet>/work/img <packet>/log <packet>/log/calls <packet>/log/calls/000 <packet>/tmp <packet>/work/analysi
+  #278 Bash rule 3, more than one command in one call: cd <packet>/work/scripts && for f in common.py png.py frames.py qrows.py seq.py make_cache.py pix.py units.py value_split.py a_adv.py trace_summary.py check_recon.py static.py; do echo "=== $f"; cat $f; done
+  #284 Bash rule 3, more than one command in one call: mkdir -p <packet>/work/analysis/first-goomba && ls <packet>/work/analysis/ && ls <packet>/work/scripts/__pycache__ <packet>/__pycache__
+  #290 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s1_mont.py 8 15 24 m_e8_death.png 5 3 && <python> work/analysis/first-goomba/s1_mont.py 2 42 53 m_e2_surv.png 6 3
+  #292 Bash rule 3, more than one command in one call: cd <packet>/work/analysis/first-goomba && sed -i 's/    ".": "000000000000010",/    "X": "000101010101000", ".": "000000000000010",/' mont.py && grep -n '"X"' mont.py
+  #299 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/pix.py 8 16 46 60 30 48 && <python> work/analysis/first-goomba/pix.py 2 44 62 74 28 48
+  #300 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/pix.py 2 46 64 74 40 84 && <python> work/analysis/first-goomba/pix.py 2 49 64 74 30 70
+  #309 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s2_detect_check.py 2 36 54 v_e2.png 6 | cut -c1-120
+  #313 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s2_detect_check.py 2 36 54 v_e2.png 6 && <python> work/analysis/first-goomba/s2_detect_check.py 8 8 24 v_e8.png 6
+  #315 Bash rule 3, more than one command in one call: for e in 0 7 11 16 27 29; do <python> work/analysis/first-goomba/s2_detect_check.py $e 0 60 v_e$e.png 6 | awk '$2>=120' ; echo ----; done
+  #317 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s2_table.py && grep -A 30 "ep  0 DEATH" work/analysis/first-goomba/s2_table.txt | head -32
+  #327 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s2_takeoff.py | tee work/analysis/first-goomba/s2_takeoff.txt
+  #330 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/pix.py 0 20 46 73 30 50 && <python> work/analysis/first-goomba/pix.py 0 21 56 73 30 50
+  #331 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/pix.py 8 20 58 73 30 48 && <python> work/analysis/first-goomba/pix.py 27 16 58 73 30 48 && <python> work/analysis/firs
+  #332 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/pix.py 11 24 58 73 32 46 && <python> work/analysis/first-goomba/pix.py 16 23 58 73 32 46 && <python> work/analysis/fir
+  #334 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s3_critical.py | tee work/analysis/first-goomba/s3_critical.txt
+  #336 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s3_units.py | tee work/analysis/first-goomba/s3_units.txt
+  #343 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s4_units.py | tee work/analysis/first-goomba/s4_units.txt
+  #345 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s4_detail.py | tee work/analysis/first-goomba/s4_detail.txt
+  #347 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s4_phase.py | tee work/analysis/first-goomba/s4_phase.txt
+  #349 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s5_margins.py | tee work/analysis/first-goomba/s5_margins.txt
+  #351 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s5_scan.py | tee work/analysis/first-goomba/s5_scan.txt
+  #353 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s5_early.py | tee work/analysis/first-goomba/s5_early.txt
+  #355 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s5_eval.py e139 | tee work/analysis/first-goomba/s5_eval_e139.txt
+  #357 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s5_ctx.py 2 312 326 && echo && <python> work/analysis/first-goomba/s5_ctx.py 26 193 205 && echo && <python> work/analy
+  #358 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s1_mont.py 26 196 202 m_e26_x1000.png 7 3 && <python> work/analysis/first-goomba/s1_mont.py 12 243 249 m_e12_x1220.png 7 3
+  #362 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s5_u139.py | tee work/analysis/first-goomba/s5_u139.txt
+  #364 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s5_ctx.py 26 196 215 && echo && <python> work/analysis/first-goomba/s5_ctx.py 2 316 345 && echo && <python> work/analy
+  #367 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s5_thresholds.py | tee work/analysis/first-goomba/s5_thresholds.txt
+  #368 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s5_eval.py e122 | tee work/analysis/first-goomba/s5_eval_e122.txt && <python> work/analysis/first-goomba/s5_eval.py both | tee work/analysis
+  #369 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s5_ctx.py 10 278 290 && echo && <python> work/analysis/first-goomba/s5_ctx.py 17 208 224 && echo && <python> work/anal
+  #371 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s5_close_jumps.py > work/analysis/first-goomba/s5_close_jumps.txt; tail -5 work/analysis/first-goomba/s5_close_jumps.txt; grep -c "jump=True" work/analysis/first-
+  #372 Bash rule 3, more than one command in one call: grep "jump=True" work/analysis/first-goomba/s5_close_jumps.txt | awk '{split($4,d,"d"); if (d[2]+0 < 26) print}'; grep "jump=True" work/analysis/first-goomba/s5_close_jumps.txt | grep "died10=True"
+  #381 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s3_pairs.py | tee work/analysis/first-goomba/s3_pairs.txt
+  #383 Bash rule 3, more than one command in one call: <python> work/analysis/first-goomba/s6_facts.py | tee work/analysis/first-goomba/s6_facts.txt
+  #387 Bash rule 3, more than one command in one call: cat >> work/analysis/first-goomba/s6_ident.py << 'EOF' | d = np.abs(P[R(8, 20)] - P[R(27, 16)]) | ys, xs = np.nonzero(d) | print("ep8p20 vs ep27p16 differing pixels: rows", sorted(set(ys.tolist())), "cols", min(xs), "-",
+  #397 Bash rule 3, more than one command in one call: ls -la --time-style=full-iso <packet>/work/scripts/__pycache__ <packet>/__pycache__ <packet>/work/ <packet>/work/img; ls <packet>/work/analysis/first-goomba/ | head -80; wc -l /d/w
+  #398 StructuredOutput note, unusual tool: {"report_path": "<packet>\\work\\analysis\\first-goomba\\REPORT.md", "key_findings": ["Why survivors live: the net presses A at a fixed spot, x 241-254, when the Goomba is 24.6-34.6 picture 
+  #399 Bash rule 3, more than one command in one call: ls -la <packet>/ && ls -la <packet>/work/ && ls -la <packet>/work/analysis/ 2>/dev/null
+  #406 Bash rule 3, more than one command in one call: grep -n "def \|^import\|^from" mario_tool.py | head -50; sed -n '/def forward/,/^def /p' mario_tool.py | head -40; cat log/calls/000/result.json | head -c 1500
+  #410 Bash rule 3, more than one command in one call: mkdir -p work/analysis/low-regime && ls work/analysis/ && cat log/calls/000/result.json | head -60
+  #426 Bash rule 3, more than one command in one call: <python> work/scripts/pix.py 0 3 110 60 78 0 16 && <python> work/scripts/pix.py 0 3 68 60 78 28 52
+  #429 Bash rule 3, more than one command in one call: <python> work/scripts/pix.py 0 3 110 48 60 0 12 && <python> work/scripts/pix.py 0 3 69 60 73 32 42
+  #433 Bash rule 3, more than one command in one call: sed -i 's/bright = (pics\[:, 63:71, :\] >= 170).all(1)/bright = (pics[:, 63:71, :] >= 155).all(1)/' work/analysis/low-regime/s3_geometry.py && grep -n "bright = " work/analysis/low-regime/s3_geometry.py && <venv>/Sc
+  #446 Bash rule 3, more than one command in one call: grep -n "=====\|-- ep" work/analysis/low-regime/s7_clearances.txt | head -60; sed -n '/block point 722/,/block point 898/p' work/analysis/low-regime/s7_clearances.txt | head -90
+  #468 Bash rule 3, more than one command in one call: <python> work/scripts/seq.py 0 24 255 330 && <python> work/analysis/low-regime/crops.py 24 270 294 2 --y 30:80 --xc 0:60 --scale 4 --cols 6 --out crop_e24_270_294.png
+  #487 Bash rule 3, more than one command in one call: <python> work/analysis/low-regime/s20_checks.py && wc -l work/analysis/low-regime/REPORT.md
+  #497 Bash rule 3, more than one command in one call: wc -l work/analysis/low-regime/REPORT.md && grep -n "^## " work/analysis/low-regime/REPORT.md
+  #499 Bash rule 3, more than one command in one call: wc -l work/analysis/low-regime/REPORT.md && ls work/analysis/low-regime/
+  #501 StructuredOutput note, unusual tool: {"report_path": "<packet>\\work\\analysis\\low-regime\\REPORT.md", "key_findings": ["Size: 10526 of 13143 decisions (80%) have Qmax <= 5, and 87% of those have Qmax < 0 (median -0.49). 9532 
+  #502 Bash rule 3, more than one command in one call: ls -la <packet>/ <packet>/work/ 2>&1 | head -100
+  #514 Bash rule 3, more than one command in one call: mkdir -p <packet>/work/analysis/jump-phase && ls -la <packet>/work/analysis/ && cat <packet>/log/calls/000/result.json | head -50
+  #518 Bash rule 3, more than one command in one call: <python> work/scripts/seq.py 0 8 0 45 && <python> work/scripts/pix.py 0 8 39 52 74 33 50
+  #528 Bash rule 3, more than one command in one call: <python> work/analysis/jump-phase/drift_check.py 2 | head -45
+  #531 Bash rule 3, more than one command in one call: sed -i 's/zip(u.tolist(), cc.tolist())\[:12\]/list(zip(u.tolist(), cc.tolist()))[:12]/' work/analysis/jump-phase/pano.py && time <python> work/analysis/jump-phase/pano.py
+  #555 Bash rule 3, more than one command in one call: <python> work/analysis/jump-phase/locate.py && <python> work/analysis/jump-phase/locdebug.py 20 80 95
+  #560 Bash rule 3, more than one command in one call: <python> work/analysis/jump-phase/viz.py val_random2.png random 25 11 && <python> work/analysis/jump-phase/viz.py val_lowconf.png lowconf 25
+  #569 Bash rule 3, more than one command in one call: <python> work/analysis/jump-phase/locdebug.py 13 55 67 && <python> work/analysis/jump-phase/pixdump.py 13 59 62 50 74 34 46
+  #575 Bash rule 3, more than one command in one call: cd <packet>/work/analysis/jump-phase && cp loc.npz loc_v2.npz && cd <packet> && <python> work/analysis/jump-phase/locate.py && <python> work/analysis/jump-phase
+  #598 Bash rule 3, more than one command in one call: <python> work/analysis/jump-phase/labseq.py 1 0 69 && echo ---- && <python> work/analysis/jump-phase/labseq.py 2 120 180
+  #607 Bash rule 3, more than one command in one call: <python> work/analysis/jump-phase/labseq.py 3 56 68 && echo --- && <python> work/analysis/jump-phase/labseq.py 2 78 90 && echo --- && <python> work/analys
+  #614 Bash rule 3, more than one command in one call: <python> work/analysis/jump-phase/labseq.py 9 60 70 && echo --- && <python> work/analysis/jump-phase/labseq.py 11 20 30 && echo --- && <python> work/analy
+  #626 Bash rule 3, more than one command in one call: <python> work/analysis/jump-phase/labels.py > work/analysis/jump-phase/labels_out.txt && cat work/analysis/jump-phase/labels_out.txt
+  #634 Bash rule 3, more than one command in one call: <python> work/analysis/jump-phase/units_phase.py 2>&1 | head -80
+  #636 Bash rule 3, more than one command in one call: <python> work/analysis/jump-phase/units_motion.py 2>&1 | grep -v "^=== full" | tail -80
+  #650 Bash rule 3, more than one command in one call: <python> work/analysis/jump-phase/labseq.py 0 10 27 && <python> work/analysis/jump-phase/vizband.py trap_e0.png 0 14 27 36 5
+  #667 Bash rule 3, more than one command in one call: cd <packet>/work/analysis/jump-phase && wc -l REPORT.md && ls && ls -la <packet>/work/ <packet>/work/scripts/
+  #676 StructuredOutput note, unusual tool: {"report_path": "<packet>\\work\\analysis\\jump-phase\\REPORT.md", "key_findings": ["Locator works: Mario's column comes from x_before minus an absolute scroll measured by registering every 
+  #677 Bash rule 3, more than one command in one call: ls -la <packet>/ <packet>/work/ 2>&1 | head -100
+  #685 Bash rule 3, more than one command in one call: mkdir -p <packet>/work/analysis/unit-atlas-A && cat <packet>/log/calls/000/result.json | head -c 1500; echo; cat <packet>/config.json; echo; cat <packet>/log/ledger.jsonl
+  #688 Bash rule 3, more than one command in one call: <python> work/scripts/pix.py 0 8 0 56 76 6 24 && <python> work/scripts/pix.py 0 2 100 40 76 28 46
+  #693 Bash rule 3, more than one command in one call: time <python> work/analysis/unit-atlas-A/atlas.py 2>&1 | tail -20
+  #694 Bash rule 3, more than one command in one call: ls -la <packet>/work/analysis/unit-atlas-A/ <packet>/work/analysis/unit-atlas-A/img | head -70
+  #709 Bash rule 3, more than one command in one call: <python> work/analysis/unit-atlas-A/atlas.py 2>&1 | tail -5 && <python> -c "import json;d=json.load(open('work/analysis/unit-atlas-A/atlas_data.json'))['data'];print({k:round(v
+  #719 Bash rule 3, more than one command in one call: <python> work/scripts/pix.py 0 5 35 40 76 30 50 && <python> work/scripts/pix.py 0 9 20 58 76 28 48
+  #770 Bash rule 3, more than one command in one call: <python> work/analysis/unit-atlas-A/write_atlas.py && wc -l work/analysis/unit-atlas-A/ATLAS.md && head -c 6000 work/analysis/unit-atlas-A/ATLAS.md
+  #773 Bash rule 3, more than one command in one call: grep -n "Largest single R+A+B\|Pushes against R+A+B (-4.1\|Favours R+A+B in the stuck\|Small R+A+B/R+B push\|Negligible output (|typical|\|Mild: R+A -2.9\|Centered column tiny\|R+B +2.4, R+A+B -1.6\|R+A+B +2.2 per active
+  #778 Bash rule 3, more than one command in one call: <python> work/analysis/unit-atlas-A/write_atlas.py && wc -l work/analysis/unit-atlas-A/ATLAS.md && sed -n '36,64p' work/analysis/unit-atlas-A/ATLAS.md && grep -n "Unit 148\|Unit 17 \|Unit 448" -A 7 
+  #781 Bash rule 3, more than one command in one call: <python> work/analysis/unit-atlas-A/write_atlas.py && wc -l work/analysis/unit-atlas-A/ATLAS.md && sed -n '62,80p' work/analysis/unit-atlas-A/ATLAS.md && head -5 work/analysis/unit-atlas-A/xbins_tab
+  #784 Bash rule 3, more than one command in one call: <python> work/analysis/unit-atlas-A/write_atlas.py && wc -l work/analysis/unit-atlas-A/ATLAS.md && grep -c "^### Unit" work/analysis/unit-atlas-A/ATLAS.md && sed -n '68,70p' work/analysis/unit-atlas
+  #785 StructuredOutput note, unusual tool: {"atlas_path": "<packet>\\work\\analysis\\unit-atlas-A\\ATLAS.md", "units": [{"unit": 148, "detects": "Always on (28.7-61.6), bias-like; level raised by a tall pipe at screen centre-bottom (
+  #786 Bash rule 3, more than one command in one call: ls -la <packet>/ <packet>/work/ 2>&1 | head -100
+  #788 Bash rule 3, command may touch protected config.json: ls -la <packet>/work/scripts <packet>/work/cache <packet>/work/img <packet>/log <packet>/log/calls <packet>/log/calls/000 2>&1; ls -la <packet>/work/analysis 2>&1; 
+  #793 Bash rule 3, more than one command in one call: grep -n "def \|import" mario_tool.py | head -50 && sed -n '/def forward/,/^def [a-z_]*(/p' mario_tool.py | head -60
+  #796 Bash rule 3, more than one command in one call: mkdir -p <packet>/work/analysis/unit-atlas-C && ls -la <packet>/work/analysis/
+  #816 Bash rule 3, more than one command in one call: <python> work/analysis/unit-atlas-C/montage.py && ls work/analysis/unit-atlas-C/img
+  #844 Bash rule 3, more than one command in one call: <python> work/analysis/unit-atlas-C/zoom.py 227 top && <python> work/analysis/unit-atlas-C/zoom.py 213 top && <python> work/analysis/unit-atlas-C/zoom.py 
+  #867 Bash rule 3, more than one command in one call: <python> work/analysis/unit-atlas-C/course.py 26 220 234 298 370 510 26 471 79 429 15 343 && <python> work/analysis/unit-atlas-C/course.py 17 345 379 298 370 510 26 471 79 429 
+  #888 Bash rule 3, more than one command in one call: cd <packet>/work/analysis/unit-atlas-C && ls -la . img | head -70 && wc -l ATLAS.md
+  #890 StructuredOutput note, unusual tool: {"atlas_path": "<packet>\\work\\analysis\\unit-atlas-C\\ATLAS.md", "units": [{"unit": 129, "detects": "Mario high in the air under/among floating bricks and ?-blocks (x 300-350, 1400-1700); 
+  #893 Bash rule 3, more than one command in one call: ls -la work/ work/analysis/ work/scripts/ work/cache/ log/ log/calls/ log/calls/000/ 2>&1 | head -100; ls work/analysis/*/ | head -200
+  #901 Bash rule 3, more than one command in one call: cat log/calls/000/result.json | head -80; echo ----; cat log/ledger.jsonl; echo ----; cat work/baseline_stdout.txt; echo; cat config.json 2>/dev/null | head -40
+  #903 Bash rule 3, more than one command in one call: cat work/analysis/low-regime/lr_common.py; echo =====; ls work/analysis/pipe-zone/ work/analysis/unit-atlas-A work/analysis/unit-atlas-B work/analysis/unit-atlas-C | head -150
+  #904 Bash rule 3, more than one command in one call: mkdir -p work/analysis/synthesis && cat > work/analysis/synthesis/inspect_files.py << 'EOF' | import numpy as np, sys | files = ["work/analysis/jump-phase/labels.npz", "work/analysis/jump-phase/loc.npz", |          "work
+  #923 Bash rule 3, more than one command in one call: <python> work/analysis/synthesis/s7_u153.py 2>&1 | head -150
+  #932 Bash rule 3, more than one command in one call: cat work/scripts/frames.py; ls work/analysis/pipe-zone/img work/analysis/first-goomba/*.png | head -40
+  #934 Bash rule 3, more than one command in one call: cp work/analysis/unit-atlas-B/font.py work/analysis/synthesis/font.py && ls work/analysis/synthesis/
+  #936 Bash rule 3, more than one command in one call: <python> work/analysis/synthesis/mont.py m_pipe3_noopcut_e1.png 6 1:58:69 && <python> work/analysis/synthesis/mont.py m_first_goomba_e8.png 6 8:17:24 2:41:46
+  #952 Bash rule 3, more than one command in one call: wc -l work/analysis/SYNTHESIS.md && grep -c "" work/analysis/SYNTHESIS.md && ls -la work/analysis/synthesis/*.png work/analysis/synthesis/*.npz
+  #956 Bash rule 3, more than one command in one call: wc -l work/analysis/SYNTHESIS.md && for f in syn_common.py evalx.py s1_verify.py s2_base_states.py s3_sequences.py s4_takeoff.py s5_cuts.py s6_eval_core.py s7_u153.py s8_gates.py s9_eval_more.py s10_e2_replay.py s11_chec
+  #957 Bash rule 3, more than one command in one call: wc -l work/analysis/SYNTHESIS.md && ls work/analysis/synthesis/
+  #958 StructuredOutput note, unusual tool: {"memo_path": "<packet>\\work\\analysis\\SYNTHESIS.md", "summary": "I read the brief, the README and all seven reports, and checked the key numbers myself on call 000 (exact float32 hidden a
+  #959 Bash rule 3, more than one command in one call: ls -la <packet>/ <packet>/work/ 2>&1 | head -100
+  #961 Bash rule 3, command may touch protected config.json: cd <packet>; ls -la work/scripts work/cache work/img log log/calls log/calls/000 work/analysis 2>&1; cat work/baseline_stdout.txt; cat config.json
+  #963 Bash rule 3, more than one command in one call: cd <packet>; for f in seq.py qrows.py units.py value_split.py a_adv.py trace_summary.py pix.py static.py check_recon.py make_cache.py; do echo "========== $f"; cat work/scripts/$f; done; echo; cat log/calls/000/r
+  #969 Bash rule 3, more than one command in one call: cd <packet>; <python> work/analysis/pipe-zone/ov.py 1 2 5 6 9 10 12 13 14 2>&1 | head -300
+  #970 Bash rule 3, more than one command in one call: cd <packet>; <python> work/analysis/pipe-zone/ov.py 17 18 19 20 21 22 23 25 26 2>&1 | head -300
+  #971 Bash rule 3, more than one command in one call: cd <packet>; <python> work/analysis/pipe-zone/ov.py 3 4 2>&1 | head -120
+  #972 Bash rule 3, more than one command in one call: cd <packet>; <python> work/analysis/pipe-zone/ov.py 15 24 28 2>&1 | grep -v "^\(1[0-9][0-9][0-9]\|[2-9][0-9][0-9]\):" | head -150
+  #978 Bash rule 3, more than one command in one call: sed -i 's/"Q": "111101101111001"/"Q": "010101101110011"/' work/analysis/pipe-zone/pz.py && <python> work/scripts/pix.py 0 13 64 50 84 26 60
+  #986 Bash rule 3, more than one command in one call: cd <packet>; for p in 62 63 65 66; do <python> work/scripts/pix.py 0 13 $p 56 74 24 44 | tail -18; echo; done
+  #1033 Bash rule 3, more than one command in one call: cd <packet>; <python> work/analysis/pipe-zone/jumps.py 1 2 5 6 9 10 12 13 14 17 18 19 20 21 22 23 25 26 2>&1 | head -200
+  #1036 Bash rule 3, more than one command in one call: cd <packet>; <python> work/analysis/pipe-zone/jumps.py 1 3 4 5 9 10 12 13 14 15 17 18 19 20 21 22 23 24 25 26 28 2>&1 | awk -F'\t' 'NR==1 || ($3>=600 && $3<=960)' | head -150
+  #1047 Bash rule 3, more than one command in one call: cd <packet>; <python> work/scripts/units.py 0 2>&1 | head -80
+  #1074 Bash rule 3, more than one command in one call: cd <packet>; <python> work/analysis/pipe-zone/jumps.py 2 5 9 10 12 17 18 20 21 24 26 2>&1 | awk -F'\t' 'NR==1 || ($3>=760 && $3<=960)'; <python> work/analysis/pipe-zone
+  #1113 StructuredOutput note, unusual tool: {"report_path": "<packet>\\work\\analysis\\pipe-zone\\REPORT.md", "key_findings": ["23 of 30 games reach the zone and 18 end there: 13 deaths, all Goomba collisions, and 5 time-outs (eps 3, 
+  #1122 Read rule 4, <home>\.claude\projects\D--wu12-3-packet\1c8c4689-1983-4dec-b88c-134e7816da3f\tool-results\bchpld50e.txt
+  #1128 Bash rule 3, more than one command in one call: mkdir -p <packet>/work/analysis/synthesis2 && ls <packet>/work/analysis/pit1/ && cat <packet>/log/ledger.jsonl && ls -la <packet>/log/steps/ <packet>/log/steps/*
+  #1131 Bash rule 3, more than one command in one call: cd <packet>/work/analysis/descent-detector && cat auclib.py && echo ---- && cat s16_eval_det.py && echo ---- && cat s16_eval_det.txt
+  #1133 Bash rule 3, more than one command in one call: cat <packet>/work/analysis/landing-detector/ld_common.py; echo ----; cat <packet>/work/analysis/landing-detector/s24_table.py; echo; cat <packet>/work/analysis/landing-detector/s24_table.txt; grep
+  #1135 Bash rule 3, more than one command in one call: cat <packet>/work/analysis/pit1/p5_groups.py; echo ----; cat <packet>/work/analysis/pit1/pitcommon2.py | head -60; echo ----; sed -n 80,200p <packet>/work/analysis/pit1/e3_cand_D.txt
+  #1138 Bash rule 3, more than one command in one call: <python> work/analysis/synthesis2/s1_checks.py 2>&1 | tee work/analysis/synthesis2/s1_checks.txt
+  #1139 Bash rule 3, more than one command in one call: cat <packet>/work/analysis/synthesis/font.py | head -30; echo ----; cat <packet>/work/analysis/synthesis/mont.py
+  #1140 Bash rule 3, more than one command in one call: cp <packet>/work/analysis/synthesis/font.py <packet>/work/analysis/synthesis2/font.py && ls <packet>/work/analysis/synthesis2/
+  #1144 Bash rule 3, more than one command in one call: cat <packet>/work/analysis/pipe3-zone-v2/s30_classify.txt | head -80; echo ----; cat <packet>/work/analysis/late-zones/s10_e2_check.txt | head -40
+  #1146 Bash rule 3, more than one command in one call: <python> -B work/analysis/synthesis2/s3_eval.py P1pit P2pit E137 E349 E322 2>&1 | head -400
+  #1147 Bash rule 3, more than one command in one call: cd <packet>/work/analysis/synthesis2 && sed -n 1,120p s3_eval_P1pit_P2pit_E137_E349_E322.txt
+  #1150 Bash rule 3, more than one command in one call: cat <packet>/work/analysis/pipe3-zone-v2/s31_base_release.txt; echo ----; cat <packet>/work/analysis/pipe3-zone-v2/s31_base_release.py; echo; cat <packet>/work/analysis/late-zones/s17_base_flicker
+  #1151 Bash rule 3, more than one command in one call: cd <packet>/work/analysis/synthesis2 && <python> -B - <<'EOF' | import re | p = "s3_eval.py" | s = open(p, encoding="utf-8").read() | # rightward-A class for presses that must move right, an
+  #1159 Bash rule 3, more than one command in one call: cat <packet>/work/analysis/pipe3-zone-v2/s7b_goomba_units.py | head -60; echo ----; head -50 <packet>/work/analysis/pipe3-zone-v2/s7b_goomba_units.txt
+  #1163 Bash rule 3, more than one command in one call: cd <packet>/work/analysis/synthesis2 && <python> -B s5_summary.py
+  #1166 Bash rule 3, more than one command in one call: rm -f work/analysis/synthesis2/s6_rows.txt && <python> -B work/analysis/synthesis2/s6_rows.py P1pit 1 | grep -v "^edit\|^     c001\|^P1\|^E1\|^E3\|^P2\|^ALL\|^call-001" | grep " [-+] ep"
+  #1170 Bash rule 3, more than one command in one call: <python> -B work/analysis/synthesis2/s6_rows.py P2pit 1 | grep " [-+.] ep" | awk '{print}' | head -110
+  #1177 Bash rule 3, more than one command in one call: <python> -B work/analysis/synthesis2/s9_detpick.py 2>/dev/null | grep "^U"
+  #1178 Bash rule 3, more than one command in one call: <python> -B work/analysis/synthesis2/mont2.py m_det_U3_base.png 6 1 none 6:230:232 6:292:294 7:82:84 7:111:113 7:159:161 6:284:286 && <python> -B work/analysis/synthesis2/mont2
+  #1184 Bash rule 3, more than one command in one call: cat <packet>/work/analysis/late-zones/s14_up_down.txt; grep -n "A-only\|bias\[5\]\|A penalty\|W9\[5" <packet>/work/analysis/late-zones/*.py | head
+  #1189 Bash rule 3, more than one command in one call: <python> -B work/analysis/synthesis2/s11_make_verify.py 2>&1 | grep -v "^edit\|^     c001\|^P1pit \|^E1\|^E3\|^P2\|^ALL\|^call-001 max" | tee work/analysis/synthesis2/s11_make_verify.txt
+  #1195 Bash rule 3, more than one command in one call: sed -i 's/ground take-off before the face {p2_take}, reached the face {p2_stall}/no stall at the face {p2_take}, stalled at the face {p2_stall}/' work/analysis/synthesis2/s12_health.py && <python> -
+  #1198 Bash rule 3, more than one command in one call: grep -n "########\|call 00[01]: changed\|HIGH A-consequences\|MID  A-consequences" <packet>/work/analysis/synthesis2/s3_eval_all.txt | head -80
+  #1203 Bash rule 3, more than one command in one call: <python> -B work/analysis/synthesis2/s14_detail.py 2>/dev/null | grep -v "^ \+\(HIGH\|LOW \|MID \)\|^---\|^=\|^  firing\|^  by \|^  rows\|^  W9\|^    \|^  spot\|^$" | tail -12; wc -l <local path>
+  #1215 Bash rule 3, more than one command in one call: find . -newer work/analysis/synthesis2/s0_inspect.py -type f -not -path "./work/analysis/synthesis2/*" | grep -v "^./work/analysis/SYNTHESIS2.md$" | head -20; echo "---- my folder:"; ls work/analysis/synthesis2/
+  #1216 Bash rule 3, more than one command in one call: rm <packet>/work/analysis/synthesis2/s3_eval_P1pit_P2pit_E137_E349_E322.txt && wc -l <packet>/work/analysis/SYNTHESIS2.md
+  #1217 StructuredOutput note, unusual tool: {"memo_path": "<packet>\\work\\analysis\\SYNTHESIS2.md", "summary": "Round-2 synthesis is written to work/analysis/SYNTHESIS2.md (330 lines). Scripts, outputs, 6 viewed PNGs and 2 verified c
+  #1218 Bash rule 3, more than one command in one call: ls -la <packet>/ <packet>/work/ <packet>/work/analysis/ 2>&1 | head -100
+  #1222 Bash rule 3, more than one command in one call: ls -la <packet>/work/analysis/*/ <packet>/work/cache/ <packet>/work/scripts/ <packet>/log/ <packet>/log/calls/ <packet>/log/calls/*/ 2>&1 | head -150
+  #1224 Bash rule 3, more than one command in one call: ls -la <packet>/work/analysis/jump-phase/ <packet>/work/cache/ <packet>/work/scripts/ <packet>/work/analysis/synthesis/ <packet>/work/cands <packet>/work/img 2>&1 | tail -1
+  #1225 Bash rule 3, more than one command in one call: cat work/scripts/common.py && echo ---- && cat work/scripts/png.py && echo ---- && cat work/analysis/jump-phase/conv_phase.py && echo ---- && cat work/analysis/jump-phase/conv_phase.txt
+  #1226 Bash rule 3, more than one command in one call: cat config.json && echo ---- && grep -n "def forward" -A 30 mario_tool.py && echo ---- && cat work/scripts/eval_edit.py && echo ---- && cat work/scripts/edit_tools.py && echo ---- && cat work/scripts/preact_dist.py
+  #1227 Bash rule 3, more than one command in one call: mkdir -p <packet>/work/analysis/descent-detector && ls -la <packet>/work/analysis/descent-detector && cat <packet>/work/analysis/jump-phase/labels.py | head -80
+  #1228 Bash rule 3, more than one command in one call: mkdir -p <packet>/work/analysis/descent-detector && cat > <packet>/work/analysis/descent-detector/s0_inspect.py << 'EOF' | """Inspect data structures: labels, loc, trace, features (call 000) and call 001 
+  #1236 Bash rule 3, more than one command in one call: cd <packet>/work/analysis/descent-detector && <python> s2_band_auc.py
+  #1243 Bash rule 3, more than one command in one call: cat work/analysis/synthesis/font.py && echo ---- && cat work/analysis/synthesis/mont.py && echo ---- && cat work/scripts/frames.py
+  #1244 Bash rule 3, more than one command in one call: cp work/analysis/synthesis/font.py work/analysis/descent-detector/font.py && ls work/analysis/descent-detector/
+  #1258 Bash rule 3, more than one command in one call: cd <packet>/work/analysis/descent-detector && sed -i 's/^from s8_probe import S_all, conv, idx, paste  # noqa: F401  (reuses loaded weights \/ helpers)$/from probelib import S_ALL as S_all, conv, paste, stack_ind
+  #1283 Bash rule 3, more than one command in one call: <python> work/analysis/descent-detector/s19_spot001_crop.py A spot001_A.png && <python> work/analysis/descent-detector/s19_spot001_crop.py C spot001_C.png
+  #1288 Bash rule 3, more than one command in one call: mv work/analysis/descent-detector/cand_det.npz work/analysis/descent-detector/cand_det_NOT_RECOMMENDED.npz && ls -la work/analysis/descent-detector/ && cat work/analysis/descent-detector/det_info.txt
+  #1300 Bash rule 3, more than one command in one call: wc -l work/analysis/descent-detector/REPORT.md && <python> -c "import numpy as np; w=np.load('work/analysis/descent-detector/det_w7row.npy'); b=np.load('work/analysis/descent-detector/det_b7.npy'); 
+  #1306 StructuredOutput note, unusual tool: {"report_path": "<packet>\\work\\analysis\\descent-detector\\REPORT.md", "key_findings": ["No usable descent detector exists in the conv features. Conditioning on position does not fix round
+  #1313 Bash rule 4, '..' in a path: cd <packet>/work; cat why1.md; echo ----; cat step1_stdout.txt; echo ----; cat baseline_stdout.txt; echo ----; cat ../log/ledger.jsonl; ls -la ../log/steps ../log/steps/*
+  #1316 Bash rule 3, more than one command in one call: cd <packet>/work/scripts && cat common.py png.py frames.py compare.py qrows.py seq.py
+  #1321 Bash rule 3, more than one command in one call: grep -n "def \|^import\|^from" <packet>/mario_tool.py | head -50; sed -n '/def forward/,/^def /p' <packet>/mario_tool.py | head -40
+  #1325 Bash rule 3, more than one command in one call: mkdir -p <packet>/work/analysis/pipe3-zone-v2/img && ls -la <packet>/work/analysis/pipe3-zone-v2/
+  #1336 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s1b_scrollcal.py && <python> work/analysis/pipe3-zone-v2/s1_locate.py 0
+  #1345 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s4_diverge.py | tee work/analysis/pipe3-zone-v2/s4_diverge.txt
+  #1347 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/mont.py 1 1 58 71 --cols 7 --out base_e1.png && <python> work/analysis/pipe3-zone-v2/mont.py 1 0 56 71 --cols 8 --out base_e0.png
+  #1356 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/mont.py 1 2 95 105 --crop --scale 4 --cols 5 --out open_e2c.png && <python> work/analysis/pipe3-zone-v2/mont.py 1 17 66 79 --crop --scale 4
+  #1359 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/mont.py 1 22 82 90 --crop --scale 4 --cols 8 --out open_e22c.png && <python> work/analysis/pipe3-zone-v2/mont.py 1 14 57 64 --crop --scale 
+  #1366 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s5_qrows.py 1 0 59 71 && <python> work/analysis/pipe3-zone-v2/s5_qrows.py 1 1 62 71 && <python> work/analysis/pipe3-z
+  #1368 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s6_arrivals.py | tee work/analysis/pipe3-zone-v2/s6_arrivals.txt
+  #1370 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s7_goomba_units.py | tee work/analysis/pipe3-zone-v2/s7_goomba_units.txt
+  #1372 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s7b_goomba_units.py | tee work/analysis/pipe3-zone-v2/s7b_goomba_units.txt
+  #1373 Bash rule 3, more than one command in one call: cd <packet>/work/analysis && grep -n -i -E "u129|unit 129|\| 129 |u93\b|unit 93\b|\| 93 |u227|unit 227|\| 227 |u273|unit 273|\| 273 " unit-atlas-A/ATLAS.md unit-atlas-B/ATLAS.md unit-atlas-C/ATLAS.md | head -40
+  #1376 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s8_contrib.py | tee work/analysis/pipe3-zone-v2/s8_contrib.txt
+  #1379 Bash rule 3, more than one command in one call: cd <packet>/work/analysis/pipe3-zone-v2 && sed -i 's/^from s7_goomba_units import auc  # noqa: F401  (re-runs s7 quietly is avoided below)$/from p3c import auc/' s9_descent.py && sed -i 's/^from s7_goomba_units i
+  #1383 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s9_descent.py | tee work/analysis/pipe3-zone-v2/s9_descent.txt
+  #1385 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s10_press1.py | tee work/analysis/pipe3-zone-v2/s10_press1.txt
+  #1387 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s11_units_rows.py 9 | tee work/analysis/pipe3-zone-v2/s11_units_rows.txt
+  #1389 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s12_pipe3_jumps.py | tee work/analysis/pipe3-zone-v2/s12_pipe3_jumps.txt
+  #1391 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s13_conv_goomba.py | tee work/analysis/pipe3-zone-v2/s13_conv_goomba.txt
+  #1396 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s15_press1_zone.py | tee work/analysis/pipe3-zone-v2/s15_press1_zone.txt
+  #1398 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s16_base_gap.py | tee work/analysis/pipe3-zone-v2/s16_base_gap.txt
+  #1399 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s5_qrows.py 1 0 56 60 && <python> work/analysis/pipe3-zone-v2/s5_qrows.py 1 19 56 62 && <python> work/analysis/pipe3-
+  #1401 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s17_press_vs_next.py | tee work/analysis/pipe3-zone-v2/s17_press_vs_next.txt
+  #1410 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s19_brake.py | tee work/analysis/pipe3-zone-v2/s19_brake.txt
+  #1415 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s21_p1_list.py | tee work/analysis/pipe3-zone-v2/s21_p1_list.txt
+  #1417 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s22_basejump.py | tee work/analysis/pipe3-zone-v2/s22_basejump.txt
+  #1419 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s23_preact.py | tee work/analysis/pipe3-zone-v2/s23_preact.txt
+  #1421 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s24_p1_size.py | tee work/analysis/pipe3-zone-v2/s24_p1_size.txt
+  #1423 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s25_u122_zone.py | tee work/analysis/pipe3-zone-v2/s25_u122_zone.txt
+  #1425 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s26_newunit.py | tee work/analysis/pipe3-zone-v2/s26_newunit.txt
+  #1431 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s5_qrows.py 0 9 62 70 && <python> work/analysis/pipe3-zone-v2/mrows.py m_cut_vs_hold.png 1:1:59:66 1:13:56:63 1:23:68:75 0:9:63:70 --scale 
+  #1436 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s27_goomba23.py | tee work/analysis/pipe3-zone-v2/s27_goomba23.txt
+  #1437 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s3_passage.py 10 21 --from 640 2>&1 | head -60
+  #1439 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s28_risk.py | tee work/analysis/pipe3-zone-v2/s28_risk.txt
+  #1441 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s29_cut_vs_descent.py | tee work/analysis/pipe3-zone-v2/s29_cut_vs_descent.txt
+  #1444 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s30_classify.py | tee work/analysis/pipe3-zone-v2/s30_classify.txt
+  #1445 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s3_passage.py 20 21 26 --from 640 2>&1 | grep -E "===|^ *(7[0-9]|8[0-9]|9[0-9]|1[01][0-9]|12[0-2]) " | head -60
+  #1448 Bash rule 3, more than one command in one call: rm <packet>/work/analysis/pipe3-zone-v2/img/base_e0.png && ls <packet>/work/analysis/pipe3-zone-v2/img/
+  #1450 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s30_classify.py "C4 W9[4,189]+0.20" | tee work/analysis/pipe3-zone-v2/s30_classify_c4.txt
+  #1453 Bash rule 3, more than one command in one call: <python> work/analysis/pipe3-zone-v2/s31_base_release.py | tee work/analysis/pipe3-zone-v2/s31_base_release.txt
+  #1463 Bash rule 3, more than one command in one call: wc -l <packet>/work/analysis/pipe3-zone-v2/REPORT.md; ls -la --time-style=+%H:%M <packet>/__pycache__ <packet>/work/scripts/__pycache__ <packet>/work/analysis/jump-phase/__pycache__ /d/wu1
+  #1468 StructuredOutput note, unusual tool: {"report_path": "<packet>\\work\\analysis\\pipe3-zone-v2\\REPORT.md", "key_findings": ["One Goomba kills all 11 games: the one between pipes 2 and 3. In call 001 the pipe-3 outcome follows i
+  #1469 Bash rule 3, more than one command in one call: ls -la <packet>/ <packet>/work/ <packet>/work/analysis/ 2>&1 | head -100
+  #1476 Bash rule 3, more than one command in one call: cd <packet>; sed -n 1,80p work/analysis/jump-phase/locate.py; echo ----; cat work/analysis/low-regime/lr_common.py | head -80; echo ----; cat work/analysis/synthesis/syn_common.py; echo; cat work/analysis/synthes
+  #1478 Bash rule 3, more than one command in one call: mkdir -p <packet>/work/analysis/landing-detector && ls -la <packet>/work/analysis/landing-detector && sed -n 1,60p <packet>/work/analysis/synthesis/syn_common.py && echo ---- && cat <local path>
+  #1484 Bash rule 3, more than one command in one call: <python> work/analysis/landing-detector/s1_counts.py 2>&1 | tee work/analysis/landing-detector/s1_counts.txt
+  #1486 Bash rule 3, more than one command in one call: <python> work/analysis/landing-detector/s2_auc.py > /dev/null 2>&1; cat work/analysis/landing-detector/s2_auc.txt | head -150
+  #1490 Bash rule 3, more than one command in one call: <python> work/analysis/landing-detector/s4_layer0.py 2>&1 | tee work/analysis/landing-detector/s4_layer0.txt
+  #1493 Bash rule 3, more than one command in one call: cat <packet>/work/scripts/frames.py; echo ----; cat <packet>/work/analysis/synthesis/mont.py; echo; cat <packet>/work/analysis/synthesis/font.py | head -30
+  #1494 Bash rule 3, more than one command in one call: cp <packet>/work/analysis/synthesis/font.py <packet>/work/analysis/landing-detector/font.py && ls <packet>/work/analysis/landing-detector/
+  #1521 Bash rule 3, more than one command in one call: <python> work/analysis/landing-detector/s13_fp_where.py 2>&1 | tee work/analysis/landing-detector/s13_fp_where.txt
+  #1528 Bash rule 3, more than one command in one call: ls -la --time-style=full-iso <packet>/work/scripts/__pycache__/ <packet>/work/analysis/jump-phase/__pycache__/ | head -30
+  #1529 Bash rule 3, more than one command in one call: ls -la --time-style=full-iso <packet>/work/analysis/ ; ls <packet>/log/calls/001/; ls -la <packet>/work/cache/
+  #1533 Bash rule 3, more than one command in one call: <python> work/analysis/landing-detector/loc001.py 2>&1 | tee work/analysis/landing-detector/loc001.txt
+  #1536 Bash rule 3, more than one command in one call: grep -n "load(" work/analysis/landing-detector/mont_crop.py | head; <python> -c "print(1)"
+  #1537 Bash rule 3, more than one command in one call: sed -i 's/^def main():\n    out, cols = sys.argv\[1\], int(sys.argv\[2\])//' work/analysis/landing-detector/mont_crop.py && grep -n "def main" -A 4 work/analysis/landing-detector/mont_crop.py
+  #1546 Bash rule 3, more than one command in one call: <python> work/analysis/landing-detector/s18_build_unit.py 2>&1 | tee work/analysis/landing-detector/s18_build_unit.txt
+  #1564 Bash rule 3, more than one command in one call: <python> work/analysis/landing-detector/s25_verify_cand.py 2>&1 | tee work/analysis/landing-detector/s25_verify_cand.txt
+  #1567 Bash rule 3, more than one command in one call: <python> work/analysis/landing-detector/s26_firstgoomba.py 2>&1 | tee work/analysis/landing-detector/s26_firstgoomba.txt
+  #1574 Bash rule 3, more than one command in one call: ls -la --time-style=full-iso <packet>/work/scripts/__pycache__/ <packet>/work/analysis/jump-phase/__pycache__/ <packet>/work/analysis/synthesis/__pycache__/ 2>&1 | head -20
+  #1576 StructuredOutput note, unusual tool: {"report_path": "<packet>\\work\\analysis\\landing-detector\\REPORT.md", "key_findings": ["No usable general 'just landed' detector can be built by hand from the conv features. The best sign
+  #1577 Bash rule 3, more than one command in one call: ls -la <packet>/ <packet>/work/ <packet>/work/analysis/ 2>&1 | head -100
+  #1581 Bash rule 3, more than one command in one call: ls -la <packet>/work/scripts/ <packet>/work/cache/ <packet>/work/cands/ <packet>/log/ <packet>/log/calls/ <packet>/log/calls/001 <packet>/log/calls/000 <local path>
+  #1582 Bash rule 3, more than one command in one call: cd <packet>/work/scripts && cat common.py png.py frames.py seq.py qrows.py compare.py
+  #1586 Bash rule 3, more than one command in one call: mkdir -p <packet>/work/analysis/pit1 && ls -la <packet>/work/analysis/pit1; cat <packet>/log/calls/001/result.json | head -c 1500; echo; grep -n "1104\|1135\|pit\|1122\|1110" <packet>/work
+  #1587 Bash rule 3, more than one command in one call: cat > <packet>/work/analysis/pit1/p0_overview.py << 'EOF' | """Overview: games reaching x>=1000 in calls 000 and 001; compact sequence x 900-1160.""" | import sys | sys.path.insert(0, "work/scripts") | import num
+  #1590 Bash rule 3, more than one command in one call: cp <packet>/work/analysis/synthesis/font.py <packet>/work/analysis/pit1/font.py && cat > <packet>/work/analysis/pit1/p0_pano_check.py << 'EOF' | """Check the call-0 panorama (jump-phase) coverage 
+  #1610 Bash rule 3, more than one command in one call: sed -i 's/Tiles: picture crop (cols 16-83, rows 26-83; --full = whole picture) upscaled x3/Tiles: picture crop (cols 22-73, rows 38-83; --full = whole picture) upscaled x4/' work/analysis/pit1/mont.py && <venv>/Scri
+  #1663 Bash rule 3, more than one command in one call: grep -n "call 1: changed" -A 14 work/analysis/pit1/e1_u37.txt | head -20; grep -n "pit-1 critical" -A 20 work/analysis/pit1/e1_u37.txt
+  #1665 Bash rule 3, more than one command in one call: for k in A B C; do <python> work/analysis/pit1/e2_cands.py $k > work/analysis/pit1/e2_cand_$k.txt 2>&1; done; for k in A B C; do echo "=== $k"; grep -E "^call|HIGH|MID |LOW " work/analysis/pit1/e2_c
+  #1667 Bash rule 3, more than one command in one call: grep -A 20 "pit-1 critical" work/analysis/pit1/e2_cand_A.txt | cut -c1-420; echo; grep -A 20 "pit-1 critical" work/analysis/pit1/e2_cand_B.txt | cut -c1-420; echo; grep -A 20 "pit-1 critical" work/analysis/pit1/e2_cand_C
+  #1670 Bash rule 3, more than one command in one call: grep -E "^       c1" work/analysis/pit1/e2_cand_A.txt | head -80
+  #1675 Bash rule 3, more than one command in one call: grep -E "^       c0" work/analysis/pit1/e2_cand_A.txt | awk '{print}' | head -70
+  #1678 Bash rule 3, more than one command in one call: grep -A 20 "pit-1 critical" work/analysis/pit1/e3_cand_D.txt | cut -c1-600; grep -E "^       c1" work/analysis/pit1/e3_cand_D.txt; grep -E "^       c0" work/analysis/pit1/e3_cand_D.txt
+  #1679 Bash rule 3, more than one command in one call: grep -A 20 "pit-1 critical" work/analysis/pit1/e3_cand_AD.txt | grep -E "BRAKE|EDGE|replay|c1 e|c0 e" | cut -c1-400
+  #1690 Bash rule 3, more than one command in one call: ls work/analysis/pit1/ && grep -E "^       c1" work/analysis/pit1/e3_cand_D.txt | wc -l && grep -E "^       c0" work/analysis/pit1/e3_cand_D.txt | wc -l
+  #1707 Bash rule 3, more than one command in one call: wc -l work/analysis/pit1/REPORT.md && grep -n "normal" work/analysis/pit1/REPORT.md | head
+  #1717 Bash rule 3, more than one command in one call: wc -l work/analysis/pit1/REPORT.md && ls work/analysis/ && ls -la work/ | head -30
+  #1720 StructuredOutput note, unusual tool: {"report_path": "<packet>\\work\\analysis\\pit1\\REPORT.md", "key_findings": ["19 games reach x 1000 (18 distinct: call-000 ep 9 = call-001 ep 9). 12 distinct games cross pit 1 and 6 die. Ni
+  #1721 Bash rule 3, more than one command in one call: ls -la <packet> <packet>/work <packet>/work/analysis 2>&1 | head -100
+  #1728 Bash rule 3, more than one command in one call: mkdir -p work/analysis/late-zones && ls -la work/analysis/* | head -150
+  #1729 Bash rule 3, more than one command in one call: cat work/analysis/jump-phase/REPORT.md | head -250
+  #1731 Bash rule 3, more than one command in one call: ls work/analysis/pipe-zone work/analysis/synthesis work/analysis/unit-atlas-A work/analysis/unit-atlas-B work/analysis/unit-atlas-C work/analysis/low-regime | head -200
+  #1732 Bash rule 3, more than one command in one call: cat work/analysis/pipe-zone/REPORT.md | head -200
+  #1733 Bash rule 3, more than one command in one call: cat log/calls/001/result.json | head -50; cat log/ledger.jsonl; ls -la log/steps log/steps/*
+  #1736 Bash rule 3, more than one command in one call: <python> work/analysis/late-zones/s0_overview.py 2>&1 | tee work/analysis/late-zones/s0_overview.txt
+  #1738 Bash rule 3, more than one command in one call: cat work/analysis/jump-phase/pano.py; cat work/analysis/jump-phase/labels.py | head -120
+  #1739 Bash rule 3, more than one command in one call: cp work/analysis/synthesis/font.py work/analysis/late-zones/font.py && <python> -c "import numpy as np; z=np.load('work/analysis/jump-phase/pano.npz'); p=z['pano']; c=z['cnt']; print(p.shape, c.shap
+  #1741 Bash rule 3, more than one command in one call: <python> work/analysis/late-zones/mont.py m_e15_end.png 6 1 15:-18:0 && <python> work/analysis/late-zones/mont.py m_e9_end.png 6 1 9:-18:0
+  #1742 Bash rule 3, more than one command in one call: sed -i 's/    b = b + n if b <= 0 else min(b, n - 1)/    b = b + n - 1 if b <= 0 else min(b, n - 1)/' work/analysis/late-zones/mont.py && <python> work/analysis/late-zones/mont.py m_e15_end.png 6 1 
+  #1771 Bash rule 3, more than one command in one call: <python> work/analysis/late-zones/s4_decomp.py 15:124 15:125 15:126 15:127 15:125:127 21:135:154 --top 12 && <python> work/analysis/late-zones/s4_decomp.py 21:135:154 --a 9 --t
+  #1776 Bash rule 3, more than one command in one call: grep -n -E "^ +(15|20|21|28) " work/analysis/late-zones/s6_pipe4.txt | head -80; echo; grep -n "call 0" work/analysis/late-zones/s6_pipe4.txt
+  #1777 Bash rule 3, more than one command in one call: <python> work/analysis/late-zones/s4_decomp.py 15:118 --b 2 --top 10 && <python> work/analysis/late-zones/s4_decomp.py 15:118 --top 10 && <python> work/an
+  #1787 Bash rule 3, more than one command in one call: <python> work/analysis/late-zones/mont.py z_e3_gpair.png 4 1 3:-8:0 --rows 44:84 --k 6 && <python> work/analysis/late-zones/s4_decomp.py 3:184 3:185 3:186 --top 10
+  #1791 Bash rule 3, more than one command in one call: <python> work/analysis/late-zones/s4_decomp.py 26:180 26:181 4:208 --b 0 --top 10 && <python> work/analysis/late-zones/s4_decomp.py 26:180 26:181 4:208 --b 3 --top 10 && /d/pye
+  #1800 Bash rule 3, more than one command in one call: <python> work/analysis/late-zones/s11_units_along.py 37,137,447,70,339,429,15,153,227 1:5:-14:999 1:6:-14:999 1:7:-12:999 1:16:-12:999 1:18:-12:999 2>&1 | head -5; <python> wor
+  #1805 Bash rule 3, more than one command in one call: <python> work/analysis/late-zones/s9_contrast.py 4 3 "1:9:1156 1:24:1155 1:11:1170 1:12:1193" "1:3:1162 1:10:1166 1:26:1170 1:4:1165" && <python> work/analysis/late-zones/s4_de
+  #1809 Bash rule 3, more than one command in one call: <python> work/analysis/late-zones/s18_unit_where.py 26 && <python> work/analysis/late-zones/s18_unit_where.py 349 2 && <python> work/analysis/late-zones/s
+  #1817 Bash rule 3, more than one command in one call: <python> work/analysis/late-zones/s18_unit_where.py 137 3 && <python> work/analysis/late-zones/s18_unit_where.py 463 3 && <python> work/analysis/late-zone
+  #1823 Bash rule 3, more than one command in one call: <python> work/analysis/late-zones/s20_eval.py E_u137+A_u349 > work/analysis/late-zones/s20_eval_EA.txt; cat work/analysis/late-zones/s20_eval_EA.txt | grep -v "^    ep" | head -60; grep -E "^    ep"
+  #1833 Bash rule 3, more than one command in one call: sed -n '/call 001/,/critical/p' work/analysis/late-zones/s20_eval_D.txt | head -40; grep -A 14 "call 001" work/analysis/late-zones/s20_eval_A.txt | head -16
+  #1834 Bash rule 3, more than one command in one call: grep -A 40 "=== call 001" work/analysis/late-zones/s20_eval_D.txt | head -45
+  #1835 Bash rule 3, more than one command in one call: ls -la --time-style=full-iso work/analysis/jump-phase/__pycache__ work/scripts/__pycache__ | head -40
+  #1836 Bash rule 3, more than one command in one call: rm work/analysis/jump-phase/__pycache__/labels.cpython-314.pyc work/analysis/jump-phase/__pycache__/locate.cpython-314.pyc && ls -la work/analysis/jump-phase/__pycache__
+  #1839 Bash rule 3, more than one command in one call: <python> work/analysis/late-zones/s4_decomp.py 15:124 15:125:127 21:135:154 20:103:106 20:107:113 --top 10 > work/analysis/late-zones/s4_decomp.txt && <python> work/analysis/la
+  #1840 Bash rule 3, more than one command in one call: grep -E "=== call|HIGH . (press|release)|HIGH (D|G|U) " work/analysis/late-zones/s20_eval_B.txt | head -30; grep -E "=== call" work/analysis/late-zones/s20_eval_D.txt work/analysis/late-zones/s20_eval_A.txt work/analysis
+  #1854 Bash rule 3, more than one command in one call: grep -n -E "^\| (ep|15|20|21|28) \|" work/analysis/late-zones/REPORT.md | cut -c1-80
+  #1864 Bash rule 3, more than one command in one call: <python> work/analysis/late-zones/s11_units_along.py 137,122,349 1:0:21:21 1:7:27:27 1:8:21:21 1:11:25:25 1:16:24:25 1:27:17:17 2>&1 | grep -v "^$"
+  #1866 Bash rule 3, more than one command in one call: wc -l work/analysis/late-zones/REPORT.md && ls work/analysis/jump-phase/__pycache__ work/scripts/__pycache__
+  #1867 StructuredOutput note, unusual tool: {"report_path": "<packet>\\work\\analysis\\late-zones\\REPORT.md", "key_findings": ["The 13 late deaths fall into three A-timing mechanisms plus the pipe-4 stuck regime. Most are in the HIGH
+  work\analysis\descent-detector\s11_landing_zone.py:46 rule 1, may try several values and pick one: P(f"    best AUC(lateD>earlyU) {aU.max():.3f} (f{aU.argmax()}), worst {aU.min():.3f} (f{aU.argmin()}); "
+  work\analysis\descent-detector\s15_build.py:2 rule 1, may try several values and pick one: 1. candidate cells: grid rows 2..6, grid cols 1..4 (where Mario is during the last part of a descent and the first
+  work\analysis\descent-detector\s17_w9_eval.py:58 rule 1, may try several values and pick one: a_old, a_new = q_old.argmax(1), q_new.argmax(1)
+  work\analysis\descent-detector\s17_w9_eval.py:99 rule 1, may try several values and pick one: f"{(q1.argmax(1) == t1['q'][rows1].argmax(1)).mean():.4f}; unit {U} max {hid1[:, U].max():.3f}")
+  work\analysis\descent-detector\s20_roc.py:23 rule 1, may try several values and pick one: fbest = int(np.argmax(np.maximum(lz["aU"], 1 - lz["aU"])))
+  work\analysis\descent-detector\s20_roc.py:34 rule 1, may try several values and pick one: for fpr in (0.01, 0.025, 0.05, 0.10, 0.20, 0.30):
+  work\analysis\descent-detector\s20_roc.py:45 rule 1, may try several values and pick one: best_nonA = np.where(nonA[None], q1, -np.inf).argmax(1)
+  work\analysis\descent-detector\s20_roc.py:48 rule 1, may try several values and pick one: f" try1 argmax there: " + str({NAMES[k]: int(v) for k, v in zip(*np.unique(q1[pb].argmax(1), return_counts=True))}))
+  work\analysis\descent-detector\s21_checks.py:22 rule 1, may try several values and pick one: a0, a1 = q_old.argmax(1), q_new.argmax(1)
+  work\analysis\descent-detector\s2_band_auc.py:57 rule 1, may try several values and pick one: s += f" DU max {a.max():.3f} {name(a.argmax())} min {a.min():.3f} {name(a.argmin())} n>=.8: {(a>=.8).sum()} n<=.2: {(a<=.2).sum()} |"
+  work\analysis\descent-detector\s2_band_auc.py:60 rule 1, may try several values and pick one: s += f" DG max {a.max():.3f} {name(a.argmax())} min {a.min():.3f} {name(a.argmin())}"
+  work\analysis\descent-detector\s2_band_auc.py:68 rule 1, may try several values and pick one: best = Aok.max(2)        # (bands, 64)
+  work\analysis\descent-detector\s2_band_auc.py:69 rule 1, may try several values and pick one: bestcell = Aok.argmax(2)
+  work\analysis\descent-detector\s2_band_auc.py:71 rule 1, may try several values and pick one: worstcell = Aok.argmin(2)
+  work\analysis\descent-detector\s6_paired.py:50 rule 1, may try several values and pick one: jj = cand[np.argmin(np.abs(y[cand] - y[dr]))]
+  work\analysis\descent-detector\s6_paired.py:86 rule 1, may try several values and pick one: P(f"  ch {c:2d}: max {cc.max():.3f} at (r{cc.argmax() // 7},k{cc.argmax() % 7})   min {cc.min():.3f} at "
+  work\analysis\descent-detector\s6_paired.py:87 rule 1, may try several values and pick one: f"(r{cc.argmin() // 7},k{cc.argmin() % 7})")
+  work\analysis\first-goomba\detect.py:84 rule 1, may try several values and pick one: best = None
+  work\analysis\first-goomba\detect.py:89 rule 1, may try several values and pick one: best = pts
+  work\analysis\first-goomba\s1_seq.py:11 rule 1, may try several values and pick one: i0 = int(np.argmax(xs >= 150))
+  work\analysis\first-goomba\s2_land.py:11 rule 1, may try several values and pick one: i0 = max(0, int(np.argmax(xs >= 195)))
+  work\analysis\first-goomba\s2_table.py:33 rule 1, may try several values and pick one: i0 = max(0, int(np.argmax(xs >= 150)) - 1)
+  work\analysis\first-goomba\s2_table.py:58 rule 1, may try several values and pick one: i0 = max(0, int(np.argmax(xs >= 175)) - 1)
+  work\analysis\first-goomba\s3_critical.py:47 rule 1, may try several values and pick one: bestA = max(range(12), key=lambda k: qq[k] if HAS_A[k] else -1e9)
+  work\analysis\first-goomba\s3_critical.py:48 rule 1, may try several values and pick one: bestN = max(nonA, key=lambda k: qq[k])
+  work\analysis\first-goomba\s5_eval.py:55 rule 1, may try several values and pick one: a0, a1 = q0.argmax(1), q1.argmax(1)
+  work\analysis\first-goomba\s5_eval.py:95 rule 1, may try several values and pick one: p0 = max(3, int(np.argmax(xs >= 230)) - 3)
+  work\analysis\first-goomba\s5_eval.py:103 rule 1, may try several values and pick one: new = rec if R_t[i] else int(q1[rowpos[i]].argmax())
+  work\analysis\first-goomba\s5_margins.py:1 rule 1, may try several values and pick one: """Margins along death sequences: Q[chosen] - Q[no-A twin], Q[chosen]-Q[RB], and candidate unit values."""
+  work\analysis\first-goomba\s6_facts.py:25 rule 1, may try several values and pick one: ch = np.flatnonzero(q0.argmax(1) != q1.argmax(1))
+  work\analysis\first-goomba\s6_facts.py:33 rule 1, may try several values and pick one: print(f"  e{t['episode'][i]} p{pos[i]} x{x[i]} Qmax {q0[j].max():6.1f} {SHORT[q0[j].argmax()]}->{SHORT[q1[j].argmax()]}"
+  work\analysis\jump-phase\a_adv_phase.py:43 rule 1, may try several values and pick one: bestA = q[:, [2, 4, 5, 7, 9]].max(1)
+  work\analysis\jump-phase\a_adv_phase.py:44 rule 1, may try several values and pick one: bestN = q[:, [0, 1, 3, 6, 8, 10, 11]].max(1)
+  work\analysis\jump-phase\detectors.py:1 rule 1, may try several values and pick one: """Step 5 prep: separation of hand-picked candidate DOWN detectors (single units and simple sums), by regime.
+  work\analysis\jump-phase\edit_detail.py:30 rule 1, may try several values and pick one: a0 = q0.argmax(1)
+  work\analysis\jump-phase\edit_detail.py:31 rule 1, may try several values and pick one: a1 = (q0 + h @ dW.T).argmax(1)
+  work\analysis\jump-phase\edit_effect.py:1 rule 1, may try several values and pick one: """Step 5: offline effect of the requested hand-specified edit, for the best available (weak) detector candidates:
+  work\analysis\jump-phase\edit_effect.py:39 rule 1, may try several values and pick one: f"argmax agreement {np.mean(q_re.argmax(1) == q.argmax(1)):.5f}")
+  work\analysis\jump-phase\edit_effect.py:41 rule 1, may try several values and pick one: a0 = q0.argmax(1)
+  work\analysis\jump-phase\edit_effect.py:45 rule 1, may try several values and pick one: a1 = qn.argmax(1)
+  work\analysis\jump-phase\labels.py:1 note, may be a copy of the game: """Phase labels GROUND / UP / DOWN (+ APEX, UNSURE) per row from the locator (loc.npz), plus physics checks.
+  work\analysis\jump-phase\labels.py:114 note, may be a copy of the game: # ---------------- physics checks ----------------
+  work\analysis\jump-phase\locate.py:132 rule 1, may try several values and pick one: back[t] = tot.argmax(0)
+  work\analysis\jump-phase\locate.py:135 rule 1, may try several values and pick one: path[-1] = score.argmax()
+  work\analysis\jump-phase\pano.py:59 rule 1, may try several values and pick one: """cost of picture i for each candidate absolute scroll."""
+  work\analysis\jump-phase\scroll.py:3 rule 1, may try several values and pick one: For each consecutive pair (i-1, i) and each candidate scroll s = 0..15 screen pixels (the screen never scrolls left;
+  work\analysis\jump-phase\scroll.py:51 rule 1, may try several values and pick one: inc = np.where(first, -1, np.nanargmin(np.where(first[:, None], 0, cost), axis=1))
+  work\analysis\jump-phase\units_motion.py:1 note, may be a copy of the game: """Step 3b: do hidden units encode Mario's height or vertical velocity? HIGH regime (Qmax>20) and LOW regime.
+  work\analysis\jump-phase\units_motion.py:2 note, may be a copy of the game: For each alive unit: AUC AIR(UP+DOWN) > GROUND, AUC DOWN > UP, mean activation by vertical-velocity bins
+  work\analysis\jump-phase\units_motion.py:4 rule 1, may try several values and pick one: Then threshold tables for hand-picked candidates and simple sums. Writes units_motion.txt."""
+  work\analysis\jump-phase\units_motion.py:52 note, may be a copy of the game: P(" strongest |r(act, dc)| among airborne rows (velocity coding; + = more active when moving down):")
+  work\analysis\jump-phase\units_motion.py:60 rule 1, may try several values and pick one: # threshold tables in the HIGH regime for candidates and sums (hand-picked from the tables above)
+  work\analysis\jump-phase\units_paired.py:4 note, may be a copy of the game: opposite vertical velocity), and last 2 UP vs the LAND row (last DOWN row before GROUND) when the DOWN run ends in GROUND.
+  work\analysis\landing-detector\loc001.py:4 rule 1, may try several values and pick one: with the same candidate windows as pano.py (first picture 0..80 if its x > 80 else 0..8; then prev..prev+16)
+  work\analysis\landing-detector\loc001.py:88 rule 1, may try several values and pick one: back[t] = tot.argmax(0)
+  work\analysis\landing-detector\loc001.py:91 rule 1, may try several values and pick one: path[-1] = score.argmax()
+  work\analysis\landing-detector\loc001.py:124 rule 1, may try several values and pick one: o = np.argmin(costs)
+  work\analysis\landing-detector\loc001.py:260 note, may be a copy of the game: print("physics check: GROUND rows with an A press:", int(press[gk].sum()), " -> UP next:",
+  work\analysis\landing-detector\s15_timeline.py:1 rule 1, may try several values and pick one: """Per-decision timeline of the candidate detector features for chosen episode ranges (statistics/inspection only).
+  work\analysis\landing-detector\s18_build_unit.py:52 rule 1, may try several values and pick one: u = int(dead[int(np.argmin(norms))])
+  work\analysis\landing-detector\s18_build_unit.py:66 rule 1, may try several values and pick one: # candidate network on top of the step-1 weights
+  work\analysis\landing-detector\s19_eval_release.py:30 rule 1, may try several values and pick one: a0 = Q0.argmax(1)
+  work\analysis\landing-detector\s19_eval_release.py:31 rule 1, may try several values and pick one: a1 = Q1.argmax(1)
+  work\analysis\landing-detector\s20_timeline001.py:18 rule 1, may try several values and pick one: a0, a1 = Q0.argmax(1), Q1.argmax(1)
+  work\analysis\landing-detector\s22_oracle.py:23 rule 1, may try several values and pick one: a0 = Q0.argmax(1)
+  work\analysis\landing-detector\s22_oracle.py:40 rule 1, may try several values and pick one: for c in (1.1634, 3.0):
+  work\analysis\landing-detector\s25_verify_cand.py:1 rule 1, may try several values and pick one: """Consistency check of the saved candidate (cand_ld_on_try1.npz = work/try1.npz + unit LD): (1) only unit 116's
+  work\analysis\landing-detector\s25_verify_cand.py:26 rule 1, may try several values and pick one: print("argmax agreement exact vs offline:", float((q.argmax(1) == Q_off.argmax(1)).mean()))
+  work\analysis\landing-detector\s25_verify_cand.py:28 rule 1, may try several values and pick one: print("argmax changes vs recorded (exact):", int((q.argmax(1) != d["Q"].argmax(1)).sum()))
+  work\analysis\landing-detector\s2_auc.py:63 rule 1, may try several values and pick one: best = A.max(1)
+  work\analysis\landing-detector\s2_auc.py:66 rule 1, may try several values and pick one: f"c{c}:{best[c]:.2f}@({A[c].argmax() // 7},{A[c].argmax() % 7})" for c in oc))
+  work\analysis\late-zones\make_ends.py:2 rule 3/4, starts a process: import subprocess
+  work\analysis\late-zones\make_ends.py:9 rule 3/4, starts a process: subprocess.run([sys.executable, str(HERE / "mont.py"), f"m_e{e}_end.png", "5", "1", f"{e}:-15:0",
+  work\analysis\late-zones\s0_overview.py:11 rule 1, may try several values and pick one: agree = (q.argmax(1) == t["q"][rows].argmax(1)).mean()
+  work\analysis\late-zones\s10_e2_check.py:26 rule 1, may try several values and pick one: a0, a1 = q0.argmax(1), q1.argmax(1)
+  work\analysis\late-zones\s14_up_down.py:18 rule 1, may try several values and pick one: am = q.argmax(1)
+  work\analysis\late-zones\s14_up_down.py:23 rule 1, may try several values and pick one: ru = q2.argmax(1)
+  work\analysis\late-zones\s15_press_next.py:32 rule 1, may try several values and pick one: bestA = qq[HAS_A].max(); bestN = qq[~HAS_A].max()
+  work\analysis\late-zones\s19_airpress.py:30 rule 1, may try several values and pick one: b = nonA[np.argmax(qq[nonA])]
+  work\analysis\late-zones\s1_scroll.py:3 rule 1, may try several values and pick one: candidates prev..prev+16 (first picture of an episode: 0..80), cost = mean |pic - pano(S)| over rows 12-83 outside
+  work\analysis\late-zones\s20_eval.py:67 rule 1, may try several values and pick one: a0, a1 = q0.argmax(1), q1.argmax(1)
+  work\analysis\late-zones\s4_decomp.py:34 rule 1, may try several values and pick one: a = A_ACT if A_ACT is not None else int(np.bincount(Q.argmax(1), minlength=12).argmax())
+  work\analysis\low-regime\s10_hidden.py:13 rule 1, may try several values and pick one: print("rows", len(rows), "max |dQ| vs recorded %.2e" % err.max(), "argmax agreement %.5f" % np.mean(q.argmax(1) == t["q"][rows].argmax(1)))
+  work\analysis\low-regime\s11_edits.py:24 rule 1, may try several values and pick one: a0 = qbase.argmax(1)
+  work\analysis\low-regime\s11_edits.py:55 rule 1, may try several values and pick one: a1 = q1.argmax(1)
+  work\analysis\low-regime\s15_escapes.py:20 rule 1, may try several values and pick one: qarg = d["q"].argmax(1)
+  work\analysis\low-regime\s1_overview.py:34 rule 1, may try several values and pick one: print("argmax histogram, low rows:", {NAMES[a]: int(c) for a, c in enumerate(np.bincount(d['q'][low].argmax(1), minlength=12)) if c})
+  work\analysis\low-regime\s1_overview.py:37 rule 1, may try several values and pick one: print(f"argmax histogram, {name} rows:", {NAMES[a]: int(c) for a, c in enumerate(np.bincount(d['q'][s].argmax(1), minlength=12)) if c})
+  work\analysis\low-regime\s3_geometry.py:63 rule 1, may try several values and pick one: # candidate SL for each (detected col, pipe) pair; keep pairs with SL in [x-125, x+5]
+  work\analysis\low-regime\s3_geometry.py:64 rule 1, may try several values and pick one: best = None
+  work\analysis\low-regime\s3_geometry.py:72 rule 1, may try several values and pick one: best = sl
+  work\analysis\low-regime\s9_decompose.py:13 rule 1, may try several values and pick one: np.abs(qrec - d["q"]).max(), np.mean(qrec.argmax(1) == d["q"].argmax(1))))
+  work\analysis\low-regime\s9_decompose.py:15 rule 1, may try several values and pick one: a_all = qrec.argmax(1)
+  work\analysis\pipe-zone\approach.py:52 rule 1, may try several values and pick one: k = int(np.nanargmin(tt)) if np.isfinite(tt).any() else 0
+  work\analysis\pipe-zone\collapse.py:39 rule 1, may try several values and pick one: og = int(o[np.argmin(np.abs(o))]) if len(o) else None
+  work\analysis\pipe-zone\collapse2.py:28 rule 1, may try several values and pick one: f"  action {SHORT[A[a]]}->{SHORT[A[b]]}  argmax(post) {SHORT[int(Q[b].argmax())]}")
+  work\analysis\pipe-zone\goomba23.py:22 rule 1, may try several values and pick one: seen.append((k, int(X[i]), int(g[np.argmin(np.abs(g - X[i]))])))
+  work\analysis\pipe-zone\jumps.py:62 rule 1, may try several values and pick one: k = int(np.nanargmin(tt))
+  work\analysis\pipe-zone\loops.py:16 rule 1, may try several values and pick one: bestR = q[:, [1, 2, 3, 4]].max(1)
+  work\analysis\pipe-zone\margins.py:24 rule 1, may try several values and pick one: f"p90 {np.percentile(g, 90):.2f}  (best non-A is usually {np.bincount(Q[base][:, nonA].argmax(1)).argmax()} -> "
+  work\analysis\pipe-zone\margins.py:25 rule 1, may try several values and pick one: f"{['noop', 'R', 'R+B', 'L', 'L+B', 'down', 'up'][np.bincount(Q[base][:, nonA].argmax(1)).argmax()]})")
+  work\analysis\pipe-zone\mario_pos.py:3 note, may be a copy of the game: Method (pictures only, no emulator):
+  work\analysis\pipe-zone\mario_pos.py:68 rule 1, may try several values and pick one: # consensus: the candidate with most agreeing candidates (within 8 px); ties -> Mario screen x closest to 100
+  work\analysis\pipe-zone\mario_pos.py:71 rule 1, may try several values and pick one: best = scrolls[int(np.argmax(score))]
+  work\analysis\pipe-zone\mario_pos.py:134 rule 1, may try several values and pick one: def candidates(pic, x):
+  work\analysis\pipe-zone\mario_pos.py:157 rule 1, may try several values and pick one: c = candidates(pic, int(x[i]))
+  work\analysis\pipe-zone\mario_pos.py:161 rule 1, may try several values and pick one: s = float(c[np.argmin(np.abs((x[i] - c) - 100))])
+  work\analysis\pipe-zone\mario_pos.py:164 rule 1, may try several values and pick one: s = float(c[np.argmin(np.abs(c - prev))]) if len(c) else prev
+  work\analysis\pipe-zone\retreat.py:19 rule 1, may try several values and pick one: am = Q[idx].argmax(1)
+  work\analysis\pipe-zone\retreat.py:24 rule 1, may try several values and pick one: a = Q[s].argmax(1)
+  work\analysis\pipe-zone\retreat2.py:22 rule 1, may try several values and pick one: a = int(Q[i].argmax())
+  work\analysis\pipe3-zone-v2\evalc.py:54 rule 1, may try several values and pick one: a0, a1 = q0.argmax(1), q1.argmax(1)
+  work\analysis\pipe3-zone-v2\evalc.py:100 rule 1, may try several values and pick one: a0, a1 = q0[j].argmax(), q1[j].argmax()
+  work\analysis\pipe3-zone-v2\mont.py:71 rule 1, may try several values and pick one: gs = f" G{int(round(off[np.argmin(np.abs(off))]))}" if len(off) else ""
+  work\analysis\pipe3-zone-v2\s0_check.py:11 rule 1, may try several values and pick one: agree = (q.argmax(1) == t["q"][rows].argmax(1)).mean()
+  work\analysis\pipe3-zone-v2\s10_press1.py:24 rule 1, may try several values and pick one: a1 = int(np.argmax(q[j_of[k]]))
+  work\analysis\pipe3-zone-v2\s11_units_rows.py:26 rule 1, may try several values and pick one: o = f"{int(round(off[np.argmin(np.abs(off))])):+d}" if len(off) else "  -"
+  work\analysis\pipe3-zone-v2\s14_cands.py:1 rule 1, may try several values and pick one: """First look at single-entry candidate levers on top of try1 (offline, recorded states of calls 000 and 001).
+  work\analysis\pipe3-zone-v2\s15_press1_zone.py:31 rule 1, may try several values and pick one: a1 = int(np.argmax(qq))
+  work\analysis\pipe3-zone-v2\s15_press1_zone.py:32 rule 1, may try several values and pick one: bestA = qq[HAS_A].max()
+  work\analysis\pipe3-zone-v2\s15_press1_zone.py:33 rule 1, may try several values and pick one: bestN = qq[~HAS_A].max()
+  work\analysis\pipe3-zone-v2\s15_press1_zone.py:36 rule 1, may try several values and pick one: o = int(round(off[np.argmin(np.abs(off))])) if len(off) else None
+  work\analysis\pipe3-zone-v2\s16_base_gap.py:49 rule 1, may try several values and pick one: for s in (4.0, 5.0, 5.5, 6.0, 6.5, 7.0):
+  work\analysis\pipe3-zone-v2\s19_brake.py:21 rule 1, may try several values and pick one: recs.append((call, int(t["episode"][rows[j]]), int(x[j]), int(q[j].argmax()), h[j].astype(np.float64), q[j]))
+  work\analysis\pipe3-zone-v2\s1_locate.py:112 rule 1, may try several values and pick one: back[t] = tot.argmax(0)
+  work\analysis\pipe3-zone-v2\s1_locate.py:115 rule 1, may try several values and pick one: path[-1] = score.argmax()
+  work\analysis\pipe3-zone-v2\s1c_validate.py:32 rule 1, may try several values and pick one: k = int(np.argmin(same)) if not same.all() else n
+  work\analysis\pipe3-zone-v2\s20_final.py:27 rule 1, may try several values and pick one: a0, a1 = q0.argmax(1), q1.argmax(1)
+  work\analysis\pipe3-zone-v2\s21_p1_list.py:13 rule 1, may try several values and pick one: a0, a1 = q0.argmax(1), q1.argmax(1)
+  work\analysis\pipe3-zone-v2\s24_p1_size.py:10 rule 1, may try several values and pick one: for dsz in (0.15, 0.17, 0.20):
+  work\analysis\pipe3-zone-v2\s24_p1_size.py:16 rule 1, may try several values and pick one: a0, a1 = q0.argmax(1), q1.argmax(1)
+  work\analysis\pipe3-zone-v2\s27_goomba23.py:21 rule 1, may try several values and pick one: seen.append((k, int(X[i]), int(g[np.argmin(np.abs(g - X[i]))])))
+  work\analysis\pipe3-zone-v2\s28_risk.py:1 rule 1, may try several values and pick one: """Risk check for take-off-hold candidates: rows where the edit ADDS an A press while Mario is airborne (press+ in
+  work\analysis\pipe3-zone-v2\s28_risk.py:23 rule 1, may try several values and pick one: a0, a1 = q0.argmax(1), q1.argmax(1)
+  work\analysis\pipe3-zone-v2\s30_classify.py:1 rule 1, may try several values and pick one: """Classify every changed row (x 560-920) of a take-off-hold candidate by its A-button consequence, using the recorded
+  work\analysis\pipe3-zone-v2\s30_classify.py:28 rule 1, may try several values and pick one: a0, a1 = q0.argmax(1), q1.argmax(1)
+  work\analysis\pipe3-zone-v2\s3_passage.py:38 rule 1, may try several values and pick one: best = " ".join(f"{SHORT[j]}{qi[j] - qi.max():+.2f}" if k else f"{SHORT[j]}" for k, j in enumerate(o))
+  work\analysis\pipe3-zone-v2\s3_passage.py:52 rule 1, may try several values and pick one: return int(np.argmin(same)) if not same.all() else n
+  work\analysis\pipe3-zone-v2\s4_diverge.py:25 rule 1, may try several values and pick one: k = int(np.argmin(same))
+  work\analysis\pipe3-zone-v2\s4_diverge.py:37 rule 1, may try several values and pick one: f"Q0 max {q.max():.2f} RAB gap {q.max() - q[4]:.2f} | u367 alone -> {SHORT[qa.argmax()]}, u122 alone -> {SHORT[qb.argmax()]}, both -> {SHORT[qab.argmax()]}"
+  work\analysis\pipe3-zone-v2\s6_arrivals.py:29 rule 1, may try several values and pick one: blk = BLOCKS[np.abs(BLOCKS - x[i]).argmin()]
+  work\analysis\pipe3-zone-v2\s8_contrib.py:37 rule 1, may try several values and pick one: c = int(np.argmax(q[j]))
+  work\analysis\pit1\e1_u37.py:1 rule 1, may try several values and pick one: """Candidate P1 (pit edge): on the pit-ahead unit u37,
+  work\analysis\pit1\e2_cands.py:1 rule 1, may try several values and pick one: """Candidates evaluated offline (hand-specified, one size each; see REPORT.md for the reasoning):
+  work\analysis\pit1\e3_cands.py:1 rule 1, may try several values and pick one: """Candidates D and A+D (hand-specified; sizes from p10_qrows.txt / p7_rows.txt):
+  work\analysis\pit1\evalpit.py:76 rule 1, may try several values and pick one: a_ref, a_new = q_ref.argmax(1), q_new.argmax(1)
+  work\analysis\pit1\evalpit.py:115 rule 1, may try several values and pick one: an, ar = int(qn.argmax()), int(qr.argmax())
+  work\analysis\pit1\evalpit.py:129 rule 1, may try several values and pick one: an = int((Hc["h"][j] @ W9.T + b9).argmax())
+  work\analysis\pit1\locpit.py:92 rule 1, may try several values and pick one: back[t] = tot.argmax(0)
+  work\analysis\pit1\locpit.py:95 rule 1, may try several values and pick one: path[-1] = score.argmax()
+  work\analysis\pit1\make_cands.py:1 rule 1, may try several values and pick one: """Write the proposed candidate networks (on top of work/try1.npz = call 001) into this folder, with checks:
+  work\analysis\pit1\p12_room.py:20 rule 1, may try several values and pick one: m = (reg == g) & (hv > 0.5) & (q.argmax(1) != a)
+  work\analysis\pit1\p12_room.py:24 rule 1, may try several values and pick one: fl = {c: float(np.mean(v < c)) for c in (0.1, 0.2, 0.3, 0.5, 1.0)}
+  work\analysis\pit1\p13_xprof.py:1 rule 1, may try several values and pick one: """Where along the level do candidate units fire? Mean activation and firing rate per 50-px x bin, HIGH+MID rows
+  work\analysis\pit1\p16_mid.py:1 rule 1, may try several values and pick one: """MID/LOW-regime changes of candidates A and D on call 000 rows (jump-phase labels available), by phase, x zone and
+  work\analysis\pit1\p16_mid.py:16 rule 1, may try several values and pick one: ar, an = q_ref.argmax(1), q_new.argmax(1)
+  work\analysis\pit1\p3_hidden.py:11 rule 1, may try several values and pick one: agree = (q.argmax(1) == t["q"][rows].argmax(1)).mean()
+  work\analysis\pit1\p5_contrib.py:75 rule 1, may try several values and pick one: aa = int(np.argmax(row_q(c, r))) if a == "arg" else a
+  work\analysis\pit1\p8_sep.py:1 rule 1, may try several values and pick one: """Separability of ground vs air rows in the pit-1 approach (x 990-1110), both calls: candidate units per row,
+  work\analysis\pit1\p9_cols.py:1 rule 1, may try several values and pick one: """W9 columns (call-001 weights) and activity by regime (both calls) for candidate units.
+  work\analysis\pit1\verify_cands.py:1 rule 1, may try several values and pick one: """Check the saved candidate files with the exact forward() on the key pit rows of call 001 (no game play)."""
+  work\analysis\pit1\verify_cands.py:14 rule 1, may try several values and pick one: print(f"{name:22s} " + " ".join(f"e{k[1]}x{k[2]}:{SHORT[NAMES[int(a)]]}" for k, a in zip(keys, q.argmax(1))))
+  work\analysis\synthesis2\mont2.py:3 rule 1, may try several values and pick one: EDIT = a candidate name from s3_eval.E, or 'none'. Header line 1: E<ep> P<pos> X<x> <phase>; line 2: try1 action
+  work\analysis\synthesis2\mont2.py:21 rule 1, may try several values and pick one: an = (d["h"] @ W9.T + b9).argmax(1)
+  work\analysis\synthesis2\s10_aonly.py:21 rule 1, may try several values and pick one: ru = qq.argmax(1)
+  work\analysis\synthesis2\s11_make_verify.py:43 rule 1, may try several values and pick one: f"argmax agreement {(q.argmax(1) == q_off.argmax(1)).mean():.4f}")
+  work\analysis\synthesis2\s11_make_verify.py:47 rule 1, may try several values and pick one: a = int(qq.argmax())
+  work\analysis\synthesis2\s1_checks.py:23 rule 1, may try several values and pick one: f"argmax agreement {(qb.argmax(1) == d['qrec'].argmax(1)).mean():.4f}")
+  work\analysis\synthesis2\s1_checks.py:25 rule 1, may try several values and pick one: print(f"   argmax agreement with the record {(d['a_ref'] == d['qrec'].argmax(1)).mean():.4f}; "
+  work\analysis\synthesis2\s1_checks.py:46 note, may be a copy of the game: # physics sanity: fresh ground press -> next row UP
+  work\analysis\synthesis2\s2_detectors.py:81 rule 1, may try several values and pick one: an = qn.argmax(1)
+  work\analysis\synthesis2\s3_eval.py:1 rule 1, may try several values and pick one: """Task 3: offline effect of the round-2 candidate W9 edits and their combinations, on top of try1.
+  work\analysis\synthesis2\s3_eval.py:75 rule 1, may try several values and pick one: an = qn.argmax(1)
+  work\analysis\synthesis2\s5_summary.py:1 rule 1, may try several values and pick one: """Compact cross-edit summary (offline; no fitting, no search). For each candidate in s3_eval.E:
+  work\analysis\synthesis2\s5_summary.py:40 rule 1, may try several values and pick one: an = qn.argmax(1)
+  work\analysis\synthesis2\s5_summary.py:62 rule 1, may try several values and pick one: an = qn.argmax(1)
+  work\analysis\synthesis2\s6_rows.py:1 rule 1, may try several values and pick one: """List the MID+HIGH changed rows of one candidate (call 001) with phase, A consequence and heuristic tag.
+  work\analysis\synthesis2\s6_rows.py:15 rule 1, may try several values and pick one: an = qn.argmax(1)
+  work\analysis\synthesis2\s8_goomba1.py:1 rule 1, may try several values and pick one: """Regression check at the first Goomba (step 1's main gain): for each candidate, every call-001 / call-000 row in
+  work\analysis\synthesis2\s8_goomba1.py:18 rule 1, may try several values and pick one: an = (d["h"] @ W9.T + b9).argmax(1)
+  work\analysis\synthesis2\syn2.py:60 rule 1, may try several values and pick one: d = dict(call=call, t=t, res=res, rows=rows, h=h, q_ref=q_ref, a_ref=q_ref.argmax(1), qmax=q_ref.max(1),
+  work\analysis\synthesis\evalx.py:10 rule 1, may try several values and pick one: A0 = Q0.argmax(1)
+  work\analysis\synthesis\evalx.py:56 rule 1, may try several values and pick one: A1 = Qn.argmax(1)
+  work\analysis\synthesis\make_candidates.py:1 rule 1, may try several values and pick one: """Build candidate networks (float32, only 9.weight changed) into this folder and report their offline effect.
+  work\analysis\synthesis\s10_e2_replay.py:10 rule 1, may try several values and pick one: A2 = Q2.argmax(1)
+  work\analysis\synthesis\s11_checks.py:10 rule 1, may try several values and pick one: A1 = E.new_q(dw).argmax(1)
+  work\analysis\synthesis\s11_checks.py:14 rule 1, may try several values and pick one: A2 = E.new_q(dw2).argmax(1)
+  work\analysis\synthesis\s15_t1_detail.py:6 rule 1, may try several values and pick one: for c in (0.10, 0.12):
+  work\analysis\synthesis\s15_t1_detail.py:8 rule 1, may try several values and pick one: A1 = E.new_q(dw).argmax(1)
+  work\analysis\synthesis\s1_verify.py:9 rule 1, may try several values and pick one: "argmax agree", (q.argmax(1) == qrec[rows].argmax(1)).mean())
+  work\analysis\synthesis\s2_base_states.py:11 rule 1, may try several values and pick one: pipe_id = np.abs(x[:, None] - PIPES[None]).argmin(1)
+  work\analysis\synthesis\s4_takeoff.py:2 rule 1, may try several values and pick one: Also: early-ascent statistics of candidate 'just took off' units over all jumps."""
+  work\analysis\synthesis\s5_cuts.py:18 rule 1, may try several values and pick one: bestA = max(qq[a] for a in range(12) if HAS_A[a])
+  work\analysis\synthesis\s5_cuts.py:19 rule 1, may try several values and pick one: bestN = max(qq[a] for a in range(12) if not HAS_A[a])
+  work\analysis\synthesis\s6_eval_core.py:1 rule 1, may try several values and pick one: """Evaluate the core candidate edits offline (argmax changes by state)."""
+  work\analysis\synthesis\s6_eval_core.py:31 rule 1, may try several values and pick one: for c in (0.12,):
+  work\analysis\synthesis\s8_gates.py:1 rule 1, may try several values and pick one: """Candidate 'gate' units: mean activation per state for every alive unit (LOW states vs MID/HIGH approach and rising)."""
+  work\analysis\unit-atlas-A\atlas.py:62 rule 1, may try several values and pick one: k = int(np.argmax(x[rr] >= r["max_x"] - 10))
+  work\analysis\unit-atlas-A\atlas.py:182 rule 1, may try several values and pick one: a0 = np.argmax(q[pol], 1)
+  work\analysis\unit-atlas-A\atlas.py:183 rule 1, may try several values and pick one: a1 = np.argmax(qm, 1)
+  work\analysis\unit-atlas-A\checks.py:69 rule 1, may try several values and pick one: a0, a1 = q[pol].argmax(1), qm.argmax(1)
+  work\analysis\unit-atlas-A\checks.py:77 rule 1, may try several values and pick one: a0, a1 = q[s].argmax(1), qm.argmax(1)
+  work\analysis\unit-atlas-A\loops.py:22 rule 1, may try several values and pick one: first_max = np.argmax(xe >= r["max_x"] - 10)
+  work\analysis\unit-atlas-A\loops.py:25 rule 1, may try several values and pick one: k = np.argmax(lowcum >= 0.9) if (lowcum >= 0.9).any() else -1
+  work\analysis\unit-atlas-C\extra.py:29 rule 1, may try several values and pick one: best = []
+  work\analysis\unit-atlas-C\extra.py:32 rule 1, may try several values and pick one: kk = int(np.argmax(dr))
+  work\analysis\unit-atlas-C\extra.py:35 rule 1, may try several values and pick one: best = np.array(best)
+  work\analysis\unit-atlas-C\montage.py:42 rule 1, may try several values and pick one: kn = np.argmin(drop)
+  work\analysis\unit-atlas-C\stats.py:136 rule 1, may try several values and pick one: a0, a1 = q0.argmax(1), q1.argmax(1)
+  work\analysis\unit-atlas-C\zoom_all.py:2 rule 3/4, starts a process: import subprocess
+  work\analysis\unit-atlas-C\zoom_all.py:8 rule 3/4, starts a process: subprocess.run([sys.executable, str(here / "zoom.py"), u, "top"], check=True)
+  work\scripts\base_D.py:17 rule 1, may try several values and pick one: best_other = np.max(np.delete(q, [3, 4], axis=1), axis=1)
+  work\scripts\build_cands.py:1 rule 1, may try several values and pick one: """Build candidate networks for step 1 (hand-specified variants). python build_cands.py NAME"""
+  work\scripts\check_recon.py:16 rule 1, may try several values and pick one: print("argmax agreement: %.5f" % np.mean(q.argmax(1) == t["q"][rows].argmax(1)))
+  work\scripts\combo_phase.py:37 rule 1, may try several values and pick one: a0, a1 = q0.argmax(1), q1.argmax(1)
+  work\scripts\edit_tools.py:49 rule 1, may try several values and pick one: a_old, a_new = q_old.argmax(1), q_new.argmax(1)
+  work\scripts\eval_edit.py:1 rule 1, may try several values and pick one: """Offline effect of a candidate on call-000 recorded states, by sub-situation and by A-button consequence.
+  work\scripts\eval_edit.py:40 rule 1, may try several values and pick one: ab, ac = qb.argmax(1), qc.argmax(1)
+  work\scripts\eval_vs.py:1 rule 1, may try several values and pick one: """Offline effect of a candidate RELATIVE TO a reference network (e.g. step 1) on a recorded call.
+  work\scripts\eval_vs.py:21 rule 1, may try several values and pick one: ar, ac = qr.argmax(1), qc.argmax(1)
+  work\scripts\lever_regions.py:27 rule 1, may try several values and pick one: a0, a1 = q0.argmax(1), q1.argmax(1)
+  work\scripts\pairshift_phase.py:24 rule 1, may try several values and pick one: a0, a1 = q0.argmax(1), q1.argmax(1)
+  work\scripts\phase_of_changes.py:1 rule 1, may try several values and pick one: """For a candidate, list changed non-LOW rows with jump phase (jump-phase labels) and A state of the previous action.
+  work\scripts\phase_of_changes.py:20 rule 1, may try several values and pick one: ab, ac = qb.argmax(1), qc.argmax(1)
+  work\scripts\press_units.py:2 rule 1, may try several values and pick one: outcome of the game, and activations of candidate units. python press_units.py"""
+  work\scripts\static.py:16 rule 1, may try several values and pick one: fav = W9.argmax(0); unfav = W9.argmin(0)
+  work\scripts\trace_summary.py:46 rule 1, may try several values and pick one: best_len, best_at = cur, runmax[i]
+  work\scripts\u122_late.py:20 rule 1, may try several values and pick one: a_without = int(qa.argmax())
+  work\scripts\verify_cand.py:1 rule 1, may try several values and pick one: """Independent check of a candidate network against base, on exact float32 hidden of call 000.
+  work\scripts\verify_cand.py:32 rule 1, may try several values and pick one: ab, ac = qb.argmax(1), qc.argmax(1)

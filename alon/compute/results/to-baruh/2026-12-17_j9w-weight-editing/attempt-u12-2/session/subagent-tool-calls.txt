@@ -1,0 +1,1978 @@
+== workflows/wf_0ba5e04a-08b/agent-a0136ee0e9779187b.jsonl
+#1 Read: <packet>\README.md
+#2 Read: <packet>\work\BRIEF.md
+#3 Read: <packet>\work\BRIEF2.md
+#4 Bash: ls -la && ls -la work && ls -la work/analysis1 work/scripts work/cache log/steps log/calls 2>/dev/null; ls work/agents2 2>/dev/null; ls work/agents 2>/dev/null
+#5 Read: <packet>\work\analysis1\conv-semantics.md
+#6 Read: <packet>\work\analysis1\pipe3.md
+#7 Read: <packet>\work\analysis1\stuck-units.md
+#8 Bash: cat work/step1.py work/step2.py work/why1.md work/why2.md work/step1_out.txt work/step2_out.txt
+#9 Bash: for f in edit_util.py offline_eval.py interplay.py render.py features.py xtraj.py png.py units.py summarize.py eval_many.py; do echo "=== $f"; cat work/scripts/$f; done
+#10 Bash: cd <packet>/work/scripts && cat edit_util.py offline_eval.py interplay.py render.py
+#11 Read: <packet>\work\scripts\edit_util.py
+#12 Read: <packet>\work\scripts\offline_eval.py
+#13 Read: <packet>\work\scripts\interplay.py
+#14 Read: <packet>\work\scripts\render.py
+#15 Read: <packet>\work\summary_002.txt
+#16 Bash: cd <packet>/work && ls agents/pipe3 agents/conv-semantics agents/stuck-units agents/late-failures agents/action-prior agents/goomba1 2>&1 | head -150; ls agents2 2>&1
+#17 Bash: ls <packet>/work/agents/pipe3 <packet>/work/agents/conv-semantics <packet>/work/agents/late-failures
+#18 Read: <packet>\work\analysis1\late-failures.md
+#19 Read: <packet>\work\agents\pipe3\mario_y.py
+#20 Read: <packet>\work\analysis1\action-prior.md
+#21 Bash: mkdir -p <packet>/work/agents2/pipe3-scroll-clock && cd <packet> && <python> -c "
+import numpy as np
+for c in ['000','001','002']:
+    t=np.load('log/calls/'+c+'/trace.npz')
+    print(c, {k:(t[k].shape,t[k].dtype) for k in t.files})
+    f=np.load('work/cache/feat'+c+'.npz')
+    print('  feat', {k:(f[k].shape,f[k].dtype) for k in f.files})
+w=np.load('log/steps/02/network.npz'); print({k:w[k].shape for k in w.files})
+"; cat config.json
+#22 Read: <packet>\mario_tool.py
+#23 Read: <packet>\work\agents\conv-semantics\camfix.py
+#24 Read: <packet>\work\scripts\png.py
+#25 Write: <packet>\work\agents2\pipe3-scroll-clock\common.py
+#26 Write: <packet>\work\agents2\pipe3-scroll-clock\build_table.py
+#27 Bash: cd <packet>/work/agents2/pipe3-scroll-clock && PYTHONDONTWRITEBYTECODE=1 <python> build_table.py
+#28 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/build_table.py
+#29 Write: <packet>\work\agents2\pipe3-scroll-clock\dump.py
+#30 Bash: cd <packet>/work/agents2/pipe3-scroll-clock; for e in 0 1 13; do <python> -B dump.py 2 $e 560 760; done
+#31 Bash: cd <packet>/work/agents2/pipe3-scroll-clock && sed -i 's/^c, e = int(sys.argv\[1\]), int(sys.argv\[2\])/c, EPS = int(sys.argv[1]), [int(v) for v in sys.argv[2].split(",")]/' dump.py && sed -n '1,20p' dump.py
+#32 Edit: <packet>\work\agents2\pipe3-scroll-clock\dump.py
+#33 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/dump.py 2 0,1,13 560 760
+#34 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/dump.py 2 2,3,4,7 600 780
+#35 Bash: <python> -B work/scripts/render.py 2 0 80 93 --ncol 7 --scale 3 --out pipe3-scroll-clock_c2e00_80-93.png && <python> -B work/scripts/render.py 2 13 70 84 --ncol 8 --scale 3 --out pipe3-scroll-clock_c2e13_70-84.png
+#36 Read: <packet>\work\img\pipe3-scroll-clock_c2e00_80-93.png
+#37 Write: <packet>\work\agents2\pipe3-scroll-clock\crop.py
+#38 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/crop.py 2 0 84 93 30 76 20 70 --scale 5 --ncol 5
+#39 Read: <packet>\work\img\pipe3-scroll-clock_crop_c2_e0_84-93.png
+#40 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/crop.py 2 0 82 93 50 76 18 52 --scale 8 --ncol 6 --out pipe3-scroll-clock_zoom_c2_e0.png
+#41 Read: <packet>\work\img\pipe3-scroll-clock_zoom_c2_e0.png
+#42 Write: <packet>\work\agents2\pipe3-scroll-clock\approaches.py
+#43 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/approaches.py
+#44 Read: <packet>\work\agents2\pipe3-scroll-clock\approaches_002.txt
+#45 Read: <packet>\work\agents2\pipe3-scroll-clock\approaches_002.txt
+#46 Write: <packet>\work\agents2\pipe3-scroll-clock\groups.py
+#47 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/groups.py
+#48 Edit: <packet>\work\agents2\pipe3-scroll-clock\groups.py
+#49 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/groups.py
+#50 Write: <packet>\work\agents2\pipe3-scroll-clock\featstats.py
+#51 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/featstats.py
+#52 Write: <packet>\work\agents2\pipe3-scroll-clock\featstats2.py
+#53 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/featstats2.py
+#54 Bash: <python> -B -c "
+import numpy as np
+w=np.load('<packet>/base.npz')
+W=w['0.weight']  # 32,4,8,8
+n=np.sqrt((W**2).sum(axis=(2,3)))
+s=W.sum(axis=(2,3))
+print('conv1 per-frame L2 norm (oldest..newest) and sum')
+for f in range(32):
+    print(f, np.round(n[f],2), np.round(s[f],2))
+"
+#55 Write: <packet>\work\agents2\pipe3-scroll-clock\arrivals.py
+#56 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/arrivals.py > <packet>/work/agents2/pipe3-scroll-clock/arrivals.txt; wc -l <packet>/work/agents2/pipe3-scroll-clock/arrivals.txt
+#57 Read: <packet>\work\agents2\pipe3-scroll-clock\arrivals.txt
+#58 Write: <packet>\work\agents2\pipe3-scroll-clock\unitstats.py
+#59 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/unitstats.py
+#60 Bash: <python> -B -c "
+import numpy as np
+d=np.load('<packet>/work/agents2/pipe3-scroll-clock/unitstats.npz', allow_pickle=True)
+Z,lab=d['Z'],d['lab']
+names=['T0','T1','T2','S','RF','PR','AP']
+sd=Z.std(0)
+ok=np.flatnonzero(sd>1.0)
+print('units with sd>1:',len(ok))
+mu={n:Z[lab==n].mean(0) for n in names}
+p10={n:np.percentile(Z[lab==n],10,axis=0) for n in names}
+p90={n:np.percentile(Z[lab==n],90,axis=0) for n in names}
+def show(title, score):
+    print(title)
+    print(' unit |   T0    T1    T2     S    RF    PR    AP (means)| score')
+    for u in ok[np.argsort(-score[ok])][:14]:
+        print(f' {u:4d} | '+' '.join(f'{mu[n][u]:5.1f}' for n in names)+f' | {score[u]:6.2f}')
+show('high T0,T1 vs low S,RF (p10 T01 - p90 S,RF)/sd', (np.minimum(p10['T0'],p10['T1'])-np.maximum(p90['S'],p90['RF']))/sd)
+show('high S,RF vs low T0,T1', (np.minimum(p10['S'],p10['RF'])-np.maximum(p90['T0'],p90['T1']))/sd)
+show('high T0,AP vs low PR', (np.minimum(p10['T0'],p10['AP'])-p90['PR'])/sd)
+show('low T0,AP vs high PR', (p10['PR']-np.maximum(p90['T0'],p90['AP']))/sd)
+"
+
+#61 Write: <packet>\work\agents2\pipe3-scroll-clock\unitrank.py
+#62 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/unitrank.py
+#63 Write: <packet>\work\agents2\pipe3-scroll-clock\groundrow.py
+#64 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/groundrow.py
+#65 Write: <packet>\work\agents2\pipe3-scroll-clock\gs_seq.py
+#66 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/gs_seq.py
+#67 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/crop.py 2 7 196 203 30 84 20 70 --scale 5 --ncol 8 --out pipe3-scroll-clock_c2e7_face.png && <python> -B <packet>/work/agents2/pipe3-scroll-clock/crop.py 2 3 72 79 30 84 20 70 --scale 5 --ncol 8 --out pipe3-scroll-clock_c2e3_face.png
+#68 Read: <packet>\work\img\pipe3-scroll-clock_c2e7_face.png
+#69 Read: <packet>\work\img\pipe3-scroll-clock_c2e3_face.png
+#70 Write: <packet>\work\agents2\pipe3-scroll-clock\rimcheck.py
+#71 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/rimcheck.py 2 7 194 204; <python> -B <packet>/work/agents2/pipe3-scroll-clock/rimcheck.py 2 3 70 78
+#72 Edit: <packet>\work\agents2\pipe3-scroll-clock\common.py
+#73 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/build_table.py && <python> -B <packet>/work/agents2/pipe3-scroll-clock/groups.py && <python> -B <packet>/work/agents2/pipe3-scroll-clock/rimcheck.py 2 7 194 204
+#74 Write: <packet>\work\agents2\pipe3-scroll-clock\facecam.py
+#75 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/facecam.py
+#76 Write: <packet>\work\agents2\pipe3-scroll-clock\combo.py
+#77 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/combo.py "349:1,382:1" 0
+#78 Bash: cd <packet>/work/agents2/pipe3-scroll-clock && sed -i 's/    d = load_call(c, feat=False)\n    T = np.load(ME \/ f"table_{c:03d}.npz")\n    g = np.load(ME \/ f"groups_{c:03d}.npz")\n    face, k, pre, pr = g\["face"\], g\["k"\], g\["pre"\], g\["passrise"\]\n    h, scr = T\["height"\], T\["scroll"\]\n    zc/XX/' combo.py; grep -n "load_call(c, feat=False)" combo.py
+#79 Edit: <packet>\work\agents2\pipe3-scroll-clock\combo.py
+#80 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/combo.py "349:1,382:1" 0
+#81 Write: <packet>\work\agents2\pipe3-scroll-clock\deathface.py
+#82 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/deathface.py
+#83 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/combo.py "349:1,463:-1" 8 | head -60
+#84 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/combo.py "322:1,349:1,367:1,379:1" 30 | head -32
+#85 Write: <packet>\work\agents2\pipe3-scroll-clock\gapdeaths.py
+#86 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/gapdeaths.py
+#87 Read: <packet>\work\agents\conv-semantics\probe_lib.py
+#88 Read: <packet>\work\agents\conv-semantics\tuning1px.py
+#89 Read: <packet>\work\agents\conv-semantics\common.py
+#90 Write: <packet>\work\agents2\pipe3-scroll-clock\t0feat.py
+#91 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/t0feat.py
+#92 Write: <packet>\work\agents2\pipe3-scroll-clock\no177.py
+#93 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/no177.py
+#94 Write: <packet>\work\agents2\pipe3-scroll-clock\sequnits.py
+#95 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/sequnits.py 349,463,153
+#96 Write: <packet>\work\agents2\pipe3-scroll-clock\plane.py
+#97 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/plane.py 349 463 4
+#98 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/plane.py 153 463 4
+#99 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/combo.py "349:1,463:-1,382:0.5" 4 | head -31
+#100 Write: <packet>\work\agents2\pipe3-scroll-clock\prcheck.py
+#101 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/prcheck.py "349:1,463:-1,382:0.5" 5
+#102 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/prcheck.py "153:1" 0 | grep -v "pipe 2"
+#103 Write: <packet>\work\agents2\pipe3-scroll-clock\points.py
+#104 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/points.py
+#105 Write: <packet>\work\agents2\pipe3-scroll-clock\u177.py
+#106 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/u177.py
+#107 Write: <packet>\work\agents2\pipe3-scroll-clock\statreq.py
+#108 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/statreq.py 2
+#109 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/combo.py "298:-1" 999 | head -30; <python> -B <packet>/work/agents2/pipe3-scroll-clock/combo.py "397:-1" 999 | head -30
+#110 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/statreq.py 2 2538,2530,1214,2539,2531,1215 | head -40
+#111 Write: <packet>\work\agents2\pipe3-scroll-clock\make_v1.py
+#112 Write: <packet>\work\agents2\pipe3-scroll-clock\evaledit.py
+#113 Bash: <python> -B -c "
+import sys; sys.path.insert(0, r'<packet>/work/agents2/pipe3-scroll-clock')
+" && <python> -B <packet>/work/agents2/pipe3-scroll-clock/dump.py 2 0 0 0 0 0 > /dev/null; echo ok
+#114 Write: <packet>\work\agents2\pipe3-scroll-clock\deadcheck.py
+#115 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/deadcheck.py
+#116 Write: <packet>\work\agents2\pipe3-scroll-clock\make_release2.py
+#117 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/make_release2.py 2.0 chk_release2_g2.npz && <python> -B <packet>/work/agents2/pipe3-scroll-clock/evaledit.py chk_release2_g2.npz 3
+#118 Write: <packet>\work\agents2\pipe3-scroll-clock\passdetail.py
+#119 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/passdetail.py chk_release2_g2.npz
+#120 Write: <packet>\work\agents2\pipe3-scroll-clock\changes.py
+#121 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/changes.py chk_release2_g2.npz 3
+#122 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/combo.py "349:2,463:-1,382:0.5" 999 | head -20; <python> -B <packet>/work/agents2/pipe3-scroll-clock/combo.py "349:3,463:-1,382:1" 999 | head -20
+#123 Write: <packet>\work\agents2\pipe3-scroll-clock\verify.py
+#124 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/verify.py chk_release2_g2.npz
+#125 Write: <packet>\work\agents2\pipe3-scroll-clock\firstdev.py
+#126 Bash: <python> -B <packet>/work/agents2/pipe3-scroll-clock/firstdev.py chk_release2_g2.npz
+#127 StructuredOutput: 
+== workflows/wf_0ba5e04a-08b/agent-a23402631bf6de373.jsonl
+#1 Read: <packet>\README.md
+#2 Read: <packet>\work\BRIEF.md
+#3 Read: <packet>\work\BRIEF2.md
+#4 Bash: ls -la && ls -la work && ls -la work/analysis1 work/scripts work/agents 2>/dev/null; ls work/agents2 2>/dev/null; ls log/steps log/calls
+#5 Read: <packet>\work\analysis1\pipe3.md
+#6 Read: <packet>\work\analysis1\action-prior.md
+#7 Read: <packet>\work\analysis1\stuck-units.md
+#8 Read: <packet>\work\analysis1\conv-semantics.md
+#9 Read: <packet>\work\analysis1\goomba1.md
+#10 Read: <packet>\work\analysis1\late-failures.md
+#11 Bash: cat work/step1.py work/step2.py work/why1.md work/why2.md && cat work/step2_out.txt && ls work/scripts && cat work/scripts/offline_eval.py work/scripts/interplay.py work/scripts/render.py
+#12 Bash: mkdir -p work/agents2/pipe3-units && ls work/agents2 && cat work/agents/pipe3/mario_y.py && <python> -c "
+import numpy as np
+d=np.load('work/agents/pipe3/marioy.npz')
+for k in d.files: print(k, d[k].shape, d[k].dtype, d[k][:10])
+"
+#13 Bash: mkdir -p <packet>/work/agents2/pipe3-units && ls <packet>/work/agents2
+#14 Bash: cat <packet>/work/agents/pipe3/mario_y.py; echo ----; cat <packet>/work/scripts/edit_util.py
+#15 Bash: cat <packet>/work/agents/action-prior/mario_pos.py; echo ----; cat <packet>/work/agents/conv-semantics/camfix.py | head -80
+#16 Bash: head -60 work/summary_002.txt
+#17 Bash: cat work/scripts/xtraj.py && grep -n "=== episode" work/summary_002.txt | head -40
+#18 Bash: <python> work/scripts/xtraj.py 2 0,1,12,13,14,16,17,19,21,23,24,25,27 --start 50
+#19 Bash: ls -la work/cache log/calls/*/ log/steps/*/ && cat work/scripts/features.py && cat config.json
+#20 Bash: <python> work/scripts/render.py 2 1 66 87 --ncol 6 --scale 3 --out pipe3-units_c2e1_66-87.png
+#21 Read: <packet>\work\img\pipe3-units_c2e1_66-87.png
+#22 Write: <packet>\work\agents2\pipe3-units\common.py
+#23 Write: <packet>\work\agents2\pipe3-units\peek.py
+#24 Bash: cd <packet>/work/agents2/pipe3-units && <python> peek.py 2 1 74 20 80 20 60
+#25 Bash: <python> work/agents2/pipe3-units/peek.py 2 1 74 20 80 20 60
+#26 Bash: <python> -c "
+import numpy as np
+for f in ['work/agents/pipe3/marioy.npz','work/agents/action-prior/mario_track.npz','work/agents/pipe3/phases.npz','work/agents/conv-semantics/camfix.npz']:
+    d=np.load(f, allow_pickle=False)
+    print(f)
+    for k in d.files: print('  ',k, d[k].shape, d[k].dtype)
+"
+#27 Write: <packet>\work\agents2\pipe3-units\tracker.py
+#28 Bash: for c in 0 1 2; do <python> work/agents2/pipe3-units/tracker.py $c; done
+#29 Bash: <python> work/agents2/pipe3-units/tracker.py 0 && <python> work/agents2/pipe3-units/tracker.py 1 && <python> work/agents2/pipe3-units/tracker.py 2
+#30 Bash: <python> -c "
+import numpy as np
+a=np.load('work/agents/pipe3/marioy.npz'); b=np.load('work/agents2/pipe3-units/track000.npz')
+t=np.load('log/calls/000/trace.npz'); x=t['x_before']
+m=np.isfinite(a['height'])&np.isfinite(b['height'])&(x>=560)&(x<=760)
+d=b['height'][m]-a['height'][m]
+print('n',m.sum(),'same',(np.abs(d)<0.01).mean(), 'pct', np.percentile(np.abs(d),[50,90,99,100]))
+dc=b['cam'][m]-a['cam'][m]; print('cam diff pct', np.percentile(dc,[0,10,50,90,100]))
+"
+#31 Write: <packet>\work\agents2\pipe3-units\seqtab.py
+#32 Bash: <python> work/agents2/pipe3-units/seqtab.py 2 1 && <python> work/agents2/pipe3-units/seqtab.py 2 13
+#33 Write: <packet>\work\agents2\pipe3-units\compact.py
+#34 Bash: <python> work/agents2/pipe3-units/compact.py 2
+#35 Bash: cat work/scripts/png.py
+#36 Write: <packet>\work\agents2\pipe3-units\crop.py
+#37 Bash: <python> work/agents2/pipe3-units/crop.py 2 0 76 91 c2e0_76-91
+#38 Read: <packet>\work\agents2\pipe3-units\img\c2e0_76-91.png
+#39 Bash: <python> -c "
+import numpy as np
+t=np.load('log/calls/000/trace.npz'); tr=np.load('work/agents2/pipe3-units/track000.npz')
+x=t['x_before']; h=tr['height']; ep=t['episode']
+m=(x>=609)&(x<=614)&np.isfinite(h)
+print('x609-614 heights:', np.unique(np.round(h[m]),return_counts=True))
+m=(x==722)&np.isfinite(h)
+print('x722 heights:', np.unique(np.round(h[m]),return_counts=True))
+m=(x==594)&np.isfinite(h)
+print('x594 heights:', np.unique(np.round(h[m]),return_counts=True))
+"
+#40 Write: <packet>\work\agents2\pipe3-units\events.py
+#41 Bash: <python> work/agents2/pipe3-units/events.py 2
+#42 Bash: <python> work/agents2/pipe3-units/seqtab.py 2 2 590 800 | head -60
+#43 Bash: <python> work/agents2/pipe3-units/crop.py 2 2 115 126 c2e2_115-126 --ncol 12 && <python> work/agents2/pipe3-units/crop.py 2 1 72 84 c2e1_72-84 --ncol 13
+#44 Read: <packet>\work\agents2\pipe3-units\img\c2e2_115-126.png
+#45 Read: <packet>\work\agents2\pipe3-units\img\c2e1_72-84.png
+#46 Write: <packet>\work\agents2\pipe3-units\approach_table.py
+#47 Bash: <python> work/agents2/pipe3-units/approach_table.py
+#48 Bash: for e in 9 10 20 8 22; do echo "== ep $e"; <python> work/agents2/pipe3-units/seqtab.py 2 $e 600 790 | head -24; done
+#49 Write: <packet>\work\agents2\pipe3-units\seqtab.py
+#50 Bash: <python> work/agents2/pipe3-units/seqtab.py 2 9,10,20,8,22 640 790 --max 16
+#51 Write: <packet>\work\agents2\pipe3-units\classes.py
+#52 Bash: <python> work/agents2/pipe3-units/classes.py
+#53 Bash: <python> - <<'EOF'
+import sys
+sys.dont_write_bytecode=True
+sys.path.insert(0,'work/agents2/pipe3-units')
+import numpy as np
+from common import load_call
+D={c:load_call(c,feat=False) for c in (0,1,2)}
+for c in (0,1,2):
+    d=D[c]; ep=d['episode']; st=d['step']; a=d['action']; x=d['x_before']
+    for c2 in (0,1,2):
+        if c2<=c: continue
+        d2=D[c2]
+        same_rows=0
+        for e in np.unique(ep):
+            a1=a[ep==e]; a2=d2['action'][d2['episode']==e]
+            n=min(len(a1),len(a2)); k=0
+            while k<n and a1[k]==a2[k]: k+=1
+            same_rows+=k
+        print(f'call {c} vs {c2}: rows identical-prefix {same_rows} of {len(a)}')
+# check step numbering
+print(D[2]['step'][D[2]['episode']==0][:5], D[0]['step'][D[0]['episode']==0][:5])
+print(D[2]['x_before'][D[2]['episode']==0][:5], D[0]['x_before'][D[0]['episode']==0][:5])
+EOF
+#54 Bash: <python> - <<'EOF'
+import re
+p='work/agents2/pipe3-units/classes.py'
+s=open(p).read()
+old='''        dup = np.zeros(len(ep), bool)
+        for e in np.unique(ep):
+            later = [cc for cc in (0, 1, 2) if cc > c and acts[cc].get(int(e)) == acts[c][int(e)]]
+            if later:
+                dup[ep == e] = True'''
+new='''        dup = np.zeros(len(ep), bool)
+        for e in np.unique(ep):
+            rows = np.flatnonzero(ep == e)
+            a1 = np.frombuffer(acts[c][int(e)], dtype=d["action"].dtype)
+            best = 0
+            for cc in (0, 1, 2):
+                if cc <= c or int(e) not in acts[cc]:
+                    continue
+                a2 = np.frombuffer(acts[cc][int(e)], dtype=d["action"].dtype)
+                n = min(len(a1), len(a2))
+                k = 0
+                while k < n and a1[k] == a2[k]:
+                    k += 1
+                best = max(best, k)
+            dup[rows[:best]] = True  # identical action prefix in a later call: same game states'''
+assert old in s
+s=s.replace(old,new)
+s=s.replace('print(f"call {c}: duplicated episodes {sorted(set(ep[dup].tolist()))}")','print(f"call {c}: rows duplicated in a later call: {dup.sum()} of {len(dup)}")')
+s=s.replace('u, n = np.unique(cls[(d["x_before"] >= 600) & (d["x_before"] <= 722)].astype(str), return_counts=True)','u, n = np.unique(cls[(d["x_before"] >= 641) & (d["x_before"] <= 722) & ~dup].astype(str), return_counts=True)')
+s=s.replace('print("   x600-722 classes:"','print("   x641-722 unique classes:"')
+open(p,'w').write(s)
+EOF
+<python> work/agents2/pipe3-units/classes.py
+#55 Write: <packet>\work\agents2\pipe3-units\margins.py
+#56 Bash: <python> work/agents2/pipe3-units/margins.py
+#57 Write: <packet>\work\agents2\pipe3-units\margins2.py
+#58 Bash: <python> work/agents2/pipe3-units/margins2.py
+#59 Bash: <python> work/agents2/pipe3-units/seqtab.py 2 0,12,16,17,19,21,24 650 722 --max 14
+#60 Write: <packet>\work\agents2\pipe3-units\unitclass.py
+#61 Bash: <python> work/agents2/pipe3-units/unitclass.py
+#62 Write: <packet>\work\agents2\pipe3-units\zone.py
+#63 Bash: <python> work/agents2/pipe3-units/zone.py 660 715 2>&1 | grep -v "^GNDH" | head -150
+#64 Bash: <python> work/agents2/pipe3-units/zone.py 655 722 2>&1 | grep -E "^(LAND|RISE|cls)" | head -150
+#65 Write: <packet>\work\agents2\pipe3-units\decomp.py
+#66 Bash: <python> work/agents2/pipe3-units/decomp.py
+#67 Bash: <python> work/agents2/pipe3-units/peek.py 2 1 83 60 76 0 84
+#68 Bash: <python> - <<'EOF'
+import sys
+sys.dont_write_bytecode=True
+sys.path.insert(0,'work/agents2/pipe3-units')
+import numpy as np
+from common import *
+w=load_net(NETS[2])
+d=load_call(2)
+z=pre(w,d['feat']); h=np.maximum(z,0); q=qfrom(w,z)
+ep,st,x,a=d['episode'],d['step'],d['x_before'],d['action']
+for e in [0,1,12,13,19,21,16,17,24,14,23,25,27]:
+    m=np.flatnonzero(ep==e)
+    last=m[-8:]
+    print(f'ep {e}: last 8:', ' '.join(f"{st[i]}:{x[i]}:{SHORT[a[i]]}:u122={h[i,122]:.1f}:u139={h[i,139]:.1f}:u177={h[i,177]:.1f}" for i in last))
+EOF
+#69 Bash: <python> work/scripts/render.py 2 17 88 94 --ncol 7 --scale 4 --out pipe3-units_c2e17_88-94.png && <python> work/scripts/render.py 2 24 77 82 --ncol 6 --scale 4 --out pipe3-units_c2e24_77-82.png
+#70 Read: <packet>\work\img\pipe3-units_c2e17_88-94.png
+#71 Read: <packet>\work\img\pipe3-units_c2e24_77-82.png
+#72 Write: <packet>\work\agents2\pipe3-units\overlap.py
+#73 Bash: <python> work/agents2/pipe3-units/overlap.py
+#74 Bash: <python> - <<'EOF'
+import sys
+sys.dont_write_bytecode=True
+sys.path.insert(0,'work/agents2/pipe3-units')
+import numpy as np
+from common import *
+w=load_net(NETS[2])
+keys=[(0,10,298),(2,10,130),(0,20,103),(2,20,97),(0,22,135),(0,21,103),(2,9,78),(2,22,99),(2,1,78),(2,13,75),(2,9,80),(2,10,132),(2,20,99),(2,8,84),(2,22,101),(2,26,135),(0,23,81),(2,1,77),(2,13,74),(2,9,79),(2,17,92),(2,21,152),(2,24,80),(2,17,93),(2,21,153),(2,24,81)]
+D={c:load_call(c) for c in (0,2)}
+T={c:np.load(f'work/agents2/pipe3-units/track{c:03d}.npz') for c in (0,2)}
+for c,e,s in keys:
+    d=D[c]; i=np.flatnonzero((d['episode']==e)&(d['step']==s))[0]
+    z=pre(w,d['feat'][i:i+1])[0]; hh=np.maximum(z,0)
+    cam=T[c]['cam'][i]; x=d['x_before'][i]
+    print(f"c{c} ep{e:2d} s{s:3d} x{x} h{T[c]['height'][i]:5.1f} cam{cam:6.1f} sx{x-cam:6.1f} pipe3_scr{736-cam:6.1f} act {SHORT[d['action'][i]]:4s} | 153={hh[153]:5.1f} 189={hh[189]:5.1f} 447={hh[447]:5.1f} 429={hh[429]:5.1f} 463={hh[463]:5.1f} 15={hh[15]:4.1f}")
+EOF
+#75 Write: <packet>\work\agents2\pipe3-units\keystates.py
+#76 Bash: <python> work/agents2/pipe3-units/keystates.py
+#77 Write: <packet>\work\agents2\pipe3-units\rowinfo.py
+#78 Bash: <python> work/agents2/pipe3-units/rowinfo.py 153 20
+#79 Bash: <python> work/scripts/render.py 2 21 157 181 --every 2 --ncol 7 --scale 3 --out pipe3-units_c2e21_face.png
+#80 Read: <packet>\work\img\pipe3-units_c2e21_face.png
+#81 Write: <packet>\work\agents2\pipe3-units\facewait.py
+#82 Bash: <python> work/agents2/pipe3-units/facewait.py 21 12
+#83 Write: <packet>\work\agents2\pipe3-units\qvec.py
+#84 Bash: <python> work/agents2/pipe3-units/qvec.py 2:1:78 2:13:75 2:8:84 2:22:101 2:26:135 0:23:81 2:9:80 2:10:132 2:20:99 2:2:121 0:10:298 0:20:103 0:22:135 2:17:92 2:21:152 2:24:80 2:17:93 2:21:153 2:24:81 2:12:149 2:16:95
+#85 Bash: <python> work/agents2/pipe3-units/peek.py 2 21 181 62 74 18 50
+#86 Write: <packet>\work\agents2\pipe3-units\xprofile.py
+#87 Bash: <python> work/agents2/pipe3-units/xprofile.py 153,189,429,447,379,463,15
+#88 Write: <packet>\work\agents2\pipe3-units\zprofile.py
+#89 Bash: <python> work/agents2/pipe3-units/zprofile.py 379,189,153,349,429,322
+#90 Bash: <python> work/scripts/render.py 2 9 77 84 --ncol 8 --scale 4 --out pipe3-units_c2e9_77-84.png && <python> work/scripts/render.py 2 10 129 136 --ncol 8 --scale 4 --out pipe3-units_c2e10_129-136.png
+#91 Read: <packet>\work\img\pipe3-units_c2e9_77-84.png
+#92 Read: <packet>\work\img\pipe3-units_c2e10_129-136.png
+#93 Write: <packet>\work\agents2\pipe3-units\trigger.py
+#94 Bash: <python> work/agents2/pipe3-units/trigger.py
+#95 Bash: <python> work/agents2/pipe3-units/zone.py 655 702 230,166,20,227,162,15,447,429,463,244,322 2>&1 | grep -E "^(cls|FALL|RISE1|RISE2|LANDF|LANDH)" | awk '$5>=655 && $5<=702 || /^cls/'
+#96 Bash: <python> work/agents2/pipe3-units/xprofile.py 230,166,162,20,227 && <python> work/agents2/pipe3-units/zprofile.py 230,166,162
+#97 Write: <packet>\work\agents2\pipe3-units\step1_face.py
+#98 Bash: <python> work/agents2/pipe3-units/step1_face.py
+#99 Bash: <python> work/agents2/pipe3-units/xprofile.py 122,139,486,370,93
+#100 Write: <packet>\work\agents2\pipe3-units\facestats.py
+#101 Bash: <python> work/agents2/pipe3-units/facestats.py
+#102 Bash: <python> - <<'EOF'
+p='work/agents2/pipe3-units/facestats.py'
+s=open(p).read()
+s=s.replace("if x[m[k]] >= 717 and x[m[k]] <= 722 and (k == 0 or x[m[k - 1]] < 717):","if 717 <= x[m[k]] <= 724 and (k == 0 or x[m[k - 1]] < 717):")
+open(p,'w').write(s)
+EOF
+<python> work/agents2/pipe3-units/facestats.py 2>&1 | sed -n '/call 2/,$p'
+#103 Edit: <packet>\work\agents2\pipe3-units\facestats.py
+#104 Bash: <python> work/agents2/pipe3-units/facestats.py
+#105 Write: <packet>\work\agents2\pipe3-units\hopwalk.py
+#106 Bash: <python> work/agents2/pipe3-units/hopwalk.py
+#107 Write: <packet>\work\agents2\pipe3-units\rise1_decomp.py
+#108 Bash: <python> work/agents2/pipe3-units/rise1_decomp.py
+#109 Write: <packet>\work\agents2\pipe3-units\final_table.py
+#110 Bash: <python> work/agents2/pipe3-units/final_table.py
+#111 Write: <packet>\work\agents2\pipe3-units\deadcheck.py
+#112 Bash: <python> work/agents2/pipe3-units/deadcheck.py 301,302,303,304,306,308,309,311,312,314
+#113 Write: <packet>\work\agents2\pipe3-units\make_hold.py
+#114 Write: <packet>\work\agents2\pipe3-units\evalchanges.py
+#115 Bash: <python> work/agents2/pipe3-units/make_hold.py && <python> work/agents2/pipe3-units/evalchanges.py work/agents2/pipe3-units/h1_hold153_a.npz
+#116 Bash: ls work/agents2/pipe3-units work/agents2/pipe3-units/img && ls work/img | grep pipe3-units
+#117 Bash: ls <packet>/work/img/ | grep -c . ; ls <packet>/work/img/ | grep pipe3-units ; ls <packet>/work/agents2/pipe3-units/__pycache__ 2>/dev/null | head
+#118 Write: <packet>\work\agents2\pipe3-units\lastpress.py
+#119 Bash: <python> work/agents2/pipe3-units/lastpress.py
+#120 Write: <packet>\work\agents2\pipe3-units\arrival.py
+#121 Bash: <python> work/agents2/pipe3-units/arrival.py
+#122 StructuredOutput: 
+== workflows/wf_0ba5e04a-08b/agent-a3f9f2c976c78d02b.jsonl
+#1 Read: <packet>\README.md
+#2 Read: <packet>\work\BRIEF.md
+#3 Read: <packet>\work\BRIEF2.md
+#4 Bash: ls -la && ls -la work && ls -la work/scripts work/analysis1 work/cache log/steps log/calls; ls work/agents2 2>/dev/null; ls work/agents 2>/dev/null
+#5 Read: <packet>\work\analysis1\late-failures.md
+#6 Read: <packet>\work\analysis1\goomba1.md
+#7 Read: <packet>\work\analysis1\conv-semantics.md
+#8 Read: <packet>\work\analysis1\stuck-units.md
+#9 Read: <packet>\work\analysis1\action-prior.md
+#10 Read: <packet>\work\analysis1\pipe3.md
+#11 Bash: cd <packet>/work && cat step1.py step2.py && echo ---- && cat scripts/offline_eval.py && echo ---- && cat scripts/interplay.py && echo ---- && cat scripts/render.py && echo ---- && cat scripts/xtraj.py && echo ---- && cat scripts/png.py && echo ---- && cat scripts/features.py && echo ---- && cat scripts/units.py
+#12 Bash: cat <packet>/work/step1.py <packet>/work/step2.py; echo ----; cat <packet>/work/scripts/offline_eval.py; echo ----; cat <packet>/work/scripts/interplay.py
+#13 Bash: cat <packet>/work/scripts/render.py; echo ----; cat <packet>/work/scripts/xtraj.py; echo ----; cat <packet>/work/scripts/png.py; echo ----; cat <packet>/work/scripts/features.py; echo ----; cat <packet>/work/scripts/edit_util.py; echo; cat <packet>/work/scripts/summarize.py
+#14 Bash: head -60 <packet>/work/summary_002.txt; echo; head -60 <packet>/work/summary_001.txt | head -45
+#15 Bash: <python> work/scripts/summarize.py 2 --episodes 4,5,6,15,28,2,20 --tail 22 | tail -170
+#16 Bash: mkdir -p <packet>/work/agents2/late-enemies && ls <packet>/work/agents2/ && head -c 1500 <packet>/log/calls/002/result.json; echo; ls -la <packet>/log/calls/002 <packet>/log/steps/02; cat <packet>/config.json
+#17 Bash: sed -n 1,200p <packet>/mario_tool.py | grep -n "def \|import\|np.load\|savez" | head -40
+#18 Bash: sed -n 86,240p <packet>/mario_tool.py
+#19 Bash: sed -n 240,330p <packet>/mario_tool.py
+#20 Bash: ls <packet>/work/agents/action-prior/ <packet>/work/agents/pipe3/ <packet>/work/agents2/pipe3-units <packet>/work/agents2/pits 2>&1 | head -80; wc -l <packet>/work/agents/action-prior/mario_pos.py <packet>/work/agents/pipe3/mario_y.py
+#21 Bash: cat <packet>/work/agents/pipe3/mario_y.py
+#22 Bash: cat <packet>/work/agents/action-prior/mario_pos.py
+#23 Bash: <python> work/scripts/xtraj.py 2 4,5,6,15,28 --start 80
+#24 Bash: <python> work/scripts/render.py 2 5 188 199 --ncol 6 --scale 3 --out late-enemies_c2e5_188-199.png
+#25 Read: <packet>\work\img\late-enemies_c2e5_188-199.png
+#26 Write: <packet>\work\agents2\late-enemies\common.py
+#27 Write: <packet>\work\agents2\late-enemies\zoom.py
+#28 Bash: cd <packet>/work/agents2/late-enemies && <python> zoom.py 2 5 190 199 --rows 36:76 --cols 10:84 --scale 5 --ncol 3
+#29 Bash: <python> work/agents2/late-enemies/zoom.py 2 5 190 199 --rows 36:76 --cols 10:84 --scale 5 --ncol 3
+#30 Read: <packet>\work\img\late-enemies_c2e5_190-199.png
+#31 Bash: <python> -c "
+import numpy as np
+t=np.load('log/calls/002/trace.npz')
+ep,st,pic=t['episode'],t['step'],t['picture']
+i=np.flatnonzero((ep==5)&(st==199))[0]
+p=pic[i].astype(int)
+np.set_printoptions(linewidth=250)
+for r in range(50,76):
+    print(r, ' '.join(f'{v:3d}' for v in p[r,30:66]))
+"
+
+#32 Write: <packet>\work\agents2\late-enemies\encounters.py
+#33 Bash: <python> work/agents2/late-enemies/encounters.py 2>&1 | tee work/agents2/late-enemies/encounters_out.txt | head -150
+#34 Bash: <python> -c "
+import numpy as np
+t=np.load('log/calls/002/trace.npz')
+ep,st,pic=t['episode'],t['step'],t['picture']
+i=np.flatnonzero((ep==5)&(st==190))[0]
+p=pic[i].astype(int)
+for r in range(56,74):
+    print(r, ' '.join(f'{v:3d}' for v in p[r,10:46]))
+print()
+for r in range(56,74):
+    print(r, ' '.join(f'{v:3d}' for v in p[r,46:84]))
+"
+
+#35 Bash: <python> -c "
+import numpy as np
+t=np.load('log/calls/002/trace.npz')
+ep,st,pic=t['episode'],t['step'],t['picture']
+for s in (190,196):
+    i=np.flatnonzero((ep==5)&(st==s))[0]
+    p=pic[i].astype(int)
+    print('step',s)
+    for r in range(36,60):
+        print(r, ' '.join(f'{v:3d}' for v in p[r,30:60]))
+"
+
+#36 Bash: <python> work/agents2/late-enemies/zoom.py 1 2 196 207 --rows 30:80 --cols 0:84 --scale 4 --ncol 4 --out c1e2_196-207
+#37 Read: <packet>\work\img\late-enemies_c1e2_196-207.png
+#38 Write: <packet>\work\agents2\late-enemies\show.py
+#39 Bash: <python> work/agents2/late-enemies/show.py 1 2 192 207 && <python> work/agents2/late-enemies/show.py 2 20 196 210 && <python> work/agents2/late-enemies/show.py 1 26 220 230 && <python> work/agents2/late-enemies/show.py 1 28 196 212 && <python> work/agents2/late-enemies/show.py 0 2 375 392
+#40 Bash: <python> work/agents2/late-enemies/zoom.py 1 28 203 214 --rows 30:80 --cols 0:84 --scale 4 --ncol 4 --out c1e28_203-214 && <python> work/agents2/late-enemies/zoom.py 0 2 383 394 --rows 30:80 --cols 0:84 --scale 4 --ncol 4 --out c0e2_383-394
+#41 Read: <packet>\work\img\late-enemies_c1e28_203-214.png
+#42 Read: <packet>\work\img\late-enemies_c0e2_383-394.png
+#43 Bash: for a in "2 5 189 199" "2 28 109 121" "2 15 115 128" "2 6 221 232"; do <python> work/agents2/late-enemies/show.py $a --units 122,139,432,349,177,322; done
+#44 Bash: <python> work/agents2/late-enemies/show.py 2 5 189 199 --units 122,139,432,349,177,322 && <python> work/agents2/late-enemies/show.py 2 28 109 121 --units 122,139,432,349,177,322 && <python> work/agents2/late-enemies/show.py 2 15 115 128 --units 122,139,432,349,177,322 && <python> work/agents2/late-enemies/show.py 2 6 221 232 --units 122,139,432,349,177,322
+#45 Bash: <python> work/agents2/late-enemies/zoom.py 2 4 118 129 --rows 36:76 --cols 0:84 --scale 4 --ncol 4 --out c2e4_118-129 && <python> work/agents2/late-enemies/show.py 2 4 117 129 --units 122,139,432,349,177,322
+#46 Read: <packet>\work\img\late-enemies_c2e4_118-129.png
+#47 Write: <packet>\work\agents2\late-enemies\locate.py
+#48 Write: <packet>\work\agents2\late-enemies\overlay.py
+#49 Bash: <python> work/agents2/late-enemies/overlay.py 2 5 188 199 --ncol 4
+#50 Read: <packet>\work\img\late-enemies_ov_c2e5_188-199.png
+#51 Bash: <python> -c "
+import numpy as np
+t=np.load('log/calls/002/trace.npz')
+ep,st,pic,x=t['episode'],t['step'],t['picture'],t['x_before']
+for (e,s) in [(5,170),(5,188),(5,192),(5,196),(5,199),(4,140),(4,150)]:
+    i=np.flatnonzero((ep==e)&(st==s))[0]
+    p=pic[i].astype(int)
+    print('ep',e,'step',s,'x',x[i])
+    for r in (46,48,49,50,51,52,55,60):
+        print('  row',r, ''.join('#' if abs(v-137)>3 else '.' for v in p[r]))
+"
+
+#52 Bash: <python> -c "
+import numpy as np
+t=np.load('log/calls/002/trace.npz')
+ep,st,pic,x=t['episode'],t['step'],t['picture'],t['x_before']
+for (e,s) in [(5,193),(5,194),(5,197),(5,198)]:
+    i=np.flatnonzero((ep==e)&(st==s))[0]
+    p=pic[i].astype(int)
+    print('ep',e,'step',s,'x',x[i])
+    for r in range(64,74):
+        print('  ',r, ' '.join(f'{v:3d}' for v in p[r,44:84]))
+"
+
+#53 Write: <packet>\work\agents2\late-enemies\locate.py
+#54 Write: <packet>\work\agents2\late-enemies\overlay.py
+#55 Bash: <python> work/agents2/late-enemies/overlay.py 2 5 188 199 --ncol 4
+#56 Read: <packet>\work\img\late-enemies_ov_c2e5_188-199.png
+#57 Bash: <python> - <<'EOF'
+import numpy as np
+t=np.load('log/calls/002/trace.npz')
+ep,st,pic,x=t['episode'],t['step'],t['picture'],t['x_before']
+i=np.flatnonzero((ep==5)&(st==189))[0]
+p=pic[i].astype(int)
+for r in range(40,58):
+    print(r, ' '.join(f'{v:3d}' for v in p[r,26:54]))
+EOF
+#58 Bash: <python> - <<'EOF'
+import re
+src = open('work/agents2/late-enemies/locate.py').read()
+old_lip = src[src.index('def lip_lefts(p):'):src.index('def pipe_mask(p):')]
+new_lip = '''def lip_runs(p):
+    """Runs of 4-tile pipe lips: rows 53-54 non-sky over >= 9 cols with row 47 sky above. Returns (c0, c1) incl."""
+    ns = np.abs(p[53:55].astype(np.int16) - SKY) > 3
+    col = ns.sum(0) >= 1
+    out = []
+    c = 0
+    while c < 84:
+        if col[c]:
+            c0 = c
+            while c < 84 and col[c]:
+                c += 1
+            if c - c0 >= 9 or (c == 84 and c - c0 >= 3) or (c0 == 0 and c - c0 >= 3):
+                out.append((c0, c - 1))
+        else:
+            c += 1
+    return out
+
+
+'''
+src = src.replace(old_lip, new_lip)
+old_loc = src[src.index('def locate_episode(t, rows):'):src.index('def summary(L):')]
+new_loc = '''def locate_episode(t, rows):
+    x = t["x_before"][rows]
+    prior = np.maximum(0, np.maximum.accumulate(x) - 112).astype(float)
+    out = []
+    corr = 0.0
+    last = -1e9
+    for k, i in enumerate(rows):
+        p = t["picture"][i]
+        g = goombas(p)
+        cam = prior[k] + corr
+        src = "prior"
+        best = None
+        for (c0, c1) in lip_runs(p):
+            n = c1 - c0 + 1
+            for L in LIPS:
+                cl = L - c0 * COLPX            # from the lip's left edge
+                cr = L + 32 - (c1 + 1) * COLPX  # from the lip's right edge
+                if c0 == 0:
+                    cands = [cr]
+                elif c1 == 83:
+                    cands = [cl]
+                elif n <= 12:
+                    cands = [0.5 * (cl + cr)]
+                else:  # merged with Mario: use the edge away from Mario
+                    cands = [cr] if x[k] < L + 16 else [cl]
+                for c in cands:
+                    if abs(c - prior[k]) < 30 and (best is None or abs(c - prior[k]) < abs(best - prior[k])):
+                        best = c
+        if best is not None:
+            cam, src = best, "lip"
+            corr = best - prior[k]
+        cam = max(cam, last)  # the camera never moves left
+        last = cam
+        mc0 = (x[k] - cam) / COLPX
+        mc1 = (x[k] + 13 - cam) / COLPX
+        mr = mario_rows(p, mc0, mc1, g)
+        out.append({"i": int(i), "g": g, "cam": cam, "src": src, "mc": (mc0, mc1), "mr": mr})
+    return out
+
+
+'''
+src = src.replace(old_loc, new_loc)
+# pipe mask only from the lip top down
+src = src.replace('''    spr[:, pm] = False
+    skin[:, pm] = False''', '''    spr[48:, pm] = False
+    skin[48:, pm] = False''')
+open('work/agents2/late-enemies/locate.py','w').write(src)
+EOF
+<python> work/agents2/late-enemies/overlay.py 2 5 186 199 --ncol 4
+#59 Write: <packet>\work\agents2\late-enemies\locate.py
+#60 Bash: <python> work/agents2/late-enemies/overlay.py 2 5 186 199 --ncol 4
+#61 Read: <packet>\work\img\late-enemies_ov_c2e5_186-199.png
+#62 Edit: <packet>\work\agents2\late-enemies\locate.py
+#63 Bash: <python> work/agents2/late-enemies/overlay.py 2 5 190 197 --ncol 4 --out ov_test && <python> work/agents2/late-enemies/overlay.py 2 4 118 129 --ncol 4
+#64 Write: <packet>\work\agents2\late-enemies\pair34.py
+#65 Bash: <python> work/agents2/late-enemies/pair34.py > work/agents2/late-enemies/pair34_out.txt 2>&1; wc -l work/agents2/late-enemies/pair34_out.txt; head -120 work/agents2/late-enemies/pair34_out.txt
+#66 Bash: sed -n 120,330p <packet>/work/agents2/late-enemies/pair34_out.txt
+#67 Bash: <python> work/agents2/late-enemies/overlay.py 1 2 198 207 --ncol 5 --out ov_c1e2_198-207 && <python> work/agents2/late-enemies/overlay.py 1 28 200 209 --ncol 5 --out ov_c1e28_200-209
+#68 Read: <packet>\work\img\late-enemies_ov_c1e28_200-209.png
+#69 Edit: <packet>\work\agents2\late-enemies\locate.py
+#70 Write: <packet>\work\agents2\late-enemies\locate_all.py
+#71 Bash: time <python> work/agents2/late-enemies/locate_all.py
+#72 Edit: <packet>\work\agents2\late-enemies\locate.py
+#73 Bash: time <python> work/agents2/late-enemies/locate_all.py
+#74 Write: <packet>\work\agents2\late-enemies\checkloc.py
+#75 Bash: <python> work/agents2/late-enemies/checkloc.py 0 600 640 12 1 chk_c0_600 && <python> work/agents2/late-enemies/checkloc.py 0 100 330 12 2 chk_c0_100
+#76 Read: <packet>\work\img\late-enemies_chk_c0_600.png
+#77 Read: <packet>\work\img\late-enemies_chk_c0_100.png
+#78 Write: <packet>\work\agents2\late-enemies\gapunits.py
+#79 Bash: <python> work/agents2/late-enemies/gapunits.py
+#80 Write: <packet>\work\agents2\late-enemies\u122map.py
+#81 Bash: <python> work/agents2/late-enemies/u122map.py
+#82 Write: <packet>\work\agents2\late-enemies\goombafeat.py
+#83 Bash: <python> work/agents2/late-enemies/goombafeat.py
+#84 Write: <packet>\work\agents2\late-enemies\goombaresp.py
+#85 Bash: <python> work/agents2/late-enemies/goombaresp.py
+#86 Bash: <python> - <<'EOF'
+import numpy as np, sys
+sys.path.insert(0, 'work/agents2/late-enemies')
+sys.path.insert(0, 'work/scripts')
+from common import trace
+from png import tile, write_png
+t = trace(0)
+L = np.load('work/agents2/late-enemies/loc_0.npz')
+x = t['x_before']
+m = t['exact'] & (x >= 609) & (x <= 614) & (L['mc'][:, 0] < 3)
+idx = np.flatnonzero(m)
+sel = [i for i in idx if L['ng'][i] >= 1 and 46 <= L['g'][i, 0, 0] < 52][:6]
+sel += [i for i in idx if L['ng'][i] >= 1 and 58 <= L['g'][i, 0, 0] < 64][:3]
+sel += [i for i in idx if L['ng'][i] == 0][:3]
+imgs = []
+for i in sel:
+    print(t['episode'][i], t['step'][i], L['g'][i, :L['ng'][i]].tolist())
+    imgs.append(t['picture'][i][30:80])
+write_png('work/img/late-enemies_frozen_goombas.png', tile(imgs, 4, pad=2, value=60), scale=3)
+EOF
+#87 Read: <packet>\work\img\late-enemies_frozen_goombas.png
+#88 Write: <packet>\work\agents2\late-enemies\u122list.py
+#89 Bash: <python> work/agents2/late-enemies/u122list.py
+#90 Write: <packet>\work\agents2\late-enemies\kneed.py
+#91 Bash: <python> work/agents2/late-enemies/kneed.py
+#92 Write: <packet>\work\agents2\late-enemies\sep1500.py
+#93 Bash: <python> work/agents2/late-enemies/sep1500.py
+#94 Bash: sed -n 330,600p <packet>/work/agents2/late-enemies/pair34_out.txt | grep -v "gap   nan feet    0 | A-nonA  [12][0-9]" | head -230
+#95 Bash: <python> work/agents2/late-enemies/overlay.py 2 4 124 139 --ncol 4 --out ov_c2e4_124-139
+#96 Read: <packet>\work\img\late-enemies_ov_c2e4_124-139.png
+#97 Bash: for c in 0 1 2; do <python> work/scripts/interplay.py log/steps/01/network.npz log/steps/02/network.npz --call $c --xmin 700 --xmax 2000; done
+#98 Bash: <python> work/scripts/interplay.py log/steps/01/network.npz log/steps/02/network.npz --call 0 --xmin 700 --xmax 2000 && <python> work/scripts/interplay.py log/steps/01/network.npz log/steps/02/network.npz --call 1 --xmin 700 --xmax 2000 && <python> work/scripts/interplay.py log/steps/01/network.npz log/steps/02/network.npz --call 2 --xmin 700 --xmax 2000
+#99 Bash: <python> work/agents2/late-enemies/overlay.py 2 28 113 121 --ncol 3 --out ov_c2e28_113-121 && <python> work/agents2/late-enemies/overlay.py 1 28 113 124 --ncol 4 --out ov_c1e28_113-124
+#100 Write: <packet>\work\agents2\late-enemies\pipe4.py
+#101 Bash: <python> work/agents2/late-enemies/pipe4.py
+#102 Write: <packet>\work\agents2\late-enemies\sep1500b.py
+#103 Bash: <python> work/agents2/late-enemies/sep1500b.py
+#104 Write: <packet>\work\agents2\late-enemies\kneed2.py
+#105 Bash: <python> work/agents2/late-enemies/kneed2.py 7 && <python> work/agents2/late-enemies/kneed2.py 4 && <python> work/agents2/late-enemies/kneed2.py 2
+#106 Write: <packet>\work\agents2\late-enemies\gate.py
+#107 Bash: <python> work/agents2/late-enemies/gate.py 432 0 0
+#108 Bash: <python> - <<'EOF'
+import numpy as np, sys
+sys.path.insert(0, 'work/agents2/late-enemies')
+sys.path.insert(0, 'work/scripts')
+from common import trace
+from png import tile, write_png
+imgs = []
+for call, ep, st in [(1, 2, 205), (1, 28, 205), (2, 20, 209), (1, 26, 229), (0, 0, 44), (0, 8, 41), (0, 11, 35), (0, 16, 46)]:
+    t = trace(call)
+    i = np.flatnonzero((t['episode'] == ep) & (t['step'] == st))[0]
+    p = t['picture'][i].copy()
+    # draw the conv grid (feature cols start every 8 px)
+    g = np.stack([p, p, p], -1)
+    for c in range(0, 84, 8):
+        g[:, c] = (g[:, c] * 0.6 + np.array([255, 255, 0]) * 0.4).astype(np.uint8)
+    for r in range(0, 84, 8):
+        g[r, :] = (g[r, :] * 0.6 + np.array([255, 255, 0]) * 0.4).astype(np.uint8)
+    imgs.append(g)
+    print(call, ep, st, t['x_before'][i])
+write_png('work/img/late-enemies_scenes_1500_vs_g1.png', tile(imgs, 4, pad=2, value=60), scale=3)
+EOF
+#109 Read: <packet>\work\img\late-enemies_scenes_1500_vs_g1.png
+#110 Bash: <python> work/agents2/late-enemies/zoom.py 1 28 212 222 --rows 25:80 --cols 0:84 --scale 4 --ncol 4 --out c1e28_212-222 && <python> work/agents2/late-enemies/show.py 1 28 210 222 --units 122,139,432,129,15
+#111 Read: <packet>\work\img\late-enemies_c1e28_212-222.png
+#112 Bash: <python> work/agents2/late-enemies/show.py 0 2 404 417 --units 122,139,432,129,15 && <python> work/agents2/late-enemies/zoom.py 0 2 408 417 --rows 25:80 --cols 0:84 --scale 4 --ncol 5 --out c0e2_408-417
+#113 Bash: ls -la <packet>/work/agents2/pipe3-units <packet>/work/agents2/pits 2>&1 | head -50
+#114 Write: <packet>\work\agents2\late-enemies\u122x.py
+#115 Bash: <python> work/agents2/late-enemies/u122x.py
+#116 Write: <packet>\work\agents2\late-enemies\decomp122.py
+#117 Bash: <python> work/agents2/late-enemies/decomp122.py
+#118 Write: <packet>\work\agents2\late-enemies\place1500.py
+#119 Bash: <python> work/agents2/late-enemies/place1500.py
+#120 Bash: <python> - <<'EOF'
+import numpy as np, sys
+sys.path.insert(0, 'work/agents2/late-enemies')
+from common import trace, SHORT
+F = [114, 2517, 2752, 2778]
+for call in (0, 1, 2):
+    t = trace(call)
+    S = t['feat'][:, F].sum(1)
+    x = t['x_before']
+    m = t['exact'] & (S > 9.5) & ~((x >= 1484) & (x <= 1525))
+    for i in np.flatnonzero(m):
+        print(f"c{call} e{t['episode'][i]} s{t['step'][i]} x{x[i]} {SHORT[t['action'][i]]} S4 {S[i]:.2f} parts " + " ".join(f"{v:.2f}" for v in t['feat'][i, F]))
+EOF
+#121 Bash: <python> - <<'EOF'
+import numpy as np, sys
+sys.path.insert(0, 'work/agents2/late-enemies')
+from common import trace, load_net, CUR
+w = load_net(CUR)
+Z = []
+for call in (0, 1, 2):
+    t = trace(call)
+    Z.append(t['feat'][t['exact']] @ w['7.weight'].T + w['7.bias'])
+Z = np.concatenate(Z)
+dead = np.flatnonzero(Z.max(0) < 0)
+print('dead units (all calls, current net):', len(dead))
+rn = np.linalg.norm(w['7.weight'][dead], axis=1)
+std = Z[:, dead].std(0)
+mx = Z[:, dead].max(0)
+o = np.argsort(std)
+print('unit  row_norm  pre_mean  pre_std  pre_max  |W9 col| max')
+for j in o[:25]:
+    u = dead[j]
+    print(f'{u:4d}  {rn[j]:.3f}  {Z[:, u].mean():7.3f}  {std[j]:.3f}  {mx[j]:7.3f}  {np.abs(w["9.weight"][:, u]).max():.3f}')
+EOF
+#122 Write: <packet>\work\agents2\late-enemies\make_edits.py
+#123 Bash: <python> - <<'EOF'
+import numpy as np, sys
+sys.path.insert(0, 'work/agents2/late-enemies')
+from common import trace, load_net, CUR
+w = load_net(CUR)
+for call in (0,1,2):
+    t = trace(call)
+    z = t['feat'] @ w['7.weight'][246] + w['7.bias'][246]
+    print(call, 'unit 246 max pre (current net)', z.max(), 'recorded hidden max', t['hidden'][:, 246].max())
+EOF
+<python> work/agents2/late-enemies/make_edits.py E2
+#124 Write: <packet>\work\agents2\late-enemies\diffcheck.py
+#125 Bash: <python> work/agents2/late-enemies/diffcheck.py work/agents2/late-enemies/E2_pair1500.npz
+#126 Write: <packet>\work\agents2\late-enemies\placefind.py
+#127 Bash: <python> work/agents2/late-enemies/placefind.py 700 735 670 765
+#128 Bash: <python> work/agents2/late-enemies/overlay.py 2 20 108 123 --ncol 4 --out ov_c2e20_108-123
+#129 Read: <packet>\work\img\late-enemies_ov_c2e20_108-123.png
+#130 Bash: <python> - <<'EOF'
+import numpy as np, sys
+sys.path.insert(0, 'work/agents2/late-enemies')
+from common import trace, load_net, CUR, qh
+w = load_net(CUR)
+Z, X, L0, ST = [], [], [], []
+for call in (0, 1, 2):
+    t = trace(call)
+    q, h, z = qh(w, t['feat'])
+    L = np.load(f'work/agents2/late-enemies/loc_{call}.npz')
+    ok = t['exact']
+    Z.append(z[ok]); X.append(t['x_before'][ok]); L0.append(L['mc'][ok, 0]); ST.append(q[ok].max(1))
+Z, X, L0, MQ = map(np.concatenate, (Z, X, L0, ST))
+for (x0, x1) in [(0, 200), (200, 340), (340, 560), (560, 640), (640, 700), (700, 726), (726, 800), (800, 840), (840, 870), (870, 893), (893, 900), (900, 1400), (1400, 1800)]:
+    m = (X >= x0) & (X < x1) & (L0 > 8)
+    if m.sum() == 0: continue
+    a = Z[m, 432]; b = Z[m, 349]
+    print(f"x {x0:4d}-{x1:4d} n={m.sum():5d} | z432 p10 {np.percentile(a,10):6.1f} p50 {np.median(a):6.1f} p90 {np.percentile(a,90):6.1f} | z349 p10 {np.percentile(b,10):6.1f} p50 {np.median(b):6.1f} p90 {np.percentile(b,90):6.1f} | z432-1.5z349 p90 {np.percentile(a-1.5*b,90):6.1f} max {(a-1.5*b).max():6.1f}")
+EOF
+#131 Bash: <python> - <<'EOF'
+import numpy as np, sys
+sys.path.insert(0, 'work/agents2/late-enemies')
+sys.path.insert(0, 'work/scripts')
+from common import load_net, ROOT
+from edit_util import save
+w = load_net(ROOT / 'work/agents2/late-enemies/E2_pair1500.npz')
+w['9.weight'][7, 122] = np.float32(w['9.weight'][7, 122] - 0.18)
+save(w, ROOT / 'work/agents2/late-enemies/test_E2_E3.npz')
+EOF
+<python> work/agents2/late-enemies/diffcheck.py work/agents2/late-enemies/test_E2_E3.npz --ref work/agents2/late-enemies/E2_pair1500.npz --all
+#132 Write: <packet>\work\agents2\late-enemies\verify_forward.py
+#133 Bash: <python> work/agents2/late-enemies/verify_forward.py work/agents2/late-enemies/E2_pair1500.npz
+#134 Bash: <python> - <<'EOF'
+import numpy as np, sys
+sys.path.insert(0, 'work/agents2/late-enemies')
+from common import trace, SHORT
+F = [114, 2517, 2752, 2778]
+for call, ep in [(1, 28), (0, 2)]:
+    t = trace(call)
+    m = np.flatnonzero((t['episode'] == ep) & (t['x_before'] >= 1540))
+    print(f'c{call} e{ep}: ' + ' '.join(f"{t['x_before'][i]}{SHORT[t['action'][i]]}:{t['feat'][i, F].sum():.1f}" for i in m))
+EOF
+#135 Bash: <python> work/agents2/late-enemies/placefind.py 730 760 715 775 2>&1 | head -12
+#136 Edit: <packet>\work\agents2\late-enemies\make_edits.py
+#137 Edit: <packet>\work\agents2\late-enemies\make_edits.py
+#138 Bash: <python> work/agents2/late-enemies/make_edits.py E2 && <python> work/agents2/late-enemies/diffcheck.py work/agents2/late-enemies/E2_pair1500.npz --all && <python> - <<'EOF'
+import numpy as np
+a = dict(np.load('<packet>/log/steps/02/network.npz')); b = dict(np.load('<packet>/work/agents2/late-enemies/E2_pair1500.npz'))
+for k in a:
+    d = b[k].astype(np.float64) - a[k]
+    n = int((d != 0).sum())
+    if n: print(k, 'changed vs step 2:', n, 'L2', np.sqrt((d*d).sum()).round(3), 'idx', np.argwhere(d != 0)[:8].tolist())
+EOF
+#139 Write: <packet>\work\agents2\late-enemies\p34summary.py
+#140 Bash: <python> work/agents2/late-enemies/p34summary.py
+#141 Bash: <python> - <<'EOF'
+import numpy as np, sys
+sys.path.insert(0, 'work/agents2/late-enemies')
+from common import trace, load_net, CUR, qh, SHORT
+# where does conv-semantics' RELEASE2 signal fire? r = relu(f2392 - 0.25*S3 - 2)
+for call in (0, 1, 2):
+    t = trace(call)
+    f = t['feat']
+    S3 = f[:, 2538] + f[:, 2530] + f[:, 1214]
+    r = np.maximum(f[:, 2392] - 0.25 * S3 - 2.0, 0)
+    x = t['x_before']
+    ok = t['exact']
+    for (x0, x1) in [(0, 400), (400, 600), (600, 700), (700, 736), (736, 800), (800, 850), (850, 898), (898, 905), (905, 3000)]:
+        m = ok & (x >= x0) & (x < x1)
+        if m.sum():
+            print(f"c{call} x {x0}-{x1}: n={m.sum()} fires {(r[m] > 0).sum()} mean>0 {r[m][r[m] > 0].mean() if (r[m] > 0).any() else 0:.2f} max {r[m].max():.2f}")
+EOF
+#142 Bash: <python> work/scripts/offline_eval.py work/agents2/late-enemies/E2_pair1500.npz --call 2 --ref log/steps/02/network.npz && <python> work/scripts/offline_eval.py work/agents2/late-enemies/E2_pair1500.npz --call 1 --ref log/steps/02/network.npz | tail -8 && <python> work/scripts/offline_eval.py work/agents2/late-enemies/E2_pair1500.npz --call 0 --ref log/steps/02/network.npz | tail -8
+#143 Bash: rm <packet>/work/agents2/late-enemies/test_E2_E3.npz <packet>/work/agents2/late-enemies/target1500_mask_info.npy 2>/dev/null; ls <packet>/work/agents2/late-enemies/; ls <packet>/work/img/ | grep late-enemies
+#144 Bash: <python> work/agents2/late-enemies/verify_forward.py work/agents2/late-enemies/E2_pair1500.npz 2>&1 | grep -E "e 2 s 20[4-7]|e20 s 2(08|09|10)|e26 s 229|e26 s 230|e28 s 20[4-6]|e 2 s 38[4-7]|s 417|s  45|s  57|e22 s 20" 
+#145 Bash: <python> - <<'EOF'
+import numpy as np
+a = dict(np.load('log/steps/02/network.npz')); b = dict(np.load('work/agents2/late-enemies/E2_pair1500.npz'))
+print('old bias 246', a['7.bias'][246], 'new', b['7.bias'][246])
+print('old W9 col 246', np.round(a['9.weight'][:, 246], 4).tolist())
+print('new W9 col 246', b['9.weight'][:, 246].tolist())
+print('old row norm', np.linalg.norm(a['7.weight'][246]), 'new nonzero', np.flatnonzero(b['7.weight'][246]).tolist(), b['7.weight'][246][np.flatnonzero(b['7.weight'][246])])
+for k in a:
+    if k not in ('7.weight','7.bias','9.weight','9.bias'):
+        assert (a[k] == b[k]).all()
+print('protected arrays identical; dtypes', {k: str(b[k].dtype) for k in b})
+EOF
+#146 StructuredOutput: 
+== workflows/wf_0ba5e04a-08b/agent-a804a3ec35d9a304e.jsonl
+#1 Read: <packet>\README.md
+#2 Read: <packet>\work\BRIEF.md
+#3 Read: <packet>\work\BRIEF2.md
+#4 Bash: ls -la && ls -la work && ls -la work/scripts work/analysis1 work/cache log log/calls log/steps 2>/dev/null; ls work/agents2 2>/dev/null; ls work/agents 2>/dev/null
+#5 Read: <packet>\work\analysis1\late-failures.md
+#6 Read: <packet>\work\analysis1\conv-semantics.md
+#7 Read: <packet>\work\analysis1\action-prior.md
+#8 Read: <packet>\work\analysis1\stuck-units.md
+#9 Read: <packet>\work\analysis1\pipe3.md
+#10 Read: <packet>\work\analysis1\goomba1.md
+#11 Bash: for f in work/scripts/*.py work/step1.py work/step2.py; do echo "=== $f"; cat "$f"; done
+#12 Bash: cat work/scripts/render.py work/scripts/png.py work/scripts/offline_eval.py work/scripts/interplay.py work/scripts/xtraj.py
+#13 Bash: cat work/step1.py work/step2.py work/why2.md && cat log/calls/001/result.json | head -c 3000; echo; ls log/calls/001 log/calls/002 log/steps/01 log/steps/02
+#14 Bash: mkdir -p work/agents2/pits && ls work/agents2 && <python> -c "
+import json
+for c in ['000','001','002']:
+    r=json.load(open('log/calls/'+c+'/result.json'))
+    print(c, r['score'], [(e['episode'],e['max_x'],e['end'],e['length'],e['start_steps']) for e in r['episodes']])
+"
+#15 Bash: cat work/scripts/edit_util.py work/scripts/features.py && ls work/agents2/pipe3-units && <python> -c "
+import numpy as np
+for c in ['000','001','002']:
+    t=np.load('log/calls/'+c+'/trace.npz')
+    print(c,{k:(t[k].shape,t[k].dtype) for k in t.files})
+    f=np.load('work/cache/feat'+c+'.npz')
+    print({k:(f[k].shape,f[k].dtype) for k in f.files})
+"
+#16 Bash: <python> -c "
+import numpy as np, json
+for c in ['000','001','002']:
+    t=np.load('log/calls/'+c+'/trace.npz')
+    ep,st,x=t['episode'],t['step'],t['x_before']
+    r=json.load(open('log/calls/'+c+'/result.json'))
+    for e in r['episodes']:
+        m=ep==e['episode']
+        if x[m].max()>=1000:
+            print(c,e['episode'],'max',e['max_x'],'len',e['length'],'steps',st[m].min(),st[m].max(),'n',m.sum(), 'first x>=1000 at step', st[m][np.argmax(x[m]>=1000)])
+"
+#17 Bash: cat work/agents/pipe3/mario_y.py; echo ======; cat work/agents/action-prior/mario_pos.py | head -150
+#18 Bash: <python> work/scripts/xtraj.py 1 3,18 --start 130 && <python> work/scripts/xtraj.py 2 8 --start 115
+#19 Bash: <python> work/scripts/render.py 2 8 126 144 --ncol 5 --scale 3 --out pits_c2e08_126-144.png
+#20 Read: <packet>\work\img\pits_c2e08_126-144.png
+#21 Write: <packet>\work\agents2\pits\crop.py
+#22 Bash: <python> work/agents2/pits/crop.py 2 8 128 144 --ncol 6
+#23 Read: <packet>\work\img\pits_c2e08_128-144.png
+#24 Bash: <python> -c "
+import numpy as np
+t=np.load('log/calls/002/trace.npz')
+ep,st,pic=t['episode'],t['step'],t['picture']
+for s in [131,135,139]:
+    i=np.flatnonzero((ep==8)&(st==s))[0]
+    p=pic[i].astype(int)
+    print('step',s)
+    for r in range(50,84):
+        print(r, ' '.join('%3d'%v for v in p[r,34:56]))
+"
+#25 Bash: <python> -c "
+import numpy as np
+T={c:np.load('log/calls/%03d/trace.npz'%c) for c in (0,1,2)}
+def seq(c,e):
+    t=T[c]; m=t['episode']==e
+    return t['x_before'][m], t['action'][m]
+for e in range(30):
+    s=[seq(c,e) for c in (0,1,2)]
+    out=[]
+    for a,b in ((0,1),(1,2),(0,2)):
+        xa,aa=s[a]; xb,ab=s[b]
+        n=min(len(xa),len(xb))
+        same=(xa[:n]==xb[:n])&(aa[:n]==ab[:n])
+        div = n if same.all() else int(np.argmin(same))
+        out.append('%d-%d: len %d/%d first diff idx %d (x %d)'%(a,b,len(xa),len(xb),div, xa[min(div,len(xa)-1)]))
+    print(e,' | '.join(out))
+"
+#26 Write: <packet>\work\agents2\pits\common.py
+#27 Write: <packet>\work\agents2\pits\dups.py
+#28 Bash: cd <packet>/work/agents2/pits && <python> dups.py
+#29 Bash: <python> work/agents2/pits/dups.py
+#30 Write: <packet>\work\agents2\pits\seqs.py
+#31 Bash: <python> work/agents2/pits/seqs.py 1
+#32 Bash: <python> work/scripts/xtraj.py 1 10,20,22 --start 195 && <python> work/agents2/pits/seqs.py 2 2>&1 | head -150
+#33 Write: <packet>\work\agents2\pits\camcheck.py
+#34 Bash: <python> work/agents2/pits/camcheck.py
+#35 Write: <packet>\work\agents2\pits\track.py
+#36 Bash: time <python> work/agents2/pits/track.py 2
+#37 Write: <packet>\work\agents2\pits\showtrack.py
+#38 Write: <packet>\work\agents2\pits\showtrack.py
+#39 Bash: <python> work/agents2/pits/showtrack.py 2 8 120 144
+#40 Bash: <python> - <<'EOF'
+import re
+p='work/agents2/pits/track.py'
+s=open(p).read()
+s=s.replace("THR = 16","THR = 12")
+old='''            bl = [b for b in blobs(mask) if len(b) >= 4]
+            if not bl:
+                continue
+            # expected Mario column ~ 36-44 when running; choose the blob nearest to col 40 weighted by size
+            def score(b):
+                cc = b[:, 1].mean()
+                return len(b) - 0.8 * abs(cc - 40)
+            b = max(bl, key=score)'''
+new='''            bl = [b for b in blobs(mask) if 4 <= len(b) <= 70 and (b[:, 0].max() - b[:, 0].min()) <= 9
+                  and (b[:, 1].max() - b[:, 1].min()) <= 8]
+            if not bl:
+                continue
+            # expected Mario column: previous detection in this episode, else ~44 (running, camera locked)
+            pc = prev_c if prev_c is not None else 44.0
+            def score(b):
+                cc = b[:, 1].mean()
+                return min(len(b), 25) - 1.5 * abs(cc - pc)
+            b = max(bl, key=score)
+            prev_c = b[:, 1].mean()'''
+assert old in s
+s=s.replace(old,new)
+s=s.replace('''        for k in range(len(idx)):
+            i = idx[k]''','''        prev_c = None
+        for k in range(len(idx)):
+            i = idx[k]''')
+open(p,'w').write(s)
+EOF
+<python> work/agents2/pits/track.py 0 1 2 2>/dev/null && <python> work/agents2/pits/showtrack.py 2 8 120 144
+#41 Write: <packet>\work\agents2\pits\crop2.py
+#42 Bash: <python> work/agents2/pits/crop2.py 1 10 194 204 --ncol 6 && <python> work/agents2/pits/showtrack.py 1 10 160 204
+#43 Bash: <python> - <<'EOF'
+p='work/agents2/pits/track.py'
+s=open(p).read()
+old='''            bl = [b for b in blobs(mask) if 4 <= len(b) <= 70 and (b[:, 0].max() - b[:, 0].min()) <= 9
+                  and (b[:, 1].max() - b[:, 1].min()) <= 8]'''
+new='''            bl = [b for b in blobs(mask) if 4 <= len(b) <= 70 and (b[:, 0].max() - b[:, 0].min()) <= 9
+                  and (b[:, 1].max() - b[:, 1].min()) <= 8 and b[:, 0].min() >= 32
+                  and 22 <= b[:, 1].mean() <= 56]'''
+assert old in s
+s=s.replace(old,new)
+old2='''            pc = prev_c if prev_c is not None else 44.0'''
+new2='''            pc = prev_c if (prev_c is not None and 30 <= prev_c <= 50) else 41.0'''
+assert old2 in s
+s=s.replace(old2,new2)
+open(p,'w').write(s)
+EOF
+<python> work/agents2/pits/track.py 0 1 2 2>/dev/null && <python> work/agents2/pits/showtrack.py 1 10 184 204 && <python> work/agents2/pits/crop2.py 1 10 190 204 --ncol 5
+#44 Read: <packet>\work\img\pits_trk_c1e10_190-204.png
+#45 Write: <packet>\work\agents2\pits\table.py
+#46 Bash: <python> work/agents2/pits/table.py 1
+#47 Bash: <python> work/agents2/pits/table.py 2
+#48 Write: <packet>\work\agents2\pits\dataset.py
+#49 Bash: <python> work/agents2/pits/dataset.py
+#50 Write: <packet>\work\agents2\pits\feat_tuning.py
+#51 Bash: <python> work/agents2/pits/feat_tuning.py
+#52 Write: <packet>\work\agents2\pits\pit_tuning2.py
+#53 Bash: <python> work/agents2/pits/pit_tuning2.py
+#54 Write: <packet>\work\agents2\pits\jzone.py
+#55 Bash: <python> work/agents2/pits/jzone.py
+#56 Write: <packet>\work\agents2\pits\unit_tuning.py
+#57 Bash: <python> work/agents2/pits/unit_tuning.py
+#58 Write: <packet>\work\agents2\pits\pit_tuning3.py
+#59 Bash: <python> work/agents2/pits/pit_tuning3.py
+#60 Write: <packet>\work\agents2\pits\ground_feats.py
+#61 Bash: <python> work/agents2/pits/ground_feats.py
+#62 Bash: <python> work/agents2/pits/crop2.py 1 22 196 208 --ncol 7 --out c1e22_p2 && <python> work/agents2/pits/crop2.py 1 18 168 180 --ncol 7 --out c1e18_p1
+#63 Read: <packet>\work\img\pits_c1e22_p2.png
+#64 Read: <packet>\work\img\pits_c1e18_p1.png
+#65 Write: <packet>\work\agents2\pits\row6_curves.py
+#66 Bash: <python> work/agents2/pits/row6_curves.py
+#67 Write: <packet>\work\agents2\pits\decomp.py
+#68 Bash: <python> work/agents2/pits/decomp.py 1 10 199 200 201 && <python> work/agents2/pits/decomp.py 1 22 201 202 204 && <python> work/agents2/pits/decomp.py 2 8 139 140 && <python> work/agents2/pits/decomp.py 1 18 175
+#69 Write: <packet>\work\agents2\pits\unit_profile.py
+#70 Bash: <python> work/agents2/pits/unit_profile.py 37 447 230
+#71 Write: <packet>\work\agents2\pits\z37.py
+#72 Bash: <python> work/agents2/pits/z37.py
+#73 Write: <packet>\work\agents2\pits\critical.py
+#74 Bash: <python> work/agents2/pits/critical.py
+#75 Write: <packet>\work\agents2\pits\critical2.py
+#76 Bash: <python> work/agents2/pits/critical2.py
+#77 Write: <packet>\work\agents2\pits\edge_feats.py
+#78 Bash: <python> work/agents2/pits/edge_feats.py
+#79 Write: <packet>\work\agents2\pits\feat_sets.py
+#80 Bash: <python> work/agents2/pits/feat_sets.py 145 146 144 1213 2788 430
+#81 Write: <packet>\work\agents2\pits\combo.py
+#82 Bash: <python> work/agents2/pits/combo.py "145:1,1213:1,430:-1" 2.0
+#83 Write: <packet>\work\agents2\pits\synth.py
+#84 Bash: time <python> work/agents2/pits/synth.py
+#85 Write: <packet>\work\agents2\pits\synth_show.py
+#86 Bash: <python> work/agents2/pits/synth_show.py
+#87 Bash: <python> work/agents2/pits/combo.py "145:1,2399:1,1223:1" 2.5 2>&1 | head -40 && <python> work/agents2/pits/feat_sets.py 2399 1223 2398 340
+#88 Write: <packet>\work\agents2\pits\unit_sets.py
+#89 Bash: <python> work/agents2/pits/unit_sets.py
+#90 Bash: <python> work/agents2/pits/feat_sets.py 782 2693 439 781 2692 3134 2007 2>&1 | grep -v "^$"
+#91 Write: <packet>\work\agents2\pits\height_feats.py
+#92 Bash: <python> work/agents2/pits/height_feats.py
+#93 Bash: <python> work/agents2/pits/combo.py "145:1,1223:1,2399:1,2693:-1,781:-1,2692:-1,782:-1" 1.5 2>&1 | head -75
+#94 Bash: <python> work/agents2/pits/combo.py "145:1,1223:1,2399:1,2693:-1,781:-1,2692:-1,782:-1,2679:2,768:2,1307:2" 4.0 2>&1 | head -60
+#95 Write: <packet>\work\agents2\pits\gaps.py
+#96 Bash: <python> work/agents2/pits/gaps.py 2 && <python> work/agents2/pits/gaps.py 1
+#97 Write: <packet>\work\agents2\pits\pit2_fine.py
+#98 Bash: <python> work/agents2/pits/pit2_fine.py
+#99 Bash: <python> work/agents2/pits/combo.py "145:1,144:1,146:-1" 1.5 2>&1 | head -45
+#100 Bash: <python> work/agents2/pits/combo.py "145:1,144:1,2679:2,768:2,1307:2,781:-2,2692:-2,2693:-2,782:-2" 4.5 2>&1 | head -80
+#101 Write: <packet>\work\agents2\pits\leftrepl.py
+#102 Bash: <python> work/agents2/pits/leftrepl.py
+#103 Write: <packet>\work\agents2\pits\z37_else.py
+#104 Bash: <python> work/agents2/pits/z37_else.py 13
+#105 Write: <packet>\work\agents2\pits\crit_units.py
+#106 Bash: <python> work/agents2/pits/crit_units.py
+#107 Write: <packet>\work\agents2\pits\gate_eval.py
+#108 Bash: <python> work/agents2/pits/gate_eval.py 4
+#109 Write: <packet>\work\agents2\pits\z37_map.py
+#110 Bash: <python> work/agents2/pits/z37_map.py
+#111 Write: <packet>\work\agents2\pits\deadcheck.py
+#112 Bash: <python> work/agents2/pits/deadcheck.py; ls work/agents2/; ls work/agents2/pipe3-units 2>/dev/null | head
+#113 Write: <packet>\work\agents2\pits\build.py
+#114 Bash: <python> work/agents2/pits/build.py v1 0.5 1.0 && for c in 0 1 2; do <python> work/scripts/offline_eval.py work/agents2/pits/v1.npz --call $c --ref log/steps/02/network.npz; done
+#115 Bash: <python> work/agents2/pits/build.py v1 0.5 1.0 && <python> work/scripts/offline_eval.py work/agents2/pits/v1.npz --call 0 --ref log/steps/02/network.npz && <python> work/scripts/offline_eval.py work/agents2/pits/v1.npz --call 1 --ref log/steps/02/network.npz && <python> work/scripts/offline_eval.py work/agents2/pits/v1.npz --call 2 --ref log/steps/02/network.npz
+#116 Bash: <python> work/scripts/interplay.py log/steps/02/network.npz work/agents2/pits/v1.npz --call 0 && <python> work/scripts/interplay.py log/steps/02/network.npz work/agents2/pits/v1.npz --call 1 && <python> work/scripts/interplay.py log/steps/02/network.npz work/agents2/pits/v1.npz --call 2
+#117 Write: <packet>\work\agents2\pits\approach_eval.py
+#118 Bash: <python> work/agents2/pits/approach_eval.py work/agents2/pits/v1.npz 401
+#119 Bash: <python> work/agents2/pits/build.py v2 1.0 2.0 && <python> work/scripts/offline_eval.py work/agents2/pits/v2.npz --call 0 --ref log/steps/02/network.npz && <python> work/scripts/offline_eval.py work/agents2/pits/v2.npz --call 1 --ref log/steps/02/network.npz && <python> work/scripts/offline_eval.py work/agents2/pits/v2.npz --call 2 --ref log/steps/02/network.npz && <python> work/agents2/pits/approach_eval.py work/agents2/pits/v2.npz 401
+#120 Write: <packet>\work\agents2\pits\robust.py
+#121 Bash: <python> work/agents2/pits/robust.py 1.0 2.0
+#122 Write: <packet>\work\agents2\pits\nearmiss.py
+#123 Bash: <python> work/agents2/pits/nearmiss.py
+#124 Bash: grep -n "def forward\|def read_npz\|^import\|^from" mario_tool.py && sed -n "$(grep -n 'def forward' mario_tool.py | cut -d: -f1),+25p" mario_tool.py
+#125 Grep: def forward|def read_npz|^import|^from
+#126 Read: <packet>\mario_tool.py
+#127 Write: <packet>\work\agents2\pits\verify_forward.py
+#128 Bash: <python> work/agents2/pits/verify_forward.py work/agents2/pits/v2.npz
+#129 Bash: <python> work/scripts/interplay.py log/steps/02/network.npz work/agents2/pits/v2.npz --call 0 && <python> work/scripts/interplay.py log/steps/02/network.npz work/agents2/pits/v2.npz --call 1 && <python> work/scripts/interplay.py log/steps/02/network.npz work/agents2/pits/v2.npz --call 2
+#130 Grep: \b401\b|\b300\b
+#131 Grep: \b401\b
+#132 Bash: <python> work/agents2/pits/crop2.py 0 17 363 376 --ncol 7 --out c0e17_p2 && <python> work/agents2/pits/crop2.py 0 26 216 229 --ncol 7 --out c0e26_p1
+#133 Read: <packet>\work\img\pits_c0e17_p2.png
+#134 Read: <packet>\work\img\pits_c0e26_p1.png
+#135 Write: <packet>\work\agents2\pits\unit401_profile.py
+#136 Bash: <python> work/agents2/pits/unit401_profile.py work/agents2/pits/v2.npz
+#137 Write: <packet>\work\agents2\pits\editsize.py
+#138 Bash: <python> work/agents2/pits/editsize.py work/agents2/pits/v2.npz && <python> -c "import numpy as np; w=np.load('log/steps/02/network.npz'); print('row37 norm', np.linalg.norm(w['7.weight'][37]), 'b37', w['7.bias'][37], 'row401 old norm', np.linalg.norm(w['7.weight'][401]))"
+#139 StructuredOutput: 
+== workflows/wf_4957ac59-752/agent-a3c4493dc9763a1af.jsonl
+#1 Read: <packet>\README.md
+#2 Read: <packet>\work\BRIEF.md
+#3 Bash: ls -la && ls -la work && ls -la work/scripts work/cache work/agents 2>/dev/null; ls work/img | head -50
+#4 Bash: cat work/scripts/features.py work/scripts/render.py work/scripts/png.py work/scripts/units.py work/scripts/xtraj.py work/scripts/summarize.py work/scripts/inspect_weights.py
+#5 Bash: cat work/baseline_out.txt && head -c 6000 work/summary_000.txt && cat config.json && ls -la log log/calls log/calls/000
+#6 Bash: sed -n '1,400p' mario_tool.py | grep -n "def \|import\|class " | head -40
+#7 Bash: sed -n '130,215p' mario_tool.py
+#8 Bash: mkdir -p <packet>/work/agents/conv-semantics && cd <packet> && <python> work/scripts/render.py 0 3 0 60 --every 4 --ncol 8 --scale 2 --out conv-semantics_e03_0-60.png
+#9 Read: <packet>\work\img\conv-semantics_e03_0-60.png
+#10 Write: <packet>\work\agents\conv-semantics\explore0.py
+#11 Bash: <python> work/agents/conv-semantics/explore0.py
+#12 Write: <packet>\work\agents\conv-semantics\pixels.py
+#13 Bash: <python> work/agents/conv-semantics/pixels.py 3 7 56 84 4 30
+#14 Bash: <python> work/agents/conv-semantics/pixels.py 3 27 58 74 24 50
+#15 Bash: <python> work/scripts/xtraj.py 0 3 --start 60 --end 200 && <python> work/scripts/xtraj.py 0 3 --start 1900 --end 1999
+#16 Bash: <python> work/scripts/render.py 0 3 70 125 --every 3 --ncol 7 --scale 3 --out conv-semantics_e03_70-125.png
+#17 Read: <packet>\work\img\conv-semantics_e03_70-125.png
+#18 Bash: <python> -c "
+import numpy as np
+t=np.load('log/calls/000/trace.npz')
+ep,st,x,pic=t['episode'],t['step'],t['x_before'],t['picture']
+for s in (70,76,112):
+    i=np.flatnonzero((ep==3)&(st==s))[0]
+    print('step',s,'x',x[i])
+    for r in (40,45,50,55,60,65,70):
+        print(r, ''.join('#' if v>170 else ('.' if v==137 else ('o' if v<100 else '+')) for v in pic[i][r]))
+"
+
+#19 Write: <packet>\work\agents\conv-semantics\common.py
+#20 Write: <packet>\work\agents\conv-semantics\chan_stats.py
+#21 Bash: cd <packet>/work/agents/conv-semantics && <python> chan_stats.py
+#22 Bash: <python> <packet>/work/agents/conv-semantics/chan_stats.py
+#23 Write: <packet>\work\agents\conv-semantics\chan_maps.py
+#24 Bash: <python> <packet>/work/agents/conv-semantics/chan_maps.py
+#25 Write: <packet>\work\agents\conv-semantics\ascii.py
+#26 Bash: <python> <packet>/work/agents/conv-semantics/ascii.py 3 31 40 84 0 84; <python> <packet>/work/agents/conv-semantics/ascii.py 3 35 40 84 0 84
+#27 Bash: <python> -c "
+import numpy as np
+t=np.load('<packet>/log/calls/000/trace.npz')
+pic=t['picture'];ep=t['episode'];st=t['step'];x=t['x_before']
+cnt=(pic[:,30:72,:]!=137).sum((1,2))
+o=np.argsort(cnt)[:15]
+for i in o: print(i, ep[i], st[i], x[i], cnt[i])
+"
+
+#28 Write: <packet>\work\agents\conv-semantics\find_clean.py
+#29 Bash: <python> <packet>/work/agents/conv-semantics/find_clean.py
+#30 Bash: <python> <packet>/work/agents/conv-semantics/ascii.py 26 229 14 84 0 84
+#31 Bash: <python> <packet>/work/agents/conv-semantics/ascii.py 3 23 60 74 20 60; <python> <packet>/work/agents/conv-semantics/ascii.py 3 112 44 74 0 30; <python> <packet>/work/agents/conv-semantics/ascii.py 1 83 44 74 20 60
+#32 Bash: <python> <packet>/work/agents/conv-semantics/ascii.py 1 83 40 84 0 84; <python> <packet>/work/scripts/xtraj.py 0 1
+#33 Bash: <python> <packet>/work/agents/conv-semantics/ascii.py 26 222 56 76 20 60; <python> <packet>/work/agents/conv-semantics/ascii.py 26 226 56 84 20 60; <python> <packet>/work/scripts/xtraj.py 0 26 --start 200
+#34 Write: <packet>\work\agents\conv-semantics\probe_lib.py
+#35 Write: <packet>\work\agents\conv-semantics\probe_check.py
+#36 Bash: <python> <packet>/work/agents/conv-semantics/probe_check.py
+#37 Read: <packet>\work\img\conv-semantics_probes.png
+#38 Bash: <python> <packet>/work/agents/conv-semantics/ascii.py 26 229 0 16 0 84; <python> <packet>/work/agents/conv-semantics/ascii.py 3 112 0 16 0 84
+#39 Edit: <packet>\work\agents\conv-semantics\probe_lib.py
+#40 Edit: <packet>\work\agents\conv-semantics\probe_lib.py
+#41 Write: <packet>\work\agents\conv-semantics\probe_sweep.py
+#42 Bash: <python> <packet>/work/agents/conv-semantics/probe_sweep.py
+#43 Write: <packet>\work\agents\conv-semantics\units_an.py
+#44 Bash: <python> <packet>/work/agents/conv-semantics/units_an.py
+#45 Write: <packet>\work\agents\conv-semantics\unit_decomp.py
+#46 Bash: <python> <packet>/work/agents/conv-semantics/unit_decomp.py 349 322 432 367 379 137 463 148 446
+#47 Write: <packet>\work\agents\conv-semantics\motion.py
+#48 Bash: <python> <packet>/work/agents/conv-semantics/motion.py
+#49 Write: <packet>\work\agents\conv-semantics\situations.py
+#50 Bash: <python> <packet>/work/agents/conv-semantics/situations.py
+#51 Write: <packet>\work\agents\conv-semantics\fixedcam.py
+#52 Bash: <python> <packet>/work/agents/conv-semantics/fixedcam.py
+#53 Bash: <python> <packet>/work/scripts/xtraj.py 0 24 --start 100 --end 260; <python> <packet>/work/agents/conv-semantics/ascii.py 24 400 40 84 0 84
+#54 Write: <packet>\work\agents\conv-semantics\camfix.py
+#55 Bash: <python> <packet>/work/agents/conv-semantics/camfix.py
+#56 Edit: <packet>\work\agents\conv-semantics\common.py
+#57 Bash: <python> <packet>/work/agents/conv-semantics/situations.py 2>&1 | head -40; <python> <packet>/work/agents/conv-semantics/fixedcam.py
+#58 Write: <packet>\work\agents\conv-semantics\stuck_units.py
+#59 Bash: <python> <packet>/work/agents/conv-semantics/stuck_units.py
+#60 Write: <packet>\work\agents\conv-semantics\scroll_probe.py
+#61 Bash: <python> <packet>/work/agents/conv-semantics/scroll_probe.py
+#62 Write: <packet>\work\agents\conv-semantics\static_check.py
+#63 Bash: <python> <packet>/work/agents/conv-semantics/static_check.py
+#64 Write: <packet>\work\agents\conv-semantics\mario_motion.py
+#65 Bash: <python> <packet>/work/agents/conv-semantics/mario_motion.py
+#66 Write: <packet>\work\agents\conv-semantics\pit_maps.py
+#67 Bash: <python> <packet>/work/agents/conv-semantics/pit_maps.py
+#68 Write: <packet>\work\agents\conv-semantics\tuning.py
+#69 Bash: <python> <packet>/work/agents/conv-semantics/tuning.py
+#70 Bash: <python> <packet>/work/agents/conv-semantics/tuning.py > <packet>/work/agents/conv-semantics/tuning_out.txt; head -c 15000 <packet>/work/agents/conv-semantics/tuning_out.txt
+#71 Write: <packet>\work\agents\conv-semantics\static_design.py
+#72 Bash: <python> <packet>/work/agents/conv-semantics/static_design.py
+#73 Write: <packet>\work\agents\conv-semantics\dead_units.py
+#74 Bash: <python> <packet>/work/agents/conv-semantics/dead_units.py
+#75 Write: <packet>\work\agents\conv-semantics\deteval.py
+#76 Write: <packet>\work\agents\conv-semantics\pipe_inputs.py
+#77 Bash: <python> <packet>/work/agents/conv-semantics/pipe_inputs.py
+#78 Write: <packet>\work\agents\conv-semantics\left_vs_pipe.py
+#79 Bash: <python> <packet>/work/agents/conv-semantics/left_vs_pipe.py
+#80 Write: <packet>\work\agents\conv-semantics\pipe_static.py
+#81 Bash: <python> <packet>/work/agents/conv-semantics/pipe_static.py
+#82 Write: <packet>\work\agents\conv-semantics\pit_dist.py
+#83 Bash: <python> <packet>/work/agents/conv-semantics/pit_dist.py > <packet>/work/agents/conv-semantics/pit_dist_out.txt; head -c 12000 <packet>/work/agents/conv-semantics/pit_dist_out.txt
+#84 Write: <packet>\work\agents\conv-semantics\recipe_inputs.py
+#85 Bash: <python> <packet>/work/agents/conv-semantics/recipe_inputs.py
+#86 Write: <packet>\work\agents\conv-semantics\eval_recipes.py
+#87 Bash: <python> <packet>/work/agents/conv-semantics/eval_recipes.py
+#88 Write: <packet>\work\agents\conv-semantics\tuning1px.py
+#89 Bash: <python> <packet>/work/agents/conv-semantics/tuning1px.py
+#90 Write: <packet>\work\agents\conv-semantics\approach_tuning.py
+#91 Bash: <python> <packet>/work/agents/conv-semantics/approach_tuning.py
+#92 Write: <packet>\work\agents\conv-semantics\eval_pair.py
+#93 Bash: <python> <packet>/work/agents/conv-semantics/eval_pair.py
+#94 Write: <packet>\work\agents\conv-semantics\eval_final.py
+#95 Bash: <python> <packet>/work/agents/conv-semantics/eval_final.py > <packet>/work/agents/conv-semantics/eval_final_out.txt; cat <packet>/work/agents/conv-semantics/eval_final_out.txt
+#96 Bash: <python> <packet>/work/agents/conv-semantics/unit_decomp.py 102 267 447 429 230 > <packet>/work/agents/conv-semantics/unit_decomp_normal.txt; grep -E "########|stuck:|normal:|ch(15|25|26|38|46|51|53|54|56|63|8 ) |f[ 0-9]{4} " <packet>/work/agents/conv-semantics/unit_decomp_normal.txt | head -120
+#97 Write: <packet>\work\agents\conv-semantics\top_patches.py
+#98 Bash: <python> <packet>/work/agents/conv-semantics/top_patches.py
+#99 Read: <packet>\work\img\conv-semantics_top_patches.png
+#100 Write: <packet>\work\agents\conv-semantics\make_edits.py
+#101 Bash: <python> <packet>/work/agents/conv-semantics/make_edits.py
+#102 Write: <packet>\work\agents\conv-semantics\final_checks.py
+#103 Bash: <python> <packet>/work/agents/conv-semantics/final_checks.py
+#104 StructuredOutput: 
+== workflows/wf_4957ac59-752/agent-a42bbca193b242383.jsonl
+#1 Read: <packet>\README.md
+#2 Read: <packet>\work\BRIEF.md
+#3 Bash: ls -la && ls -la work && ls -la work/scripts work/cache work/agents 2>/dev/null; ls log; ls log/calls; ls log/calls/000
+#4 Bash: cat work/scripts/features.py work/scripts/render.py work/scripts/png.py work/scripts/units.py work/scripts/xtraj.py work/scripts/summarize.py work/scripts/inspect_weights.py; cat config.json; cat work/baseline_out.txt
+#5 Bash: head -80 work/summary_000.txt
+#6 Bash: grep -n "def forward" -A 30 mario_tool.py | head -60; grep -n "def read_npz" -A 10 mario_tool.py
+#7 Bash: sed -n 1,134p mario_tool.py
+#8 Bash: sed -n 166,330p mario_tool.py
+#9 Bash: mkdir -p <packet>/work/agents/stuck-units && ls <packet>/work/agents/ && ls <packet>/work/img | head -50
+#10 Write: <packet>\work\agents\stuck-units\common.py
+#11 Write: <packet>\work\agents\stuck-units\a1_units.py
+#12 Bash: cd <packet>/work/agents/stuck-units && <python> a1_units.py
+#13 Bash: <python> <packet>/work/agents/stuck-units/a1_units.py
+#14 Write: <packet>\work\agents\stuck-units\a2_decomp.py
+#15 Bash: <python> <packet>/work/agents/stuck-units/a2_decomp.py
+#16 Bash: <python> work/scripts/xtraj.py 0 3 --start 50 --end 260; <python> work/scripts/xtraj.py 0 3 --start 260 --end 2000 --every 10 | head -40
+#17 Bash: <python> work/scripts/render.py 0 3 68 115 --every 2 --ncol 8 --scale 2 --out stuck-units_e03_68-115.png
+#18 Read: <packet>\work\img\stuck-units_e03_68-115.png
+#19 Bash: <python> work/scripts/render.py 0 3 72 112 --every 8 --ncol 3 --scale 5 --out stuck-units_e03_zoom.png
+#20 Read: <packet>\work\img\stuck-units_e03_zoom.png
+#21 Bash: <python> work/scripts/xtraj.py 0 10,6,2 --start 40 --end 330
+#22 Write: <packet>\work\agents\stuck-units\a3_where.py
+#23 Bash: <python> <packet>/work/agents/stuck-units/a3_where.py
+#24 Write: <packet>\work\agents\stuck-units\a4_jumps.py
+#25 Bash: <python> <packet>/work/agents/stuck-units/a4_jumps.py 2>&1 | head -150
+#26 Bash: <python> work/scripts/xtraj.py 0 24 --start 195 --end 420; <python> work/scripts/xtraj.py 0 5 --start 160 --end 296
+#27 Write: <packet>\work\agents\stuck-units\a5_w7.py
+#28 Bash: <python> <packet>/work/agents/stuck-units/a5_w7.py
+#29 Write: <packet>\work\agents\stuck-units\a6_loc.py
+#30 Bash: <python> <packet>/work/agents/stuck-units/a6_loc.py
+#31 Write: <packet>\work\agents\stuck-units\evaltool.py
+#32 Write: <packet>\work\agents\stuck-units\a7_select.py
+#33 Bash: <python> <packet>/work/agents/stuck-units/a7_select.py
+#34 Write: <packet>\work\agents\stuck-units\e1_ra.py
+#35 Bash: <python> <packet>/work/agents/stuck-units/e1_ra.py 0.05 2
+#36 Write: <packet>\work\agents\stuck-units\e2_variants.py
+#37 Bash: <python> <packet>/work/agents/stuck-units/e2_variants.py
+#38 Write: <packet>\work\agents\stuck-units\e3_v2detail.py
+#39 Bash: <python> <packet>/work/agents/stuck-units/e3_v2detail.py 1,2,3,4 0.05
+#40 Bash: <python> work/scripts/render.py 0 24 150 150 --ncol 1 --scale 8 --out stuck-units_e24_150.png && <python> work/scripts/render.py 0 3 300 300 --ncol 1 --scale 8 --out stuck-units_e03_300.png
+#41 Read: <packet>\work\img\stuck-units_e24_150.png
+#42 Read: <packet>\work\img\stuck-units_e03_300.png
+#43 Write: <packet>\work\agents\stuck-units\e4_acut.py
+#44 Bash: <python> <packet>/work/agents/stuck-units/e4_acut.py 2:0.05 1,2,3,4:0.05
+#45 Bash: <python> work/scripts/xtraj.py 0 1 --start 55 --end 86; <python> work/scripts/xtraj.py 0 26 --start 200 --end 234; <python> work/scripts/xtraj.py 0 9,14 --start 55 --end 90
+#46 Write: <packet>\work\agents\stuck-units\e5_endings.py
+#47 Bash: <python> <packet>/work/agents/stuck-units/e5_endings.py
+#48 Bash: <python> work/scripts/render.py 0 20 118 129 --ncol 6 --scale 4 --out stuck-units_e20_118.png
+#49 Read: <packet>\work\img\stuck-units_e20_118.png
+#50 Write: <packet>\work\agents\stuck-units\a8_presum.py
+#51 Bash: <python> <packet>/work/agents/stuck-units/a8_presum.py
+#52 Write: <packet>\work\agents\stuck-units\a9_required.py
+#53 Bash: <python> <packet>/work/agents/stuck-units/a9_required.py
+#54 Write: <packet>\work\agents\stuck-units\e6_detector.py
+#55 Bash: <python> <packet>/work/agents/stuck-units/e6_detector.py
+#56 Write: <packet>\work\agents\stuck-units\r1_unitpics.py
+#57 Bash: <python> <packet>/work/agents/stuck-units/r1_unitpics.py
+#58 Read: <packet>\work\img\stuck-units_unitpics.png
+#59 Write: <packet>\work\agents\stuck-units\a10_decomp_ra.py
+#60 Bash: <python> <packet>/work/agents/stuck-units/a10_decomp_ra.py
+#61 Bash: ls -la <packet>/None.npz <packet>/work/agents/stuck-units/ 2>&1; pwd
+#62 Write: <packet>\work\agents\stuck-units\make_v1.py
+#63 Bash: <python> <packet>/work/agents/stuck-units/make_v1.py
+#64 Write: <packet>\work\agents\stuck-units\e7_v1_normal.py
+#65 Bash: <python> <packet>/work/agents/stuck-units/e7_v1_normal.py
+#66 Write: <packet>\work\agents\stuck-units\a11_bias.py
+#67 Bash: <python> <packet>/work/agents/stuck-units/a11_bias.py
+#68 Bash: cd <packet>/work/agents/stuck-units && <python> -c "
+import numpy as np
+b=dict(np.load('../../../base.npz')); n=dict(np.load('detector_theta20_c0.1.npz'))
+for k in b:
+    dd=(b[k]!=n[k]).sum()
+    if dd: print(k,'changed',int(dd))
+print('b7 of 322,349,367,379:', b['7.bias'][[322,349,367,379]], 'sum', b['7.bias'][[322,349,367,379]].sum())
+print('new b7[177]', n['7.bias'][177], ' old', b['7.bias'][177])
+print('old W9[:,177]', np.round(b['9.weight'][:,177],3))
+print('new W9[:,177]', np.round(n['9.weight'][:,177],3))
+print('row check', np.abs(n['7.weight'][177]-b['7.weight'][[322,349,367,379]].sum(0)).max())
+"
+#69 Write: <packet>\work\agents\stuck-units\check_detector.py
+#70 Bash: <python> <packet>/work/agents/stuck-units/check_detector.py
+#71 StructuredOutput: 
+== workflows/wf_4957ac59-752/agent-a6a75ecb4f2d81f07.jsonl
+#1 Read: <packet>\README.md
+#2 Read: <packet>\work\BRIEF.md
+#3 Bash: ls -la && ls -la work && ls -la work/scripts work/cache work/agents 2>/dev/null && ls log/calls/000
+#4 Bash: ls log/calls/000; mkdir -p work/agents/pipe3; ls work/agents; cat work/scripts/render.py; cat work/scripts/png.py; cat work/scripts/xtraj.py; cat work/scripts/units.py; cat work/scripts/features.py; cat work/scripts/summarize.py
+#5 Bash: head -60 work/summary_000.txt && cat work/baseline_out.txt && cat config.json
+#6 Bash: sed -n 60,400p work/summary_000.txt
+#7 Bash: sed -n 400,600p work/summary_000.txt
+#8 Bash: ls work/img | head; <python> -c "
+import numpy as np
+t=np.load('log/calls/000/trace.npz')
+for k in t.files: print(k, t[k].shape, t[k].dtype)
+f=np.load('work/cache/feat000.npz')
+for k in f.files: print(k, f[k].shape, f[k].dtype)
+"
+#9 Write: <packet>\work\agents\pipe3\traj.py
+#10 Bash: <python> work/agents/pipe3/traj.py
+#11 Bash: <python> work/scripts/render.py 0 1 62 85 --ncol 8 --scale 3 --out pipe3_e01_62-85.png
+#12 Read: <packet>\work\img\pipe3_e01_62-85.png
+#13 Write: <packet>\work\agents\pipe3\peek.py
+#14 Bash: <python> work/agents/pipe3/peek.py 1 66 40 84 0 84 | cut -c1-400 | head -60
+#15 Write: <packet>\work\agents\pipe3\crop.py
+#16 Bash: <python> work/agents/pipe3/crop.py 1 70 85 --ncol 4 --scale 5 --out pipe3_e01_crop.png
+#17 Read: <packet>\work\img\pipe3_e01_crop.png
+#18 Write: <packet>\work\agents\pipe3\mario_y.py
+#19 Bash: <python> work/agents/pipe3/mario_y.py
+#20 Write: <packet>\work\agents\pipe3\show_y.py
+#21 Bash: <python> work/agents/pipe3/show_y.py 1 55 86
+#22 Write: <packet>\work\agents\pipe3\mario_y.py
+#23 Bash: <python> work/agents/pipe3/mario_y.py && <python> work/agents/pipe3/show_y.py 1 60 86
+#24 Bash: for e in 9 19; do <python> work/agents/pipe3/show_y.py $e 55 95; done
+#25 Bash: <python> work/agents/pipe3/show_y.py 9 58 92 && <python> work/agents/pipe3/show_y.py 19 55 83
+#26 Bash: <python> work/agents/pipe3/crop.py 19 64 83 --ncol 5 --scale 5 --r0 20 --r1 76 --out pipe3_e19_crop.png
+#27 Read: <packet>\work\img\pipe3_e19_crop.png
+#28 Bash: <python> work/agents/pipe3/crop.py 19 68 73 --ncol 6 --scale 8 --r0 30 --r1 74 --c0 20 --c1 56 --out pipe3_e19_zoom.png && <python> work/agents/pipe3/peek.py 19 70 40 60 24 46 && <python> work/agents/pipe3/peek.py 19 71 40 60 24 46
+#29 Write: <packet>\work\agents\pipe3\seq.py
+#30 Bash: <python> work/agents/pipe3/seq.py --xmin 520 --n 40
+#31 Bash: <python> work/agents/pipe3/crop.py 3 64 79 --ncol 4 --scale 6 --r0 30 --r1 76 --c0 10 --c1 60 --out pipe3_e03_crop.png
+#32 Read: <packet>\work\img\pipe3_e03_crop.png
+#33 Bash: <python> work/agents/pipe3/peek.py 2 92 48 73 30 54 && <python> -c "
+import numpy as np, sys
+sys.path.insert(0,'work/agents/pipe3')
+" && <python> work/agents/pipe3/show_y.py 2 90 93
+#34 Write: <packet>\work\agents\pipe3\dbg.py
+#35 Bash: <python> work/agents/pipe3/dbg.py 2 92
+#36 Bash: <python> -c "
+import numpy as np
+exec(open('work/agents/pipe3/mario_y.py').read().split('cam = np.full')[0])
+i = np.flatnonzero((ep == 2) & (step == 92))[0]
+p = pic[i]
+print(pipes(p))
+"
+#37 Write: <packet>\work\agents\pipe3\mario_y.py
+#38 Bash: <python> work/agents/pipe3/mario_y.py && <python> work/agents/pipe3/seq.py 2,3,4,15,17,19,24,28 --xmin 520 --n 40
+#39 Bash: <python> - <<'EOF'
+import re
+src = open('work/agents/pipe3/mario_y.py').read()
+old = """    for (l0, l1, top, b0, b1) in pp:
+        lo, hi = max(l0 - 1, c0), min(l1 + 1, c1)
+        if lo <= hi:
+            mask[max(top - 1 - 28, 0):, lo - c0:hi - c0 + 1] = False
+    rows"""
+new = """    for (l0, l1, top, b0, b1) in pp:
+        # lip: rows top-1 .. top+6, cols spanning the 2-tile (10.5 col) lip, +-1
+        lo, hi = max(min(l0, b1 - 11) - 1, c0), min(max(l1, b0 + 11) + 1, c1)
+        if lo <= hi:
+            mask[max(top - 1 - 28, 0):max(top + 7 - 28, 0), lo - c0:hi - c0 + 1] = False
+        # body: rows top+7 .. 72, body cols +-1
+        lo, hi = max(b0 - 1, c0), min(b1 + 1, c1)
+        if lo <= hi:
+            mask[max(top + 7 - 28, 0):, lo - c0:hi - c0 + 1] = False
+    rows"""
+assert old in src
+src = src.replace(old, new)
+open('work/agents/pipe3/mario_y.py', 'w').write(src)
+EOF
+<python> work/agents/pipe3/mario_y.py && <python> work/agents/pipe3/seq.py 4,15,17,19,24,28 --xmin 520 --n 40
+#40 Bash: <python> work/agents/pipe3/peek.py 19 80 46 73 30 52 && <python> -c "
+import sys; sys.path.insert(0,'work/agents/pipe3')
+import numpy as np
+from mario_y import pipes, mario_head
+t=np.load('log/calls/000/trace.npz'); ep,step,pic,x=t['episode'],t['step'],t['picture'],t['x_before']
+i=np.flatnonzero((ep==19)&(step==80))[0]
+print(pipes(pic[i]))
+y=np.load('work/agents/pipe3/marioy.npz'); print('mcol', y['mcol'][i], 'head', y['head'][i])
+"
+#41 Bash: <python> - <<'EOF'
+src = open('work/agents/pipe3/mario_y.py').read()
+old = """                mid = (c0 + c1) // 2
+                r = 62
+                while r > 20 and abs(int(p[r - 1, mid]) - SKY) > 2:
+                    r -= 1
+"""
+new = """                r = 62
+                for cc in range(c0, c1 + 1):  # topmost row of the non-sky run above row 62, over all body columns
+                    rr = 62
+                    while rr > 20 and abs(int(p[rr - 1, cc]) - SKY) > 2:
+                        rr -= 1
+                    r = min(r, rr)
+"""
+assert old in src
+src = src.replace(old, new)
+open('work/agents/pipe3/mario_y.py', 'w').write(src)
+EOF
+<python> work/agents/pipe3/mario_y.py && <python> work/agents/pipe3/seq.py --xmin 520 --n 40
+#42 Bash: <python> - <<'EOF'
+src = open('work/agents/pipe3/mario_y.py').read()
+old = """                r = 62
+                for cc in range(c0, c1 + 1):  # topmost row of the non-sky run above row 62, over all body columns
+                    rr = 62
+                    while rr > 20 and abs(int(p[rr - 1, cc]) - SKY) > 2:
+                        rr -= 1
+                    r = min(r, rr)
+"""
+new = """                tops = []
+                for cc in range(c0, c1 + 1):  # top row of the non-sky run above row 62, median over body columns
+                    rr = 62
+                    while rr > 20 and abs(int(p[rr - 1, cc]) - SKY) > 2:
+                        rr -= 1
+                    tops.append(rr)
+                r = int(np.floor(np.median(tops)))
+"""
+assert old in src
+src = src.replace(old, new)
+open('work/agents/pipe3/mario_y.py', 'w').write(src)
+EOF
+<python> work/agents/pipe3/mario_y.py && <python> work/agents/pipe3/seq.py 4,5,14,17,19,20,21,24 --xmin 560 --n 30
+#43 Bash: <python> work/agents/pipe3/crop.py 20 102 110 --ncol 5 --scale 6 --r0 30 --r1 76 --c0 14 --c1 62 --out pipe3_e20_crop.png
+#44 Read: <packet>\work\img\pipe3_e20_crop.png
+#45 Write: <packet>\work\agents\pipe3\qstate.py
+#46 Bash: <python> work/agents/pipe3/qstate.py 1 70 85 && <python> work/agents/pipe3/qstate.py 9 72 88 && <python> work/agents/pipe3/qstate.py 4 84 98
+#47 Bash: <python> work/agents/pipe3/qstate.py 13 72 82 && <python> work/agents/pipe3/qstate.py 24 75 90 && <python> work/agents/pipe3/qstate.py 17 84 96 && <python> work/agents/pipe3/qstate.py 20 102 110 && <python> work/agents/pipe3/qstate.py 21 102 112
+#48 Write: <packet>\work\agents\pipe3\phases.py
+#49 Bash: <python> work/agents/pipe3/phases.py
+#50 Write: <packet>\work\agents\pipe3\firstpass.py
+#51 Bash: <python> work/agents/pipe3/firstpass.py
+#52 Write: <packet>\work\agents\pipe3\units_phase.py
+#53 Bash: <python> work/agents/pipe3/units_phase.py
+#54 Write: <packet>\work\agents\pipe3\critical.py
+#55 Bash: <python> work/agents/pipe3/critical.py
+#56 Write: <packet>\work\agents\pipe3\feat_phase.py
+#57 Bash: <python> work/agents/pipe3/feat_phase.py
+#58 Write: <packet>\work\agents\pipe3\feat_gap.py
+#59 Bash: <python> work/agents/pipe3/feat_gap.py
+#60 Write: <packet>\work\agents\pipe3\contrib.py
+#61 Bash: <python> work/agents/pipe3/contrib.py 4 0 1:78,13:75,23:81,9:80,24:78,17:87,20:105,21:106,22:137,15:72 --ref 1:77,13:74,23:80,9:79,24:77,17:86,15:71 --top 25
+#62 Write: <packet>\work\agents\pipe3\unit_course.py
+#63 Bash: <python> work/agents/pipe3/unit_course.py 1 60 85 447,429,463,322,335,244,148,189,153 && <python> work/agents/pipe3/unit_course.py 9 62 90 447,429,463,322,335,244,148,189,153
+#64 Bash: <python> work/agents/pipe3/contrib.py 4 0 1:78,13:75,23:81,9:80,24:78,17:87,20:105,21:106 --ref 1:65,13:62,23:68,9:67,19:62,15:59,28:63,25:57 --top 25
+#65 Bash: <python> work/agents/pipe3/unit_course.py 4 84 96 447,429,463,322,335,244,148,189,153,129,379,349 && <python> work/agents/pipe3/unit_course.py 19 68 82 447,429,463,322,335,244,148,189,153,129,379,349 && <python> work/agents/pipe3/unit_course.py 28 72 84 447,429,463,322,335,244,148,189,153,129,379,349
+#66 Write: <packet>\work\agents\pipe3\rise_fall.py
+#67 Bash: <python> work/agents/pipe3/rise_fall.py
+#68 Bash: <python> work/agents/pipe3/unit_course.py 20 98 110 447,429,463,322,335,244,189,153,129,166,230 && <python> work/agents/pipe3/unit_course.py 21 98 112 447,429,463,322,335,244,189,153,129,166,230 && <python> work/agents/pipe3/unit_course.py 13 70 80 447,429,463,322,335,244,189,153,129,166,230
+#69 Write: <packet>\work\agents\pipe3\takeoff_feats.py
+#70 Bash: <python> work/agents/pipe3/takeoff_feats.py
+#71 Write: <packet>\work\agents\pipe3\stack.py
+#72 Bash: <python> work/agents/pipe3/stack.py 13:75,20:103,1:78,9:80 --out pipe3_stacks1.png --scale 4
+#73 Read: <packet>\work\img\pipe3_stacks1.png
+#74 Bash: <python> work/agents/pipe3/contrib.py 4 0 1:78,13:75,23:81,9:80,24:78,17:87,15:72,20:105,21:106,22:137 --ref 1:76,9:78,13:73,23:79,24:76,17:85,15:70,20:103,21:103,21:104 --top 30
+#75 Write: <packet>\work\agents\pipe3\preact.py
+#76 Bash: <python> work/agents/pipe3/preact.py
+#77 Bash: <python> work/agents/pipe3/crop.py 23 80 86 --ncol 7 --scale 5 --r0 40 --r1 76 --c0 10 --c1 60 --out pipe3_e23_end.png && <python> work/agents/pipe3/crop.py 13 76 83 --ncol 8 --scale 5 --r0 40 --r1 76 --c0 10 --c1 60 --out pipe3_e13_end.png
+#78 Read: <packet>\work\img\pipe3_e23_end.png
+#79 Read: <packet>\work\img\pipe3_e13_end.png
+#80 Write: <packet>\work\agents\pipe3\feat_scan.py
+#81 Bash: <python> work/agents/pipe3/feat_scan.py
+#82 Write: <packet>\work\agents\pipe3\perturb.py
+#83 Bash: <python> work/agents/pipe3/perturb.py
+#84 Write: <packet>\work\agents\pipe3\land_vs_gr2.py
+#85 Bash: <python> work/agents/pipe3/land_vs_gr2.py
+#86 Bash: <python> work/scripts/xtraj.py 0 5 --start 120 --end 200 && <python> work/scripts/xtraj.py 0 17 --start 94 --end 200 && <python> work/scripts/xtraj.py 0 24 --start 86 --end 260
+#87 Bash: <python> -c "
+import numpy as np, json
+t=np.load('log/calls/000/trace.npz'); ep,step,rnd,act=t['episode'],t['step'],t['random'],t['action']
+res=json.load(open('log/calls/000/result.json'))
+starts={r['episode']:r['start_steps'] for r in res['episodes']}
+post=np.array([step[i]>=starts[ep[i]] for i in range(len(ep))])
+print('first recorded step per ep vs start_steps:', [(e, int(step[ep==e].min()), starts[e]) for e in range(5)])
+print('random frac after start:', rnd[post].mean(), 'n', post.sum())
+print('random action histogram:', np.bincount(act[rnd & post], minlength=12))
+for e in (3,4,15,24,28):
+    m=(ep==e)&post
+    print(e, 'random frac', rnd[m].mean(), 'n', m.sum())
+"
+
+#88 Write: <packet>\work\agents\pipe3\base_units.py
+#89 Bash: <python> work/agents/pipe3/base_units.py
+#90 Bash: <python> work/agents/pipe3/stack.py 3:300,4:300,15:300,28:300 --out pipe3_top2.png --scale 3 --r0 20 --r1 80 --c0 0 --c1 84
+#91 Read: <packet>\work\img\pipe3_top2.png
+#92 Bash: <python> -c "
+import numpy as np
+w=dict(np.load('base.npz')); W9=w['9.weight']; b9=w['9.bias']; b7=w['7.bias']; W7=w['7.weight']
+S=['n','R','Ra','Rb','Rab','a','L','La','Lb','Lab','d','u']
+print('b9:', ' '.join(f'{S[a]}={b9[a]:.3f}' for a in range(12)))
+for u in (349,322,137,463,432,367,379,244,335,153,189,447,429,148):
+    c=W9[:,u]
+    print(f'unit {u:3d} b7 {b7[u]:6.3f} |W7| {np.abs(W7[u]).sum():6.2f} W9: ' + ' '.join(f'{v:6.3f}' for v in c), ' (rel to mean:', ' '.join(f'{v-c.mean():6.3f}' for v in c),')')
+"
+
+#93 Write: <packet>\work\agents\pipe3\w9cols.py
+#94 Bash: <python> work/agents/pipe3/w9cols.py 349,322,137,463,432,367,379,244,335,153,189,447,429,148,446
+#95 Write: <packet>\work\agents\pipe3\offline.py
+#96 Write: <packet>\work\agents\pipe3\base_detail.py
+#97 Bash: <python> work/agents/pipe3/base_detail.py
+#98 Write: <packet>\work\agents\pipe3\make_edit.py
+#99 Bash: <python> work/agents/pipe3/make_edit.py work/agents/pipe3/e_stay_a.npz "9.weight[2,349]+=0.2" && <python> work/agents/pipe3/offline.py work/agents/pipe3/e_stay_a.npz --list 0-600 --maxlist 40
+#100 Bash: <python> - <<'EOF'
+src = open('work/agents/pipe3/offline.py').read()
+old = """if a.list:"""
+new = """fa = np.load(ROOT / "work" / "agents" / "pipe3" / "firstpass.npy")
+print(f"changes in first-approach rows (x>=560 until pipe 3 passed/stuck): {(chg & fa).sum()} of {(ok & fa).sum()}")
+hi_q = chg & (qrec.max(1) > 20)
+print(f"changes where recorded maxQ>20 (not stuck): {hi_q.sum()}")
+for i in np.flatnonzero(hi_q)[: a.maxlist]:
+    print(f"   ep {ep[i]:2d} step {step[i]:4d} x {x[i]:4d} h {h[i]:5.0f} sg {sg[i]:2d}  {SHORT[g0[i]]:4s}->{SHORT[g1[i]]:4s}  "
+          f"maxQ {q0[i].max():6.1f}  old margin {np.sort(q0[i])[-1] - np.sort(q0[i])[-2]:5.2f} new margin {np.sort(q1[i])[-1] - np.sort(q1[i])[-2]:5.2f}{'  FA' if fa[i] else ''}")
+rec_g = qrec.argmax(1)
+print(f"sanity: base recomputed greedy != recorded greedy on exact non-random rows: {(ok & (g0 != rec_g)).sum()}")
+if a.list:"""
+assert old in src
+src = src.replace(old, new, 1)
+open('work/agents/pipe3/offline.py', 'w').write(src)
+EOF
+<python> work/agents/pipe3/offline.py work/agents/pipe3/e_stay_a.npz --maxlist 60
+#101 Read: <packet>\work\agents\pipe3\offline.py
+#102 Edit: <packet>\work\agents\pipe3\offline.py
+#103 Bash: <python> work/agents/pipe3/offline.py work/agents/pipe3/e_stay_a.npz --maxlist 60
+#104 Write: <packet>\work\agents\pipe3\units_at.py
+#105 Bash: <python> work/agents/pipe3/units_at.py 349,322,379,367,432,137,463 1:63,9:64,6:104,12:78,14:60,25:55,12:61,26:88,22:71,1:84,4:96,13:81,5:140,24:150,3:300,15:300,28:300,2:92,10:86
+#106 Bash: <python> work/agents/pipe3/make_edit.py work/agents/pipe3/e_stay_b.npz "9.weight[2,367]+=0.2" "9.weight[2,379]+=0.2" && <python> work/agents/pipe3/offline.py work/agents/pipe3/e_stay_b.npz --maxlist 60
+#107 Bash: <python> work/agents/pipe3/make_edit.py work/agents/pipe3/e_hold_a.npz "9.weight[4,153]+=0.1" && <python> work/agents/pipe3/offline.py work/agents/pipe3/e_hold_a.npz --maxlist 70 --list 600-760
+#108 Write: <packet>\work\agents\pipe3\deadunits.py
+#109 Bash: <python> work/agents/pipe3/deadunits.py
+#110 Bash: <python> work/agents/pipe3/units_at.py 153,189,244,230,166,463,447 1:78,13:75,23:81,24:80,9:80,17:89,20:105,21:106,20:103,21:103,21:104,24:76,15:70,17:85,1:76,9:78,13:73,2:57,13:33,10:53,8:39,8:42,23:46,25:43,19:60,12:79,12:80,6:106,22:72,14:61,25:57,4:79,5:68,9:56,2:81
+#111 Bash: <python> work/agents/pipe3/show_y.py 24 118 130 && <python> work/agents/pipe3/show_y.py 24 195 208 && <python> work/agents/pipe3/show_y.py 5 154 167 && <python> work/agents/pipe3/show_y.py 18 103 116
+#112 Write: <packet>\work\agents\pipe3\make_thresh_unit.py
+#113 Bash: <python> work/agents/pipe3/make_thresh_unit.py work/agents/pipe3/e_hold_t.npz 153 1 12 0.3 4 && <python> work/agents/pipe3/offline.py work/agents/pipe3/e_hold_t.npz --maxlist 70 --list 600-760
+#114 Bash: <python> work/agents/pipe3/seq.py 10 --xmin 600 --n 14 && <python> work/agents/pipe3/qstate.py 10 288 304
+#115 Bash: <python> work/agents/pipe3/make_edit.py work/agents/pipe3/e_stay_c.npz "9.weight[2,379]+=0.4" && <python> work/agents/pipe3/offline.py work/agents/pipe3/e_stay_c.npz --maxlist 60
+#116 Bash: <python> work/agents/pipe3/make_thresh_unit.py work/agents/pipe3/e_stay_t.npz 379 1 5 1.0 2 && <python> work/agents/pipe3/offline.py work/agents/pipe3/e_stay_t.npz --maxlist 60
+#117 Write: <packet>\work\agents\pipe3\unit_range.py
+#118 Bash: echo "ep4 (unit 379/367)"; <python> work/agents/pipe3/unit_range.py 4 94 140 379 367; echo "ep15"; <python> work/agents/pipe3/unit_range.py 15 80 120 379 367; echo "ep14/17/20/21 on pipe2 top in first approach"; <python> work/agents/pipe3/unit_range.py 14 62 71 379 367; <python> work/agents/pipe3/unit_range.py 20 92 104 379 367; <python> work/agents/pipe3/unit_range.py 21 95 106 379 367
+#119 Write: <packet>\work\agents\pipe3\list_flips.py
+#120 Bash: <python> work/agents/pipe3/list_flips.py
+#121 Bash: <python> work/agents/pipe3/make_edit.py work/agents/pipe3/e_stay_d.npz "9.weight[2,367]+=0.35" && <python> work/agents/pipe3/offline.py work/agents/pipe3/e_stay_d.npz --maxlist 40 && <python> work/agents/pipe3/list_flips.py
+#122 Write: <packet>\work\agents\pipe3\premax.py
+#123 Bash: <python> work/agents/pipe3/offline.py work/agents/pipe3/e_stay_t.npz --maxlist 0 > /dev/null && <python> work/agents/pipe3/premax.py
+#124 Edit: <packet>\work\agents\pipe3\premax.py
+#125 Bash: <python> work/agents/pipe3/premax.py --detail
+#126 Bash: echo "ep2 379/367"; <python> work/agents/pipe3/unit_range.py 2 88 160 379 367; echo "ep10"; <python> work/agents/pipe3/unit_range.py 10 84 150 379 367
+#127 Write: <packet>\work\agents\pipe3\combo_dist.py
+#128 Bash: <python> work/agents/pipe3/combo_dist.py 379 && <python> work/agents/pipe3/combo_dist.py 379,367 && <python> work/agents/pipe3/combo_dist.py 379,367,349
+#129 Write: <packet>\work\agents\pipe3\make_combo_unit.py
+#130 Bash: <python> work/agents/pipe3/make_combo_unit.py work/agents/pipe3/e_stay_t2.npz 379,367 1 16 1.5 2 && <python> work/agents/pipe3/offline.py work/agents/pipe3/e_stay_t2.npz --maxlist 40 && <python> work/agents/pipe3/premax.py
+#131 Write: <packet>\work\agents\pipe3\show_change.py
+#132 Bash: for e in 3 4 15 28; do :; done; <python> work/agents/pipe3/show_change.py 3 68 100 && <python> work/agents/pipe3/show_change.py 4 90 120 && <python> work/agents/pipe3/show_change.py 15 76 100 && <python> work/agents/pipe3/show_change.py 28 78 100 && <python> work/agents/pipe3/show_change.py 1 76 85 && <python> work/agents/pipe3/show_change.py 13 74 83
+#133 Write: <packet>\work\agents\pipe3\base_jumps.py
+#134 Bash: <python> work/agents/pipe3/base_jumps.py
+#135 Bash: <python> work/agents/pipe3/crop.py 10 295 304 --ncol 5 --scale 5 --r0 36 --r1 76 --c0 10 --c1 70 --out pipe3_e10_final.png
+#136 Read: <packet>\work\img\pipe3_e10_final.png
+#137 Write: <packet>\work\agents\pipe3\verify_stay.py
+#138 Bash: <python> work/agents/pipe3/verify_stay.py work/agents/pipe3/e_stay_t2.npz 1
+#139 Write: <packet>\work\agents\pipe3\edit_size.py
+#140 Bash: <python> work/agents/pipe3/edit_size.py work/agents/pipe3/e_stay_t2.npz && <python> work/agents/pipe3/edit_size.py work/agents/pipe3/e_hold_t.npz
+#141 Bash: <python> work/agents/pipe3/offline.py work/agents/pipe3/e_hold_t.npz --maxlist 0 > /dev/null && <python> work/agents/pipe3/premax.py --detail
+#142 Write: <packet>\work\agents\pipe3\make_stay_final.py
+#143 Bash: <python> work/agents/pipe3/make_stay_final.py work/agents/pipe3/pipe3_stay_s1.npz 1 1.0 && <python> work/agents/pipe3/make_stay_final.py work/agents/pipe3/pipe3_stay_s025.npz 1 0.25 && <python> work/agents/pipe3/edit_size.py work/agents/pipe3/pipe3_stay_s025.npz && <python> work/agents/pipe3/offline.py work/agents/pipe3/pipe3_stay_s025.npz --maxlist 5 | head -14
+#144 Bash: <python> work/scripts/xtraj.py 0 17 --start 200 --end 232 && <python> work/scripts/xtraj.py 0 2 --start 286 --end 312 && <python> work/scripts/xtraj.py 0 12 --start 186 --end 205 && <python> work/scripts/xtraj.py 0 26 --start 170 --end 186
+#145 StructuredOutput: 
+== workflows/wf_4957ac59-752/agent-a87561a793bb5bfd2.jsonl
+#1 Read: <packet>\README.md
+#2 Read: <packet>\work\BRIEF.md
+#3 Bash: ls -la && ls -la work && ls -la work/scripts work/cache work/agents 2>/dev/null; ls log/calls
+#4 Bash: cat work/scripts/render.py work/scripts/xtraj.py work/scripts/png.py work/scripts/features.py work/scripts/units.py work/scripts/summarize.py; cat config.json; cat work/baseline_out.txt
+#5 Bash: head -80 work/summary_000.txt
+#6 Bash: for e in 7 8 11 16 27 29; do grep -n -A 15 "=== episode $e:" work/summary_000.txt; done
+#7 Grep: === episode (7|8|11|16|27|29):
+#8 Bash: mkdir -p work/agents/goomba1 && ls work/agents && ls work/img | head -50
+#9 Write: <packet>\work\agents\goomba1\traj.py
+#10 Bash: <python> work/agents/goomba1/traj.py 140 340
+#11 Bash: <python> work/scripts/render.py 0 8 33 44 --ncol 6 --scale 3 --out goomba1_e08.png && <python> work/scripts/render.py 0 9 36 47 --ncol 6 --scale 3 --out goomba1_e09.png
+#12 Read: <packet>\work\img\goomba1_e08.png
+#13 Read: <packet>\work\img\goomba1_e09.png
+#14 Write: <packet>\work\agents\goomba1\zoom.py
+#15 Bash: <python> work/agents/goomba1/zoom.py e08 8:37,8:38,8:39,8:40,8:41,8:42,8:43,8:44 --rows 40 84 --ncol 4 --scale 5
+#16 Read: <packet>\work\img\goomba1_e08.png
+#17 Write: <packet>\work\agents\goomba1\pix.py
+#18 Bash: <python> work/agents/goomba1/pix.py 8 37 44 80 30 84
+#19 Bash: <python> work/agents/goomba1/zoom.py e11 11:33,11:34,11:35,11:36,11:37,11:38,11:39 --rows 40 80 --ncol 7 --scale 4 && <python> work/agents/goomba1/zoom.py e13 13:35,13:36,13:37,13:38,13:39,13:40,13:41,13:42 --rows 40 80 --ncol 8 --scale 4
+#20 Read: <packet>\work\img\goomba1_e11.png
+#21 Read: <packet>\work\img\goomba1_e13.png
+#22 Bash: <python> work/agents/goomba1/pix.py 9 37 44 74 25 70 | tail -31
+#23 Write: <packet>\work\agents\goomba1\camclust.py
+#24 Bash: <python> work/agents/goomba1/camclust.py
+#25 Write: <packet>\work\agents\goomba1\sprites.py
+#26 Bash: time <python> work/agents/goomba1/sprites.py
+#27 Write: <packet>\work\agents\goomba1\dbg_shift.py
+#28 Bash: <python> work/agents/goomba1/dbg_shift.py
+#29 Write: <packet>\work\agents\goomba1\dbg_shift.py
+#30 Bash: <python> work/agents/goomba1/dbg_shift.py
+#31 Write: <packet>\work\agents\goomba1\dbg_block.py
+#32 Bash: <python> work/agents/goomba1/dbg_block.py 9 30 47
+#33 Write: <packet>\work\agents\goomba1\cam.py
+#34 Bash: <python> work/agents/goomba1/cam.py
+#35 Write: <packet>\work\agents\goomba1\cam_check.py
+#36 Bash: <python> work/agents/goomba1/cam_check.py
+#37 Write: <packet>\work\agents\goomba1\locate.py
+#38 Bash: time <python> work/agents/goomba1/locate.py
+#39 Write: <packet>\work\agents\goomba1\viewloc.py
+#40 Bash: <python> work/agents/goomba1/viewloc.py loc_e08 8 33 44 --ncol 6 --scale 4
+#41 Read: <packet>\work\img\goomba1_loc_e08.png
+#42 Bash: <python> - <<'EOF'
+import re
+p='work/agents/goomba1/locate.py'
+s=open(p).read()
+old="""    diff = (np.abs(P - B) > THR) & (B >= 0)
+    diff[:28] = False
+    diff[73:] = False
+    a = max(int(np.floor(mcol[i])) - 1, 0)"""
+new="""    diff = (np.abs(P - B) > THR) & (B >= 0)
+    diff[:28] = False
+    diff[73:] = False
+    # mask block rows at the ?-block (level 256-272) and brick row (level 320-400): flashing / bumped blocks
+    for lx0, lx1 in ((254, 274), (318, 402)):
+        c0 = int(np.floor((lx0 - cam[i]) / PX)); c1 = int(np.ceil((lx1 - cam[i]) / PX))
+        if c1 > 0 and c0 < 84:
+            diff[47:57, max(c0, 0):min(c1, 84)] = False
+    a = max(int(np.floor(mcol[i])) - 1, 0)"""
+assert old in s
+s=s.replace(old,new)
+open(p,'w').write(s)
+EOF
+<python> work/agents/goomba1/locate.py 2>/dev/null | tail -3
+#43 Write: <packet>\work\agents\goomba1\table.py
+#44 Bash: <python> work/agents/goomba1/table.py 140 335 0,7,8,11,16,27,29
+#45 Bash: <python> work/agents/goomba1/table.py 200 335 1,2,9,13,22,24,10
+#46 Write: <packet>\work\agents\goomba1\trigger.py
+#47 Bash: <python> work/agents/goomba1/trigger.py
+#48 Write: <packet>\work\agents\goomba1\units_trig.py
+#49 Bash: <python> work/agents/goomba1/units_trig.py
+#50 Write: <packet>\work\agents\goomba1\vstate.py
+#51 Bash: <python> work/agents/goomba1/vstate.py
+#52 Write: <packet>\work\agents\goomba1\jumps.py
+#53 Bash: <python> work/agents/goomba1/jumps.py
+#54 Bash: <python> work/agents/goomba1/viewloc.py loc_e18 18 16 30 --ncol 5 --scale 4
+#55 Edit: <packet>\work\agents\goomba1\jumps.py
+#56 Bash: <python> work/agents/goomba1/jumps.py
+#57 Write: <packet>\work\agents\goomba1\ta_units.py
+#58 Bash: <python> work/agents/goomba1/ta_units.py
+#59 Write: <packet>\work\agents\goomba1\decomp.py
+#60 Bash: <python> work/agents/goomba1/decomp.py
+#61 Write: <packet>\work\agents\goomba1\profile_unit.py
+#62 Bash: <python> work/agents/goomba1/profile_unit.py 139,89
+#63 Write: <packet>\work\agents\goomba1\list_unit.py
+#64 Bash: <python> work/agents/goomba1/list_unit.py 139 2.0
+#65 Write: <packet>\work\agents\goomba1\convsep.py
+#66 Bash: <python> work/agents/goomba1/convsep.py
+#67 Write: <packet>\work\agents\goomba1\convsep2.py
+#68 Bash: <python> work/agents/goomba1/convsep2.py
+#69 Write: <packet>\work\agents\goomba1\early.py
+#70 Bash: <python> work/agents/goomba1/early.py
+#71 Bash: <python> work/agents/goomba1/profile_unit.py 37,305,370 2>&1 | grep -v "gap " 
+#72 Write: <packet>\work\agents\goomba1\u37.py
+#73 Bash: <python> work/agents/goomba1/u37.py
+#74 Write: <packet>\work\agents\goomba1\rab_lever.py
+#75 Bash: <python> work/agents/goomba1/rab_lever.py 343,89,139,339,15,447,20
+#76 Bash: <python> work/agents/goomba1/rab_lever.py 432,213,139 && <python> work/agents/goomba1/profile_unit.py 432 2>&1 | head -30
+#77 Write: <packet>\work\agents\goomba1\land_search.py
+#78 Bash: <python> work/agents/goomba1/land_search.py
+#79 Bash: <python> work/agents/goomba1/profile_unit.py 122 && <python> work/agents/goomba1/rab_lever.py 122
+#80 Write: <packet>\work\agents\goomba1\flips.py
+#81 Bash: <python> work/agents/goomba1/flips.py "9.weight:4:122:-0.25"
+#82 Bash: <python> work/agents/goomba1/zoom.py side1 10:309,10:310,10:311,10:312,17:235,17:236,17:237,17:238,20:112,20:113,20:114,20:115,24:212,24:213,24:214,24:215 --rows 20 84 --ncol 4 --scale 4 && <venv>/Scripts/xtraj.py 2>/dev/null; <python> work/scripts/xtraj.py 0 10,17,18,20,24,9 --start 0 --end 9999 | grep -E "ep|:7[5-9][0-9]:|:8[0-4][0-9]:|:9[3-4][0-9]:" | head -40
+#83 Bash: <python> work/agents/goomba1/zoom.py side1 10:308,10:309,10:310,10:311,20:112,20:113,20:114,20:115,24:212,24:213,24:214,24:215 --rows 20 84 --ncol 4 --scale 4 && <python> work/agents/goomba1/zoom.py side2 17:230,17:231,17:232,17:236,17:237,17:238,18:119,18:120,18:123,9:104,9:105,9:106 --rows 20 84 --ncol 4 --scale 4
+#84 Read: <packet>\work\img\goomba1_side1.png
+#85 Read: <packet>\work\img\goomba1_side2.png
+#86 Bash: <python> work/scripts/xtraj.py 0 9 --start 96 --end 115 && <python> work/agents/goomba1/zoom.py e09pipe4 9:101,9:102,9:103,9:104,9:105,9:106,9:107,9:108 --rows 20 84 --ncol 4 --scale 4
+#87 Read: <packet>\work\img\goomba1_e09pipe4.png
+#88 Bash: <python> work/agents/goomba1/flips.py "9.weight:4:139:-0.25"
+#89 Bash: <python> work/scripts/xtraj.py 0 2,17,26,12 --start 0 --end 9999 | grep -E "ep|:(9[6-9][0-9]|10[0-4][0-9]|11[0-4][0-9]|12[0-3][0-9]):" | head -24 && <python> work/agents/goomba1/zoom.py side139 2:334,2:335,2:336,2:337,2:338,26:216,26:217,26:218,26:219,17:334,17:335,17:336 --rows 20 84 --ncol 4 --scale 4
+#90 Read: <packet>\work\img\goomba1_side139.png
+#91 Write: <packet>\work\agents\goomba1\land_next.py
+#92 Bash: <python> work/agents/goomba1/land_next.py
+#93 Write: <packet>\work\agents\goomba1\need122.py
+#94 Bash: <python> work/agents/goomba1/need122.py
+#95 Bash: <python> work/agents/goomba1/flips.py "9.weight:4:122:-0.18"
+#96 Bash: <python> work/agents/goomba1/zoom.py side_zoom 10:310,10:311,17:235,17:236,17:237,20:113,20:114,24:213,24:214,17:231 --rows 40 80 --cols 20 70 --ncol 5 --scale 7
+#97 Read: <packet>\work\img\goomba1_side_zoom.png
+#98 Write: <packet>\work\agents\goomba1\starts122.py
+#99 Bash: <python> work/agents/goomba1/starts122.py
+#100 Write: <packet>\work\agents\goomba1\verify_forward.py
+#101 Bash: <python> work/agents/goomba1/verify_forward.py
+#102 Bash: <python> -c "
+import numpy as np
+N=['n','R','Ra','Rb','Rab','a','L','La','Lb','Lab','d','u']
+t=np.load('log/calls/000/trace.npz'); F=np.load('work/cache/feat000.npz')
+w={k:v.astype(np.float32) for k,v in np.load('work/agents/goomba1/goomba1_rab122.npz').items()}
+for e,s in [(0,44),(16,46),(16,47),(8,41),(27,41)]:
+    i=int(np.flatnonzero((t['episode']==e)&(t['step']==s))[0])
+    f=F['feat'][i].astype(np.float32); h=np.maximum(f@w['7.weight'].T+w['7.bias'],0); q=h@w['9.weight'].T+w['9.bias']
+    o=np.argsort(-q)[:4]; print(e,s,[(N[k],round(float(q[k]-q[o[0]]),2)) for k in o])
+"
+#103 Write: <packet>\work\agents\goomba1\top4.py
+#104 Bash: <python> work/agents/goomba1/top4.py
+#105 Bash: <python> work/agents/goomba1/zoom.py block 8:38,8:39,8:40,8:42,27:39,27:40,11:34,11:36,0:43,0:45,9:42,9:44 --rows 36 62 --cols 20 60 --ncol 6 --scale 6
+#106 Read: <packet>\work\img\goomba1_block.png
+#107 Write: <packet>\work\agents\goomba1\blockstate.py
+#108 Bash: <python> work/agents/goomba1/blockstate.py
+#109 Bash: <python> work/agents/goomba1/viewloc.py loc_e11_victim 11 32 38 --ncol 7 --scale 4 | tail -1 && <python> work/agents/goomba1/viewloc.py loc_e01_survivor 1 37 43 --ncol 7 --scale 4 | tail -1 && ls work/agents/goomba1
+#110 Read: <packet>\work\img\goomba1_loc_e11_victim.png
+#111 StructuredOutput: 
+== workflows/wf_4957ac59-752/agent-a9067891458076c2f.jsonl
+#1 Read: <packet>\README.md
+#2 Read: <packet>\work\BRIEF.md
+#3 Bash: ls -la && ls -la work && ls -la work/scripts work/cache work/agents 2>/dev/null; ls work/img | head -50
+#4 Bash: cat work/scripts/render.py work/scripts/png.py work/scripts/xtraj.py work/scripts/summarize.py work/scripts/units.py work/scripts/features.py work/scripts/inspect_weights.py
+#5 Bash: cat work/baseline_out.txt && cat config.json && head -120 work/summary_000.txt
+#6 Bash: sed -n 120,400p work/summary_000.txt
+#7 Bash: sed -n 400,600p work/summary_000.txt; ls -la work/agents 2>/dev/null; ls tmp
+#8 Bash: mkdir -p work/agents/action-prior && grep -n "def forward" -A 30 mario_tool.py | head -60; grep -n "def read_npz" -A 12 mario_tool.py
+#9 Write: <packet>\work\agents\action-prior\a01_basics.py
+#10 Bash: <python> work/agents/action-prior/a01_basics.py
+#11 Write: <packet>\work\agents\action-prior\common.py
+#12 Write: <packet>\work\agents\action-prior\a02_margins.py
+#13 Bash: cd <packet>/work/agents/action-prior && <python> a02_margins.py
+#14 Bash: <python> work/agents/action-prior/a02_margins.py
+#15 Bash: <python> work/scripts/render.py 0 7 14 33 --ncol 5 --scale 3 --out action-prior_e07_14-33.png
+#16 Read: <packet>\work\img\action-prior_e07_14-33.png
+#17 Write: <packet>\work\agents\action-prior\a03_pixels.py
+#18 Bash: <python> work/agents/action-prior/a03_pixels.py 7 14 60 78 20 40
+#19 Bash: <python> work/agents/action-prior/a03_pixels.py 7 30 40 74 30 66
+#20 Write: <packet>\work\agents\action-prior\mario_pos.py
+#21 Write: <packet>\work\agents\action-prior\a04_camcheck.py
+#22 Bash: <python> work/agents/action-prior/a04_camcheck.py 7 14 31 action-prior_cam_e07.png
+#23 Read: <packet>\work\img\action-prior_cam_e07.png
+#24 Write: <packet>\work\agents\action-prior\mario_pos.py
+#25 Edit: <packet>\work\agents\action-prior\mario_pos.py
+#26 Write: <packet>\work\agents\action-prior\a05_detcheck.py
+#27 Bash: <python> work/agents/action-prior/a05_detcheck.py 7 14 31 1 action-prior_det_e07.png
+#28 Read: <packet>\work\img\action-prior_det_e07.png
+#29 Bash: <python> work/agents/action-prior/a03_pixels.py 7 25 44 72 32 50 | tail -30
+#30 Edit: <packet>\work\agents\action-prior\mario_pos.py
+#31 Edit: <packet>\work\agents\action-prior\mario_pos.py
+#32 Write: <packet>\work\agents\action-prior\a06_track_all.py
+#33 Write: <packet>\work\agents\action-prior\a05_detcheck.py
+#34 Bash: time <python> work/agents/action-prior/a06_track_all.py && <python> work/agents/action-prior/a05_detcheck.py 7 14 31 1 action-prior_det_e07.png && <python> work/agents/action-prior/a05_detcheck.py 13 60 83 1 action-prior_det_e13.png
+#35 Read: <packet>\work\img\action-prior_det_e13.png
+#36 Edit: <packet>\work\agents\action-prior\mario_pos.py
+#37 Edit: <packet>\work\agents\action-prior\mario_pos.py
+#38 Bash: <python> work/agents/action-prior/a06_track_all.py && <python> work/agents/action-prior/a05_detcheck.py 13 60 83 1 action-prior_det_e13.png | sed -n 14,24p && <python> work/agents/action-prior/a05_detcheck.py 7 14 31 1 action-prior_det_e07.png | grep -E "step (2[3-9]|3[01])"
+#39 Bash: <python> work/agents/action-prior/a05_detcheck.py 3 1960 1983 1 action-prior_det_e03.png && <python> work/agents/action-prior/a05_detcheck.py 24 1960 1971 1 action-prior_det_e24.png
+#40 Read: <packet>\work\img\action-prior_det_e03.png
+#41 Read: <packet>\work\img\action-prior_det_e24.png
+#42 Write: <packet>\work\agents\action-prior\a07_randcheck.py
+#43 Bash: <python> work/agents/action-prior/a07_randcheck.py 1
+#44 Read: <packet>\work\img\action-prior_rand1.png
+#45 Edit: <packet>\work\agents\action-prior\mario_pos.py
+#46 Bash: <python> work/agents/action-prior/a06_track_all.py && <python> work/agents/action-prior/a07_randcheck.py 1 && <python> work/agents/action-prior/a05_detcheck.py 13 60 83 1 x.png | sed -n 14,24p
+#47 Write: <packet>\work\agents\action-prior\a08_zoom.py
+#48 Bash: <python> work/agents/action-prior/a08_zoom.py action-prior_zoom1.png 40 76 26 54 29:36 29:37 29:38 17:36 1:62 2:315
+#49 Read: <packet>\work\img\action-prior_zoom1.png
+#50 Write: <packet>\work\agents\action-prior\a09_context.py
+#51 Bash: <python> work/agents/action-prior/a09_context.py
+#52 Write: <packet>\work\agents\action-prior\a10_aholding.py
+#53 Bash: <python> work/agents/action-prior/a10_aholding.py
+#54 Edit: <packet>\work\agents\action-prior\a10_aholding.py
+#55 Bash: <python> work/agents/action-prior/a10_aholding.py 2>&1 | sed -n '/=== landings/,$p'
+#56 Bash: <python> work/agents/action-prior/a10_aholding.py
+#57 Write: <packet>\work\agents\action-prior\a11_heldcases.py
+#58 Bash: <python> work/agents/action-prior/a11_heldcases.py
+#59 Bash: <python> work/agents/action-prior/a05_detcheck.py 10 300 311 1 action-prior_e10_pipe3.png && <python> work/agents/action-prior/a05_detcheck.py 9 98 109 1 action-prior_e09_pipe4.png
+#60 Read: <packet>\work\img\action-prior_e10_pipe3.png
+#61 Read: <packet>\work\img\action-prior_e09_pipe4.png
+#62 Write: <packet>\work\agents\action-prior\a12_penalty.py
+#63 Bash: <python> work/agents/action-prior/a12_penalty.py 1.0
+#64 Write: <packet>\work\agents\action-prior\a13_subsets.py
+#65 Bash: <python> work/agents/action-prior/a13_subsets.py
+#66 Write: <packet>\work\agents\action-prior\a14_units_phase.py
+#67 Edit: <packet>\work\agents\action-prior\a14_units_phase.py
+#68 Bash: <python> work/agents/action-prior/a14_units_phase.py
+#69 Write: <packet>\work\agents\action-prior\a15_landings.py
+#70 Bash: <python> work/agents/action-prior/a15_landings.py
+#71 Write: <packet>\work\agents\action-prior\a16_stuckunits.py
+#72 Bash: <python> work/agents/action-prior/a16_stuckunits.py
+#73 Write: <packet>\work\agents\action-prior\a17_verify.py
+#74 Bash: <python> work/agents/action-prior/a17_verify.py
+#75 Bash: <python> work/scripts/xtraj.py 0 2 --start 60 --end 330 && <python> work/scripts/xtraj.py 0 9,12 --start 55 --end 100
+#76 Write: <packet>\work\agents\action-prior\a18_gatecheck.py
+#77 Bash: <python> work/agents/action-prior/a18_gatecheck.py
+#78 Write: <packet>\work\agents\action-prior\a19_sample_nonright.py
+#79 Bash: <python> work/agents/action-prior/a19_sample_nonright.py 5 10 action-prior_nonright_s5.png
+#80 Read: <packet>\work\img\action-prior_nonright_s5.png
+#81 Write: <packet>\work\agents\action-prior\a20_rb_prior.py
+#82 Bash: <python> work/agents/action-prior/a20_rb_prior.py
+#83 Write: <packet>\work\agents\action-prior\a21_e2_flips.py
+#84 Bash: <python> work/agents/action-prior/a21_e2_flips.py
+#85 Bash: <python> -c "
+import numpy as np
+w=dict(np.load('base.npz'));W9=w['9.weight'];b9=w['9.bias']
+N=['noop','R','R+A','R+B','R+A+B','A','L','L+A','L+B','L+A+B','down','up']
+for h in (349,322,432,367,379):
+    print(h, ' '.join(f'{N[a]}:{W9[a,h]:+.3f}' for a in range(12)))
+"
+#86 Write: <packet>\work\agents\action-prior\a22_summary.py
+#87 Bash: <python> work/agents/action-prior/a22_summary.py
+#88 Write: <packet>\work\agents\action-prior\make_edits.py
+#89 Bash: <python> work/agents/action-prior/make_edits.py && ls -la work/agents/action-prior/ work/img | grep -E "action-prior|npz|py$"
+#90 Bash: ls -la --time-style=full-iso work/img/x.png 2>/dev/null; ls -la --time-style=full-iso work/agents/action-prior/mario_track.npz
+#91 Bash: rm work/img/x.png && ls work/img | grep -c action-prior
+#92 StructuredOutput: 
+== workflows/wf_4957ac59-752/agent-af42d48c86fe6fd20.jsonl
+#1 Read: <packet>\README.md
+#2 Read: <packet>\work\BRIEF.md
+#3 Bash: ls -la && ls -la work && ls -la work/scripts work/agents 2>/dev/null; ls work/img | head -50
+#4 Bash: cat work/baseline_out.txt && cat config.json && cat work/scripts/*.py
+#5 Bash: cat work/summary_000.txt | head -120
+#6 Bash: grep -n "=== episode" work/summary_000.txt && sed -n '/=== episode 5:/,/=== episode 6:/p;/=== episode 9:/,/=== episode 11:/p;/=== episode 12:/,/=== episode 13:/p' work/summary_000.txt
+#7 Read: <packet>\work\summary_000.txt
+#8 Bash: mkdir -p work/agents/late-failures && ls work/agents/ && ls work/cache && <python> work/scripts/xtraj.py 0 5,10,18
+#9 Bash: <python> work/scripts/xtraj.py 0 20,21 && <python> work/scripts/xtraj.py 0 24 --end 400
+#10 Bash: <python> work/scripts/xtraj.py 0 26,12,9 && <python> work/scripts/xtraj.py 0 17,2
+#11 Bash: <python> work/scripts/render.py 0 5 176 199 --ncol 8 --scale 2 --out late-failures_e05_176-199.png | tail -1 && <python> work/scripts/render.py 0 5 240 295 --every 3 --ncol 8 --scale 2 --out late-failures_e05_240-295.png | tail -1
+#12 Read: <packet>\work\img\late-failures_e05_176-199.png
+#13 Bash: <python> work/scripts/render.py 0 5 176 183 --ncol 4 --scale 4 --out late-failures_e05_176-183.png
+#14 Read: <packet>\work\img\late-failures_e05_176-183.png
+#15 Write: <packet>\work\agents\late-failures\rend.py
+#16 Bash: <python> work/agents/late-failures/rend.py 5 179 190 --rows 50:84 --ncol 4 --scale 5 --out e05_179-190
+#17 Read: <packet>\work\img\late-failures_e05_179-190.png
+#18 Bash: <python> work/agents/late-failures/rend.py 5 196 243 --every 3 --rows 40:84 --ncol 4 --scale 5 --out e05_196-243
+#19 Read: <packet>\work\img\late-failures_e05_196-243.png
+#20 Bash: <python> work/agents/late-failures/rend.py 5 284 295 --rows 30:84 --ncol 4 --scale 5 --out e05_284-295
+#21 Read: <packet>\work\img\late-failures_e05_284-295.png
+#22 Bash: <python> work/agents/late-failures/rend.py 5 288 295 --rows 55:80 --cols 0:30 --ncol 8 --scale 8 --out e05_288-295_zoom | tail -1
+#23 Read: <packet>\work\img\late-failures_e05_288-295_zoom.png
+#24 Bash: <python> work/agents/late-failures/rend.py 5 244 295 --every 6 --rows 0:84 --ncol 3 --scale 5 --out e05_244-295_full | tail -1
+#25 Read: <packet>\work\img\late-failures_e05_244-295_full.png
+#26 Bash: <python> work/agents/late-failures/rend.py 5 240 295 --every 2 --rows 38:78 --cols 0:36 --ncol 7 --scale 5 --out e05_240-295_left | tail -1
+#27 Read: <packet>\work\img\late-failures_e05_240-295_left.png
+#28 Bash: grep -n "x_pos\|x_before\|info\[\|def \|random\|start_steps\|died\|life\|flag_get\|time" mario_tool.py | head -80
+#29 Read: <packet>\mario_tool.py
+#30 Write: <packet>\work\agents\late-failures\dump.py
+#31 Bash: <python> work/agents/late-failures/dump.py 5 256 295 --rows 60:78 --cols 0:32
+#32 Bash: <python> work/agents/late-failures/dump.py 5 240 244 248 --rows 44:73 --cols 0:24
+#33 Bash: <python> work/agents/late-failures/dump.py 5 222 --rows 60:73 --cols 0:12 && <python> work/agents/late-failures/dump.py 24 400 1999 --rows 60:73 --cols 0:12
+#34 Bash: <python> work/agents/late-failures/rend.py 10 300 311 --rows 30:80 --ncol 4 --scale 5 --out e10_300-311
+#35 Read: <packet>\work\img\late-failures_e10_300-311.png
+#36 Bash: <python> work/agents/late-failures/rend.py 18 119 134 --rows 30:80 --ncol 4 --scale 5 --out e18_119-134
+#37 Read: <packet>\work\img\late-failures_e18_119-134.png
+#38 Bash: <python> work/agents/late-failures/rend.py 26 218 233 --rows 30:84 --ncol 4 --scale 5 --out e26_218-233
+#39 Read: <packet>\work\img\late-failures_e26_218-233.png
+#40 Bash: <python> work/agents/late-failures/rend.py 9 125 140 --rows 20:84 --ncol 4 --scale 5 --out e09_125-140
+#41 Read: <packet>\work\img\late-failures_e09_125-140.png
+#42 Bash: <python> work/agents/late-failures/rend.py 12 258 273 --rows 20:84 --ncol 4 --scale 5 --out e12_258-273
+#43 Read: <packet>\work\img\late-failures_e12_258-273.png
+#44 Bash: <python> work/agents/late-failures/rend.py 17 363 378 --rows 20:84 --ncol 4 --scale 5 --out e17_363-378
+#45 Read: <packet>\work\img\late-failures_e17_363-378.png
+#46 Bash: <python> work/agents/late-failures/rend.py 2 402 417 --rows 20:84 --ncol 4 --scale 5 --out e02_402-417
+#47 Read: <packet>\work\img\late-failures_e02_402-417.png
+#48 Write: <packet>\work\agents\late-failures\qtab.py
+#49 Bash: <python> work/agents/late-failures/qtab.py 2 400 417 && <python> work/agents/late-failures/qtab.py 17 355 378
+#50 Bash: <python> work/agents/late-failures/qtab.py 20 106 134 && <python> work/agents/late-failures/qtab.py 21 107 135
+#51 Bash: <python> work/agents/late-failures/rend.py 20 113 134 --rows 30:80 --ncol 4 --scale 5 --out e20_113-134 | tail -1
+#52 Read: <packet>\work\img\late-failures_e20_113-134.png
+#53 Bash: <python> work/agents/late-failures/rend.py 21 119 171 --every 3 --rows 30:80 --ncol 6 --scale 4 --out e21_119-171 | tail -1
+#54 Read: <packet>\work\img\late-failures_e21_119-171.png
+#55 Bash: <python> work/agents/late-failures/rend.py 24 205 300 --every 5 --rows 30:80 --ncol 5 --scale 4 --out e24_205-300 | tail -1
+#56 Read: <packet>\work\img\late-failures_e24_205-300.png
+#57 Bash: <python> work/agents/late-failures/qtab.py 24 207 233 && <python> work/agents/late-failures/qtab.py 24 276 300
+#58 Write: <packet>\work\agents\late-failures\common.py
+#59 Write: <packet>\work\agents\late-failures\units_p4.py
+#60 Bash: cd <packet>/work/agents/late-failures && <python> units_p4.py
+#61 Bash: <python> work/agents/late-failures/units_p4.py
+#62 Write: <packet>\work\agents\late-failures\trackunits.py
+#63 Bash: <python> work/agents/late-failures/trackunits.py 20 108 134 && <python> work/agents/late-failures/trackunits.py 2 310 330
+#64 Write: <packet>\work\agents\late-failures\spatial.py
+#65 Bash: <python> work/agents/late-failures/spatial.py 349,322,432 20:120 20:124 24:1999
+#66 Write: <packet>\work\agents\late-failures\w9rows.py
+#67 Bash: <python> work/agents/late-failures/w9rows.py 349,367,322,432,379,463,137,129,189,244,148,446,93,335,20,162,447
+#68 Bash: cd <packet>/work/agents && ls -la * 2>/dev/null | head -50
+#69 Glob: work/agents/**/*
+#70 Read: <packet>\work\agents\pipe3\mario_y.py
+#71 Read: <packet>\work\agents\action-prior\mario_pos.py
+#72 Bash: <python> work/agents/late-failures/rend.py 26 205 228 --rows 20:84 --ncol 6 --scale 4 --out e26_205-228
+#73 Read: <packet>\work\img\late-failures_e26_205-228.png
+#74 Write: <packet>\work\agents\late-failures\groups.py
+#75 Edit: <packet>\work\agents\late-failures\groups.py
+#76 Bash: <python> work/agents/late-failures/groups.py
+#77 Bash: ls -la work/agents/pipe3/ work/agents/action-prior/ && <python> -c "
+import numpy as np
+m=np.load('work/agents/pipe3/marioy.npz'); t=np.load('log/calls/000/trace.npz')
+ep,st,x=t['episode'],t['step'],t['x_before']
+cam,cp,h=m['cam'],m['cam_pipe'],m['height']
+ok=np.isfinite(cp)&(x>=760)
+d=cp[ok]-cam[ok]
+print('n',ok.sum(),'median',np.median(d),'p10',np.percentile(d,10),'p90',np.percentile(d,90))
+for e,s in [(5,256),(5,295),(24,1999),(20,124),(18,133),(18,134)]:
+    i=np.flatnonzero((ep==e)&(st==s))[0]; print(e,s,x[i],cam[i],cp[i],h[i])
+"
+#78 Bash: <python> -c "
+import numpy as np
+m=np.load('work/agents/action-prior/mario_track.npz'); print(list(m.keys()), [m[k].shape for k in m.keys()])
+t=np.load('log/calls/000/trace.npz')
+ep,st,x=t['episode'],t['step'],t['x_before']
+for k in m.keys(): print(k, m[k][:3])
+for e,a,b in [(18,126,134),(26,209,228),(5,170,182)]:
+    for s in range(a,b+1):
+        i=np.flatnonzero((ep==e)&(st==s))[0]
+        print(e,s,x[i],' '.join(str(m[k][i]) for k in m.keys()))
+"
+#79 Write: <packet>\work\agents\late-failures\chk_track.py
+#80 Bash: <python> work/agents/late-failures/chk_track.py
+#81 Write: <packet>\work\agents\late-failures\stuckmode.py
+#82 Bash: <python> work/agents/late-failures/stuckmode.py
+#83 Write: <packet>\work\agents\late-failures\penalty.py
+#84 Bash: <python> work/agents/late-failures/penalty.py
+#85 Write: <packet>\work\agents\late-failures\offline.py
+#86 Write: <packet>\work\agents\late-failures\make_editA.py
+#87 Bash: <python> work/agents/late-failures/make_editA.py 0.5 work/agents/late-failures/editA_f05.npz && <python> work/agents/late-failures/offline.py work/agents/late-failures/editA_f05.npz --detail
+#88 Write: <packet>\work\agents\late-failures\stuckdist.py
+#89 Bash: <python> work/agents/late-failures/stuckdist.py
+#90 Write: <packet>\work\agents\late-failures\escapes.py
+#91 Bash: <python> work/agents/late-failures/escapes.py 715 726 && <python> work/agents/late-failures/escapes.py 885 905
+#92 Write: <packet>\work\agents\late-failures\make_editA.py
+#93 Bash: <python> work/agents/late-failures/make_editA.py 0.5 349,367,379 work/agents/late-failures/editA3_f05.npz && <python> work/agents/late-failures/offline.py work/agents/late-failures/editA3_f05.npz --detail
+#94 Write: <packet>\work\agents\late-failures\margins.py
+#95 Bash: <python> work/agents/late-failures/margins.py work/agents/late-failures/editA3_f05.npz
+#96 Write: <packet>\work\agents\late-failures\leftair.py
+#97 Bash: <python> work/agents/late-failures/leftair.py
+#98 Write: <packet>\work\agents\late-failures\make_editL.py
+#99 Write: <packet>\work\agents\late-failures\leftrepl.py
+#100 Bash: <python> work/agents/late-failures/leftrepl.py
+#101 Bash: <python> work/agents/late-failures/rend.py 2 350 365 --rows 20:84 --ncol 4 --scale 4 --out e02_350-365 && <python> work/agents/late-failures/rend.py 17 349 360 --rows 20:84 --ncol 4 --scale 4 --out e17_349-360
+#102 Read: <packet>\work\img\late-failures_e02_350-365.png
+#103 Read: <packet>\work\img\late-failures_e17_349-360.png
+#104 Write: <packet>\work\agents\late-failures\airunits.py
+#105 Bash: <python> work/agents/late-failures/airunits.py
+#106 Write: <packet>\work\agents\late-failures\distunits.py
+#107 Bash: <python> work/agents/late-failures/distunits.py
+#108 Write: <packet>\work\agents\late-failures\seqtrack.py
+#109 Bash: <python> work/agents/late-failures/seqtrack.py 18 108 134 && <python> work/agents/late-failures/seqtrack.py 10 300 311
+#110 Bash: <python> work/agents/late-failures/seqtrack.py 2 396 417 && <python> work/agents/late-failures/seqtrack.py 26 209 229
+#111 Write: <packet>\work\agents\late-failures\divergence.py
+#112 Bash: <python> work/agents/late-failures/divergence.py work/agents/late-failures/editA3_f05_ae.npy 740 2,5,9,10,12,17,18,20,21,24,26 && <python> work/agents/late-failures/divergence.py work/agents/late-failures/editA3_f05_ae.npy 0
+#113 Edit: <packet>\work\agents\late-failures\offline.py
+#114 Write: <packet>\work\agents\late-failures\divergence.py
+#115 Bash: <python> work/agents/late-failures/offline.py work/agents/late-failures/editA3_f05.npz > work/agents/late-failures/offline_editA3_f05.txt && <python> work/agents/late-failures/divergence.py work/agents/late-failures/editA3_f05 0 700
+#116 Write: <packet>\work\agents\late-failures\selectivity.py
+#117 Bash: <python> work/agents/late-failures/selectivity.py
+#118 Write: <packet>\work\agents\late-failures\deadunits.py
+#119 Bash: <python> work/agents/late-failures/deadunits.py
+#120 Write: <packet>\work\agents\late-failures\make_editA2.py
+#121 Bash: <python> work/agents/late-failures/make_editA2.py 9 2.5 work/agents/late-failures/editA2_T9_K25.npz && <python> work/agents/late-failures/offline.py work/agents/late-failures/editA2_T9_K25.npz --detail
+#122 Bash: <python> work/agents/late-failures/margins.py work/agents/late-failures/editA2_T9_K25.npz && <python> work/agents/late-failures/divergence.py work/agents/late-failures/editA2_T9_K25 0 9999
+#123 Bash: <python> work/agents/late-failures/make_editL.py 4 work/agents/late-failures/editA2L4.npz work/agents/late-failures/editA2_T9_K25.npz && <python> work/agents/late-failures/offline.py work/agents/late-failures/editA2L4.npz > work/agents/late-failures/offline_editA2L4.txt; head -60 work/agents/late-failures/offline_editA2L4.txt
+#124 Bash: <python> work/agents/late-failures/seqtrack.py 5 205 220 && <python> work/agents/late-failures/seqtrack.py 21 136 171 && <python> work/agents/late-failures/seqtrack.py 9 126 140
+#125 Write: <packet>\work\agents\late-failures\units_la.py
+#126 Bash: <python> work/agents/late-failures/units_la.py
+#127 Write: <packet>\work\agents\late-failures\verify_forward.py
+#128 Bash: <python> work/agents/late-failures/verify_forward.py work/agents/late-failures/editA2_T9_K25.npz
+#129 Write: <packet>\work\agents\late-failures\showchanges.py
+#130 Bash: <python> work/agents/late-failures/showchanges.py work/agents/late-failures/editA2L4.npz 17:363:372 10:303:311 18:116:126 2:414:417 26:205:211
+#131 Bash: tail -12 work/agents/late-failures/offline_editA2L4.txt && <python> work/agents/late-failures/make_editL.py 4 work/agents/late-failures/editL4.npz > /dev/null && <python> work/agents/late-failures/offline.py work/agents/late-failures/editL4.npz | head -40
+#132 Write: <packet>\work\agents\late-failures\editsize.py
+#133 Bash: <python> work/agents/late-failures/editsize.py work/agents/late-failures/editA2_T9_K25.npz work/agents/late-failures/editA3_f05.npz work/agents/late-failures/editL4.npz work/agents/late-failures/editA2L4.npz
+#134 StructuredOutput: 
+== workflows/wf_85f4c503-e6e/agent-a427542dc2bc94aea.jsonl
+#1 Read: <packet>\README.md
+#2 Read: <packet>\work\BRIEF.md
+#3 Read: <packet>\work\BRIEF2.md
+#4 Read: <packet>\work\BRIEF3.md
+#5 Bash: ls -la <packet>/work/ <packet>/work/analysis1 <packet>/work/analysis2 <packet>/work/agents2 <packet>/work/agents3 2>&1 | head -100
+#6 Read: <packet>\work\analysis1\conv-semantics.md
+#7 Read: <packet>\work\analysis2\pipe3-scroll-clock.md
+#8 Read: <packet>\work\analysis2\pipe3-units.md
+#9 Read: <packet>\work\analysis1\pipe3.md
+#10 Bash: ls -la <packet>/work/agents2/pipe3-units <packet>/work/agents2/pipe3-scroll-clock <packet>/work/cache <packet>/work/scripts <packet>/log <packet>/log/calls <packet>/log/steps
+#11 Bash: cat <packet>/work/agents2/pipe3-units/tracker.py; echo ======; cat <packet>/work/agents2/pipe3-units/common.py; echo =====; cat <packet>/work/agents2/pipe3-scroll-clock/common.py
+#12 Bash: cd <packet>/work; cat step1.py; echo =====; cat step2.py; echo =====; cat step3.py; echo =====; cat why3.md; echo ====; cat step3_out.txt
+#13 Bash: cat <packet>/work/step1.py <packet>/work/step2.py <packet>/work/step3.py <packet>/work/why3.md <packet>/work/step3_out.txt
+#14 Bash: cat <packet>/work/scripts/edit_util.py <packet>/work/scripts/offline_eval.py <packet>/work/scripts/interplay.py <packet>/work/scripts/render.py <packet>/work/scripts/xtraj.py
+#15 Read: <packet>\work\analysis2\late-enemies.md
+#16 Bash: cat <packet>/work/agents2/pipe3-scroll-clock/make_release2.py <packet>/work/agents2/pipe3-scroll-clock/evaledit.py <packet>/work/agents2/pipe3-scroll-clock/passdetail.py <packet>/work/agents2/pipe3-scroll-clock/firstdev.py <packet>/work/agents2/pipe3-scroll-clock/build_table.py
+#17 Bash: cat <packet>/work/agents2/pipe3-scroll-clock/groups.py <packet>/work/agents2/pipe3-scroll-clock/u177.py <packet>/work/agents2/pipe3-units/classes.py
+#18 Bash: mkdir -p <packet>/work/agents3/pipe-release && ls -la <packet>/work/agents3/ && cat <packet>/log/ledger.jsonl | head -50 && ls -la <packet>/log/calls/003 <packet>/log/steps/03
+#19 Write: <packet>\work\agents3\pipe-release\common.py
+#20 Write: <packet>\work\agents3\pipe-release\build_table.py
+#21 Bash: cd <packet>/work/agents3/pipe-release && <python> -B build_table.py
+#22 Bash: <python> -B <packet>/work/agents3/pipe-release/build_table.py
+== workflows/wf_85f4c503-e6e/agent-a709609f66dac8920.jsonl
+#1 Read: <packet>\README.md
+#2 Read: <packet>\work\BRIEF.md
+#3 Read: <packet>\work\BRIEF2.md
+#4 Read: <packet>\work\BRIEF3.md
+== workflows/wf_85f4c503-e6e/agent-aabcce1df0ea20668.jsonl

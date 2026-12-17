@@ -1,0 +1,2037 @@
+== workflows/wf_8bb8279a-8cd/agent-a07e73419e0d8668c.jsonl
+#1 Read: <packet>\work\BRIEF.md
+#2 Read: <packet>\README.md
+#3 Bash: ls -la && ls -la work && ls -la work/scripts work/analysis work/cache 2>/dev/null | head -100
+#4 Bash: cat work/scripts/common.py && echo ---- && cat work/scripts/png.py && echo ---- && cat work/scripts/frames.py && echo ---- && cat work/scripts/units.py
+#5 Bash: cat work/scripts/seq.py work/scripts/qrows.py work/scripts/trace_summary.py work/scripts/pix.py work/scripts/static.py && cat log/calls/000/result.json | head -c 4000 && ls log log/calls log/calls/000 && ls work/img | head -50
+#6 Bash: mkdir -p work/analysis/unit-atlas-B && ls work/analysis && cat config.json && cat log/ledger.jsonl | head -5 && cat work/baseline_stdout.txt
+#7 Bash: cat > work/analysis/unit-atlas-B/check.py << 'EOF'
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path("work/scripts").resolve()))
+import numpy as np
+from common import load_trace, load_weights, cached_features, NAMES, ROOT
+
+t, res = load_trace(0)
+for k, v in t.items():
+    print(k, v.shape, v.dtype)
+w = load_weights(ROOT / "base.npz")
+rows, feat = cached_features(0)
+print("rows", rows.shape, "feat", feat.shape, feat.dtype)
+W7, b7 = w["7.weight"], w["7.bias"]
+h = t["hidden"].astype(np.float32)
+# sanity: reproduce hidden from features
+pre = feat.astype(np.float32) @ W7.T + b7
+rec = np.maximum(pre, 0)
+err = np.abs(rec - h[rows]).max()
+print("max abs err hidden recon", err)
+alive = np.load("work/alive_units.npy")
+print("alive", len(alive), alive)
+units = [446, 463, 322, 379, 93, 313, 480, 179, 427, 166, 132, 305, 230, 339, 20, 37, 189, 153, 228, 397, 421, 139]
+print("all mine alive:", all(u in alive for u in units))
+x = t["x_before"]
+print("x range", x.min(), x.max())
+q = t["q"]; qmax = q.max(1)
+print("low rows", (qmax <= 5).sum(), "high rows", (qmax > 50).sum(), "mid", ((qmax > 5) & (qmax <= 50)).sum())
+# active per decision
+print("mean #active units per row", (h > 0).sum(1).mean())
+EOF
+<python> work/analysis/unit-atlas-B/check.py
+#8 Bash: cat > work/analysis/unit-atlas-B/stuck_check.py << 'EOF'
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path("work/scripts").resolve()))
+import numpy as np
+from common import load_trace, NAMES
+
+t, res = load_trace(0)
+ep, x, q = t["episode"], t["x_before"], t["q"]
+qmax = q.max(1)
+for r in res["episodes"]:
+    e = r["episode"]
+    rows = np.flatnonzero(ep == e)
+    xe = x[rows]
+    mx = r["max_x"]
+    first = np.flatnonzero(xe >= mx - 10)
+    f = first[0] if len(first) else -1
+    low = qmax[rows] <= 5
+    print(f"ep {e:2d} n {len(rows):4d} max_x {mx:4d} end {r['end']:10s} first>=max-10 at pos {f:4d}; "
+          f"low rows {low.sum():4d}; low rows after first {low[f:].sum() if f>=0 else -1}; x==0 rows {(xe==0).sum()}")
+# where is x == 0
+z = np.flatnonzero(x == 0)
+print("x==0 rows:", len(z), [(int(ep[i]), int(i - np.flatnonzero(ep == ep[i])[0])) for i in z[:20]])
+for e in [3, 4, 15, 24, 28]:
+    rows = np.flatnonzero(ep == e)
+    xe = x[rows]
+    print(e, "x every 50 pos:", xe[::50].tolist())
+EOF
+<python> work/analysis/unit-atlas-B/stuck_check.py
+#9 Bash: cat > work/analysis/unit-atlas-B/font.py << 'EOF'
+"""Tiny 3x5 bitmap font to label montage tiles (no PIL available)."""
+import numpy as np
+
+G = {
+    "0": "111 101 101 101 111", "1": "010 110 010 010 111", "2": "111 001 111 100 111",
+    "3": "111 001 111 001 111", "4": "101 101 111 001 001", "5": "111 100 111 001 111",
+    "6": "111 100 111 101 111", "7": "111 001 001 001 001", "8": "111 101 111 101 111",
+    "9": "111 101 111 001 111", "E": "111 100 111 100 111", "X": "101 101 010 101 101",
+    "H": "101 101 111 101 101", "Q": "111 101 101 111 001", "A": "010 101 111 101 101",
+    "P": "111 101 111 100 100", "R": "110 101 110 101 101", "L": "100 100 100 100 111",
+    "B": "110 101 110 101 110", "N": "111 101 101 101 101", "O": "111 101 101 101 111",
+    "D": "110 101 101 101 110", "U": "101 101 101 101 111", "W": "101 101 111 111 101",
+    "S": "111 100 111 001 111", "T": "111 010 010 010 010", "*": "000 101 010 101 000",
+    "+": "000 010 111 010 000", ".": "000 000 000 000 010", "-": "000 000 111 000 000",
+    " ": "000 000 000 000 000", ":": "000 010 000 010 000", "/": "001 001 010 100 100",
+}
+
+
+def draw_text(img, text, y, x, color=(255, 255, 255), k=2):
+    """Draw text in-place on an RGB uint8 image at (y, x), glyph scale k."""
+    for ch in text.upper():
+        g = G.get(ch, G[" "])
+        bits = np.array([[c == "1" for c in row] for row in g.split()], bool)
+        for (r, c) in zip(*np.nonzero(bits)):
+            y0, x0 = y + r * k, x + c * k
+            if y0 + k <= img.shape[0] and x0 + k <= img.shape[1]:
+                img[y0:y0 + k, x0:x0 + k] = color
+        x += 4 * k
+    return img
+EOF
+echo ok
+#10 Write: <packet>\work\analysis\unit-atlas-B\font.py
+#11 Bash: <python> - << 'EOF'
+from pathlib import Path
+p = Path("work/analysis/unit-atlas-B/font.py")
+s = p.read_text()
+add = '''    "M": "101 111 111 101 101", "C": "111 100 100 100 111", "I": "111 010 010 010 111",
+    "V": "101 101 101 101 010", "F": "111 100 111 100 100", "G": "111 100 101 101 111",
+    "K": "101 101 110 101 101", "Y": "101 101 010 010 010", "Z": "111 001 010 100 111",
+    "J": "001 001 001 101 111", "=": "000 111 000 111 000", ">": "100 010 001 010 100",
+    "<": "001 010 100 010 001", "(": "010 100 100 100 010", ")": "010 001 001 001 010",
+}
+'''
+s = s.replace('    " ": "000 000 000 000 000", ":": "000 010 000 010 000", "/": "001 001 010 100 100",\n}\n',
+              '    " ": "000 000 000 000 000", ":": "000 010 000 010 000", "/": "001 001 010 100 100",\n' + add)
+p.write_text(s)
+print(s[:300])
+EOF
+#12 Write: <packet>\work\analysis\unit-atlas-B\analyze.py
+#13 Bash: time <python> work/analysis/unit-atlas-B/analyze.py && ls -la work/analysis/unit-atlas-B work/analysis/unit-atlas-B/img
+#14 Bash: head -c 20000 work/analysis/unit-atlas-B/stats.txt
+#15 Bash: sed -n '/unit 179 =/,/unit 230 =/p' work/analysis/unit-atlas-B/stats.txt | grep -v "^        \|^       -" 
+#16 Read: <packet>\work\analysis\unit-atlas-B\stats.txt
+#17 Read: <packet>\work\analysis\unit-atlas-B\stats.txt
+#18 Read: <packet>\work\analysis\unit-atlas-B\img\u446.png
+#19 Read: <packet>\work\analysis\unit-atlas-B\img\u463.png
+#20 Read: <packet>\work\analysis\unit-atlas-B\img\u322.png
+#21 Read: <packet>\work\img\c0_e8_last6.png
+#22 Bash: <python> work/scripts/pix.py 0 8 19 52 76 30 50 && <python> work/scripts/pix.py 0 8 20 60 76 34 50
+#23 Read: <packet>\work\analysis\unit-atlas-B\img\u379.png
+#24 Read: <packet>\work\analysis\unit-atlas-B\img\u93.png
+#25 Read: <packet>\work\analysis\unit-atlas-B\img\u313.png
+#26 Read: <packet>\work\analysis\unit-atlas-B\img\u480.png
+#27 Bash: ls -la work/analysis/*/ | head -80
+#28 Bash: cat work/analysis/jump-phase/scroll.py && cat work/analysis/low-regime/s3_geometry.py | head -80
+#29 Read: <packet>\work\analysis\unit-atlas-B\img\u179.png
+#30 Read: <packet>\work\analysis\unit-atlas-B\img\u427.png
+#31 Bash: head -120 work/analysis/unit-atlas-B/xbins.txt
+#32 Bash: grep -n "PIPE\|BLOCK\|pipe" work/analysis/pipe-zone/pz.py | head -20; grep -rn "448\|608\|736\|912" work/analysis/first-goomba/*.py | head -5
+#33 Write: <packet>\work\analysis\unit-atlas-B\analyze2.py
+#34 Bash: <python> work/analysis/unit-atlas-B/analyze2.py && head -60 work/analysis/unit-atlas-B/stats2.txt
+#35 Read: <packet>\work\analysis\unit-atlas-B\stats2.txt
+#36 Read: <packet>\work\analysis\unit-atlas-B\img\u463_zoom.png
+#37 Read: <packet>\work\analysis\unit-atlas-B\img\u322_zoom.png
+#38 Read: <packet>\work\analysis\unit-atlas-B\img\u379_zoom.png
+#39 Read: <packet>\work\analysis\unit-atlas-B\img\u93_zoom.png
+#40 Read: <packet>\work\analysis\unit-atlas-B\img\u313_zoom.png
+#41 Read: <packet>\work\analysis\unit-atlas-B\img\u230_zoom.png
+#42 Bash: grep -n -A 36 "^unit 230:" work/analysis/unit-atlas-B/xbins.txt | head -40
+#43 Write: <packet>\work\analysis\unit-atlas-B\xmatrix.py
+#44 Bash: <python> work/analysis/unit-atlas-B/xmatrix.py
+#45 Read: <packet>\work\analysis\unit-atlas-B\img\u339_zoom.png
+#46 Read: <packet>\work\analysis\unit-atlas-B\img\u20_zoom.png
+#47 Read: <packet>\work\analysis\unit-atlas-B\img\u37_zoom.png
+#48 Read: <packet>\work\analysis\unit-atlas-B\img\u189_zoom.png
+#49 Read: <packet>\work\analysis\unit-atlas-B\img\u153_zoom.png
+#50 Read: <packet>\work\analysis\unit-atlas-B\img\u228_zoom.png
+#51 Read: <packet>\work\analysis\unit-atlas-B\img\u397_zoom.png
+#52 Read: <packet>\work\analysis\unit-atlas-B\img\u421_zoom.png
+#53 Read: <packet>\work\analysis\unit-atlas-B\img\u139_zoom.png
+#54 Read: <packet>\work\analysis\unit-atlas-B\img\u305_zoom.png
+#55 Read: <packet>\work\analysis\unit-atlas-B\img\u132_zoom.png
+#56 Write: <packet>\work\analysis\unit-atlas-B\scroll_split.py
+#57 Bash: <python> work/analysis/unit-atlas-B/scroll_split.py
+#58 Read: <packet>\work\analysis\unit-atlas-B\img\u446_zoom.png
+#59 Read: <packet>\work\analysis\unit-atlas-B\img\u427_zoom.png
+#60 Read: <packet>\work\analysis\unit-atlas-B\img\u397.png
+#61 Write: <packet>\work\analysis\unit-atlas-B\scroll_start.py
+#62 Bash: <python> work/analysis/unit-atlas-B/scroll_start.py
+#63 Read: <packet>\work\analysis\unit-atlas-B\img\u20.png
+#64 Write: <packet>\work\analysis\unit-atlas-B\goomba_check.py
+#65 Bash: <python> work/analysis/unit-atlas-B/goomba_check.py
+#66 Write: <packet>\work\analysis\unit-atlas-B\rows_list.py
+#67 Bash: <python> work/analysis/unit-atlas-B/rows_list.py
+#68 Write: <packet>\work\analysis\unit-atlas-B\situations.py
+#69 Bash: <python> work/analysis/unit-atlas-B/situations.py
+#70 Write: <packet>\work\analysis\unit-atlas-B\build_atlas.py
+#71 Write: <packet>\work\analysis\unit-atlas-B\corr_high.py
+#72 Bash: <python> work/analysis/unit-atlas-B/corr_high.py
+#73 Bash: <python> - << 'EOF'
+from pathlib import Path
+p = Path("work/analysis/unit-atlas-B/build_atlas.py")
+s = p.read_text()
+reps = [
+ ("pipe base (0-4 px) vs 0.5 when the next pipe is >120 px ahead.", "pipe base (0-4 px) vs 0.5-0.9 when the next pipe is >120 px ahead."),
+ ("carries large negative mass (S -2.2..-4.7).", "carries large negative mass (S -1.5..-4.7)."),
+ ("In LOW it is off only \"\n            \"while running fast into pipe 2 (e26 x592, e22 x589, v 10-12).", "In LOW it is off in only \"\n            \"28 rows, 26 of them running fast into pipe 2 (e26 x592, e22 x589, v 10-12)."),
+ ("Weak: loops (8.8-9.1), e10 x499/x555 (~3.8).", "Weak: loops / pipe-4 base (8.8-9.1), e10 x499/x555 (~3.8)."),
+ ("58% of its active rows are the \"\n            \"ep-24 hop loop at x812 where it idles at 1.3-1.6 (24% of its mass).", "58% of its active rows are in \"\n            \"episode 24, almost all in the x812 hop loop where it idles around 2 (loop mean 1.9; 24% of its mass)."),
+ ("1.9 at \"\n            \"a pipe base -> 28.6 with no pipe within 120 px.", "1.9 at \"\n            \"a pipe base -> 27-29 with no pipe within 120 px."),
+ ("near-duplicate of 313/179 (r 0.98-0.99 with 313, 179, 79, 389)", "near-duplicate of 313/179 (r 0.98-1.0 with 79, 179, 234, 389, 313)"),
+ ("pipe zones x500-750 and x850 low (0.4-5.8).", "pipe zones x500-750 and x850 low (0.4-7.3)."),
+ ("vs 9-17 on open ground (x0-250, x900-1150)", "vs 9-17 at x0-200 and x900-1150"),
+ ("Off in only 13 HIGH rows (x657-1110).", "Off in only 13 HIGH rows (x400-1110)."),
+ ("but 3.2-4.3 at x1150-1250 and 2.9 at x1400", "but 3.2-4.3 at x1150-1200 and 2.9 at x1400"),
+ ("in HIGH rows (largest anti-A unit here).", "in HIGH rows (with 339 the largest anti-A units here)."),
+ ("HIGH-off rows (360) are 92% at x400-1000.", "HIGH-off rows (360) are 97% at x400-1000."),
+ ("x0-100 9-12, x250-400 1.0-2.7, x600-900 ~0,", "x0-100 9-12, x250-400 1.0-2.7, x600-900 0-3,"),
+ ("x250-350 15-21, x1200-1550 14-27, ~0 elsewhere.", "x250-350 13-21, x1200-1550 11-27, ~0 elsewhere."),
+ ("HIGH-run = on while running right (Mario at the \"\n         \"scroll point, screen scrolling; r >= 0.8 with Qmax)", "HIGH-run = on while running right (Mario at the \"\n         \"scroll point, screen scrolling; r 0.74-0.95 with Qmax)"),
+ ("All HIGH-run units are near zero at pipe bases and exactly zero in both stuck loops.", "All HIGH-run units are <= 1.3 at pipe bases and <= 0.04 in both stuck loops."),
+]
+for a, b in reps:
+    if a not in s:
+        print("NOT FOUND:", a[:70])
+    s = s.replace(a, b)
+p.write_text(s)
+print("ok")
+EOF
+#74 Edit: <packet>\work\analysis\unit-atlas-B\build_atlas.py
+#75 Bash: <python> work/analysis/unit-atlas-B/build_atlas.py && wc -l work/analysis/unit-atlas-B/ATLAS.md
+#76 Read: <packet>\work\analysis\unit-atlas-B\ATLAS.md
+#77 Bash: <python> - << 'EOF'
+from pathlib import Path
+import re
+p = Path("work/analysis/unit-atlas-B/build_atlas.py")
+s = p.read_text()
+new_look = {
+ 463: "(5,2)/(5,3)/(5,4) = pipe foot and Mario in front of it; the bottom-row mass is negative (S -1.5..-4.7 at (6,0)-(6,3)).",
+ 322: "4th on-driver (2,3) +2.6. Together: the centre-bottom where the tall pipe stands when Mario is at its foot (or at the left edge after retreating) plus the sky above the pipe top.",
+ 379: "Diffuse (no on-driver above +1.6); per-row maxima often in the sky above/left of the pipe.",
+ 93: "The on-drivers are the upper middle of the screen (where Mario's head and the high ?-block are during a jump); off-drivers lower right.",
+ 313: "On-drivers = bottom centre: Mario at the scroll point and the ground ahead of him; when active the largest terms are the bottom-row ground cells (scrolling ground texture).",
+ 480: "Same pattern as 313: the bottom centre switches it on, bottom-row ground cells dominate when active.",
+ 179: "As 313; within active rows the strength is modulated by (3,3) +1.5 (blocks above the centre).",
+ 427: "As 313; strength modulated (top vs bottom quartile) by (2,3) +1.9, (3,3) +1.6 = blocks / Mario at mid height above the centre.",
+ 166: "As 313 (bottom centre switches it on; bottom-row ground dominates when active).",
+ 132: "As 313; the bottom-row ground cells carry most of its activation (largest S: (6,0) +3.3, (6,6) +3.2, (6,1) +2.5).",
+ 305: "As 313; its off-drivers are the top row (0,4)-(0,6) (high bricks / blocks), matching its weakness under the brick rows.",
+ 230: "As 313; off-drivers (0,4) = high blocks and (4,3) = the height of a tall pipe top in front of Mario.",
+ 339: "As 313 but centred one cell left ((5,3) strongest); strength modulated by (3,3) +1.9, (2,3) +1.6, (2,2) +1.6 (blocks / Mario above the centre).",
+ 20: "As 313; off-drivers (4,5), (4,3) are at the height of tall pipe tops.",
+ 37: "(6,3) = ground just ahead of Mario; off-drivers (5,2)/(5,3) = objects just above the ground at Mario's column.",
+ 189: "Besides (5,4)/(6,4), the upper right (0,6), (1,6), (1,4) (+1.4 each) = the upper brick row / Mario high up.",
+ 153: "(5,4) dominates (+7.6), then (5,2), (6,3), (4,3) +2.2: Mario lifting off just above the ground near the centre.",
+ 228: "Plus the upper band (0,4) +2.4, (0,5) +2.2 (high ?-block / bricks).",
+ 397: "Inhibited by the centre: the huge on-driver values are cells whose (mostly negatively weighted) features are ABSENT when it fires; its positive terms are top-left (0,1) +2.2, (0,2) +1.8.",
+ 421: "The on-drivers are Mario's usual ground spot being empty, plus the upper right (0,4) +2.4, (1,6) +1.9; when active the largest positive terms are (1,4)-(1,6) ~+1.3.",
+ 139: "Upper right (plus (3,6) +2.7); its off-drivers are Mario's usual ground spot.",
+}
+# replace look=... for each unit inside dict D: find 'U: dict(' block then the look="..." (possibly multi-line concatenated strings) up to '\n        mont='
+for u, txt in new_look.items():
+    start = s.index(f"    {u}: dict(")
+    a = s.index("        look=", start)
+    b = s.index("        mont=", a)
+    s = s[:a] + "        look=" + repr(txt) + ",\n" + s[b:]
+s = s.replace("(the biggest single counterweight to 322)", "(the biggest counterweight to 322 among these 22 units)")
+# ruler alignment
+old_r = '''L.append("x:         0    250  500   750  1000 1250 1500 1750")
+L.append("          |    |    |    |    |    |    |    |")'''
+new_r = '''lab = [" "] * 60
+for k, t_ in zip(range(0, 40, 5), ["0", "250", "500", "750", "1000", "1250", "1500", "1750"]):
+    for j, ch in enumerate(t_):
+        lab[12 + k + j] = ch
+L.append(("x:" + "".join(lab)[2:]).rstrip())
+L.append((" " * 12 + "|    " * 8).rstrip())'''
+assert old_r in s
+s = s.replace(old_r, new_r)
+# never-off units: no on/off drivers
+old_w = '''    L.append(f"- **Where it looks:** mass cells {cells(a['top_mass_cells'][:3])}; on-drivers {cells(a['top_D_cells'][:3])}; "
+             f"off-drivers {cells(a['bot_D_cells'][:2])}. {d['look']}")'''
+new_w = '''    if a["rate_all"] >= 0.9999:
+        drv = "on/off drivers undefined (never off)"
+    else:
+        drv = f"on-drivers {cells(a['top_D_cells'][:3])}; off-drivers {cells(a['bot_D_cells'][:2])}"
+    L.append(f"- **Where it looks:** mass cells {cells(a['top_mass_cells'][:3])}; {drv}. {d['look']}")'''
+assert old_w in s
+s = s.replace(old_w, new_w)
+p.write_text(s)
+print("ok")
+EOF
+<python> work/analysis/unit-atlas-B/build_atlas.py && sed -n '40,70p' work/analysis/unit-atlas-B/ATLAS.md
+#78 Write: <packet>\work\analysis\unit-atlas-B\patch_build.py
+#79 Bash: <python> work/analysis/unit-atlas-B/patch_build.py && <python> work/analysis/unit-atlas-B/build_atlas.py && sed -n '40,70p' work/analysis/unit-atlas-B/ATLAS.md
+#80 Read: <packet>\work\analysis\unit-atlas-B\ATLAS.md
+#81 Grep: Where it looks
+#82 Bash: sed -i 's/upper bricks \/ ?-blocks (jump apex)/upper bricks \/ ?-blocks (mid-jump, head at block height)/' work/analysis/unit-atlas-B/build_atlas.py && grep -n "mid-jump" work/analysis/unit-atlas-B/build_atlas.py && <python> work/analysis/unit-atlas-B/build_atlas.py
+#83 Read: <packet>\work\analysis\unit-atlas-B\build_atlas.py
+#84 Grep: jump apex
+#85 Read: <packet>\work\analysis\unit-atlas-B\build_atlas.py
+#86 Edit: <packet>\work\analysis\unit-atlas-B\build_atlas.py
+#87 Bash: <python> work/analysis/unit-atlas-B/build_atlas.py
+#88 Read: <packet>\work\analysis\unit-atlas-B\img\u166.png
+#89 Grep: L.append\("## x profiles
+#90 Edit: <packet>\work\analysis\unit-atlas-B\build_atlas.py
+#91 Bash: <python> work/analysis/unit-atlas-B/build_atlas.py && grep -n -A 6 "## Key points" work/analysis/unit-atlas-B/ATLAS.md
+#92 Edit: <packet>\work\analysis\unit-atlas-B\build_atlas.py
+#93 Bash: <python> work/analysis/unit-atlas-B/build_atlas.py
+#94 Read: <packet>\work\analysis\unit-atlas-B\ATLAS.md
+#95 Edit: <packet>\work\analysis\unit-atlas-B\build_atlas.py
+#96 Edit: <packet>\work\analysis\unit-atlas-B\build_atlas.py
+#97 Bash: <python> work/analysis/unit-atlas-B/build_atlas.py && ls work/analysis/unit-atlas-B work/analysis/unit-atlas-B/img | head -80
+#98 Read: <packet>\work\analysis\unit-atlas-B\img\u446_mod.png
+#99 Grep: yellow = 1st-3rd largest positive per-row contribution cell, cyan = most negative
+#100 Edit: <packet>\work\analysis\unit-atlas-B\build_atlas.py
+#101 Bash: <python> work/analysis/unit-atlas-B/build_atlas.py && head -12 work/analysis/unit-atlas-B/ATLAS.md
+#102 Edit: <packet>\work\analysis\unit-atlas-B\build_atlas.py
+#103 Bash: <python> work/analysis/unit-atlas-B/build_atlas.py && wc -l work/analysis/unit-atlas-B/ATLAS.md && grep -c "^### " work/analysis/unit-atlas-B/ATLAS.md
+#104 Bash: rm work/analysis/unit-atlas-B/patch_build.py && ls work/analysis/unit-atlas-B
+#105 StructuredOutput: 
+== workflows/wf_8bb8279a-8cd/agent-a44cc51ca16717439.jsonl
+#1 Bash: ls -la <packet>/ <packet>/work/ 2>&1 | head -100
+#2 Bash: cat <packet>/work/BRIEF.md; echo ======; cat <packet>/README.md
+#3 Bash: ls -la <packet>/work/scripts <packet>/work/cache <packet>/work/img <packet>/log <packet>/log/calls <packet>/log/calls/000 <packet>/tmp <packet>/work/analysis 2>&1; cat <packet>/config.json
+#4 Bash: cd <packet>/work/scripts && for f in common.py png.py frames.py qrows.py seq.py make_cache.py pix.py units.py value_split.py a_adv.py trace_summary.py check_recon.py static.py; do echo "=== $f"; cat $f; done
+#5 Bash: cat <packet>/work/scripts/common.py <packet>/work/scripts/png.py <packet>/work/scripts/frames.py
+#6 Bash: cat <packet>/work/scripts/qrows.py <packet>/work/scripts/seq.py <packet>/work/scripts/make_cache.py <packet>/work/scripts/pix.py <packet>/work/scripts/units.py
+#7 Bash: cat <packet>/work/scripts/value_split.py <packet>/work/scripts/a_adv.py <packet>/work/scripts/trace_summary.py <packet>/work/scripts/check_recon.py <packet>/work/scripts/static.py
+#8 Bash: cat <packet>/log/calls/000/result.json; echo; cat <packet>/work/baseline_stdout.txt; echo; cat <packet>/log/ledger.jsonl
+#9 Bash: cat <packet>/mario_tool.py
+#10 Bash: mkdir -p <packet>/work/analysis/first-goomba && ls <packet>/work/analysis/ && ls <packet>/work/scripts/__pycache__ <packet>/__pycache__
+#11 Write: <packet>\work\analysis\first-goomba\fg.py
+#12 Write: <packet>\work\analysis\first-goomba\s1_seq.py
+#13 Bash: <python> work/analysis/first-goomba/s1_seq.py > work/analysis/first-goomba/s1_seq.txt 2>&1; cat work/analysis/first-goomba/s1_seq.txt
+#14 Write: <packet>\work\analysis\first-goomba\mont.py
+#15 Write: <packet>\work\analysis\first-goomba\s1_mont.py
+#16 Bash: <python> work/analysis/first-goomba/s1_mont.py 8 15 24 m_e8_death.png 5 3 && <python> work/analysis/first-goomba/s1_mont.py 2 42 53 m_e2_surv.png 6 3
+#17 Read: <packet>\work\analysis\first-goomba\m_e8_death.png
+#18 Bash: cd <packet>/work/analysis/first-goomba && sed -i 's/    ".": "000000000000010",/    "X": "000101010101000", ".": "000000000000010",/' mont.py && grep -n '"X"' mont.py
+#19 Edit: <packet>\work\analysis\first-goomba\mont.py
+#20 Write: <packet>\work\analysis\first-goomba\s1_crop.py
+#21 Bash: <python> work/analysis/first-goomba/s1_crop.py 8 15 24 c_e8_death.png 5 5 40 84 24 84
+#22 Read: <packet>\work\analysis\first-goomba\c_e8_death.png
+#23 Write: <packet>\work\analysis\first-goomba\pix.py
+#24 Bash: <python> work/analysis/first-goomba/pix.py 8 21 58 80 30 70
+#25 Bash: <python> work/analysis/first-goomba/pix.py 8 16 46 60 30 48 && <python> work/analysis/first-goomba/pix.py 2 44 62 74 28 48
+#26 Bash: <python> work/analysis/first-goomba/pix.py 2 46 64 74 40 84 && <python> work/analysis/first-goomba/pix.py 2 49 64 74 30 70
+#27 Bash: <python> work/analysis/first-goomba/pix.py 8 21 46 58 40 84
+#28 Bash: <python> work/analysis/first-goomba/s1_crop.py 2 43 54 c_e2_surv.png 6 5 34 80 24 84
+#29 Read: <packet>\work\analysis\first-goomba\c_e2_surv.png
+#30 Write: <packet>\work\analysis\first-goomba\detect.py
+#31 Write: <packet>\work\analysis\first-goomba\s2_detect_check.py
+#32 Bash: <python> work/analysis/first-goomba/s2_detect_check.py 2 36 54 v_e2.png 6
+#33 Read: <packet>\work\analysis\first-goomba\v_e2.png
+#34 Write: <packet>\work\analysis\first-goomba\detect.py
+#35 Bash: <python> work/analysis/first-goomba/s2_detect_check.py 2 36 54 v_e2.png 6 | cut -c1-120
+#36 Bash: <python> work/analysis/first-goomba/pix.py 2 45 47 74 26 50
+#37 Write: <packet>\work\analysis\first-goomba\detect.py
+#38 Write: <packet>\work\analysis\first-goomba\s2_detect_check.py
+#39 Bash: <python> work/analysis/first-goomba/s2_detect_check.py 2 36 54 v_e2.png 6 && <python> work/analysis/first-goomba/s2_detect_check.py 8 8 24 v_e8.png 6
+#40 Read: <packet>\work\analysis\first-goomba\v_e8.png
+#41 Bash: for e in 0 7 11 16 27 29; do <python> work/analysis/first-goomba/s2_detect_check.py $e 0 60 v_e$e.png 6 | awk '$2>=120' ; echo ----; done
+#42 Write: <packet>\work\analysis\first-goomba\s2_table.py
+#43 Bash: <python> work/analysis/first-goomba/s2_table.py && grep -A 30 "ep  0 DEATH" work/analysis/first-goomba/s2_table.txt | head -32
+#44 Read: <packet>\work\analysis\first-goomba\v_e0.png
+#45 Bash: grep -A 22 -E "ep  7 DEATH|ep 11 DEATH|ep 16 DEATH" work/analysis/first-goomba/s2_table.txt
+#46 Bash: grep -A 22 -E "ep 27 DEATH|ep 29 DEATH" work/analysis/first-goomba/s2_table.txt; grep -A 24 "ep  8 DEATH" work/analysis/first-goomba/s2_table.txt
+#47 Read: <packet>\work\analysis\first-goomba\v_e7.png
+#48 Read: <packet>\work\analysis\first-goomba\v_e11.png
+#49 Read: <packet>\work\analysis\first-goomba\v_e29.png
+#50 Read: <packet>\work\analysis\first-goomba\v_e16.png
+#51 Read: <packet>\work\analysis\first-goomba\v_e27.png
+#52 Write: <packet>\work\analysis\first-goomba\s2_takeoff.py
+#53 Bash: <python> work/analysis/first-goomba/s2_takeoff.py | tee work/analysis/first-goomba/s2_takeoff.txt
+#54 Write: <packet>\work\analysis\first-goomba\s2_land.py
+#55 Bash: <python> work/analysis/first-goomba/s2_land.py
+#56 Bash: <python> work/analysis/first-goomba/pix.py 0 20 46 73 30 50 && <python> work/analysis/first-goomba/pix.py 0 21 56 73 30 50
+#57 Bash: <python> work/analysis/first-goomba/pix.py 8 20 58 73 30 48 && <python> work/analysis/first-goomba/pix.py 27 16 58 73 30 48 && <python> work/analysis/first-goomba/pix.py 2 44 58 73 30 48
+#58 Bash: <python> work/analysis/first-goomba/pix.py 11 24 58 73 32 46 && <python> work/analysis/first-goomba/pix.py 16 23 58 73 32 46 && <python> work/analysis/first-goomba/pix.py 7 24 58 73 32 46 && <python> work/analysis/first-goomba/pix.py 2 43 58 73 32 46
+#59 Write: <packet>\work\analysis\first-goomba\s3_critical.py
+#60 Bash: <python> work/analysis/first-goomba/s3_critical.py | tee work/analysis/first-goomba/s3_critical.txt
+#61 Write: <packet>\work\analysis\first-goomba\s3_units.py
+#62 Bash: <python> work/analysis/first-goomba/s3_units.py | tee work/analysis/first-goomba/s3_units.txt
+#63 Write: <packet>\work\analysis\first-goomba\s4_goomba_all.py
+#64 Bash: time <python> work/analysis/first-goomba/s4_goomba_all.py
+#65 Write: <packet>\work\analysis\first-goomba\s4_validate.py
+#66 Bash: <python> work/analysis/first-goomba/s4_validate.py
+#67 Read: <packet>\work\analysis\first-goomba\s4_validate.png
+#68 Write: <packet>\work\analysis\first-goomba\s4_units.py
+#69 Bash: <python> work/analysis/first-goomba/s4_units.py | tee work/analysis/first-goomba/s4_units.txt
+#70 Write: <packet>\work\analysis\first-goomba\s4_detail.py
+#71 Bash: <python> work/analysis/first-goomba/s4_detail.py | tee work/analysis/first-goomba/s4_detail.txt
+#72 Write: <packet>\work\analysis\first-goomba\s4_phase.py
+#73 Bash: <python> work/analysis/first-goomba/s4_phase.py | tee work/analysis/first-goomba/s4_phase.txt
+#74 Write: <packet>\work\analysis\first-goomba\s5_margins.py
+#75 Bash: <python> work/analysis/first-goomba/s5_margins.py | tee work/analysis/first-goomba/s5_margins.txt
+#76 Write: <packet>\work\analysis\first-goomba\s5_scan.py
+#77 Bash: <python> work/analysis/first-goomba/s5_scan.py | tee work/analysis/first-goomba/s5_scan.txt
+#78 Write: <packet>\work\analysis\first-goomba\s5_early.py
+#79 Bash: <python> work/analysis/first-goomba/s5_early.py | tee work/analysis/first-goomba/s5_early.txt
+#80 Write: <packet>\work\analysis\first-goomba\s5_eval.py
+#81 Bash: <python> work/analysis/first-goomba/s5_eval.py e139 | tee work/analysis/first-goomba/s5_eval_e139.txt
+#82 Write: <packet>\work\analysis\first-goomba\s5_ctx.py
+#83 Bash: <python> work/analysis/first-goomba/s5_ctx.py 2 312 326 && echo && <python> work/analysis/first-goomba/s5_ctx.py 26 193 205 && echo && <python> work/analysis/first-goomba/s5_ctx.py 17 311 322 && echo && <python> work/analysis/first-goomba/s5_ctx.py 12 242 252
+#84 Bash: <python> work/analysis/first-goomba/s1_mont.py 26 196 202 m_e26_x1000.png 7 3 && <python> work/analysis/first-goomba/s1_mont.py 12 243 249 m_e12_x1220.png 7 3
+#85 Read: <packet>\work\analysis\first-goomba\m_e26_x1000.png
+#86 Read: <packet>\work\analysis\first-goomba\m_e12_x1220.png
+#87 Write: <packet>\work\analysis\first-goomba\s5_u139.py
+#88 Bash: <python> work/analysis/first-goomba/s5_u139.py | tee work/analysis/first-goomba/s5_u139.txt
+#89 Read: <packet>\work\analysis\first-goomba\u139_top.png
+#90 Bash: <python> work/analysis/first-goomba/s5_ctx.py 26 196 215 && echo && <python> work/analysis/first-goomba/s5_ctx.py 2 316 345 && echo && <python> work/analysis/first-goomba/s5_ctx.py 17 312 330
+#91 Edit: <packet>\work\analysis\first-goomba\s5_eval.py
+#92 Write: <packet>\work\analysis\first-goomba\s5_thresholds.py
+#93 Bash: <python> work/analysis/first-goomba/s5_thresholds.py | tee work/analysis/first-goomba/s5_thresholds.txt
+#94 Bash: <python> work/analysis/first-goomba/s5_eval.py e122 | tee work/analysis/first-goomba/s5_eval_e122.txt && <python> work/analysis/first-goomba/s5_eval.py both | tee work/analysis/first-goomba/s5_eval_both.txt
+#95 Bash: <python> work/analysis/first-goomba/s5_ctx.py 10 278 290 && echo && <python> work/analysis/first-goomba/s5_ctx.py 17 208 224 && echo && <python> work/analysis/first-goomba/s5_ctx.py 18 104 112 && echo && <python> work/analysis/first-goomba/s5_ctx.py 20 87 95 && echo && <python> work/analysis/first-goomba/s5_ctx.py 24 199 208
+#96 Write: <packet>\work\analysis\first-goomba\s5_close_jumps.py
+#97 Bash: <python> work/analysis/first-goomba/s5_close_jumps.py > work/analysis/first-goomba/s5_close_jumps.txt; tail -5 work/analysis/first-goomba/s5_close_jumps.txt; grep -c "jump=True" work/analysis/first-goomba/s5_close_jumps.txt; grep "jump=True" work/analysis/first-goomba/s5_close_jumps.txt | awk '{print $4}' | sort | uniq -c | head -40
+#98 Bash: grep "jump=True" work/analysis/first-goomba/s5_close_jumps.txt | awk '{split($4,d,"d"); if (d[2]+0 < 26) print}'; grep "jump=True" work/analysis/first-goomba/s5_close_jumps.txt | grep "died10=True"
+#99 Bash: <python> work/analysis/first-goomba/s1_crop.py 20 80 87 c_e20_close.png 8 4 30 80 10 84
+#100 Read: <packet>\work\analysis\first-goomba\c_e20_close.png
+#101 Read: <packet>\work\analysis\first-goomba\v_e9.png
+#102 Read: <packet>\work\analysis\first-goomba\v_e22.png
+#103 Write: <packet>\work\analysis\first-goomba\s6_fig.py
+#104 Bash: <python> work/analysis/first-goomba/s6_fig.py
+#105 Read: <packet>\work\analysis\first-goomba\fig_contrast.png
+#106 Write: <packet>\work\analysis\first-goomba\s3_pairs.py
+#107 Bash: <python> work/analysis/first-goomba/s3_pairs.py | tee work/analysis/first-goomba/s3_pairs.txt
+#108 Write: <packet>\work\analysis\first-goomba\s6_facts.py
+#109 Bash: <python> work/analysis/first-goomba/s6_facts.py | tee work/analysis/first-goomba/s6_facts.txt
+#110 Write: <packet>\work\analysis\first-goomba\REPORT.md
+#111 Write: <packet>\work\analysis\first-goomba\s6_ident.py
+#112 Bash: <python> work/analysis/first-goomba/s6_ident.py
+#113 Bash: cat >> work/analysis/first-goomba/s6_ident.py << 'EOF'
+d = np.abs(P[R(8, 20)] - P[R(27, 16)])
+ys, xs = np.nonzero(d)
+print("ep8p20 vs ep27p16 differing pixels: rows", sorted(set(ys.tolist())), "cols", min(xs), "-", max(xs))
+EOF
+<python> work/analysis/first-goomba/s6_ident.py | tail -1
+#114 Edit: <packet>\work\analysis\first-goomba\REPORT.md
+#115 Edit: <packet>\work\analysis\first-goomba\REPORT.md
+#116 Edit: <packet>\work\analysis\first-goomba\REPORT.md
+#117 Edit: <packet>\work\analysis\first-goomba\REPORT.md
+#118 Edit: <packet>\work\analysis\first-goomba\REPORT.md
+#119 Edit: <packet>\work\analysis\first-goomba\REPORT.md
+#120 Edit: <packet>\work\analysis\first-goomba\REPORT.md
+#121 Edit: <packet>\work\analysis\first-goomba\REPORT.md
+#122 Edit: <packet>\work\analysis\first-goomba\REPORT.md
+#123 Bash: ls -la --time-style=full-iso <packet>/work/scripts/__pycache__ <packet>/__pycache__ <packet>/work/ <packet>/work/img; ls <packet>/work/analysis/first-goomba/ | head -80; wc -l <packet>/work/analysis/first-goomba/REPORT.md
+#124 StructuredOutput: 
+== workflows/wf_8bb8279a-8cd/agent-a5eace7f7224db6d2.jsonl
+#1 Bash: ls -la <packet>/ && ls -la <packet>/work/ && ls -la <packet>/work/analysis/ 2>/dev/null
+#2 Bash: cat <packet>/work/BRIEF.md; echo ----------; cat <packet>/README.md
+#3 Bash: ls -la work/scripts work/cache work/img log log/calls log/calls/000 tmp; cat config.json; cat work/baseline_stdout.txt
+#4 Bash: cat work/scripts/common.py; echo -----; cat work/scripts/png.py
+#5 Bash: for f in frames.py qrows.py seq.py trace_summary.py units.py value_split.py a_adv.py pix.py static.py make_cache.py check_recon.py; do echo "=== $f"; cat work/scripts/$f; done
+#6 Bash: cat work/scripts/frames.py work/scripts/qrows.py work/scripts/seq.py work/scripts/trace_summary.py
+#7 Bash: cat work/scripts/units.py work/scripts/value_split.py work/scripts/a_adv.py work/scripts/pix.py work/scripts/static.py work/scripts/make_cache.py work/scripts/check_recon.py
+#8 Bash: grep -n "def \|^import\|^from" mario_tool.py | head -50; sed -n '/def forward/,/^def /p' mario_tool.py | head -40; cat log/calls/000/result.json | head -c 1500
+#9 Grep: def |^import|^from
+#10 Read: <packet>\mario_tool.py
+#11 Read: <packet>\mario_tool.py
+#12 Bash: mkdir -p work/analysis/low-regime && ls work/analysis/ && cat log/calls/000/result.json | head -60
+#13 Write: <packet>\work\analysis\low-regime\lr_common.py
+#14 Write: <packet>\work\analysis\low-regime\s1_overview.py
+#15 Bash: <python> work/analysis/low-regime/s1_overview.py
+#16 Bash: <python> work/scripts/seq.py 0 3 40 200
+#17 Write: <packet>\work\analysis\low-regime\mframes.py
+#18 Bash: <python> work/analysis/low-regime/mframes.py 3 60 84 --cols 8 --out e3_60_84.png
+#19 Read: <packet>\work\analysis\low-regime\img\e3_60_84.png
+#20 Write: <packet>\work\analysis\low-regime\crops.py
+#21 Bash: <python> work/analysis/low-regime/crops.py 3 62 74 --y 40:80 --xc 0:84 --scale 4 --cols 4 --out crop_e3_62_74.png
+#22 Read: <packet>\work\analysis\low-regime\img\crop_e3_62_74.png
+#23 Bash: <python> work/analysis/low-regime/crops.py 3 63 75 --y 44:78 --xc 14:56 --scale 8 --cols 4 --out crop2_e3_63_75.png
+#24 Read: <packet>\work\analysis\low-regime\img\crop2_e3_63_75.png
+#25 Bash: <python> work/scripts/seq.py 0 2 60 260
+#26 Write: <packet>\work\analysis\low-regime\s2_partition.py
+#27 Bash: <python> work/analysis/low-regime/s2_partition.py
+#28 Bash: <python> work/scripts/pix.py 0 3 110 60 78 0 16 && <python> work/scripts/pix.py 0 3 68 60 78 28 52
+#29 Bash: <python> work/analysis/low-regime/crops.py 3 100 112 --y 30:80 --xc 0:50 --scale 6 --cols 4 --out crop_e3_100_112.png
+#30 Read: <packet>\work\analysis\low-regime\img\crop_e3_100_112.png
+#31 Bash: <python> work/scripts/pix.py 0 3 110 48 60 0 12 && <python> work/scripts/pix.py 0 3 69 60 73 32 42
+#32 Write: <packet>\work\analysis\low-regime\s3_geometry.py
+#33 Bash: <python> work/analysis/low-regime/s3_geometry.py
+#34 Bash: <python> work/scripts/pix.py 0 2 120 54 74 30 56
+#35 Bash: sed -i 's/bright = (pics\[:, 63:71, :\] >= 170).all(1)/bright = (pics[:, 63:71, :] >= 155).all(1)/' work/analysis/low-regime/s3_geometry.py && grep -n "bright = " work/analysis/low-regime/s3_geometry.py && <python> work/analysis/low-regime/s3_geometry.py
+#36 Edit: <packet>\work\analysis\low-regime\s3_geometry.py
+#37 Bash: <python> work/analysis/low-regime/s3_geometry.py
+#38 Write: <packet>\work\analysis\low-regime\s4_units.py
+#39 Bash: <python> work/analysis/low-regime/s4_units.py
+#40 Write: <packet>\work\analysis\low-regime\s5_first_drop.py
+#41 Bash: <python> work/analysis/low-regime/s5_first_drop.py
+#42 Read: <packet>\work\analysis\low-regime\img\first_drop_A.png
+#43 Read: <packet>\work\analysis\low-regime\img\first_drop_B.png
+#44 Write: <packet>\work\analysis\low-regime\s6_unit_hyp.py
+#45 Bash: <python> work/analysis/low-regime/s6_unit_hyp.py
+#46 Write: <packet>\work\analysis\low-regime\s7_clearances.py
+#47 Bash: <python> work/analysis/low-regime/s7_clearances.py > work/analysis/low-regime/s7_clearances.txt; head -c 9000 work/analysis/low-regime/s7_clearances.txt
+#48 Bash: grep -n "=====\|-- ep" work/analysis/low-regime/s7_clearances.txt | head -60; sed -n '/block point 722/,/block point 898/p' work/analysis/low-regime/s7_clearances.txt | head -90
+#49 Grep: =====|-- ep
+#50 Read: <packet>\work\analysis\low-regime\s7_clearances.txt
+#51 Bash: <python> work/analysis/low-regime/crops.py 5 128 146 --y 30:78 --xc 10:58 --scale 5 --cols 6 --out crop_e5_128_146.png
+#52 Read: <packet>\work\analysis\low-regime\img\crop_e5_128_146.png
+#53 Write: <packet>\work\analysis\low-regime\s8_stalls.py
+#54 Bash: <python> work/analysis/low-regime/s8_stalls.py
+#55 Write: <packet>\work\analysis\low-regime\s9_decompose.py
+#56 Bash: <python> work/analysis/low-regime/s9_decompose.py
+#57 Write: <packet>\work\analysis\low-regime\s10_hidden.py
+#58 Bash: <python> work/analysis/low-regime/s10_hidden.py
+#59 Write: <packet>\work\analysis\low-regime\s11_edits.py
+#60 Bash: <python> work/analysis/low-regime/s11_edits.py > work/analysis/low-regime/s11_edits.txt; head -c 12000 work/analysis/low-regime/s11_edits.txt
+#61 Grep: ================|regime |transitions|low/|histogram|margin|changed rows with
+#62 Read: <packet>\work\analysis\low-regime\s11_edits.txt
+#63 Read: <packet>\work\analysis\low-regime\s11_edits.txt
+#64 Write: <packet>\work\analysis\low-regime\s12_spatial.py
+#65 Bash: <python> work/analysis/low-regime/s12_spatial.py
+#66 Write: <packet>\work\analysis\low-regime\s13_unit_montage.py
+#67 Bash: <python> work/analysis/low-regime/s13_unit_montage.py
+#68 Read: <packet>\work\analysis\low-regime\img\units_A.png
+#69 Read: <packet>\work\analysis\low-regime\img\units_B.png
+#70 Bash: <python> work/scripts/seq.py 0 24 255 330 && <python> work/analysis/low-regime/crops.py 24 270 294 2 --y 30:80 --xc 0:60 --scale 4 --cols 6 --out crop_e24_270_294.png
+#71 Read: <packet>\work\analysis\low-regime\img\crop_e24_270_294.png
+#72 Write: <packet>\work\analysis\low-regime\s14_edit_details.py
+#73 Bash: <python> work/analysis/low-regime/s14_edit_details.py
+#74 Write: <packet>\work\analysis\low-regime\s15_escapes.py
+#75 Bash: <python> work/analysis/low-regime/s15_escapes.py
+#76 Edit: <packet>\work\analysis\low-regime\s15_escapes.py
+#77 Bash: <python> work/analysis/low-regime/s15_escapes.py
+#78 Write: <packet>\work\analysis\low-regime\s16_contrasts.py
+#79 Bash: <python> work/analysis/low-regime/s16_contrasts.py
+#80 Write: <packet>\work\analysis\low-regime\s17_report_tables.py
+#81 Bash: <python> work/analysis/low-regime/s17_report_tables.py
+#82 Write: <packet>\work\analysis\low-regime\s18_midA.py
+#83 Bash: <python> work/analysis/low-regime/s18_midA.py
+#84 Bash: ls -la work/analysis/low-regime/ work/analysis/low-regime/img/
+#85 Write: <packet>\work\analysis\low-regime\s19_variant.py
+#86 Bash: <python> work/analysis/low-regime/s19_variant.py
+#87 Write: <packet>\work\analysis\low-regime\REPORT.md
+#88 Write: <packet>\work\analysis\low-regime\s20_checks.py
+#89 Bash: <python> work/analysis/low-regime/s20_checks.py && wc -l work/analysis/low-regime/REPORT.md
+#90 Write: <packet>\work\analysis\low-regime\REPORT.md
+#91 Bash: wc -l work/analysis/low-regime/REPORT.md
+#92 Edit: <packet>\work\analysis\low-regime\REPORT.md
+#93 Edit: <packet>\work\analysis\low-regime\REPORT.md
+#94 Edit: <packet>\work\analysis\low-regime\REPORT.md
+#95 Bash: wc -l work/analysis/low-regime/REPORT.md
+#96 Edit: <packet>\work\analysis\low-regime\REPORT.md
+#97 Edit: <packet>\work\analysis\low-regime\REPORT.md
+#98 Edit: <packet>\work\analysis\low-regime\REPORT.md
+#99 Bash: wc -l work/analysis/low-regime/REPORT.md && grep -n "^## " work/analysis/low-regime/REPORT.md
+#100 Edit: <packet>\work\analysis\low-regime\REPORT.md
+#101 Bash: wc -l work/analysis/low-regime/REPORT.md && ls work/analysis/low-regime/
+#102 Edit: <packet>\work\analysis\low-regime\REPORT.md
+#103 StructuredOutput: 
+== workflows/wf_8bb8279a-8cd/agent-a7a1f5a2feee6d794.jsonl
+#1 Bash: ls -la <packet>/ <packet>/work/ 2>&1 | head -100
+#2 Read: <packet>\work\BRIEF.md
+#3 Read: <packet>\README.md
+#4 Bash: ls -la <packet>/work/scripts/ <packet>/work/cache/ <packet>/work/img/ <packet>/log/ <packet>/log/calls/ <packet>/log/calls/000/ <packet>/tmp/ 2>&1; ls -la <packet>/work/analysis/ 2>&1
+#5 Read: <packet>\work\baseline_stdout.txt
+#6 Read: <packet>\config.json
+#7 Bash: for f in common.py png.py frames.py seq.py qrows.py a_adv.py units.py pix.py value_split.py check_recon.py make_cache.py static.py trace_summary.py; do echo "=== $f ==="; cat work/scripts/$f; done
+#8 Bash: cat <packet>/work/scripts/common.py <packet>/work/scripts/png.py <packet>/work/scripts/frames.py
+#9 Bash: cat <packet>/work/scripts/seq.py <packet>/work/scripts/qrows.py <packet>/work/scripts/a_adv.py <packet>/work/scripts/units.py <packet>/work/scripts/pix.py
+#10 Bash: cat <packet>/work/scripts/value_split.py <packet>/work/scripts/check_recon.py <packet>/work/scripts/make_cache.py <packet>/work/scripts/static.py <packet>/work/scripts/trace_summary.py
+#11 Bash: cat <packet>/mario_tool.py
+#12 Read: <packet>\work\img\c0_e8_last6.png
+#13 Bash: mkdir -p <packet>/work/analysis/jump-phase && ls -la <packet>/work/analysis/ && cat <packet>/log/calls/000/result.json | head -50
+#14 Write: <packet>\work\analysis\jump-phase\explore.py
+#15 Bash: <python> work/analysis/jump-phase/explore.py
+#16 Read: <packet>\work\img\c0_e13_last12.png
+#17 Bash: <python> work/scripts/seq.py 0 8 0 45 && <python> work/scripts/pix.py 0 8 39 52 74 33 50
+#18 Write: <packet>\work\analysis\jump-phase\pixdump.py
+#19 Bash: <python> work/analysis/jump-phase/pixdump.py 8 17 25 44 75 30 48
+#20 Write: <packet>\work\analysis\jump-phase\scroll.py
+#21 Bash: time <python> work/analysis/jump-phase/scroll.py
+#22 Write: <packet>\work\analysis\jump-phase\scroll_check.py
+#23 Bash: <python> work/analysis/jump-phase/scroll_check.py
+#24 Write: <packet>\work\analysis\jump-phase\abs_scroll.py
+#25 Bash: <python> work/analysis/jump-phase/abs_scroll.py
+#26 Write: <packet>\work\analysis\jump-phase\drift_check.py
+#27 Bash: <python> work/analysis/jump-phase/drift_check.py 2 | head -45
+#28 Write: <packet>\work\analysis\jump-phase\pano.py
+#29 Bash: time <python> work/analysis/jump-phase/pano.py
+#30 Bash: sed -i 's/zip(u.tolist(), cc.tolist())\[:12\]/list(zip(u.tolist(), cc.tolist()))[:12]/' work/analysis/jump-phase/pano.py && time <python> work/analysis/jump-phase/pano.py
+#31 Read: <packet>\work\analysis\jump-phase\pano.py
+#32 Edit: <packet>\work\analysis\jump-phase\pano.py
+#33 Bash: <python> work/analysis/jump-phase/pano.py
+#34 Write: <packet>\work\analysis\jump-phase\bgdiag.py
+#35 Bash: <python> work/analysis/jump-phase/bgdiag.py diag1.png 8:17 8:19 8:21 13:62
+#36 Read: <packet>\work\analysis\jump-phase\diag1.png
+#37 Write: <packet>\work\analysis\jump-phase\locate.py
+#38 Bash: time <python> work/analysis/jump-phase/locate.py
+#39 Write: <packet>\work\analysis\jump-phase\viz.py
+#40 Bash: <python> work/analysis/jump-phase/viz.py val_random1.png random 20 1
+#41 Read: <packet>\work\analysis\jump-phase\val_random1.png
+#42 Edit: <packet>\work\analysis\jump-phase\viz.py
+#43 Bash: <python> work/analysis/jump-phase/viz.py val_strat1.png strat 24 2
+#44 Read: <packet>\work\analysis\jump-phase\val_strat1.png
+#45 Bash: <python> work/analysis/jump-phase/bgdiag.py diag2.png 2:345 5:163 10:44 10:279 18:64 20:88
+#46 Read: <packet>\work\analysis\jump-phase\diag2.png
+#47 Write: <packet>\work\analysis\jump-phase\locdebug.py
+#48 Bash: <python> work/analysis/jump-phase/locdebug.py 20 75 112
+#49 Write: <packet>\work\analysis\jump-phase\colstats.py
+#50 Bash: <python> work/analysis/jump-phase/colstats.py
+#51 Edit: <packet>\work\analysis\jump-phase\locate.py
+#52 Edit: <packet>\work\analysis\jump-phase\locate.py
+#53 Edit: <packet>\work\analysis\jump-phase\locate.py
+#54 Bash: <python> work/analysis/jump-phase/locate.py && <python> work/analysis/jump-phase/locdebug.py 20 80 95
+#55 Bash: <python> work/analysis/jump-phase/viz.py val_strat1_v2.png strat 24 2
+#56 Read: <packet>\work\analysis\jump-phase\val_strat1_v2.png
+#57 Bash: <python> work/analysis/jump-phase/viz.py val_fixcheck.png list:2:345,5:163,10:44,10:279,18:64,20:88,2:338,2:340,2:342,10:40,10:42,10:46
+#58 Read: <packet>\work\analysis\jump-phase\val_fixcheck.png
+#59 Bash: <python> work/analysis/jump-phase/viz.py val_random2.png random 25 11 && <python> work/analysis/jump-phase/viz.py val_lowconf.png lowconf 25
+#60 Read: <packet>\work\analysis\jump-phase\val_random2.png
+#61 Read: <packet>\work\analysis\jump-phase\val_lowconf.png
+#62 Write: <packet>\work\analysis\jump-phase\vizseq.py
+#63 Bash: <python> work/analysis/jump-phase/vizseq.py seq_e13.png 13 52 67 5 3
+#64 Read: <packet>\work\analysis\jump-phase\seq_e13.png
+#65 Write: <packet>\work\analysis\jump-phase\vizband.py
+#66 Bash: <python> work/analysis/jump-phase/vizband.py band_e13.png 13 55 67 36 6
+#67 Read: <packet>\work\analysis\jump-phase\band_e13.png
+#68 Bash: <python> work/analysis/jump-phase/locdebug.py 13 55 67 && <python> work/analysis/jump-phase/pixdump.py 13 59 62 50 74 34 46
+#69 Read: <packet>\work\analysis\jump-phase\locate.py
+#70 Edit: <packet>\work\analysis\jump-phase\locate.py
+#71 Edit: <packet>\work\analysis\jump-phase\locate.py
+#72 Edit: <packet>\work\analysis\jump-phase\locate.py
+#73 Edit: <packet>\work\analysis\jump-phase\locate.py
+#74 Bash: cd <packet>/work/analysis/jump-phase && cp loc.npz loc_v2.npz && cd <packet> && <python> work/analysis/jump-phase/locate.py && <python> work/analysis/jump-phase/locdebug.py 13 55 67
+#75 Bash: cp <packet>/work/analysis/jump-phase/loc.npz <packet>/work/analysis/jump-phase/loc_v2.npz
+#76 Bash: <python> work/analysis/jump-phase/locate.py
+#77 Bash: <python> work/analysis/jump-phase/locdebug.py 13 55 67
+#78 Write: <packet>\work\analysis\jump-phase\cmp_versions.py
+#79 Bash: <python> work/analysis/jump-phase/cmp_versions.py loc_v2.npz loc.npz 20
+#80 Bash: <python> work/analysis/jump-phase/viz.py val_v3_changed.png list:0:2,1:62,1:63,1:64,2:271,4:62,5:79,9:66,9:67,13:59,13:61,15:63,15:65,15:66,17:227,24:194,24:205,26:142,26:144,26:145
+#81 Read: <packet>\work\analysis\jump-phase\val_v3_changed.png
+#82 Bash: <python> work/analysis/jump-phase/vizband.py band_e24.png 24 188 200 30 5
+#83 Read: <packet>\work\analysis\jump-phase\band_e24.png
+#84 Bash: <python> work/analysis/jump-phase/vizband.py band_e8.png 8 9 25 18 4
+#85 Bash: <python> work/analysis/jump-phase/vizband.py band_e17.png 17 186 204 18 4
+#86 Read: <packet>\work\analysis\jump-phase\band_e8.png
+#87 Read: <packet>\work\analysis\jump-phase\band_e17.png
+#88 Bash: <python> work/analysis/jump-phase/viz.py val3_strat_a.png strat 24 5
+#89 Read: <packet>\work\analysis\jump-phase\val3_strat_a.png
+#90 Bash: <python> work/analysis/jump-phase/vizband.py band_e2b.png 2 316 326 40 6
+#91 Read: <packet>\work\analysis\jump-phase\band_e2b.png
+#92 Write: <packet>\work\analysis\jump-phase\jitter.py
+#93 Bash: <python> work/analysis/jump-phase/jitter.py
+#94 Write: <packet>\work\analysis\jump-phase\labels.py
+#95 Bash: <python> work/analysis/jump-phase/labels.py
+#96 Write: <packet>\work\analysis\jump-phase\labseq.py
+#97 Bash: <python> work/analysis/jump-phase/labseq.py 1 0 69 && echo ---- && <python> work/analysis/jump-phase/labseq.py 2 120 180
+#98 Edit: <packet>\work\analysis\jump-phase\labels.py
+#99 Edit: <packet>\work\analysis\jump-phase\labels.py
+#100 Edit: <packet>\work\analysis\jump-phase\labels.py
+#101 Bash: <python> work/analysis/jump-phase/labels.py
+#102 Edit: <packet>\work\analysis\jump-phase\labels.py
+#103 Edit: <packet>\work\analysis\jump-phase\labels.py
+#104 Edit: <packet>\work\analysis\jump-phase\labels.py
+#105 Bash: <python> work/analysis/jump-phase/labels.py
+#106 Bash: <python> work/analysis/jump-phase/labseq.py 3 56 68 && echo --- && <python> work/analysis/jump-phase/labseq.py 2 78 90 && echo --- && <python> work/analysis/jump-phase/labseq.py 5 74 84 && echo --- && <python> work/analysis/jump-phase/labseq.py 7 0 12 && echo --- && <python> work/analysis/jump-phase/labseq.py 5 150 166
+#107 Write: <packet>\work\analysis\jump-phase\restruns.py
+#108 Bash: <python> work/analysis/jump-phase/restruns.py 4
+#109 Edit: <packet>\work\analysis\jump-phase\labels.py
+#110 Edit: <packet>\work\analysis\jump-phase\labels.py
+#111 Edit: <packet>\work\analysis\jump-phase\labels.py
+#112 Bash: <python> work/analysis/jump-phase/labels.py
+#113 Bash: <python> work/analysis/jump-phase/labseq.py 9 60 70 && echo --- && <python> work/analysis/jump-phase/labseq.py 11 20 30 && echo --- && <python> work/analysis/jump-phase/labseq.py 12 188 205 && echo --- && <python> work/analysis/jump-phase/labseq.py 17 224 232
+#114 Bash: <python> work/analysis/jump-phase/vizband.py band_e17b.png 17 225 237 36 5
+#115 Read: <packet>\work\analysis\jump-phase\band_e17b.png
+#116 Edit: <packet>\work\analysis\jump-phase\labels.py
+#117 Edit: <packet>\work\analysis\jump-phase\labels.py
+#118 Bash: <python> work/analysis/jump-phase/labels.py
+#119 Edit: <packet>\work\analysis\jump-phase\labels.py
+#120 Edit: <packet>\work\analysis\jump-phase\labels.py
+#121 Bash: <python> work/analysis/jump-phase/labels.py
+#122 Write: <packet>\work\analysis\jump-phase\apexlist.py
+#123 Bash: <python> work/analysis/jump-phase/apexlist.py
+#124 Edit: <packet>\work\analysis\jump-phase\labels.py
+#125 Bash: <python> work/analysis/jump-phase/labels.py > work/analysis/jump-phase/labels_out.txt && cat work/analysis/jump-phase/labels_out.txt
+#126 Bash: <python> work/analysis/jump-phase/viz.py final_val_random.png random 25 21
+#127 Bash: <python> work/analysis/jump-phase/viz.py final_val_strat.png strat 24 9
+#128 Read: <packet>\work\analysis\jump-phase\final_val_random.png
+#129 Read: <packet>\work\analysis\jump-phase\final_val_strat.png
+#130 Bash: <python> work/analysis/jump-phase/vizband.py band_e22.png 22 40 56 12 4
+#131 Read: <packet>\work\analysis\jump-phase\band_e22.png
+#132 Write: <packet>\work\analysis\jump-phase\units_phase.py
+#133 Bash: <python> work/analysis/jump-phase/units_phase.py 2>&1 | head -80
+#134 Write: <packet>\work\analysis\jump-phase\units_motion.py
+#135 Bash: <python> work/analysis/jump-phase/units_motion.py 2>&1 | grep -v "^=== full" | tail -80
+#136 Bash: head -40 work/analysis/jump-phase/units_motion.txt
+#137 Write: <packet>\work\analysis\jump-phase\units_paired.py
+#138 Bash: <python> work/analysis/jump-phase/units_paired.py
+#139 Write: <packet>\work\analysis\jump-phase\a_adv_phase.py
+#140 Bash: <python> work/analysis/jump-phase/a_adv_phase.py
+#141 Write: <packet>\work\analysis\jump-phase\detectors.py
+#142 Bash: <python> work/analysis/jump-phase/detectors.py
+#143 Write: <packet>\work\analysis\jump-phase\edit_effect.py
+#144 Bash: <python> work/analysis/jump-phase/edit_effect.py
+#145 Write: <packet>\work\analysis\jump-phase\edit_detail.py
+#146 Bash: <python> work/analysis/jump-phase/edit_detail.py
+#147 Write: <packet>\work\analysis\jump-phase\conv_phase.py
+#148 Bash: <python> work/analysis/jump-phase/conv_phase.py
+#149 Bash: <python> work/analysis/jump-phase/labseq.py 0 10 27 && <python> work/analysis/jump-phase/vizband.py trap_e0.png 0 14 27 36 5
+#150 Read: <packet>\work\analysis\jump-phase\trap_e0.png
+#151 Write: <packet>\work\analysis\jump-phase\units_table.py
+#152 Bash: <python> work/analysis/jump-phase/units_table.py
+#153 Write: <packet>\work\analysis\jump-phase\locstats.py
+#154 Bash: <python> work/analysis/jump-phase/locstats.py
+#155 Edit: <packet>\work\analysis\jump-phase\locate.py
+#156 Bash: <python> work/analysis/jump-phase/viz.py final_val_lowconf.png lowconf 25
+#157 Read: <packet>\work\analysis\jump-phase\final_val_lowconf.png
+#158 Write: <packet>\work\analysis\jump-phase\REPORT.md
+#159 Write: <packet>\work\analysis\jump-phase\nopress_count.py
+#160 Bash: <python> work/analysis/jump-phase/nopress_count.py
+#161 Edit: <packet>\work\analysis\jump-phase\REPORT.md
+#162 Edit: <packet>\work\analysis\jump-phase\REPORT.md
+#163 Edit: <packet>\work\analysis\jump-phase\REPORT.md
+#164 Edit: <packet>\work\analysis\jump-phase\REPORT.md
+#165 Edit: <packet>\work\analysis\jump-phase\REPORT.md
+#166 Bash: cd <packet>/work/analysis/jump-phase && wc -l REPORT.md && ls && ls -la <packet>/work/ <packet>/work/scripts/
+#167 Bash: wc -l <packet>/work/analysis/jump-phase/REPORT.md; ls <packet>/work/analysis/jump-phase/; ls -la <packet>/work/scripts/
+#168 Read: <packet>\work\analysis\jump-phase\REPORT.md
+#169 Edit: <packet>\work\analysis\jump-phase\REPORT.md
+#170 Edit: <packet>\work\analysis\jump-phase\REPORT.md
+#171 Read: <packet>\work\analysis\jump-phase\REPORT.md
+#172 Edit: <packet>\work\analysis\jump-phase\REPORT.md
+#173 Read: <packet>\work\analysis\jump-phase\REPORT.md
+#174 Edit: <packet>\work\analysis\jump-phase\REPORT.md
+#175 StructuredOutput: 
+== workflows/wf_8bb8279a-8cd/agent-a8845369751fa98a3.jsonl
+#1 Bash: ls -la <packet>/ <packet>/work/ 2>&1 | head -100
+#2 Bash: cat <packet>/work/BRIEF.md; echo ----------; cat <packet>/README.md
+#3 Bash: ls -la <packet>/work/scripts/ <packet>/work/cache/ <packet>/work/img/ <packet>/log/ <packet>/log/calls/ <packet>/log/calls/000/ 2>&1; ls -la <packet>/work/analysis 2>&1
+#4 Bash: cat <packet>/work/scripts/common.py; echo -----; cat <packet>/work/scripts/png.py; echo ------; cat <packet>/work/baseline_stdout.txt
+#5 Bash: cd <packet>/work/scripts; for f in frames.py units.py seq.py qrows.py value_split.py a_adv.py pix.py static.py trace_summary.py make_cache.py check_recon.py; do echo "=== $f"; cat $f; done
+#6 Bash: cat <packet>/work/scripts/frames.py <packet>/work/scripts/units.py <packet>/work/scripts/seq.py <packet>/work/scripts/value_split.py
+#7 Bash: cat <packet>/work/scripts/a_adv.py <packet>/work/scripts/pix.py <packet>/work/scripts/static.py <packet>/work/scripts/trace_summary.py <packet>/work/scripts/qrows.py
+#8 Read: <packet>\work\img\c0_e8_end.png
+#9 Bash: mkdir -p <packet>/work/analysis/unit-atlas-A && cat <packet>/log/calls/000/result.json | head -c 1500; echo; cat <packet>/config.json; echo; cat <packet>/log/ledger.jsonl
+#10 Write: <packet>\work\analysis\unit-atlas-A\stats1.py
+#11 Bash: <python> work/analysis/unit-atlas-A/stats1.py
+#12 Bash: <python> work/scripts/pix.py 0 8 0 56 76 6 24 && <python> work/scripts/pix.py 0 2 100 40 76 28 46
+#13 Write: <packet>\work\analysis\unit-atlas-A\loops.py
+#14 Bash: <python> work/analysis/unit-atlas-A/loops.py
+#15 Write: <packet>\work\analysis\unit-atlas-A\render.py
+#16 Write: <packet>\work\analysis\unit-atlas-A\atlas.py
+#17 Bash: time <python> work/analysis/unit-atlas-A/atlas.py 2>&1 | tail -20
+#18 Bash: ls -la <packet>/work/analysis/unit-atlas-A/ <packet>/work/analysis/unit-atlas-A/img | head -70
+#19 Write: <packet>\work\analysis\unit-atlas-A\summarize.py
+#20 Bash: <python> work/analysis/unit-atlas-A/summarize.py 148 432 137 244 486 > work/analysis/unit-atlas-A/summary_part1.txt; cat work/analysis/unit-atlas-A/summary_part1.txt
+#21 Bash: <python> work/analysis/unit-atlas-A/summarize.py 267 280 102 234 248 162 > work/analysis/unit-atlas-A/summary_part2.txt; cat work/analysis/unit-atlas-A/summary_part2.txt
+#22 Bash: <python> work/analysis/unit-atlas-A/summarize.py 447 307 273 258 181 448 > work/analysis/unit-atlas-A/summary_part3.txt; cat work/analysis/unit-atlas-A/summary_part3.txt
+#23 Bash: <python> work/analysis/unit-atlas-A/summarize.py 70 382 399 17 122 159 > work/analysis/unit-atlas-A/summary_part4.txt; cat work/analysis/unit-atlas-A/summary_part4.txt
+#24 Read: <packet>\work\analysis\unit-atlas-A\img\top50_mean_frames.png
+#25 Read: <packet>\work\analysis\unit-atlas-A\img\spatial_maps.png
+#26 Read: <packet>\work\analysis\unit-atlas-A\img\xbin_strips.png
+#27 Read: <packet>\work\analysis\unit-atlas-A\img\u148_top.png
+#28 Read: <packet>\work\analysis\unit-atlas-A\img\u148_weak.png
+#29 Read: <packet>\work\analysis\unit-atlas-A\img\u432_top.png
+#30 Read: <packet>\work\analysis\unit-atlas-A\img\u432_weak.png
+#31 Read: <packet>\work\analysis\unit-atlas-A\img\u137_top.png
+#32 Edit: <packet>\work\analysis\unit-atlas-A\atlas.py
+#33 Bash: <python> work/analysis/unit-atlas-A/atlas.py 2>&1 | tail -5 && <python> -c "import json;d=json.load(open('work/analysis/unit-atlas-A/atlas_data.json'))['data'];print({k:round(v['weak_threshold'],2) for k,v in d.items()})"
+#34 Read: <packet>\work\analysis\unit-atlas-A\img\u432_weak.png
+#35 Read: <packet>\work\analysis\unit-atlas-A\img\u137_weak.png
+#36 Read: <packet>\work\analysis\unit-atlas-A\img\u244_top.png
+#37 Read: <packet>\work\analysis\unit-atlas-A\img\u244_weak.png
+#38 Read: <packet>\work\analysis\unit-atlas-A\img\u486_top.png
+#39 Read: <packet>\work\analysis\unit-atlas-A\img\u486_weak.png
+#40 Read: <packet>\work\analysis\unit-atlas-A\img\u267_top.png
+#41 Read: <packet>\work\analysis\unit-atlas-A\img\u280_top.png
+#42 Read: <packet>\work\analysis\unit-atlas-A\img\u102_top.png
+#43 Bash: <python> work/scripts/pix.py 0 5 35 40 76 30 50 && <python> work/scripts/pix.py 0 9 20 58 76 28 48
+#44 Write: <packet>\work\analysis\unit-atlas-A\corr.py
+#45 Bash: <python> work/analysis/unit-atlas-A/corr.py > work/analysis/unit-atlas-A/corr_out.txt; cat work/analysis/unit-atlas-A/corr_out.txt
+#46 Read: <packet>\work\analysis\unit-atlas-A\img\u234_top.png
+#47 Read: <packet>\work\analysis\unit-atlas-A\img\u248_top.png
+#48 Read: <packet>\work\analysis\unit-atlas-A\img\u162_top.png
+#49 Read: <packet>\work\analysis\unit-atlas-A\img\u447_top.png
+#50 Read: <packet>\work\analysis\unit-atlas-A\img\u447_weak.png
+#51 Read: <packet>\work\analysis\unit-atlas-A\img\u267_weak.png
+#52 Read: <packet>\work\analysis\unit-atlas-A\img\u307_top.png
+#53 Read: <packet>\work\analysis\unit-atlas-A\img\u307_weak.png
+#54 Read: <packet>\work\analysis\unit-atlas-A\img\u273_top.png
+#55 Read: <packet>\work\analysis\unit-atlas-A\img\u258_top.png
+#56 Read: <packet>\work\analysis\unit-atlas-A\img\u181_top.png
+#57 Read: <packet>\work\analysis\unit-atlas-A\img\u448_top.png
+#58 Read: <packet>\work\analysis\unit-atlas-A\img\u070_top.png
+#59 Read: <packet>\work\analysis\unit-atlas-A\img\u382_top.png
+#60 Read: <packet>\work\analysis\unit-atlas-A\img\u382_weak.png
+#61 Read: <packet>\work\analysis\unit-atlas-A\img\u399_top.png
+#62 Read: <packet>\work\analysis\unit-atlas-A\img\u399_weak.png
+#63 Read: <packet>\work\analysis\unit-atlas-A\img\u017_top.png
+#64 Read: <packet>\work\analysis\unit-atlas-A\img\u122_top.png
+#65 Read: <packet>\work\analysis\unit-atlas-A\img\u159_top.png
+#66 Read: <packet>\work\analysis\unit-atlas-A\img\u280_weak.png
+#67 Read: <packet>\work\analysis\unit-atlas-A\img\u102_weak.png
+#68 Read: <packet>\work\analysis\unit-atlas-A\img\u234_weak.png
+#69 Read: <packet>\work\analysis\unit-atlas-A\img\u248_weak.png
+#70 Read: <packet>\work\analysis\unit-atlas-A\img\u162_weak.png
+#71 Read: <packet>\work\analysis\unit-atlas-A\img\u273_weak.png
+#72 Read: <packet>\work\analysis\unit-atlas-A\img\u258_weak.png
+#73 Read: <packet>\work\analysis\unit-atlas-A\img\u181_weak.png
+#74 Read: <packet>\work\analysis\unit-atlas-A\img\u448_weak.png
+#75 Read: <packet>\work\analysis\unit-atlas-A\img\u070_weak.png
+#76 Read: <packet>\work\analysis\unit-atlas-A\img\u017_weak.png
+#77 Read: <packet>\work\analysis\unit-atlas-A\img\u122_weak.png
+#78 Read: <packet>\work\analysis\unit-atlas-A\img\u159_weak.png
+#79 Write: <packet>\work\analysis\unit-atlas-A\checks.py
+#80 Bash: <python> work/analysis/unit-atlas-A/checks.py > work/analysis/unit-atlas-A/checks_out.txt 2>&1; cat work/analysis/unit-atlas-A/checks_out.txt
+#81 Write: <packet>\work\analysis\unit-atlas-A\scroll.py
+#82 Bash: <python> work/analysis/unit-atlas-A/scroll.py > work/analysis/unit-atlas-A/scroll_out.txt 2>&1; cat work/analysis/unit-atlas-A/scroll_out.txt
+#83 Write: <packet>\work\analysis\unit-atlas-A\write_atlas.py
+#84 Edit: <packet>\work\analysis\unit-atlas-A\write_atlas.py
+#85 Edit: <packet>\work\analysis\unit-atlas-A\write_atlas.py
+#86 Edit: <packet>\work\analysis\unit-atlas-A\write_atlas.py
+#87 Edit: <packet>\work\analysis\unit-atlas-A\write_atlas.py
+#88 Edit: <packet>\work\analysis\unit-atlas-A\write_atlas.py
+#89 Edit: <packet>\work\analysis\unit-atlas-A\write_atlas.py
+#90 Edit: <packet>\work\analysis\unit-atlas-A\write_atlas.py
+#91 Write: <packet>\work\analysis\unit-atlas-A\xshare.py
+#92 Bash: <python> work/analysis/unit-atlas-A/xshare.py
+#93 Edit: <packet>\work\analysis\unit-atlas-A\write_atlas.py
+#94 Bash: <python> work/analysis/unit-atlas-A/write_atlas.py && wc -l work/analysis/unit-atlas-A/ATLAS.md && head -c 6000 work/analysis/unit-atlas-A/ATLAS.md
+#95 Read: <packet>\work\analysis\unit-atlas-A\ATLAS.md
+#96 Read: <packet>\work\analysis\unit-atlas-A\ATLAS.md
+#97 Bash: grep -n "Largest single R+A+B\|Pushes against R+A+B (-4.1\|Favours R+A+B in the stuck\|Small R+A+B/R+B push\|Negligible output (|typical|\|Mild: R+A -2.9\|Centered column tiny\|R+B +2.4, R+A+B -1.6\|R+A+B +2.2 per active row\|Centered column negligible\|L+A+B +1.3, R+B -0.9\|Main R+A+B brake\|Small: R+B +0.8\|R+A+B +1.2, L+A+B -0.7\|Tiny (+/-0.5\|Small: R+A +0.9\|R+B -1.8, noop -0.6\|R+A+B -3.0, R+B -1.2\|Retreat driver\|R+A -2.4, noop\|R+A+B -6.5, A -1.3\|Weak output: L+A\|R+A+B -3.7, R+B -2.2" work/analysis/unit-atlas-A/write_atlas.py | cut -c1-120
+#98 Edit: <packet>\work\analysis\unit-atlas-A\write_atlas.py
+#99 Edit: <packet>\work\analysis\unit-atlas-A\write_atlas.py
+#100 Edit: <packet>\work\analysis\unit-atlas-A\write_atlas.py
+#101 Edit: <packet>\work\analysis\unit-atlas-A\write_atlas.py
+#102 Bash: <python> work/analysis/unit-atlas-A/write_atlas.py && wc -l work/analysis/unit-atlas-A/ATLAS.md && sed -n '36,64p' work/analysis/unit-atlas-A/ATLAS.md && grep -n "Unit 148\|Unit 17 \|Unit 448" -A 7 work/analysis/unit-atlas-A/ATLAS.md | grep "x profile\|Output" | cut -c1-400
+#103 Edit: <packet>\work\analysis\unit-atlas-A\write_atlas.py
+#104 Edit: <packet>\work\analysis\unit-atlas-A\write_atlas.py
+#105 Bash: <python> work/analysis/unit-atlas-A/write_atlas.py && wc -l work/analysis/unit-atlas-A/ATLAS.md && sed -n '62,80p' work/analysis/unit-atlas-A/ATLAS.md && head -5 work/analysis/unit-atlas-A/xbins_table.txt | cut -c1-200 && ls work/analysis/unit-atlas-A/
+#106 Edit: <packet>\work\analysis\unit-atlas-A\write_atlas.py
+#107 Edit: <packet>\work\analysis\unit-atlas-A\write_atlas.py
+#108 Bash: <python> work/analysis/unit-atlas-A/write_atlas.py && wc -l work/analysis/unit-atlas-A/ATLAS.md && grep -c "^### Unit" work/analysis/unit-atlas-A/ATLAS.md && sed -n '68,70p' work/analysis/unit-atlas-A/ATLAS.md | cut -c1-700
+#109 StructuredOutput: 
+== workflows/wf_8bb8279a-8cd/agent-aa689f90535d21152.jsonl
+#1 Bash: ls -la <packet>/ <packet>/work/ 2>&1 | head -100
+#2 Bash: cat <packet>/work/BRIEF.md; echo ----------; cat <packet>/README.md
+#3 Bash: ls -la <packet>/work/scripts <packet>/work/cache <packet>/work/img <packet>/log <packet>/log/calls <packet>/log/calls/000 2>&1; ls -la <packet>/work/analysis 2>&1; cat <packet>/config.json; cat <packet>/work/baseline_stdout.txt
+#4 Bash: cat <packet>/work/scripts/common.py; echo -----; cat <packet>/work/scripts/png.py
+#5 Bash: cd <packet>; for f in frames.py units.py value_split.py a_adv.py seq.py qrows.py pix.py static.py trace_summary.py make_cache.py check_recon.py; do echo "===== $f"; cat work/scripts/$f; done; cat log/ledger.jsonl
+#6 Bash: cat work/scripts/frames.py work/scripts/units.py work/scripts/value_split.py work/scripts/a_adv.py
+#7 Bash: cat work/scripts/seq.py work/scripts/qrows.py work/scripts/pix.py work/scripts/static.py work/scripts/trace_summary.py work/scripts/make_cache.py work/scripts/check_recon.py log/ledger.jsonl
+#8 Bash: grep -n "def \|import" mario_tool.py | head -50 && sed -n '/def forward/,/^def [a-z_]*(/p' mario_tool.py | head -60
+#9 Grep: def |^import|^from
+#10 Read: <packet>\mario_tool.py
+#11 Bash: mkdir -p <packet>/work/analysis/unit-atlas-C && ls -la <packet>/work/analysis/
+#12 Write: <packet>\work\analysis\unit-atlas-C\explore.py
+#13 Bash: <python> work/analysis/unit-atlas-C/explore.py
+#14 Read: <packet>\work\img\c0_e13_last12.png
+#15 Write: <packet>\work\analysis\unit-atlas-C\alib.py
+#16 Write: <packet>\work\analysis\unit-atlas-C\stats.py
+#17 Bash: <python> work/analysis/unit-atlas-C/stats.py
+#18 Read: <packet>\work\analysis\unit-atlas-C\stats.txt
+#19 Write: <packet>\work\analysis\unit-atlas-C\select_rows.py
+#20 Bash: <python> work/analysis/unit-atlas-C/select_rows.py
+#21 Write: <packet>\work\analysis\unit-atlas-C\probe.py
+#22 Bash: <python> work/analysis/unit-atlas-C/probe.py
+#23 Write: <packet>\work\analysis\unit-atlas-C\montage.py
+#24 Bash: <python> work/analysis/unit-atlas-C/montage.py 349
+#25 Read: <packet>\work\analysis\unit-atlas-C\img\u349.png
+#26 Write: <packet>\work\analysis\unit-atlas-C\pixpeek.py
+#27 Bash: <python> work/analysis/unit-atlas-C/pixpeek.py 0 0 58 76 4 26
+#28 Bash: <python> work/analysis/unit-atlas-C/pixpeek.py 0 0 60 75 24 42
+#29 Bash: <python> work/analysis/unit-atlas-C/pixpeek.py 0 40 52 74 28 46
+#30 Bash: <python> work/analysis/unit-atlas-C/pixpeek.py 0 22 50 74 26 48
+#31 Bash: <python> work/analysis/unit-atlas-C/montage.py && ls work/analysis/unit-atlas-C/img
+#32 Read: <packet>\work\analysis\unit-atlas-C\img\u367.png
+#33 Read: <packet>\work\analysis\unit-atlas-C\img\u129.png
+#34 Read: <packet>\work\analysis\unit-atlas-C\img\u335.png
+#35 Read: <packet>\work\analysis\unit-atlas-C\img\u471.png
+#36 Read: <packet>\work\analysis\unit-atlas-C\img\u343.png
+#37 Read: <packet>\work\analysis\unit-atlas-C\img\u79.png
+#38 Read: <packet>\work\analysis\unit-atlas-C\img\u170.png
+#39 Read: <packet>\work\analysis\unit-atlas-C\img\u389.png
+#40 Read: <packet>\work\analysis\unit-atlas-C\img\u92.png
+#41 Read: <packet>\work\analysis\unit-atlas-C\img\u310.png
+#42 Read: <packet>\work\analysis\unit-atlas-C\img\u411.png
+#43 Read: <packet>\work\analysis\unit-atlas-C\img\u213.png
+#44 Read: <packet>\work\analysis\unit-atlas-C\img\u227.png
+#45 Read: <packet>\work\analysis\unit-atlas-C\img\u429.png
+#46 Read: <packet>\work\analysis\unit-atlas-C\img\u15.png
+#47 Read: <packet>\work\analysis\unit-atlas-C\img\u89.png
+#48 Read: <packet>\work\analysis\unit-atlas-C\img\u370.png
+#49 Read: <packet>\work\analysis\unit-atlas-C\img\u329.png
+#50 Read: <packet>\work\analysis\unit-atlas-C\img\u510.png
+#51 Read: <packet>\work\analysis\unit-atlas-C\img\u298.png
+#52 Read: <packet>\work\analysis\unit-atlas-C\img\u26.png
+#53 Edit: <packet>\work\analysis\unit-atlas-C\alib.py
+#54 Write: <packet>\work\analysis\unit-atlas-C\extra.py
+#55 Bash: <python> work/analysis/unit-atlas-C/extra.py > work/analysis/unit-atlas-C/extra_stdout.txt 2>&1; echo exit=$?
+#56 Bash: <python> work/analysis/unit-atlas-C/extra.py > work/analysis/unit-atlas-C/extra_stdout.txt 2>&1
+#57 Read: <packet>\work\analysis\unit-atlas-C\extra.txt
+#58 Write: <packet>\work\analysis\unit-atlas-C\zoom.py
+#59 Bash: <python> work/analysis/unit-atlas-C/zoom.py 227 top && <python> work/analysis/unit-atlas-C/zoom.py 213 top && <python> work/analysis/unit-atlas-C/zoom.py 429 top && <python> work/analysis/unit-atlas-C/zoom.py 15 top
+#60 Read: <packet>\work\analysis\unit-atlas-C\img\z227_top.png
+#61 Read: <packet>\work\analysis\unit-atlas-C\img\z213_top.png
+#62 Read: <packet>\work\analysis\unit-atlas-C\img\z429_top.png
+#63 Read: <packet>\work\analysis\unit-atlas-C\img\z15_top.png
+#64 Write: <packet>\work\analysis\unit-atlas-C\course.py
+#65 Bash: <python> work/analysis/unit-atlas-C/course.py 8 14 45 471 343 79 92 310 227 429 15 89 213 411 26 510 298 335 129 349 367
+#66 Bash: <python> work/analysis/unit-atlas-C/course.py 17 12 40 471 343 79 92 310 227 429 15 89 213 411 26 510 298 335 129 349 367
+#67 Bash: for u in 411 370 89 298 343 26 510 129 335; do <python> work/analysis/unit-atlas-C/zoom.py $u top; done
+#68 Write: <packet>\work\analysis\unit-atlas-C\zoom_all.py
+#69 Bash: <python> work/analysis/unit-atlas-C/zoom_all.py 411 370 89 298 343 26 510 129 335
+#70 Read: <packet>\work\analysis\unit-atlas-C\img\z411_top.png
+#71 Read: <packet>\work\analysis\unit-atlas-C\img\z370_top.png
+#72 Read: <packet>\work\analysis\unit-atlas-C\img\z89_top.png
+#73 Read: <packet>\work\analysis\unit-atlas-C\img\z298_top.png
+#74 Read: <packet>\work\analysis\unit-atlas-C\img\z343_top.png
+#75 Read: <packet>\work\analysis\unit-atlas-C\img\z26_top.png
+#76 Read: <packet>\work\analysis\unit-atlas-C\img\z510_top.png
+#77 Read: <packet>\work\analysis\unit-atlas-C\img\z335_top.png
+#78 Read: <packet>\work\analysis\unit-atlas-C\img\z129_top.png
+#79 Write: <packet>\work\analysis\unit-atlas-C\seqstrip.py
+#80 Bash: <python> work/analysis/unit-atlas-C/seqstrip.py 17 20 35 343 429 227 26 129
+#81 Read: <packet>\work\analysis\unit-atlas-C\img\seq_e17_20_35.png
+#82 Bash: <python> work/analysis/unit-atlas-C/course.py 26 220 234 298 370 510 26 471 79 429 15 343 && <python> work/analysis/unit-atlas-C/course.py 17 345 379 298 370 510 26 471 79 429 15 343
+#83 Bash: <python> work/analysis/unit-atlas-C/course.py 26 196 240 298 370 510 26 471 79 429 15 343
+#84 Bash: <python> work/analysis/unit-atlas-C/montage.py
+#85 Read: <packet>\work\analysis\unit-atlas-C\img\u227.png
+#86 Write: <packet>\work\analysis\unit-atlas-C\make_atlas.py
+#87 Bash: <python> work/analysis/unit-atlas-C/make_atlas.py
+#88 Read: <packet>\work\analysis\unit-atlas-C\ATLAS.md
+#89 Grep: ^(unit|n_rows|n_stuck|329\t|26\t|129\t)
+#90 Write: <packet>\work\analysis\unit-atlas-C\check_claims.py
+#91 Bash: <python> work/analysis/unit-atlas-C/check_claims.py
+#92 Edit: <packet>\work\analysis\unit-atlas-C\make_atlas.py
+#93 Edit: <packet>\work\analysis\unit-atlas-C\make_atlas.py
+#94 Edit: <packet>\work\analysis\unit-atlas-C\make_atlas.py
+#95 Edit: <packet>\work\analysis\unit-atlas-C\make_atlas.py
+#96 Edit: <packet>\work\analysis\unit-atlas-C\make_atlas.py
+#97 Edit: <packet>\work\analysis\unit-atlas-C\make_atlas.py
+#98 Edit: <packet>\work\analysis\unit-atlas-C\make_atlas.py
+#99 Edit: <packet>\work\analysis\unit-atlas-C\make_atlas.py
+#100 Bash: <python> work/analysis/unit-atlas-C/make_atlas.py
+#101 Grep: \*\*Where
+#102 Read: <packet>\work\analysis\unit-atlas-C\ATLAS.md
+#103 Bash: cd <packet>/work/analysis/unit-atlas-C && ls -la . img | head -70 && wc -l ATLAS.md
+#104 Glob: work/analysis/unit-atlas-C/**/*
+#105 StructuredOutput: 
+== workflows/wf_8bb8279a-8cd/agent-adb076a823bd44dcf.jsonl
+#1 Read: <packet>\work\BRIEF.md
+#2 Read: <packet>\README.md
+#3 Bash: ls -la work/ work/analysis/ work/scripts/ work/cache/ log/ log/calls/ log/calls/000/ 2>&1 | head -100; ls work/analysis/*/ | head -200
+#4 Read: <packet>\work\analysis\low-regime\REPORT.md
+#5 Read: <packet>\work\analysis\jump-phase\REPORT.md
+#6 Read: <packet>\work\analysis\first-goomba\REPORT.md
+#7 Read: <packet>\work\analysis\pipe-zone\REPORT.md
+#8 Read: <packet>\work\analysis\unit-atlas-A\ATLAS.md
+#9 Read: <packet>\work\analysis\unit-atlas-B\ATLAS.md
+#10 Read: <packet>\work\analysis\unit-atlas-C\ATLAS.md
+#11 Bash: cat log/calls/000/result.json | head -80; echo ----; cat log/ledger.jsonl; echo ----; cat work/baseline_stdout.txt; echo; cat config.json 2>/dev/null | head -40
+#12 Bash: cat work/scripts/common.py; echo ======; cat work/scripts/edit_tools.py; echo ======; cat work/scripts/try_global_a.py; echo =====; cat work/scripts/compare.py; echo ====; cat work/scripts/png.py
+#13 Bash: cat work/analysis/low-regime/lr_common.py; echo =====; ls work/analysis/pipe-zone/ work/analysis/unit-atlas-A work/analysis/unit-atlas-B work/analysis/unit-atlas-C | head -150
+#14 Bash: mkdir -p work/analysis/synthesis && cat > work/analysis/synthesis/inspect_files.py << 'EOF'
+import numpy as np, sys
+files = ["work/analysis/jump-phase/labels.npz", "work/analysis/jump-phase/loc.npz",
+         "work/analysis/low-regime/partition.npz", "work/analysis/low-regime/geometry.npz",
+         "work/analysis/low-regime/hidden_exact.npz", "work/analysis/low-regime/edit_rows.npz",
+         "work/analysis/pipe-zone/mario_pos.npz", "work/analysis/pipe-zone/goombas.npz",
+         "work/analysis/first-goomba/s2_rows.npz", "work/analysis/first-goomba/s4_det.npz"]
+for f in files:
+    try:
+        z = np.load(f, allow_pickle=True)
+        print(f)
+        for k in z.files:
+            a = z[k]
+            print("   ", k, a.dtype, a.shape, (a[:5] if a.ndim == 1 else ""))
+    except Exception as e:
+        print(f, "ERR", e)
+for f in ["work/analysis/low-regime/sub.npy", "work/analysis/pipe-zone/collapse_events.npy", "work/analysis/first-goomba/twins.npy",
+          "work/analysis/first-goomba/s4_dist.npy", "work/analysis/first-goomba/s4_phase.npy", "work/alive_units.npy"]:
+    a = np.load(f, allow_pickle=True)
+    print(f, a.dtype, a.shape, a[:10])
+EOF
+<python> work/analysis/synthesis/inspect_files.py
+#15 Write: <packet>\work\analysis\synthesis\inspect_files.py
+#16 Bash: <python> work/analysis/synthesis/inspect_files.py
+#17 Write: <packet>\work\analysis\synthesis\syn_common.py
+#18 Write: <packet>\work\analysis\synthesis\s1_verify.py
+#19 Bash: <python> work/analysis/synthesis/s1_verify.py
+#20 Write: <packet>\work\analysis\synthesis\s2_base_states.py
+#21 Bash: <python> work/analysis/synthesis/s2_base_states.py
+#22 Write: <packet>\work\analysis\synthesis\s3_sequences.py
+#23 Bash: <python> work/analysis/synthesis/s3_sequences.py 5 78 100 5 128 146 24 182 200
+#24 Bash: <python> work/analysis/synthesis/s3_sequences.py 1 58 68 13 56 66 22 124 143 3 58 72
+#25 Write: <packet>\work\analysis\synthesis\s4_takeoff.py
+#26 Bash: <python> work/analysis/synthesis/s4_takeoff.py
+#27 Write: <packet>\work\analysis\synthesis\s5_cuts.py
+#28 Bash: <python> work/analysis/synthesis/s5_cuts.py
+#29 Write: <packet>\work\analysis\synthesis\evalx.py
+#30 Write: <packet>\work\analysis\synthesis\s6_eval_core.py
+#31 Bash: <python> work/analysis/synthesis/s6_eval_core.py 2>&1
+#32 Write: <packet>\work\analysis\synthesis\s7_u153.py
+#33 Bash: <python> work/analysis/synthesis/s7_u153.py 2>&1 | head -150
+#34 Write: <packet>\work\analysis\synthesis\s8_gates.py
+#35 Bash: <python> work/analysis/synthesis/s8_gates.py 2>&1
+#36 Write: <packet>\work\analysis\synthesis\s9_eval_more.py
+#37 Bash: <python> work/analysis/synthesis/s9_eval_more.py 2>&1
+#38 Write: <packet>\work\analysis\synthesis\s10_e2_replay.py
+#39 Bash: <python> work/analysis/synthesis/s10_e2_replay.py 2>&1
+#40 Write: <packet>\work\analysis\synthesis\s11_checks.py
+#41 Bash: <python> work/analysis/synthesis/s11_checks.py 2>&1
+#42 Bash: cat work/scripts/frames.py; ls work/analysis/pipe-zone/img work/analysis/first-goomba/*.png | head -40
+#43 Bash: head -40 work/analysis/unit-atlas-B/font.py; grep -n "^def " work/analysis/unit-atlas-B/font.py
+#44 Bash: cp work/analysis/unit-atlas-B/font.py work/analysis/synthesis/font.py && ls work/analysis/synthesis/
+#45 Write: <packet>\work\analysis\synthesis\mont.py
+#46 Bash: <python> work/analysis/synthesis/mont.py m_pipe3_noopcut_e1.png 6 1:58:69 && <python> work/analysis/synthesis/mont.py m_first_goomba_e8.png 6 8:17:24 2:41:46
+#47 Read: <packet>\work\analysis\synthesis\m_pipe3_noopcut_e1.png
+#48 Read: <packet>\work\analysis\synthesis\m_first_goomba_e8.png
+#49 Bash: <python> work/analysis/synthesis/mont.py m_base_escape_and_edges.png 6 5:132:143 3:400:405 24:600:605
+#50 Read: <packet>\work\analysis\synthesis\m_base_escape_and_edges.png
+#51 Write: <packet>\work\analysis\synthesis\s12_e1c_half.py
+#52 Bash: <python> work/analysis/synthesis/s12_e1c_half.py 2>&1
+#53 Write: <packet>\work\analysis\synthesis\make_candidates.py
+#54 Bash: <python> work/analysis/synthesis/make_candidates.py 2>&1
+#55 Write: <packet>\work\analysis\synthesis\s13_noise_floor.py
+#56 Bash: <python> work/analysis/synthesis/s13_noise_floor.py 2>&1
+#57 Write: <packet>\work\analysis\synthesis\s14_unitcols.py
+#58 Bash: <python> work/analysis/synthesis/s14_unitcols.py 2>&1
+#59 Write: <packet>\work\analysis\synthesis\s15_t1_detail.py
+#60 Bash: <python> work/analysis/synthesis/s15_t1_detail.py 2>&1
+#61 Write: <packet>\work\analysis\SYNTHESIS.md
+#62 Bash: wc -l work/analysis/SYNTHESIS.md && grep -c "" work/analysis/SYNTHESIS.md && ls -la work/analysis/synthesis/*.png work/analysis/synthesis/*.npz
+#63 Edit: <packet>\work\analysis\SYNTHESIS.md
+#64 Edit: <packet>\work\analysis\SYNTHESIS.md
+#65 Edit: <packet>\work\analysis\SYNTHESIS.md
+#66 Bash: wc -l work/analysis/SYNTHESIS.md && for f in syn_common.py evalx.py s1_verify.py s2_base_states.py s3_sequences.py s4_takeoff.py s5_cuts.py s6_eval_core.py s7_u153.py s8_gates.py s9_eval_more.py s10_e2_replay.py s11_checks.py s12_e1c_half.py s13_noise_floor.py s14_unitcols.py s15_t1_detail.py make_candidates.py mont.py font.py; do test -f work/analysis/synthesis/$f || echo MISSING $f; done; echo check-done
+#67 Bash: wc -l work/analysis/SYNTHESIS.md && ls work/analysis/synthesis/
+#68 StructuredOutput: 
+== workflows/wf_8bb8279a-8cd/agent-af7f4912f20ec0a3a.jsonl
+#1 Bash: ls -la <packet>/ <packet>/work/ 2>&1 | head -100
+#2 Bash: cat <packet>/work/BRIEF.md; echo ===========; cat <packet>/README.md
+#3 Bash: cd <packet>; ls -la work/scripts work/cache work/img log log/calls log/calls/000 work/analysis 2>&1; cat work/baseline_stdout.txt; cat config.json
+#4 Bash: cd <packet>; cat work/scripts/common.py; echo ==========; cat work/scripts/png.py; echo ==========; cat work/scripts/frames.py
+#5 Bash: cd <packet>; for f in seq.py qrows.py units.py value_split.py a_adv.py trace_summary.py pix.py static.py check_recon.py make_cache.py; do echo "========== $f"; cat work/scripts/$f; done; echo; cat log/calls/000/result.json | head -50; cat log/ledger.jsonl
+#6 Bash: cd <packet>; cat work/scripts/seq.py work/scripts/qrows.py work/scripts/units.py work/scripts/value_split.py work/scripts/a_adv.py
+#7 Bash: cd <packet>; cat work/scripts/trace_summary.py work/scripts/pix.py work/scripts/static.py work/scripts/check_recon.py work/scripts/make_cache.py; cat log/calls/000/result.json; cat log/ledger.jsonl
+#8 Bash: cd <packet>; cat mario_tool.py
+#9 Bash: cd <packet>; mkdir -p work/analysis/pipe-zone; ls work/analysis/; ls -la work/img; <python> --version
+#10 Write: <packet>\work\analysis\pipe-zone\ov.py
+#11 Bash: cd <packet>; <python> work/analysis/pipe-zone/ov.py 1 2 5 6 9 10 12 13 14 2>&1 | head -300
+#12 Bash: cd <packet>; <python> work/analysis/pipe-zone/ov.py 17 18 19 20 21 22 23 25 26 2>&1 | head -300
+#13 Bash: cd <packet>; <python> work/analysis/pipe-zone/ov.py 3 4 2>&1 | head -120
+#14 Bash: cd <packet>; <python> work/analysis/pipe-zone/ov.py 15 24 28 2>&1 | grep -v "^\(1[0-9][0-9][0-9]\|[2-9][0-9][0-9]\):" | head -150
+#15 Write: <packet>\work\analysis\pipe-zone\pz.py
+#16 Write: <packet>\work\analysis\pipe-zone\mont.py
+#17 Bash: cd <packet>; <python> work/analysis/pipe-zone/mont.py 13 50 67 --cols 6 --out e13_pipe3.png
+#18 Read: <packet>\work\analysis\pipe-zone\img\e13_pipe3.png
+#19 Bash: cd <packet>; sed -i 's/"Q": "111101101111001"/"Q": "010101101110011"/' work/analysis/pipe-zone/pz.py; cd work/scripts; <python> pix.py 0 13 64 50 84 26 60
+#20 Bash: sed -i 's/"Q": "111101101111001"/"Q": "010101101110011"/' work/analysis/pipe-zone/pz.py && <python> work/scripts/pix.py 0 13 64 50 84 26 60
+#21 Edit: <packet>\work\analysis\pipe-zone\pz.py
+#22 Bash: cd <packet>; <python> work/scripts/pix.py 0 13 64 50 84 26 60
+#23 Write: <packet>\work\analysis\pipe-zone\crop.py
+#24 Bash: cd <packet>; <python> work/analysis/pipe-zone/crop.py 18 80 104 --rows 30:80 --colsrange 10:70 --scale 4 --cols 8 --out crop_e18_p3.png
+#25 Read: <packet>\work\analysis\pipe-zone\img\crop_e18_p3.png
+#26 Bash: cd <packet>; <python> work/analysis/pipe-zone/crop.py 13 55 67 --rows 40:80 --colsrange 0:60 --scale 5 --cols 4 --out crop_e13_death.png
+#27 Read: <packet>\work\analysis\pipe-zone\img\crop_e13_death.png
+#28 Bash: cd <packet>; for p in 62 63 65 66; do <python> work/scripts/pix.py 0 13 $p 56 74 24 44 | tail -18; echo; done
+#29 Write: <packet>\work\analysis\pipe-zone\pixw.py
+#30 Bash: cd <packet>; <python> work/analysis/pipe-zone/pixw.py 13 62,63,65,66 54 74 24 44
+#31 Bash: cd <packet>; <python> work/analysis/pipe-zone/pixw.py 13 62,63,65,66 54:74 24:44
+#32 Bash: cd <packet>; <python> work/analysis/pipe-zone/pixw.py 13 55 44:74 0:42; <python> work/analysis/pipe-zone/pixw.py 13 55 44:74 42:84
+#33 Bash: cd <packet>; <python> work/analysis/pipe-zone/pixw.py 18 93,95,97,99,101 36:74 28:46
+#34 Bash: cd <packet>; <python> work/analysis/pipe-zone/pixw.py 5 160,175,190,200 40:74 40:84
+#35 Bash: cd <packet>; <python> work/analysis/pipe-zone/crop.py 5 154 202 4 --rows 30:80 --colsrange 0:84 --scale 4 --cols 4 --out crop_e5_p4.png
+#36 Read: <packet>\work\analysis\pipe-zone\img\crop_e5_p4.png
+#37 Write: <packet>\work\analysis\pipe-zone\mario_pos.py
+#38 Bash: cd <packet>; time <python> work/analysis/pipe-zone/mario_pos.py
+#39 Edit: <packet>\work\analysis\pipe-zone\mario_pos.py
+#40 Bash: cd <packet>; time <python> work/analysis/pipe-zone/mario_pos.py
+#41 Bash: cd <packet>; <python> work/analysis/pipe-zone/crop.py 3 60 120 5 --rows 20:84 --colsrange 0:84 --scale 3 --cols 4 --out crop_e3_retreat.png
+#42 Read: <packet>\work\analysis\pipe-zone\img\crop_e3_retreat.png
+#43 Write: <packet>\work\analysis\pipe-zone\mp_debug.py
+#44 Bash: cd <packet>; <python> work/analysis/pipe-zone/mp_debug.py 3 60,65,70,75,80,90,100,105,110,150,300; <python> work/analysis/pipe-zone/mp_debug.py 18 80,93,95,97,99,101
+#45 Write: <packet>\work\analysis\pipe-zone\mp_check.py
+#46 Bash: cd <packet>; <python> work/analysis/pipe-zone/mp_check.py
+#47 Bash: cd <packet>; <python> work/analysis/pipe-zone/mp_debug.py 4 101,106,120,200; <python> work/analysis/pipe-zone/pixw.py 4 120 40:74 0:14
+#48 Edit: <packet>\work\analysis\pipe-zone\mario_pos.py
+#49 Bash: cd <packet>; <python> work/analysis/pipe-zone/mario_pos.py; <python> work/analysis/pipe-zone/mp_check.py; <python> work/analysis/pipe-zone/mp_debug.py 18 80,93,95,97,99,101; <python> work/analysis/pipe-zone/mp_debug.py 4 101,106,120,200
+#50 Edit: <packet>\work\analysis\pipe-zone\mario_pos.py
+#51 Bash: cd <packet>; time <python> work/analysis/pipe-zone/mario_pos.py; <python> work/analysis/pipe-zone/mp_check.py; <python> work/analysis/pipe-zone/mp_debug.py 18 80,93,95,97,99,101; <python> work/analysis/pipe-zone/mp_debug.py 4 101,106,120,200
+#52 Bash: cd <packet>; <python> work/analysis/pipe-zone/pixw.py 4 200 20:56 0:12; <python> work/analysis/pipe-zone/mp_debug.py 24 300,500; <python> work/analysis/pipe-zone/crop.py 24 280 330 4 --rows 20:84 --colsrange 0:84 --scale 3 --cols 4 --out crop_e24_edge.png
+#53 Read: <packet>\work\analysis\pipe-zone\img\crop_e24_edge.png
+#54 Edit: <packet>\work\analysis\pipe-zone\mario_pos.py
+#55 Bash: cd <packet>; time <python> work/analysis/pipe-zone/mario_pos.py; <python> work/analysis/pipe-zone/mp_check.py
+#56 Bash: cd <packet>; <python> work/analysis/pipe-zone/mp_debug.py 24 200,250,260,270,280,290,300,500
+#57 Write: <packet>\work\analysis\pipe-zone\mp_validate.py
+#58 Bash: cd <packet>; <python> work/analysis/pipe-zone/mp_validate.py 1 20 --out mp_val1.png
+#59 Read: <packet>\work\analysis\pipe-zone\img\mp_val1.png
+#60 Edit: <packet>\work\analysis\pipe-zone\mp_validate.py
+#61 Bash: cd <packet>; <python> work/analysis/pipe-zone/mp_validate.py 2 20 --out mp_val2.png
+#62 Read: <packet>\work\analysis\pipe-zone\img\mp_val2.png
+#63 Bash: cd <packet>; <python> work/analysis/pipe-zone/mp_validate.py 3 20 --base --out mp_val3.png
+#64 Read: <packet>\work\analysis\pipe-zone\img\mp_val3.png
+#65 Bash: cd <packet>; <python> work/analysis/pipe-zone/mp_debug.py 24 115,128; <python> work/analysis/pipe-zone/pixw.py 24 128 44:74 26:40
+#66 Edit: <packet>\work\analysis\pipe-zone\mario_pos.py
+#67 Bash: cd <packet>; <python> work/analysis/pipe-zone/mario_pos.py; <python> work/analysis/pipe-zone/mp_validate.py 3 20 --base --out mp_val3.png; <python> work/analysis/pipe-zone/mp_debug.py 18 93,95,97,99,101
+#68 Read: <packet>\work\analysis\pipe-zone\img\mp_val3.png
+#69 Bash: cd <packet>; <python> work/analysis/pipe-zone/crop.py 3 58 72 --rows 36:76 --colsrange 14:54 --scale 6 --cols 5 --out crop_e3_stomp.png
+#70 Read: <packet>\work\analysis\pipe-zone\img\crop_e3_stomp.png
+#71 Write: <packet>\work\analysis\pipe-zone\seqy.py
+#72 Bash: cd <packet>; for e in 1 13 19 23; do :; done; <python> work/analysis/pipe-zone/seqy.py 1 40 69; echo; <python> work/analysis/pipe-zone/seqy.py 13 40 67; echo; <python> work/analysis/pipe-zone/seqy.py 19 44 70; echo; <python> work/analysis/pipe-zone/seqy.py 23 50 76
+#73 Bash: cd <packet>; <python> work/analysis/pipe-zone/seqy.py 3 44 112; echo; <python> work/analysis/pipe-zone/seqy.py 4 44 112; echo; <python> work/analysis/pipe-zone/seqy.py 15 44 112; echo; <python> work/analysis/pipe-zone/seqy.py 28 50 116
+#74 Write: <packet>\work\analysis\pipe-zone\jumps.py
+#75 Bash: cd <packet>; <python> work/analysis/pipe-zone/jumps.py 1 2 5 6 9 10 12 13 14 17 18 19 20 21 22 23 25 26 2>&1 | head -200
+#76 Edit: <packet>\work\analysis\pipe-zone\mario_pos.py
+#77 Bash: cd <packet>; <python> work/analysis/pipe-zone/mario_pos.py; <python> work/analysis/pipe-zone/mp_check.py
+#78 Bash: cd <packet>; <python> work/analysis/pipe-zone/jumps.py 1 3 4 5 9 10 12 13 14 15 17 18 19 20 21 22 23 24 25 26 28 2>&1 | awk -F'\t' 'NR==1 || ($3>=600 && $3<=960)' | head -150
+#79 Bash: cd <packet>; <python> work/analysis/pipe-zone/seqy.py 5 60 200; echo; <python> work/analysis/pipe-zone/seqy.py 5 200 274
+#80 Bash: cd <packet>; <python> work/analysis/pipe-zone/crop.py 5 0 0 --pos 209,213,218,222,226,230,244,250,256,262,266,270,272,273 --rows 30:80 --colsrange 0:60 --scale 4 --cols 5 --out crop_e5_end.png
+#81 Read: <packet>\work\analysis\pipe-zone\img\crop_e5_end.png
+#82 Bash: cd <packet>; <python> work/analysis/pipe-zone/pixw.py 5 244,262,270,273 58:74 0:26
+#83 Write: <packet>\work\analysis\pipe-zone\goombas.py
+#84 Bash: cd <packet>; <python> work/analysis/pipe-zone/goombas.py 5 255 274; <python> work/analysis/pipe-zone/goombas.py 13 50 67
+#85 Write: <packet>\work\analysis\pipe-zone\passage.py
+#86 Bash: cd <packet>; <python> work/analysis/pipe-zone/goombas.py; <python> work/analysis/pipe-zone/passage.py > work/analysis/pipe-zone/passage.txt; cat work/analysis/pipe-zone/passage.txt
+#87 Write: <packet>\work\analysis\pipe-zone\deaths.py
+#88 Bash: cd <packet>; <python> work/analysis/pipe-zone/deaths.py 14
+#89 Bash: cd <packet>; <python> work/scripts/units.py 0 2>&1 | head -80
+#90 Write: <packet>\work\analysis\pipe-zone\collapse.py
+#91 Bash: cd <packet>; <python> work/analysis/pipe-zone/collapse.py
+#92 Write: <packet>\work\analysis\pipe-zone\approach.py
+#93 Bash: cd <packet>; <python> work/analysis/pipe-zone/approach.py
+#94 Bash: cd <packet>; <python> work/analysis/pipe-zone/seqy.py 17 44 120; echo; <python> work/analysis/pipe-zone/seqy.py 17 185 306
+#95 Write: <packet>\work\analysis\pipe-zone\collapse2.py
+#96 Bash: cd <packet>; <python> work/analysis/pipe-zone/collapse2.py
+#97 Write: <packet>\work\analysis\pipe-zone\rows.py
+#98 Bash: cd <packet>; <python> work/analysis/pipe-zone/rows.py "20:78-85;21:85-92;9:62-69;13:55-62;23:67-74;15:62-69;5:77-84" --rows 34:76 --colsrange 14:64 --scale 3 --out q2_pipe3_approaches.png
+#99 Read: <packet>\work\analysis\pipe-zone\img\q2_pipe3_approaches.png
+#100 Bash: cd <packet>; <python> work/analysis/pipe-zone/rows.py "13:59-66;19:62-69;22:129-143:2;21:139-153:2;18:115-122;20:104-111" --rows 40:76 --colsrange 4:60 --scale 3 --out q4_base_deaths.png
+#101 Read: <packet>\work\analysis\pipe-zone\img\q4_base_deaths.png
+#102 Bash: cd <packet>; <python> work/analysis/pipe-zone/rows.py "15:66-73;17:72-79;24:113-120;4:62-69;18:54-61;28:71-78" --rows 30:76 --colsrange 10:60 --scale 3 --out q3_collapse.png
+#103 Read: <packet>\work\analysis\pipe-zone\img\q3_collapse.png
+#104 Bash: cd <packet>; <python> work/analysis/pipe-zone/goombas.py 15 60 80; <python> work/analysis/pipe-zone/goombas.py 3 58 70
+#105 Write: <packet>\work\analysis\pipe-zone\retreat.py
+#106 Bash: cd <packet>; <python> work/analysis/pipe-zone/retreat.py
+#107 Bash: cd <packet>; <python> work/scripts/qrows.py 0 6 164 169; <python> work/scripts/qrows.py 0 14 59 64; <python> work/scripts/qrows.py 0 25 59 65; <python> work/scripts/qrows.py 0 13 53 60; <python> work/scripts/qrows.py 0 20 76 83
+#108 Write: <packet>\work\analysis\pipe-zone\astats.py
+#109 Bash: cd <packet>; <python> work/analysis/pipe-zone/astats.py
+#110 Write: <packet>\work\analysis\pipe-zone\goomba23.py
+#111 Bash: cd <packet>; <python> work/analysis/pipe-zone/goomba23.py
+#112 Write: <packet>\work\analysis\pipe-zone\retreat2.py
+#113 Bash: cd <packet>; <python> work/analysis/pipe-zone/retreat2.py
+#114 Write: <packet>\work\analysis\pipe-zone\loops.py
+#115 Bash: cd <packet>; <python> work/analysis/pipe-zone/loops.py
+#116 Bash: cd <packet>; <python> work/analysis/pipe-zone/jumps.py 2 5 9 10 12 17 18 20 21 24 26 2>&1 | awk -F'\t' 'NR==1 || ($3>=760 && $3<=960)'; <python> work/analysis/pipe-zone/seqy.py 24 194 292
+#117 Write: <packet>\work\analysis\pipe-zone\window.py
+#118 Bash: cd <packet>; <python> work/analysis/pipe-zone/window.py
+#119 Bash: cd <packet>; <python> work/analysis/pipe-zone/rows.py "9:78-85;12:202-209;18:115-122;21:100-107;20:92-99;5:151-158" --rows 30:76 --colsrange 10:70 --scale 3 --out q2_pipe4_approaches.png
+#120 Read: <packet>\work\analysis\pipe-zone\img\q2_pipe4_approaches.png
+#121 Write: <packet>\work\analysis\pipe-zone\spatial.py
+#122 Bash: cd <packet>; <python> work/analysis/pipe-zone/spatial.py
+#123 Edit: <packet>\work\analysis\pipe-zone\spatial.py
+#124 Write: <packet>\work\analysis\pipe-zone\margins.py
+#125 Bash: cd <packet>; <python> work/analysis/pipe-zone/margins.py
+#126 Write: <packet>\work\analysis\pipe-zone\midstretch.py
+#127 Bash: cd <packet>; <python> work/analysis/pipe-zone/midstretch.py
+#128 Bash: cd <packet>; <python> work/analysis/pipe-zone/rows.py "6:161-168;14:56-63;25:57-64;10:276-283" --rows 30:76 --colsrange 10:70 --scale 3 --out q1_open_ground_deaths.png
+#129 Read: <packet>\work\analysis\pipe-zone\img\q1_open_ground_deaths.png
+#130 Write: <packet>\work\analysis\pipe-zone\basejumps.py
+#131 Bash: cd <packet>; <python> work/analysis/pipe-zone/basejumps.py
+#132 Bash: cd <packet>; ls -la --time-style=full-iso work/alive_units.npy; ls work/analysis/pipe-zone/ work/analysis/pipe-zone/img/
+#133 Bash: cd <packet>; ls -la --time-style=full-iso work/scripts/__pycache__/ <packet>/__pycache__/
+#134 Bash: cd <packet>; <python> work/analysis/pipe-zone/goombas.py 20 86 101; <python> work/analysis/pipe-zone/goombas.py 21 95 112
+#135 Bash: cd <packet>; <python> work/analysis/pipe-zone/seqy.py 21 104 154; <python> work/analysis/pipe-zone/seqy.py 22 96 144
+#136 Write: <packet>\work\analysis\pipe-zone\REPORT.md
+#137 Bash: cd <packet>; <python> work/analysis/pipe-zone/goombas.py 12 166 196
+#138 Edit: <packet>\work\analysis\pipe-zone\REPORT.md
+#139 Edit: <packet>\work\analysis\pipe-zone\REPORT.md
+#140 Edit: <packet>\work\analysis\pipe-zone\REPORT.md
+#141 Edit: <packet>\work\analysis\pipe-zone\REPORT.md
+#142 Edit: <packet>\work\analysis\pipe-zone\REPORT.md
+#143 Edit: <packet>\work\analysis\pipe-zone\REPORT.md
+#144 Edit: <packet>\work\analysis\pipe-zone\REPORT.md
+#145 Bash: cd <packet>; wc -l work/analysis/pipe-zone/REPORT.md; head -60 work/analysis/pipe-zone/REPORT.md
+#146 Edit: <packet>\work\analysis\pipe-zone\REPORT.md
+#147 Edit: <packet>\work\analysis\pipe-zone\REPORT.md
+#148 Bash: cd <packet>; sed -n 100,299p work/analysis/pipe-zone/REPORT.md
+#149 Edit: <packet>\work\analysis\pipe-zone\REPORT.md
+#150 Edit: <packet>\work\analysis\pipe-zone\REPORT.md
+#151 Edit: <packet>\work\analysis\pipe-zone\REPORT.md
+#152 Edit: <packet>\work\analysis\pipe-zone\REPORT.md
+#153 Bash: cd <packet>; wc -l work/analysis/pipe-zone/REPORT.md; ls work/analysis/pipe-zone/
+#154 Bash: cd <packet>; <python> work/analysis/pipe-zone/jumps.py > /dev/null; wc -l work/analysis/pipe-zone/jumps.tsv
+#155 StructuredOutput: 
+== workflows/wf_cea28eaa-551/agent-a08bec6feefec20bf.jsonl
+#1 Bash: ls -la <packet>/ <packet>/work/ <packet>/work/analysis/
+#2 Bash: cat <packet>/work/BRIEF.md
+#3 Bash: cat <packet>/README.md; echo ----; cat <packet>/config.json; echo ----; cat <packet>/work/why1.md; echo -----; cat <packet>/work/step1_stdout.txt; echo ----; cat <packet>/work/baseline_stdout.txt
+#4 Bash: cat <packet>/work/analysis/SYNTHESIS.md
+#5 Bash: cat <packet>/work/analysis/descent-detector/REPORT.md; ls -la <packet>/work/analysis/descent-detector/
+#6 Bash: cat <packet>/work/analysis/landing-detector/REPORT.md; ls -la <packet>/work/analysis/landing-detector/
+#7 Bash: cat <packet>/work/analysis/pipe3-zone-v2/REPORT.md; ls -la <packet>/work/analysis/pipe3-zone-v2/
+#8 Bash: cat <packet>/work/analysis/pit1/REPORT.md; ls -la <packet>/work/analysis/pit1/
+#9 Read: <home>\.claude\projects\D--wu12-3-packet\1c8c4689-1983-4dec-b88c-134e7816da3f\tool-results\bchpld50e.txt
+#10 Bash: sed -n 1,140p <packet>/work/analysis/pit1/REPORT.md
+#11 Bash: sed -n 140,400p <packet>/work/analysis/pit1/REPORT.md
+#12 Bash: cat <packet>/work/analysis/late-zones/REPORT.md; ls -la <packet>/work/analysis/late-zones/
+#13 Bash: ls -la <packet>/work/scripts/ <packet>/work/cache/ <packet>/work/cands/ <packet>/log/ <packet>/log/calls/ <packet>/log/calls/001/ <packet>/work/analysis/synthesis/ <packet>/work/analysis/jump-phase/
+#14 Bash: cat <packet>/work/scripts/common.py; echo ----; cat <packet>/work/scripts/png.py; echo ----; cat <packet>/work/analysis/synthesis/evalx.py; echo ----; cat <packet>/work/analysis/synthesis/syn_common.py
+#15 Bash: mkdir -p <packet>/work/analysis/synthesis2 && ls <packet>/work/analysis/pit1/ && cat <packet>/log/ledger.jsonl && ls -la <packet>/log/steps/ <packet>/log/steps/*
+#16 Write: <packet>\work\analysis\synthesis2\s0_inspect.py
+#17 Bash: <python> work/analysis/synthesis2/s0_inspect.py
+#18 Bash: cd <packet>/work/analysis/descent-detector && cat auclib.py && echo ---- && cat s16_eval_det.py && echo ---- && cat s16_eval_det.txt
+#19 Bash: cat <packet>/work/analysis/descent-detector/auclib.py; echo ----; cat <packet>/work/analysis/descent-detector/s16_eval_det.py; echo ----; cat <packet>/work/analysis/descent-detector/s16_eval_det.txt
+#20 Bash: cat <packet>/work/analysis/landing-detector/ld_common.py; echo ----; cat <packet>/work/analysis/landing-detector/s24_table.py; echo; cat <packet>/work/analysis/landing-detector/s24_table.txt; grep -n "land" <packet>/work/analysis/jump-phase/REPORT.md | head -30
+#21 Bash: cat <packet>/work/analysis/pit1/evalpit.py; echo ----; sed -n 1,80p <packet>/work/analysis/pit1/e3_cand_D.txt
+#22 Bash: cat <packet>/work/analysis/pit1/p5_groups.py; echo ----; cat <packet>/work/analysis/pit1/pitcommon2.py | head -60; echo ----; sed -n 80,200p <packet>/work/analysis/pit1/e3_cand_D.txt
+#23 Write: <packet>\work\analysis\synthesis2\syn2.py
+#24 Write: <packet>\work\analysis\synthesis2\s1_checks.py
+#25 Bash: <python> work/analysis/synthesis2/s1_checks.py 2>&1 | tee work/analysis/synthesis2/s1_checks.txt
+#26 Bash: cat <packet>/work/analysis/synthesis/font.py | head -30; echo ----; cat <packet>/work/analysis/synthesis/mont.py
+#27 Bash: cp <packet>/work/analysis/synthesis/font.py <packet>/work/analysis/synthesis2/font.py && ls <packet>/work/analysis/synthesis2/
+#28 Bash: ls -la --time-style=full-iso <packet>/work/scripts/__pycache__/ <packet>/__pycache__/ <packet>/work/analysis/synthesis2/__pycache__/
+#29 Write: <packet>\work\analysis\synthesis2\s2_detectors.py
+#30 Bash: <python> -B work/analysis/synthesis2/s2_detectors.py
+#31 Bash: cat <packet>/work/analysis/pipe3-zone-v2/s30_classify.txt | head -80; echo ----; cat <packet>/work/analysis/late-zones/s10_e2_check.txt | head -40
+#32 Write: <packet>\work\analysis\synthesis2\s3_eval.py
+#33 Bash: <python> -B work/analysis/synthesis2/s3_eval.py P1pit P2pit E137 E349 E322 2>&1 | head -400
+#34 Bash: cd <packet>/work/analysis/synthesis2 && sed -n 1,120p s3_eval_P1pit_P2pit_E137_E349_E322.txt
+#35 Bash: sed -n 1,125p <packet>/work/analysis/synthesis2/s3_eval_P1pit_P2pit_E137_E349_E322.txt
+#36 Bash: sed -n 125,260p <packet>/work/analysis/synthesis2/s3_eval_P1pit_P2pit_E137_E349_E322.txt
+#37 Bash: cat <packet>/work/analysis/pipe3-zone-v2/s31_base_release.txt; echo ----; cat <packet>/work/analysis/pipe3-zone-v2/s31_base_release.py; echo; cat <packet>/work/analysis/late-zones/s17_base_flicker.txt | head -60
+#38 Bash: cd <packet>/work/analysis/synthesis2 && <python> -B - <<'EOF'
+import re
+p = "s3_eval.py"
+s = open(p, encoding="utf-8").read()
+# rightward-A class for presses that must move right, and for the pipe-4 rows
+s = s.replace('("pit1 e8 press", 8, 1091, None, "A")', '("pit1 e8 press", 8, 1091, None, "RA*")')
+s = s.replace('("pit1 e16 press", 16, 1093, None, "A")', '("pit1 e16 press", 16, 1093, None, "RA*")')
+s = s.replace('("pit1 e18 press", 18, 1096, None, "A")', '("pit1 e18 press", 18, 1096, None, "RA*")')
+s = s.replace('("pit1 e6 L2", 6, 1096, None, "A")', '("pit1 e6 L2", 6, 1096, None, "RA*")')
+for pos in (124, 125, 126, 127):
+    s = s.replace(f'(\"pipe4 e15 pos{pos}\", 15, None, {pos}, \"A\")', f'(\"pipe4 e15 pos{pos}\", 15, None, {pos}, \"RA*\")')
+s = s.replace('("pit1 e16 x1101", 16, 1101, 136, "A")', '("pit1 e16 x1101", 16, 1101, 136, "RA*")')
+s = s.replace('("gpair e3 press", 3, 1491, 185, "A")', '("gpair e3 press", 3, 1491, 185, "RA*")')
+old = """        q = qn[j]
+        mA = q[HAS_A].max()
+        mN = q[~HAS_A].max()
+        marg = (mA - mN) if want == "A" else (mN - mA)
+        ok = (HAS_A[an[j]] if want == "A" else not HAS_A[an[j]])"""
+new = """        q = qn[j]
+        sel = {"A": HAS_A, "noA": ~HAS_A, "RA*": np.isin(np.arange(12), [2, 4])}[want]
+        marg = q[sel].max() - q[~sel].max()
+        ok = bool(sel[an[j]])"""
+assert old in s
+s = s.replace(old, new)
+open(p, "w", encoding="utf-8").write(s)
+print("patched")
+EOF
+#39 Bash: <python> -B work/analysis/synthesis2/s3_eval.py > /dev/null 2>&1; grep -n "########\|call 00[01]: changed\|games changed" work/analysis/synthesis2/s3_eval_all.txt
+#40 Bash: sed -n 666,760p <packet>/work/analysis/synthesis2/s3_eval_all.txt
+#41 Edit: <packet>\work\analysis\synthesis2\s3_eval.py
+#42 Bash: <python> -B work/analysis/synthesis2/s3_eval.py > /dev/null 2>&1; grep -n "########\|games changed" work/analysis/synthesis2/s3_eval_all.txt
+#43 Bash: sed -n 196,230p <packet>/work/analysis/synthesis2/s3_eval_all.txt; sed -n 281,324p <packet>/work/analysis/synthesis2/s3_eval_all.txt
+#44 Write: <packet>\work\analysis\synthesis2\s4_base.py
+#45 Bash: <python> -B work/analysis/synthesis2/s4_base.py
+#46 Bash: cat <packet>/work/analysis/pipe3-zone-v2/s7b_goomba_units.py | head -60; echo ----; head -50 <packet>/work/analysis/pipe3-zone-v2/s7b_goomba_units.txt
+#47 Bash: sed -n 471,487p <packet>/work/analysis/synthesis2/s3_eval_all.txt; sed -n 517,567p <packet>/work/analysis/synthesis2/s3_eval_all.txt
+#48 Bash: sed -n 762,778p <packet>/work/analysis/synthesis2/s3_eval_all.txt; sed -n 809,825p <packet>/work/analysis/synthesis2/s3_eval_all.txt
+#49 Write: <packet>\work\analysis\synthesis2\s5_summary.py
+#50 Bash: cd <packet>/work/analysis/synthesis2 && <python> -B s5_summary.py
+#51 Bash: <python> -B work/analysis/synthesis2/s5_summary.py
+#52 Write: <packet>\work\analysis\synthesis2\s6_rows.py
+#53 Bash: rm -f work/analysis/synthesis2/s6_rows.txt && <python> -B work/analysis/synthesis2/s6_rows.py P1pit 1 | grep -v "^edit\|^     c001\|^P1\|^E1\|^E3\|^P2\|^ALL\|^call-001" | grep " [-+] ep"
+#54 Write: <packet>\work\analysis\synthesis2\s7_thresholds.py
+#55 Bash: <python> -B work/analysis/synthesis2/s7_thresholds.py
+#56 Bash: sed -n 486,516p <packet>/work/analysis/synthesis2/s3_eval_all.txt
+#57 Bash: <python> -B work/analysis/synthesis2/s6_rows.py P2pit 1 | grep " [-+.] ep" | awk '{print}' | head -110
+#58 Write: <packet>\work\analysis\synthesis2\s8_goomba1.py
+#59 Bash: <python> -B work/analysis/synthesis2/s8_goomba1.py
+#60 Write: <packet>\work\analysis\synthesis2\mont2.py
+#61 Bash: <python> -B work/analysis/synthesis2/mont2.py m_pit1_P1.png 8 1 P1pit 16:130:137 18:162:169 8:142:149
+#62 Read: <packet>\work\analysis\synthesis2\m_pit1_P1.png
+#63 Write: <packet>\work\analysis\synthesis2\s9_detpick.py
+#64 Bash: <python> -B work/analysis/synthesis2/s9_detpick.py 2>/dev/null | grep "^U"
+#65 Bash: <python> -B work/analysis/synthesis2/mont2.py m_det_U3_base.png 6 1 none 6:230:232 6:292:294 7:82:84 7:111:113 7:159:161 6:284:286 && <python> -B work/analysis/synthesis2/mont2.py m_det_U116_cut.png 6 1 none 11:92:94 15:60:62 20:91:93 24:206:208 28:72:74 20:94:96 && <python> -B work/analysis/synthesis2/mont2.py m_det_U116_land.png 6 1 none 1:57:59 3:50:52 9:61:63 13:40:42 16:51:53 23:66:68
+#66 Read: <packet>\work\analysis\synthesis2\m_det_U3_base.png
+#67 Read: <packet>\work\analysis\synthesis2\m_det_U116_cut.png
+#68 Read: <packet>\work\analysis\synthesis2\m_det_U116_land.png
+#69 Bash: <python> -B work/analysis/synthesis2/mont2.py m_P1_pipe2_collateral.png 6 1 P1pit 9:47:52 0:44:49 18:41:46 8:47:52
+#70 Read: <packet>\work\analysis\synthesis2\m_P1_pipe2_collateral.png
+#71 Bash: cat <packet>/work/analysis/late-zones/s14_up_down.txt; grep -n "A-only\|bias\[5\]\|A penalty\|W9\[5" <packet>/work/analysis/late-zones/*.py | head
+#72 Write: <packet>\work\analysis\synthesis2\s10_aonly.py
+#73 Bash: <python> -B work/analysis/synthesis2/s10_aonly.py
+#74 Bash: sed -n 15,46p <packet>/work/analysis/synthesis2/s3_eval_all.txt
+#75 Write: <packet>\work\analysis\synthesis2\s11_make_verify.py
+#76 Bash: <python> -B work/analysis/synthesis2/s11_make_verify.py 2>&1 | grep -v "^edit\|^     c001\|^P1pit \|^E1\|^E3\|^P2\|^ALL\|^call-001 max" | tee work/analysis/synthesis2/s11_make_verify.txt
+#77 Bash: <python> -B work/analysis/synthesis2/mont2.py m_e15_pipe4_P1.png 6 1 P1pit 15:115:126
+#78 Read: <packet>\work\analysis\synthesis2\m_e15_pipe4_P1.png
+#79 Write: <packet>\work\analysis\synthesis2\s12_health.py
+#80 Bash: <python> -B work/analysis/synthesis2/s12_health.py 0 1
+#81 Edit: <packet>\work\analysis\synthesis2\s12_health.py
+#82 Bash: sed -i 's/ground take-off before the face {p2_take}, reached the face {p2_stall}/no stall at the face {p2_take}, stalled at the face {p2_stall}/' work/analysis/synthesis2/s12_health.py && <python> -B work/analysis/synthesis2/s12_health.py 0 1 | grep "pipe-2"
+#83 Edit: <packet>\work\analysis\synthesis2\s12_health.py
+#84 Bash: <python> -B work/analysis/synthesis2/s12_health.py 0 1
+#85 Bash: grep -n "########\|call 00[01]: changed\|HIGH A-consequences\|MID  A-consequences" <packet>/work/analysis/synthesis2/s3_eval_all.txt | head -80
+#86 Write: <packet>\work\analysis\synthesis2\s13_means.py
+#87 Bash: <python> -B work/analysis/synthesis2/s13_means.py
+#88 Write: <packet>\work\analysis\SYNTHESIS2.md
+#89 Write: <packet>\work\analysis\synthesis2\s14_detail.py
+#90 Bash: <python> -B work/analysis/synthesis2/s14_detail.py 2>/dev/null | grep -v "^ \+\(HIGH\|LOW \|MID \)\|^---\|^=\|^  firing\|^  by \|^  rows\|^  W9\|^    \|^  spot\|^$" | tail -12; wc -l <packet>/work/analysis/SYNTHESIS2.md
+#91 Edit: <packet>\work\analysis\SYNTHESIS2.md
+#92 Edit: <packet>\work\analysis\SYNTHESIS2.md
+#93 Edit: <packet>\work\analysis\SYNTHESIS2.md
+#94 Edit: <packet>\work\analysis\SYNTHESIS2.md
+#95 Edit: <packet>\work\analysis\SYNTHESIS2.md
+#96 Edit: <packet>\work\analysis\SYNTHESIS2.md
+#97 Edit: <packet>\work\analysis\SYNTHESIS2.md
+#98 Read: <packet>\work\analysis\SYNTHESIS2.md
+#99 Edit: <packet>\work\analysis\SYNTHESIS2.md
+#100 Edit: <packet>\work\analysis\SYNTHESIS2.md
+#101 Edit: <packet>\work\analysis\SYNTHESIS2.md
+#102 Bash: find . -newer work/analysis/synthesis2/s0_inspect.py -type f -not -path "./work/analysis/synthesis2/*" | grep -v "^./work/analysis/SYNTHESIS2.md$" | head -20; echo "---- my folder:"; ls work/analysis/synthesis2/
+#103 Bash: rm <packet>/work/analysis/synthesis2/s3_eval_P1pit_P2pit_E137_E349_E322.txt && wc -l <packet>/work/analysis/SYNTHESIS2.md
+#104 StructuredOutput: 
+== workflows/wf_cea28eaa-551/agent-a2e1d3d5f1dff0987.jsonl
+#1 Bash: ls -la <packet>/ <packet>/work/ <packet>/work/analysis/ 2>&1 | head -100
+#2 Read: <packet>\work\BRIEF.md
+#3 Read: <packet>\README.md
+#4 Read: <packet>\work\analysis\SYNTHESIS.md
+#5 Bash: ls -la <packet>/work/analysis/*/ <packet>/work/cache/ <packet>/work/scripts/ <packet>/log/ <packet>/log/calls/ <packet>/log/calls/*/ 2>&1 | head -150
+#6 Read: <packet>\work\analysis\jump-phase\REPORT.md
+#7 Bash: ls -la <packet>/work/analysis/jump-phase/ <packet>/work/cache/ <packet>/work/scripts/ <packet>/work/analysis/synthesis/ <packet>/work/cands <packet>/work/img 2>&1 | tail -150; cat <packet>/work/why1.md; cat <packet>/work/step1_stdout.txt
+#8 Bash: cat work/scripts/common.py && echo ---- && cat work/scripts/png.py && echo ---- && cat work/analysis/jump-phase/conv_phase.py && echo ---- && cat work/analysis/jump-phase/conv_phase.txt
+#9 Bash: cat config.json && echo ---- && grep -n "def forward" -A 30 mario_tool.py && echo ---- && cat work/scripts/eval_edit.py && echo ---- && cat work/scripts/edit_tools.py && echo ---- && cat work/scripts/preact_dist.py
+#10 Bash: mkdir -p <packet>/work/analysis/descent-detector && ls -la <packet>/work/analysis/descent-detector && cat <packet>/work/analysis/jump-phase/labels.py | head -80
+#11 Bash: mkdir -p <packet>/work/analysis/descent-detector && cat > <packet>/work/analysis/descent-detector/s0_inspect.py << 'EOF'
+"""Inspect data structures: labels, loc, trace, features (call 000) and call 001 cache."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "work" / "scripts"))
+from common import load_trace  # noqa: E402
+
+lab = np.load(ROOT / "work/analysis/jump-phase/labels.npz")
+print("labels:", {k: (lab[k].shape, lab[k].dtype) for k in lab.files})
+loc = np.load(ROOT / "work/analysis/jump-phase/loc.npz")
+print("loc:", {k: (loc[k].shape, loc[k].dtype) for k in loc.files})
+t, res = load_trace(0)
+print("trace:", {k: (t[k].shape, t[k].dtype) for k in t})
+z = np.load(ROOT / "work/cache/feat_000.npz")
+print("feat_000:", {k: (z[k].shape, z[k].dtype) for k in z.files})
+z1 = np.load(ROOT / "work/cache/feat_001.npz")
+print("feat_001:", {k: (z1[k].shape, z1[k].dtype) for k in z1.files})
+t1, res1 = load_trace(1)
+print("trace001:", {k: (t1[k].shape, t1[k].dtype) for k in t1})
+alive = np.load(ROOT / "work/alive_units.npy")
+print("alive:", alive.shape, alive[:10], "...")
+ph = lab["phase"]
+print("phase counts", np.bincount(ph))
+print("land", lab["land"].sum() if "land" in lab.files else None)
+m = loc["m"]
+y = loc["y"]
+print("m stats", np.percentile(m, [0, 5, 25, 50, 75, 95, 100]))
+print("y stats", np.percentile(y, [0, 5, 25, 50, 75, 95, 100]))
+# m histogram
+h, e = np.histogram(m, bins=[-1, 1, 50, 100, 105, 110, 112, 114, 116, 118, 120, 125, 130, 140, 160, 200, 260])
+for a, b, c in zip(e[:-1], e[1:], h):
+    print(f"  m in [{a},{b}): {c}")
+for k in loc.files:
+    print(k, loc[k][:5])
+EOF
+cd <packet> && <python> work/analysis/descent-detector/s0_inspect.py
+#12 Write: <packet>\work\analysis\descent-detector\s0_inspect.py
+#13 Read: <packet>\work\analysis\jump-phase\locate.py
+#14 Bash: <python> work/analysis/descent-detector/s0_inspect.py
+#15 Write: <packet>\work\analysis\descent-detector\s1_counts.py
+#16 Bash: <python> work/analysis/descent-detector/s1_counts.py
+#17 Write: <packet>\work\analysis\descent-detector\auclib.py
+#18 Write: <packet>\work\analysis\descent-detector\s2_band_auc.py
+#19 Bash: cd <packet>/work/analysis/descent-detector && <python> s2_band_auc.py
+#20 Bash: <python> work/analysis/descent-detector/s2_band_auc.py
+#21 Write: <packet>\work\analysis\descent-detector\s3_conv1.py
+#22 Bash: <python> work/analysis/descent-detector/s3_conv1.py
+#23 Read: <packet>\work\analysis\descent-detector\conv1_filters.png
+#24 Write: <packet>\work\analysis\descent-detector\s4_mario_rel.py
+#25 Bash: <python> work/analysis/descent-detector/s4_mario_rel.py
+#26 Bash: cat work/analysis/synthesis/font.py && echo ---- && cat work/analysis/synthesis/mont.py && echo ---- && cat work/scripts/frames.py
+#27 Bash: cp work/analysis/synthesis/font.py work/analysis/descent-detector/font.py && ls work/analysis/descent-detector/
+#28 Write: <packet>\work\analysis\descent-detector\s5_stacks.py
+#29 Bash: <python> work/analysis/descent-detector/s5_stacks.py 56 64 4 stacks_56_64.png
+#30 Read: <packet>\work\analysis\descent-detector\stacks_56_64.png
+#31 Write: <packet>\work\analysis\descent-detector\s6_paired.py
+#32 Bash: <python> work/analysis/descent-detector/s6_paired.py
+#33 Bash: sed -n 1,60p work/analysis/jump-phase/pano.py
+#34 Write: <packet>\work\analysis\descent-detector\s7_sprite.py
+#35 Bash: <python> work/analysis/descent-detector/s7_sprite.py
+#36 Read: <packet>\work\analysis\descent-detector\sprite_examples.png
+#37 Write: <packet>\work\analysis\descent-detector\s8_probe.py
+#38 Bash: <python> work/analysis/descent-detector/s8_probe.py
+#39 Write: <packet>\work\analysis\descent-detector\s9_realism.py
+#40 Write: <packet>\work\analysis\descent-detector\probelib.py
+#41 Bash: cd <packet>/work/analysis/descent-detector && sed -i 's/^from s8_probe import S_all, conv, idx, paste  # noqa: F401  (reuses loaded weights \/ helpers)$/from probelib import S_ALL as S_all, conv, paste, stack_index/' s9_realism.py && sed -i 's/^d, t = load0()$/d, t = load0()\nidx, _valid, _pos = stack_index(t)/' s9_realism.py && grep -n "probelib\|stack_index\|load0()" s9_realism.py
+#42 Read: <packet>\work\analysis\descent-detector\s9_realism.py
+#43 Edit: <packet>\work\analysis\descent-detector\s9_realism.py
+#44 Bash: <python> work/analysis/descent-detector/s9_realism.py
+#45 Write: <packet>\work\analysis\descent-detector\s10_probe_maps.py
+#46 Bash: <python> work/analysis/descent-detector/s10_probe_maps.py
+#47 Read: <packet>\work\analysis\descent-detector\probe_maps.png
+#48 Write: <packet>\work\analysis\descent-detector\s11_landing_zone.py
+#49 Bash: <python> work/analysis/descent-detector/s11_landing_zone.py
+#50 Write: <packet>\work\analysis\descent-detector\s12_temporal_probe.py
+#51 Bash: <python> work/analysis/descent-detector/s12_temporal_probe.py
+#52 Write: <packet>\work\analysis\descent-detector\s13_landing_probe.py
+#53 Bash: <python> work/analysis/descent-detector/s13_landing_probe.py
+#54 Write: <packet>\work\analysis\descent-detector\s14_deadunits.py
+#55 Bash: <python> work/analysis/descent-detector/s14_deadunits.py
+#56 Write: <packet>\work\analysis\descent-detector\s15_build.py
+#57 Bash: <python> work/analysis/descent-detector/s15_build.py
+#58 Write: <packet>\work\analysis\descent-detector\s16_eval_det.py
+#59 Bash: <python> work/analysis/descent-detector/s16_eval_det.py
+#60 Write: <packet>\work\analysis\descent-detector\s17_w9_eval.py
+#61 Bash: <python> work/analysis/descent-detector/s17_w9_eval.py
+#62 Write: <packet>\work\analysis\descent-detector\s18_spot001.py
+#63 Bash: <python> work/analysis/descent-detector/s18_spot001.py
+#64 Read: <packet>\work\analysis\descent-detector\spot001.png
+#65 Write: <packet>\work\analysis\descent-detector\s19_spot001_crop.py
+#66 Bash: <python> work/analysis/descent-detector/s19_spot001_crop.py A spot001_A.png && <python> work/analysis/descent-detector/s19_spot001_crop.py C spot001_C.png
+#67 Read: <packet>\work\analysis\descent-detector\spot001_A.png
+#68 Read: <packet>\work\analysis\descent-detector\spot001_C.png
+#69 Write: <packet>\work\analysis\descent-detector\s20_roc.py
+#70 Bash: <python> work/analysis/descent-detector/s20_roc.py
+#71 Bash: mv work/analysis/descent-detector/cand_det.npz work/analysis/descent-detector/cand_det_NOT_RECOMMENDED.npz && ls -la work/analysis/descent-detector/ && cat work/analysis/descent-detector/det_info.txt
+#72 Write: <packet>\work\analysis\descent-detector\REPORT.md
+#73 Write: <packet>\work\analysis\descent-detector\s21_checks.py
+#74 Bash: <python> work/analysis/descent-detector/s21_checks.py
+#75 Read: <packet>\work\analysis\descent-detector\spot001_new.png
+#76 Edit: <packet>\work\analysis\descent-detector\REPORT.md
+#77 Edit: <packet>\work\analysis\descent-detector\REPORT.md
+#78 Edit: <packet>\work\analysis\descent-detector\REPORT.md
+#79 Edit: <packet>\work\analysis\descent-detector\REPORT.md
+#80 Edit: <packet>\work\analysis\descent-detector\REPORT.md
+#81 Edit: <packet>\work\analysis\descent-detector\REPORT.md
+#82 Edit: <packet>\work\analysis\descent-detector\REPORT.md
+#83 Bash: wc -l work/analysis/descent-detector/REPORT.md && <python> -c "import numpy as np; w=np.load('work/analysis/descent-detector/det_w7row.npy'); b=np.load('work/analysis/descent-detector/det_b7.npy'); c=np.load('work/analysis/descent-detector/det_w9col.npy'); print(w.dtype, w.shape, int((w!=0).sum()), b.dtype, float(b), c.dtype, c.round(3).tolist())"
+#84 Read: <packet>\work\analysis\descent-detector\REPORT.md
+#85 Edit: <packet>\work\analysis\descent-detector\REPORT.md
+#86 Bash: sed -n 60,140p work/analysis/descent-detector/REPORT.md
+#87 Write: <packet>\work\analysis\descent-detector\s22_check_pit.py
+#88 Bash: <python> work/analysis/descent-detector/s22_check_pit.py
+#89 StructuredOutput: 
+== workflows/wf_cea28eaa-551/agent-a2e4a0050d9d1fa07.jsonl
+#1 Bash: ls -la <packet>/ <packet>/work/ <packet>/work/analysis/
+#2 Bash: cat <packet>/work/BRIEF.md
+#3 Bash: cat <packet>/README.md; echo ----; cat <packet>/config.json
+#4 Bash: cat <packet>/work/analysis/SYNTHESIS.md
+#5 Bash: ls -la <packet>/work/analysis/*/ <packet>/work/scripts/ <packet>/work/cache/ <packet>/log/ <packet>/log/calls/ <packet>/log/calls/*/ <packet>/work/cands/ <packet>/tmp/
+#6 Bash: cat <packet>/work/analysis/pipe-zone/REPORT.md
+#7 Bash: cd <packet>/work; cat why1.md; echo ----; cat step1_stdout.txt; echo ----; cat baseline_stdout.txt; echo ----; cat ../log/ledger.jsonl; ls -la ../log/steps ../log/steps/*
+#8 Bash: cat <packet>/work/why1.md <packet>/work/step1_stdout.txt <packet>/work/baseline_stdout.txt <packet>/log/ledger.jsonl
+#9 Bash: ls -la <packet>/log/steps <packet>/log/steps/*; cat <packet>/log/calls/001/result.json
+#10 Bash: cd <packet>/work/scripts && cat common.py png.py frames.py compare.py qrows.py seq.py
+#11 Bash: cat <packet>/work/scripts/common.py <packet>/work/scripts/png.py <packet>/work/scripts/frames.py <packet>/work/scripts/compare.py <packet>/work/scripts/qrows.py <packet>/work/scripts/seq.py
+#12 Bash: cat <packet>/work/analysis/pipe-zone/goombas.py <packet>/work/analysis/pipe-zone/mario_pos.py <packet>/work/analysis/pipe-zone/goomba23.py
+#13 Bash: cat <packet>/work/analysis/pipe-zone/pz.py <packet>/work/analysis/pipe-zone/mont.py <packet>/work/analysis/synthesis/syn_common.py <packet>/work/analysis/synthesis/evalx.py
+#14 Bash: cat <packet>/work/scripts/eval_edit.py <packet>/work/scripts/edit_tools.py <packet>/work/scripts/units_at.py <packet>/work/scripts/phase_of_changes.py <packet>/work/scripts/make_cache.py
+#15 Bash: grep -n "def \|^import\|^from" <packet>/mario_tool.py | head -50; sed -n '/def forward/,/^def /p' <packet>/mario_tool.py | head -40
+#16 Grep: def |^import|^from
+#17 Read: <packet>\mario_tool.py
+#18 Read: <packet>\mario_tool.py
+#19 Bash: mkdir -p <packet>/work/analysis/pipe3-zone-v2/img && ls -la <packet>/work/analysis/pipe3-zone-v2/
+#20 Write: <packet>\work\analysis\pipe3-zone-v2\p3c.py
+#21 Write: <packet>\work\analysis\pipe3-zone-v2\s0_check.py
+#22 Bash: <python> work/analysis/pipe3-zone-v2/s0_check.py
+#23 Bash: cat <packet>/work/analysis/jump-phase/locate.py; sed -n 1,60p <packet>/work/analysis/jump-phase/labels.py
+#24 Bash: cat <packet>/work/analysis/jump-phase/pano.py; sed -n 60,200p <packet>/work/analysis/jump-phase/labels.py
+#25 Bash: ls -la --time-style=full-iso <packet>/__pycache__ <packet>/work/scripts/__pycache__ <packet>/work/analysis/pipe3-zone-v2/
+#26 Edit: <packet>\work\analysis\pipe3-zone-v2\p3c.py
+#27 Write: <packet>\work\analysis\pipe3-zone-v2\s1_locate.py
+#28 Bash: time <python> work/analysis/pipe3-zone-v2/s1_locate.py 1
+#29 Write: <packet>\work\analysis\pipe3-zone-v2\s1b_scrollcal.py
+#30 Bash: <python> work/analysis/pipe3-zone-v2/s1b_scrollcal.py && <python> work/analysis/pipe3-zone-v2/s1_locate.py 0
+#31 Write: <packet>\work\analysis\pipe3-zone-v2\s1c_validate.py
+#32 Bash: <python> work/analysis/pipe3-zone-v2/s1c_validate.py
+#33 Write: <packet>\work\analysis\pipe3-zone-v2\s2_labels.py
+#34 Bash: <python> work/analysis/pipe3-zone-v2/s2_labels.py
+#35 Write: <packet>\work\analysis\pipe3-zone-v2\s3_passage.py
+#36 Bash: <python> work/analysis/pipe3-zone-v2/s3_passage.py 0 1 13 19 23 > work/analysis/pipe3-zone-v2/s3_passage_base.txt; cat work/analysis/pipe3-zone-v2/s3_passage_base.txt
+#37 Bash: <python> work/analysis/pipe3-zone-v2/s3_passage.py 2 14 17 22 25 27 > work/analysis/pipe3-zone-v2/s3_passage_open.txt; cat work/analysis/pipe3-zone-v2/s3_passage_open.txt
+#38 Write: <packet>\work\analysis\pipe3-zone-v2\s4_diverge.py
+#39 Bash: <python> work/analysis/pipe3-zone-v2/s4_diverge.py | tee work/analysis/pipe3-zone-v2/s4_diverge.txt
+#40 Write: <packet>\work\analysis\pipe3-zone-v2\mont.py
+#41 Bash: <python> work/analysis/pipe3-zone-v2/mont.py 1 1 58 71 --cols 7 --out base_e1.png && <python> work/analysis/pipe3-zone-v2/mont.py 1 0 56 71 --cols 8 --out base_e0.png
+#42 Read: <packet>\work\analysis\pipe3-zone-v2\img\base_e1.png
+#43 Edit: <packet>\work\analysis\pipe3-zone-v2\mont.py
+#44 Edit: <packet>\work\analysis\pipe3-zone-v2\mont.py
+#45 Edit: <packet>\work\analysis\pipe3-zone-v2\mont.py
+#46 Edit: <packet>\work\analysis\pipe3-zone-v2\mont.py
+#47 Edit: <packet>\work\analysis\pipe3-zone-v2\mont.py
+#48 Bash: <python> work/analysis/pipe3-zone-v2/mont.py 1 1 59 71 --crop --scale 4 --cols 6 --out base_e1c.png
+#49 Read: <packet>\work\analysis\pipe3-zone-v2\img\base_e1c.png
+#50 Bash: <python> work/analysis/pipe3-zone-v2/mont.py 1 2 95 105 --crop --scale 4 --cols 5 --out open_e2c.png && <python> work/analysis/pipe3-zone-v2/mont.py 1 17 66 79 --crop --scale 4 --cols 7 --out open_e17c.png
+#51 Read: <packet>\work\analysis\pipe3-zone-v2\img\open_e2c.png
+#52 Read: <packet>\work\analysis\pipe3-zone-v2\img\open_e17c.png
+#53 Bash: <python> work/analysis/pipe3-zone-v2/mont.py 1 22 82 90 --crop --scale 4 --cols 8 --out open_e22c.png && <python> work/analysis/pipe3-zone-v2/mont.py 1 14 57 64 --crop --scale 4 --cols 7 --out open_e14c.png && <python> work/analysis/pipe3-zone-v2/mont.py 1 25 56 65 --crop --scale 4 --cols 9 --out open_e25c.png && <python> work/analysis/pipe3-zone-v2/mont.py 1 27 47 57 --crop --scale 4 --cols 10 --out open_e27c.png
+#54 Read: <packet>\work\analysis\pipe3-zone-v2\img\open_e22c.png
+#55 Read: <packet>\work\analysis\pipe3-zone-v2\img\open_e14c.png
+#56 Read: <packet>\work\analysis\pipe3-zone-v2\img\open_e25c.png
+#57 Read: <packet>\work\analysis\pipe3-zone-v2\img\open_e27c.png
+#58 Write: <packet>\work\analysis\pipe3-zone-v2\s5_qrows.py
+#59 Bash: for e in "0 59 71" "1 62 71" "13 59 68" "19 62 71" "23 70 78"; do <python> work/analysis/pipe3-zone-v2/s5_qrows.py 1 $e; done
+#60 Bash: <python> work/analysis/pipe3-zone-v2/s5_qrows.py 1 0 59 71 && <python> work/analysis/pipe3-zone-v2/s5_qrows.py 1 1 62 71 && <python> work/analysis/pipe3-zone-v2/s5_qrows.py 1 13 59 68 && <python> work/analysis/pipe3-zone-v2/s5_qrows.py 1 19 62 71 && <python> work/analysis/pipe3-zone-v2/s5_qrows.py 1 23 70 78
+#61 Write: <packet>\work\analysis\pipe3-zone-v2\s6_arrivals.py
+#62 Bash: <python> work/analysis/pipe3-zone-v2/s6_arrivals.py | tee work/analysis/pipe3-zone-v2/s6_arrivals.txt
+#63 Write: <packet>\work\analysis\pipe3-zone-v2\s7_goomba_units.py
+#64 Bash: <python> work/analysis/pipe3-zone-v2/s7_goomba_units.py | tee work/analysis/pipe3-zone-v2/s7_goomba_units.txt
+#65 Write: <packet>\work\analysis\pipe3-zone-v2\s7b_goomba_units.py
+#66 Bash: <python> work/analysis/pipe3-zone-v2/s7b_goomba_units.py | tee work/analysis/pipe3-zone-v2/s7b_goomba_units.txt
+#67 Bash: cd <packet>/work/analysis && grep -n -i -E "u129|unit 129|\| 129 |u93\b|unit 93\b|\| 93 |u227|unit 227|\| 227 |u273|unit 273|\| 273 " unit-atlas-A/ATLAS.md unit-atlas-B/ATLAS.md unit-atlas-C/ATLAS.md | head -40
+#68 Grep: (u129|unit 129|\| 129 |\bu93\b|unit 93\b|\| 93 |u227|unit 227|\| 227 |u273|unit 273|\| 273 )
+#69 Write: <packet>\work\analysis\pipe3-zone-v2\s8_contrib.py
+#70 Bash: <python> work/analysis/pipe3-zone-v2/s8_contrib.py | tee work/analysis/pipe3-zone-v2/s8_contrib.txt
+#71 Write: <packet>\work\analysis\pipe3-zone-v2\s9_descent.py
+#72 Edit: <packet>\work\analysis\pipe3-zone-v2\p3c.py
+#73 Bash: cd <packet>/work/analysis/pipe3-zone-v2 && sed -i 's/^from s7_goomba_units import auc  # noqa: F401  (re-runs s7 quietly is avoided below)$/from p3c import auc/' s9_descent.py && sed -i 's/^from s7_goomba_units import auc$/from p3c import auc/' s7b_goomba_units.py && grep -n "import auc" s9_descent.py s7b_goomba_units.py
+#74 Grep: import auc
+#75 Edit: <packet>\work\analysis\pipe3-zone-v2\s9_descent.py
+#76 Edit: <packet>\work\analysis\pipe3-zone-v2\s7b_goomba_units.py
+#77 Bash: <python> work/analysis/pipe3-zone-v2/s9_descent.py | tee work/analysis/pipe3-zone-v2/s9_descent.txt
+#78 Write: <packet>\work\analysis\pipe3-zone-v2\s10_press1.py
+#79 Bash: <python> work/analysis/pipe3-zone-v2/s10_press1.py | tee work/analysis/pipe3-zone-v2/s10_press1.txt
+#80 Write: <packet>\work\analysis\pipe3-zone-v2\s11_units_rows.py
+#81 Bash: <python> work/analysis/pipe3-zone-v2/s11_units_rows.py 9 | tee work/analysis/pipe3-zone-v2/s11_units_rows.txt
+#82 Write: <packet>\work\analysis\pipe3-zone-v2\s12_pipe3_jumps.py
+#83 Bash: <python> work/analysis/pipe3-zone-v2/s12_pipe3_jumps.py | tee work/analysis/pipe3-zone-v2/s12_pipe3_jumps.txt
+#84 Write: <packet>\work\analysis\pipe3-zone-v2\s13_conv_goomba.py
+#85 Bash: <python> work/analysis/pipe3-zone-v2/s13_conv_goomba.py | tee work/analysis/pipe3-zone-v2/s13_conv_goomba.txt
+#86 Write: <packet>\work\analysis\pipe3-zone-v2\evalc.py
+#87 Write: <packet>\work\analysis\pipe3-zone-v2\s14_cands.py
+#88 Bash: <python> work/analysis/pipe3-zone-v2/s14_cands.py > work/analysis/pipe3-zone-v2/s14_cands.txt; cat work/analysis/pipe3-zone-v2/s14_cands.txt
+#89 Write: <packet>\work\analysis\pipe3-zone-v2\s15_press1_zone.py
+#90 Bash: <python> work/analysis/pipe3-zone-v2/s15_press1_zone.py | tee work/analysis/pipe3-zone-v2/s15_press1_zone.txt
+#91 Write: <packet>\work\analysis\pipe3-zone-v2\s16_base_gap.py
+#92 Bash: <python> work/analysis/pipe3-zone-v2/s16_base_gap.py | tee work/analysis/pipe3-zone-v2/s16_base_gap.txt
+#93 Bash: <python> work/analysis/pipe3-zone-v2/s5_qrows.py 1 0 56 60 && <python> work/analysis/pipe3-zone-v2/s5_qrows.py 1 19 56 62 && <python> work/analysis/pipe3-zone-v2/s5_qrows.py 1 1 59 62 && <python> work/analysis/pipe3-zone-v2/s5_qrows.py 1 13 56 59 && <python> work/analysis/pipe3-zone-v2/s5_qrows.py 1 23 68 71 && <python> work/analysis/pipe3-zone-v2/s5_qrows.py 1 17 67 70 && <python> work/analysis/pipe3-zone-v2/s5_qrows.py 1 27 48 52
+#94 Write: <packet>\work\analysis\pipe3-zone-v2\s17_press_vs_next.py
+#95 Bash: <python> work/analysis/pipe3-zone-v2/s17_press_vs_next.py | tee work/analysis/pipe3-zone-v2/s17_press_vs_next.txt
+#96 Edit: <packet>\work\analysis\pipe3-zone-v2\s14_cands.py
+#97 Bash: <python> work/analysis/pipe3-zone-v2/s14_cands.py "C4 W9[4,189]+0.20" "C5 W9[4,153]+0.05 W9[4,189]+0.10" "C6 W9[2,227]+0.05" > work/analysis/pipe3-zone-v2/s14_cands_b.txt; cat work/analysis/pipe3-zone-v2/s14_cands_b.txt
+#98 Edit: <packet>\work\analysis\pipe3-zone-v2\s14_cands.py
+#99 Bash: <python> work/analysis/pipe3-zone-v2/s14_cands.py "C7 W9[4,322]+0.15" > work/analysis/pipe3-zone-v2/s14_cands_c.txt; cat work/analysis/pipe3-zone-v2/s14_cands_c.txt
+#100 Write: <packet>\work\analysis\pipe3-zone-v2\s18_rows_units.py
+#101 Bash: <python> work/analysis/pipe3-zone-v2/s18_rows_units.py 0:56,57,58,59 19:57,58,59,60,61 17:68,69,70 27:49,50,51 14:59,60,61 22:83,84,85 2:99,100 1:60,61 13:57,58 23:69,70
+#102 Bash: <python> work/analysis/pipe3-zone-v2/s18_rows_units.py 17:49,50,51,52,53,54 20:55,56,57,58,59 2:72,73,74,75,76 22:61,62,63,64,65 --units 322,379,349,367,463,137,335,244,432,382,329,447,102,471,129
+#103 Write: <packet>\work\analysis\pipe3-zone-v2\s19_brake.py
+#104 Bash: <python> work/analysis/pipe3-zone-v2/s19_brake.py | tee work/analysis/pipe3-zone-v2/s19_brake.txt
+#105 Write: <packet>\work\analysis\pipe3-zone-v2\s20_final.py
+#106 Bash: <python> work/analysis/pipe3-zone-v2/s20_final.py "P1 W9[4,322]+0.17" "P2 W9[4,367]-0.40 W9[4,463]+0.25" > work/analysis/pipe3-zone-v2/s20_final.txt; cat work/analysis/pipe3-zone-v2/s20_final.txt
+#107 Bash: <python> work/analysis/pipe3-zone-v2/s18_rows_units.py 0:56,57,58,59 19:57,58,59,60 17:67,68,69,70 14:57,58,59,60,61 22:82,83,84,85 2:98,99,100 25:57,58,59 27:49,50,51 --units 329,382,15,227,429,447,20,230,37,89,93,162,305,92
+#108 Write: <packet>\work\analysis\pipe3-zone-v2\s21_p1_list.py
+#109 Bash: <python> work/analysis/pipe3-zone-v2/s21_p1_list.py | tee work/analysis/pipe3-zone-v2/s21_p1_list.txt
+#110 Write: <packet>\work\analysis\pipe3-zone-v2\s22_basejump.py
+#111 Bash: <python> work/analysis/pipe3-zone-v2/s22_basejump.py | tee work/analysis/pipe3-zone-v2/s22_basejump.txt
+#112 Write: <packet>\work\analysis\pipe3-zone-v2\s23_preact.py
+#113 Bash: <python> work/analysis/pipe3-zone-v2/s23_preact.py | tee work/analysis/pipe3-zone-v2/s23_preact.txt
+#114 Write: <packet>\work\analysis\pipe3-zone-v2\s24_p1_size.py
+#115 Bash: <python> work/analysis/pipe3-zone-v2/s24_p1_size.py | tee work/analysis/pipe3-zone-v2/s24_p1_size.txt
+#116 Write: <packet>\work\analysis\pipe3-zone-v2\s25_u122_zone.py
+#117 Bash: <python> work/analysis/pipe3-zone-v2/s25_u122_zone.py | tee work/analysis/pipe3-zone-v2/s25_u122_zone.txt
+#118 Write: <packet>\work\analysis\pipe3-zone-v2\s26_newunit.py
+#119 Bash: <python> work/analysis/pipe3-zone-v2/s26_newunit.py | tee work/analysis/pipe3-zone-v2/s26_newunit.txt
+#120 Write: <packet>\work\analysis\pipe3-zone-v2\mrows.py
+#121 Bash: <python> work/analysis/pipe3-zone-v2/mrows.py m_base_deaths.png 1:0:62:71 1:1:63:71 1:13:60:68 1:19:63:71 1:23:72:78 --scale 3
+#122 Read: <packet>\work\analysis\pipe3-zone-v2\img\m_base_deaths.png
+#123 Bash: <python> work/analysis/pipe3-zone-v2/mrows.py m_open_deaths.png 1:2:96:105 1:22:80:90 1:17:68:79 1:14:56:64 1:25:56:65 1:27:48:57 --scale 3
+#124 Read: <packet>\work\analysis\pipe3-zone-v2\img\m_open_deaths.png
+#125 Bash: <python> work/analysis/pipe3-zone-v2/s5_qrows.py 0 9 62 70 && <python> work/analysis/pipe3-zone-v2/mrows.py m_cut_vs_hold.png 1:1:59:66 1:13:56:63 1:23:68:75 0:9:63:70 --scale 3
+#126 Read: <packet>\work\analysis\pipe3-zone-v2\img\m_cut_vs_hold.png
+#127 Edit: <packet>\work\analysis\pipe3-zone-v2\s14_cands.py
+#128 Bash: <python> work/analysis/pipe3-zone-v2/s14_cands.py "C8 W9[7,20]-0.10" > work/analysis/pipe3-zone-v2/s14_cands_d.txt; head -60 work/analysis/pipe3-zone-v2/s14_cands_d.txt
+#129 Write: <packet>\work\analysis\pipe3-zone-v2\s27_goomba23.py
+#130 Bash: <python> work/analysis/pipe3-zone-v2/s27_goomba23.py | tee work/analysis/pipe3-zone-v2/s27_goomba23.txt
+#131 Bash: <python> work/analysis/pipe3-zone-v2/s3_passage.py 10 21 --from 640 2>&1 | head -60
+#132 Write: <packet>\work\analysis\pipe3-zone-v2\s28_risk.py
+#133 Bash: <python> work/analysis/pipe3-zone-v2/s28_risk.py | tee work/analysis/pipe3-zone-v2/s28_risk.txt
+#134 Write: <packet>\work\analysis\pipe3-zone-v2\s29_cut_vs_descent.py
+#135 Bash: <python> work/analysis/pipe3-zone-v2/s29_cut_vs_descent.py | tee work/analysis/pipe3-zone-v2/s29_cut_vs_descent.txt
+#136 Bash: <python> work/analysis/pipe3-zone-v2/s18_rows_units.py 1:61 13:58 23:70 8:64 10:101,102,103 21:84,85,86,87 15:60 4:62,63 0:21,22 7:27,28 8:21,22 11:25,26 16:24,25 27:17,18 --units 129,322,153,189,93,227,447,429,122,15,463
+#137 Write: <packet>\work\analysis\pipe3-zone-v2\s30_classify.py
+#138 Bash: <python> work/analysis/pipe3-zone-v2/s30_classify.py | tee work/analysis/pipe3-zone-v2/s30_classify.txt
+#139 Bash: <python> work/analysis/pipe3-zone-v2/s3_passage.py 20 21 26 --from 640 2>&1 | grep -E "===|^ *(7[0-9]|8[0-9]|9[0-9]|1[01][0-9]|12[0-2]) " | head -60
+#140 Bash: <python> work/analysis/pipe3-zone-v2/mrows.py m_e17_divergence.png 0:17:48:58 1:17:48:58 0:2:72:80 1:2:72:80 --scale 3
+#141 Read: <packet>\work\analysis\pipe3-zone-v2\img\m_e17_divergence.png
+#142 Bash: rm <packet>/work/analysis/pipe3-zone-v2/img/base_e0.png && ls <packet>/work/analysis/pipe3-zone-v2/img/
+#143 Edit: <packet>\work\analysis\pipe3-zone-v2\s30_classify.py
+#144 Bash: <python> work/analysis/pipe3-zone-v2/s30_classify.py "C4 W9[4,189]+0.20" | tee work/analysis/pipe3-zone-v2/s30_classify_c4.txt
+#145 Write: <packet>\work\analysis\pipe3-zone-v2\REPORT.md
+#146 Write: <packet>\work\analysis\pipe3-zone-v2\s31_base_release.py
+#147 Bash: <python> work/analysis/pipe3-zone-v2/s31_base_release.py | tee work/analysis/pipe3-zone-v2/s31_base_release.txt
+#148 Edit: <packet>\work\analysis\pipe3-zone-v2\REPORT.md
+#149 Edit: <packet>\work\analysis\pipe3-zone-v2\REPORT.md
+#150 Edit: <packet>\work\analysis\pipe3-zone-v2\REPORT.md
+#151 Edit: <packet>\work\analysis\pipe3-zone-v2\REPORT.md
+#152 Edit: <packet>\work\analysis\pipe3-zone-v2\REPORT.md
+#153 Edit: <packet>\work\analysis\pipe3-zone-v2\REPORT.md
+#154 Edit: <packet>\work\analysis\pipe3-zone-v2\REPORT.md
+#155 Edit: <packet>\work\analysis\pipe3-zone-v2\REPORT.md
+#156 Edit: <packet>\work\analysis\pipe3-zone-v2\REPORT.md
+#157 Bash: wc -l <packet>/work/analysis/pipe3-zone-v2/REPORT.md; ls -la --time-style=+%H:%M <packet>/__pycache__ <packet>/work/scripts/__pycache__ <packet>/work/analysis/jump-phase/__pycache__ <packet>/work/analysis/pipe-zone/__pycache__ <packet>/work/ <packet>/work/img | grep -v "^total"
+#158 Bash: ls -la --time-style=+%H:%M <packet>/work/analysis/ <packet>/work/analysis/pipe3-zone-v2/__pycache__
+#159 Read: <packet>\work\analysis\pipe3-zone-v2\REPORT.md
+#160 Edit: <packet>\work\analysis\pipe3-zone-v2\REPORT.md
+#161 Edit: <packet>\work\analysis\pipe3-zone-v2\REPORT.md
+#162 StructuredOutput: 
+== workflows/wf_cea28eaa-551/agent-a8e6e8814f13fa1d0.jsonl
+#1 Bash: ls -la <packet>/ <packet>/work/ <packet>/work/analysis/ 2>&1 | head -100
+#2 Read: <packet>\work\BRIEF.md
+#3 Bash: cat <packet>/README.md; echo ----; cat <packet>/config.json; echo ----; ls -la <packet>/work/analysis/*/ <packet>/work/scripts/ <packet>/work/cache/ <packet>/log/ <packet>/log/calls/
+#4 Read: <packet>\work\analysis\SYNTHESIS.md
+#5 Read: <packet>\work\analysis\jump-phase\REPORT.md
+#6 Bash: cd <packet>; cat work/scripts/common.py; echo -----; cat work/scripts/png.py; echo -----; cat work/why1.md; echo ----; cat work/step1_stdout.txt; echo; cat work/baseline_stdout.txt
+#7 Bash: cd <packet>; cat work/analysis/jump-phase/labels.py; echo ------; cat work/analysis/jump-phase/conv_phase.py; echo -----; cat work/analysis/jump-phase/conv_phase.txt; echo ----; cat work/analysis/jump-phase/labels_out.txt
+#8 Bash: cd <packet>; sed -n 1,80p work/analysis/jump-phase/locate.py; echo ----; cat work/analysis/low-regime/lr_common.py | head -80; echo ----; cat work/analysis/synthesis/syn_common.py; echo; cat work/analysis/synthesis/evalx.py
+#9 Bash: sed -n 1,80p <packet>/work/analysis/jump-phase/locate.py
+#10 Bash: mkdir -p <packet>/work/analysis/landing-detector && ls -la <packet>/work/analysis/landing-detector && sed -n 1,60p <packet>/work/analysis/synthesis/syn_common.py && echo ---- && cat <packet>/work/analysis/synthesis/evalx.py
+#11 Write: <packet>\work\analysis\landing-detector\s0_explore.py
+#12 Bash: <python> work/analysis/landing-detector/s0_explore.py
+#13 Write: <packet>\work\analysis\landing-detector\ld_common.py
+#14 Edit: <packet>\work\analysis\landing-detector\ld_common.py
+#15 Write: <packet>\work\analysis\landing-detector\s1_counts.py
+#16 Bash: <python> work/analysis/landing-detector/s1_counts.py 2>&1 | tee work/analysis/landing-detector/s1_counts.txt
+#17 Write: <packet>\work\analysis\landing-detector\s2_auc.py
+#18 Bash: <python> work/analysis/landing-detector/s2_auc.py > /dev/null 2>&1; cat work/analysis/landing-detector/s2_auc.txt | head -150
+#19 Write: <packet>\work\analysis\landing-detector\s3_maps.py
+#20 Bash: <python> work/analysis/landing-detector/s3_maps.py > /dev/null 2>&1; head -120 work/analysis/landing-detector/s3_maps.txt
+#21 Write: <packet>\work\analysis\landing-detector\s4_layer0.py
+#22 Bash: <python> work/analysis/landing-detector/s4_layer0.py 2>&1 | tee work/analysis/landing-detector/s4_layer0.txt
+#23 Write: <packet>\work\analysis\landing-detector\s5_paired.py
+#24 Bash: <python> work/analysis/landing-detector/s5_paired.py 2>&1
+#25 Bash: cat <packet>/work/scripts/frames.py; echo ----; cat <packet>/work/analysis/synthesis/mont.py; echo; cat <packet>/work/analysis/synthesis/font.py | head -30
+#26 Bash: cp <packet>/work/analysis/synthesis/font.py <packet>/work/analysis/landing-detector/font.py && ls <packet>/work/analysis/landing-detector/
+#27 Write: <packet>\work\analysis\landing-detector\mont.py
+#28 Write: <packet>\work\analysis\landing-detector\s5b_list.py
+#29 Bash: <python> work/analysis/landing-detector/s5b_list.py 2>&1
+#30 Bash: <python> work/analysis/landing-detector/mont.py m_seq_examples.png seq 8:12:23 1:61:68 2:334:345
+#31 Read: <packet>\work\analysis\landing-detector\m_seq_examples.png
+#32 Write: <packet>\work\analysis\landing-detector\mont_crop.py
+#33 Bash: <python> work/analysis/landing-detector/mont_crop.py m_crop_e8.png 6 8:12:23
+#34 Read: <packet>\work\analysis\landing-detector\m_crop_e8.png
+#35 Write: <packet>\work\analysis\landing-detector\s6_eta.py
+#36 Bash: <python> work/analysis/landing-detector/s6_eta.py 2>&1
+#37 Write: <packet>\work\analysis\landing-detector\s7_channel.py
+#38 Bash: <python> work/analysis/landing-detector/s7_channel.py 24 2>&1
+#39 Write: <packet>\work\analysis\landing-detector\s8_feature_rows.py
+#40 Bash: <python> work/analysis/landing-detector/s8_feature_rows.py "c24(4,2)" 2>&1
+#41 Write: <packet>\work\analysis\landing-detector\s9_units.py
+#42 Bash: <python> work/analysis/landing-detector/s9_units.py 2>&1
+#43 Write: <packet>\work\analysis\landing-detector\s10_split_check.py
+#44 Bash: <python> work/analysis/landing-detector/s10_split_check.py 2>&1
+#45 Write: <packet>\work\analysis\landing-detector\mont_stack.py
+#46 Bash: <python> work/analysis/landing-detector/mont_stack.py m_stack_land_vs_fp.png 8:20 1:65 2:340 28:39 21:54 6:46 17:222
+#47 Read: <packet>\work\analysis\landing-detector\m_stack_land_vs_fp.png
+#48 Write: <packet>\work\analysis\landing-detector\s11_reverse_probe.py
+#49 Bash: <python> work/analysis/landing-detector/s11_reverse_probe.py 2>&1
+#50 Write: <packet>\work\analysis\landing-detector\s12_handsets.py
+#51 Bash: <python> work/analysis/landing-detector/s12_handsets.py 2>&1
+#52 Write: <packet>\work\analysis\landing-detector\s13_fp_where.py
+#53 Bash: <python> work/analysis/landing-detector/s13_fp_where.py 2>&1 | tee work/analysis/landing-detector/s13_fp_where.txt
+#54 Write: <packet>\work\analysis\landing-detector\s14_base_zone.py
+#55 Bash: <python> work/analysis/landing-detector/s14_base_zone.py 2>&1
+#56 Write: <packet>\work\analysis\landing-detector\s15_timeline.py
+#57 Bash: <python> work/analysis/landing-detector/s15_timeline.py 8:10:30 1:55:75 2:330:360 2>&1
+#58 Bash: sed -n 1,200p <packet>/work/analysis/jump-phase/pano.py
+#59 Bash: sed -n 80,260p <packet>/work/analysis/jump-phase/locate.py
+#60 Bash: ls -la --time-style=full-iso <packet>/work/scripts/__pycache__/ <packet>/work/analysis/jump-phase/__pycache__/ | head -30
+#61 Bash: ls -la --time-style=full-iso <packet>/work/analysis/ ; ls <packet>/log/calls/001/; ls -la <packet>/work/cache/
+#62 Edit: <packet>\work\analysis\landing-detector\ld_common.py
+#63 Bash: sed -n 1,40p <packet>/work/analysis/jump-phase/scroll.py; python_unused=1; echo; ls -la <packet>/work/analysis/jump-phase/pano.npz <packet>/work/analysis/jump-phase/pano_med.npy
+#64 Write: <packet>\work\analysis\landing-detector\loc001.py
+#65 Bash: <python> work/analysis/landing-detector/loc001.py 2>&1 | tee work/analysis/landing-detector/loc001.txt
+#66 Edit: <packet>\work\analysis\landing-detector\ld_common.py
+#67 Edit: <packet>\work\analysis\landing-detector\ld_common.py
+#68 Bash: grep -n "load(" work/analysis/landing-detector/mont_crop.py | head; <python> -c "print(1)"
+#69 Bash: sed -i 's/^def main():\n    out, cols = sys.argv\[1\], int(sys.argv\[2\])//' work/analysis/landing-detector/mont_crop.py && grep -n "def main" -A 4 work/analysis/landing-detector/mont_crop.py
+#70 Edit: <packet>\work\analysis\landing-detector\mont_crop.py
+#71 Write: <packet>\work\analysis\landing-detector\s16_list001.py
+#72 Bash: <python> work/analysis/landing-detector/s16_list001.py 2>&1
+#73 Bash: <python> work/analysis/landing-detector/mont_crop.py --call 1 m_val001.png 8 0:58:69 6:338:349 13:57:66
+#74 Read: <packet>\work\analysis\landing-detector\m_val001.png
+#75 Write: <packet>\work\analysis\landing-detector\s17_call001_check.py
+#76 Bash: <python> work/analysis/landing-detector/s17_call001_check.py 2>&1
+#77 Write: <packet>\work\analysis\landing-detector\s18_build_unit.py
+#78 Bash: <python> work/analysis/landing-detector/s18_build_unit.py 2>&1 | tee work/analysis/landing-detector/s18_build_unit.txt
+#79 Write: <packet>\work\analysis\landing-detector\s19_eval_release.py
+#80 Bash: <python> work/analysis/landing-detector/s19_eval_release.py 2>&1
+#81 Write: <packet>\work\analysis\landing-detector\s20_timeline001.py
+#82 Bash: <python> work/analysis/landing-detector/s20_timeline001.py 1 0:57:70 13:56:68 23:68:80 6:336:350 2>&1
+#83 Write: <packet>\work\analysis\landing-detector\s21_base_both.py
+#84 Bash: <python> work/analysis/landing-detector/s21_base_both.py 2>&1
+#85 Write: <packet>\work\analysis\landing-detector\s22_oracle.py
+#86 Bash: <python> work/analysis/landing-detector/s22_oracle.py 2>&1
+#87 Write: <packet>\work\analysis\landing-detector\s23_unit_sums.py
+#88 Bash: <python> work/analysis/landing-detector/s23_unit_sums.py 2>&1
+#89 Edit: <packet>\work\analysis\landing-detector\mont_stack.py
+#90 Bash: <python> work/analysis/landing-detector/mont_stack.py m_stack001_base_landings.png --call 1 13:63 23:75 0:64 6:344 9:102
+#91 Read: <packet>\work\analysis\landing-detector\m_stack001_base_landings.png
+#92 Write: <packet>\work\analysis\landing-detector\s24_table.py
+#93 Bash: <python> work/analysis/landing-detector/s24_table.py 2>&1
+#94 Bash: grep -n "=====\|-- T vs\|-- LAND vs\|-- FG vs\|channels by" work/analysis/landing-detector/s2_auc.txt
+#95 Write: <packet>\work\analysis\landing-detector\s25_verify_cand.py
+#96 Bash: <python> work/analysis/landing-detector/s25_verify_cand.py 2>&1 | tee work/analysis/landing-detector/s25_verify_cand.txt
+#97 Write: <packet>\work\analysis\landing-detector\REPORT.md
+#98 Write: <packet>\work\analysis\landing-detector\s26_firstgoomba.py
+#99 Bash: <python> work/analysis/landing-detector/s26_firstgoomba.py 2>&1 | tee work/analysis/landing-detector/s26_firstgoomba.txt
+#100 Edit: <packet>\work\analysis\landing-detector\REPORT.md
+#101 Edit: <packet>\work\analysis\landing-detector\REPORT.md
+#102 Edit: <packet>\work\analysis\landing-detector\REPORT.md
+#103 Edit: <packet>\work\analysis\landing-detector\REPORT.md
+#104 Edit: <packet>\work\analysis\landing-detector\REPORT.md
+#105 Bash: wc -l <packet>/work/analysis/landing-detector/REPORT.md; ls <packet>/work/analysis/landing-detector/
+#106 Bash: ls -la --time-style=full-iso <packet>/work/scripts/__pycache__/ <packet>/work/analysis/jump-phase/__pycache__/ <packet>/work/analysis/synthesis/__pycache__/ 2>&1 | head -20
+#107 Bash: ls -la --time-style=full-iso <packet>/work/scripts/__pycache__/
+#108 StructuredOutput: 
+== workflows/wf_cea28eaa-551/agent-aa0d8e79a4502e7f5.jsonl
+#1 Bash: ls -la <packet>/ <packet>/work/ <packet>/work/analysis/ 2>&1 | head -100
+#2 Read: <packet>\work\BRIEF.md
+#3 Bash: cat <packet>/README.md; echo ----; cat <packet>/config.json; echo ----; cat <packet>/work/why1.md; echo ----; cat <packet>/work/step1_stdout.txt; echo; cat <packet>/work/baseline_stdout.txt
+#4 Bash: cat <packet>/work/analysis/SYNTHESIS.md
+#5 Bash: ls -la <packet>/work/scripts/ <packet>/work/cache/ <packet>/work/cands/ <packet>/log/ <packet>/log/calls/ <packet>/log/calls/001 <packet>/log/calls/000 <packet>/tmp; ls <packet>/work/analysis/*/ | head -150
+#6 Bash: cd <packet>/work/scripts && cat common.py png.py frames.py seq.py qrows.py compare.py
+#7 Bash: cat <packet>/work/scripts/common.py <packet>/work/scripts/png.py <packet>/work/scripts/frames.py <packet>/work/scripts/seq.py <packet>/work/scripts/qrows.py <packet>/work/scripts/compare.py
+#8 Bash: cat <packet>/work/analysis/jump-phase/REPORT.md
+#9 Bash: cat <packet>/work/scripts/eval_edit.py <packet>/work/scripts/edit_tools.py <packet>/work/scripts/units_at.py <packet>/work/scripts/preact_dist.py <packet>/work/scripts/phase_of_changes.py <packet>/work/scripts/make_cache.py
+#10 Bash: mkdir -p <packet>/work/analysis/pit1 && ls -la <packet>/work/analysis/pit1; cat <packet>/log/calls/001/result.json | head -c 1500; echo; grep -n "1104\|1135\|pit\|1122\|1110" <packet>/work/analysis/*/REPORT.md <packet>/work/analysis/*/ATLAS.md | head -60
+#11 Bash: cat > <packet>/work/analysis/pit1/p0_overview.py << 'EOF'
+"""Overview: games reaching x>=1000 in calls 000 and 001; compact sequence x 900-1160."""
+import sys
+sys.path.insert(0, "work/scripts")
+import numpy as np
+from common import NAMES, load_trace
+
+for call in (1, 0):
+    t, res = load_trace(call)
+    print("call", call, {k: (v.shape, v.dtype) for k, v in t.items()})
+    eps = [r for r in res["episodes"] if r["max_x"] >= 1000]
+    for r in eps:
+        e = r["episode"]
+        rows = np.flatnonzero(t["episode"] == e)
+        x = t["x_before"][rows]
+        print(f"call {call} ep {e:2d} max_x {r['max_x']} end {r['end']} len {r['length']} rows {len(rows)}")
+        sel = np.flatnonzero((x >= 900) & (x <= 1160))
+        out = []
+        for p in sel:
+            i = rows[p]
+            out.append(f"{p}:{x[p]}:{NAMES[t['action'][i]]}{'*' if t['random'][i] else ''}:{t['q'][i].max():.0f}")
+        for k in range(0, len(out), 10):
+            print("   " + "  ".join(out[k:k + 10]))
+EOF
+cd <packet> && <python> work/analysis/pit1/p0_overview.py
+#12 Bash: cat <packet>/work/analysis/jump-phase/pano.py; echo ======; cat <packet>/work/analysis/jump-phase/locate.py
+#13 Bash: ls <packet>/work/analysis/synthesis/ <packet>/work/analysis/low-regime/ <packet>/work/analysis/pipe-zone/; cat <packet>/work/analysis/synthesis/mont.py; head -50 <packet>/work/analysis/synthesis/font.py
+#14 Bash: cp <packet>/work/analysis/synthesis/font.py <packet>/work/analysis/pit1/font.py && cat > <packet>/work/analysis/pit1/p0_pano_check.py << 'EOF'
+"""Check the call-0 panorama (jump-phase) coverage in the pit region; print a coarse ascii of rows 60-84."""
+import numpy as np
+med = np.load("work/analysis/jump-phase/pano_med.npy")
+iqr = np.load("work/analysis/jump-phase/pano_iqr.npy")
+z = np.load("work/analysis/jump-phase/pano.npz")
+cnt = z["cnt"]
+print("pano_med", med.shape, "nan frac in 900-1300 rows 12-83:", np.isnan(med[12:, 900:1300]).mean())
+print("samples per level x (row 40) at 950..1250 step 25:", [int(cnt[40, x]) for x in range(950, 1260, 25)])
+for r in range(60, 84, 2):
+    print(f"row {r:2d} ", "".join("." if abs(v - 137) < 8 else ("#" if v < 120 else "o") for v in med[r, 1000:1200:2]))
+print("ground value row 75 at 1050:", med[75, 1050], " pit 1120:", med[75, 1120], " 1140:", med[75, 1140])
+for x0 in range(1090, 1150, 2):
+    print(x0, int(med[72, x0]), int(med[76, x0]), int(med[80, x0]))
+EOF
+cd <packet> && <python> work/analysis/pit1/p0_pano_check.py
+#15 Bash: cp <packet>/work/analysis/synthesis/font.py <packet>/work/analysis/pit1/font.py
+#16 Write: <packet>\work\analysis\pit1\p0_pano_check.py
+#17 Bash: <python> work/analysis/pit1/p0_pano_check.py
+#18 Write: <packet>\work\analysis\pit1\locpit.py
+#19 Bash: <python> work/analysis/pit1/locpit.py
+#20 Write: <packet>\work\analysis\pit1\pitcommon.py
+#21 Write: <packet>\work\analysis\pit1\p2_table.py
+#22 Bash: <python> work/analysis/pit1/p2_table.py 1 > work/analysis/pit1/p2_table_c1.txt; <python> work/analysis/pit1/p2_table.py 0 > work/analysis/pit1/p2_table_c0.txt; wc -l work/analysis/pit1/p2_table_c1.txt work/analysis/pit1/p2_table_c0.txt; head -150 work/analysis/pit1/p2_table_c1.txt
+#23 Bash: sed -n 150,340p work/analysis/pit1/p2_table_c1.txt
+#24 Bash: cat work/analysis/pit1/p2_table_c0.txt
+#25 Write: <packet>\work\analysis\pit1\p3_hidden.py
+#26 Bash: <python> work/analysis/pit1/p3_hidden.py
+#27 Write: <packet>\work\analysis\pit1\mont.py
+#28 Bash: <python> work/analysis/pit1/mont.py m_c1_e6.png 8 1:6:960:1115
+#29 Read: <packet>\work\analysis\pit1\m_c1_e6.png
+#30 Edit: <packet>\work\analysis\pit1\pitcommon.py
+#31 Edit: <packet>\work\analysis\pit1\pitcommon.py
+#32 Edit: <packet>\work\analysis\pit1\mont.py
+#33 Edit: <packet>\work\analysis\pit1\mont.py
+#34 Bash: sed -i 's/Tiles: picture crop (cols 16-83, rows 26-83; --full = whole picture) upscaled x3/Tiles: picture crop (cols 22-73, rows 38-83; --full = whole picture) upscaled x4/' work/analysis/pit1/mont.py && <python> work/analysis/pit1/mont.py m_c1_e6.png 6 1:6:970:1115
+#35 Edit: <packet>\work\analysis\pit1\mont.py
+#36 Bash: <python> work/analysis/pit1/mont.py m_c1_e6.png 6 1:6:970:1115
+#37 Read: <packet>\work\analysis\pit1\m_c1_e6.png
+#38 Bash: <python> work/analysis/pit1/p2_table.py 1 > work/analysis/pit1/p2_table_c1.txt; <python> work/analysis/pit1/p2_table.py 0 > work/analysis/pit1/p2_table_c0.txt; <python> work/analysis/pit1/mont.py m_c1_deaths.png 8 1:7:1001:1127 1:16:1022:1118 1:18:1017:1115 1:5:1004:1130
+#39 Read: <packet>\work\analysis\pit1\m_c1_deaths.png
+#40 Edit: <packet>\work\analysis\pit1\pitcommon.py
+#41 Bash: <python> work/analysis/pit1/p2_table.py 1 > work/analysis/pit1/p2_table_c1.txt; <python> work/analysis/pit1/p2_table.py 0 > work/analysis/pit1/p2_table_c0.txt; <python> work/analysis/pit1/mont.py m_c1_cross.png 8 1:3:978:1160 1:8:1035:1160 1:24:976:1160
+#42 Read: <packet>\work\analysis\pit1\m_c1_cross.png
+#43 Write: <packet>\work\analysis\pit1\p4_mech.py
+#44 Bash: <python> work/analysis/pit1/p4_mech.py > work/analysis/pit1/p4_mech.txt; cat work/analysis/pit1/p4_mech.txt
+#45 Write: <packet>\work\analysis\pit1\p0_pits.py
+#46 Bash: <python> work/analysis/pit1/p0_pits.py
+#47 Write: <packet>\work\analysis\pit1\pitcommon2.py
+#48 Write: <packet>\work\analysis\pit1\p5_groups.py
+#49 Bash: <python> work/analysis/pit1/p5_groups.py
+#50 Bash: <python> - << 'EOF'
+EOF
+echo skip
+#51 Edit: <packet>\work\analysis\pit1\p5_groups.py
+#52 Edit: <packet>\work\analysis\pit1\p5_groups.py
+#53 ToolSearch: select:TaskStop
+#54 TaskStop: 
+#55 Write: <packet>\work\analysis\pit1\p5_contrib.py
+#56 Bash: <python> work/analysis/pit1/p5_contrib.py > work/analysis/pit1/p5_contrib.txt 2>&1; cat work/analysis/pit1/p5_contrib.txt
+#57 Edit: <packet>\work\analysis\pit1\locpit.py
+#58 Edit: <packet>\work\analysis\pit1\locpit.py
+#59 Edit: <packet>\work\analysis\pit1\locpit.py
+#60 Bash: <python> work/analysis/pit1/locpit.py
+#61 Write: <packet>\work\analysis\pit1\p6_units.py
+#62 Bash: <python> work/analysis/pit1/p6_units.py > work/analysis/pit1/p6_units.txt 2>&1; cat work/analysis/pit1/p6_units.txt
+#63 Write: <packet>\work\analysis\pit1\p7_rows.py
+#64 Bash: <python> work/analysis/pit1/p7_rows.py > work/analysis/pit1/p7_rows.txt 2>&1; cat work/analysis/pit1/p7_rows.txt
+#65 Write: <packet>\work\analysis\pit1\p7b_m.py
+#66 Bash: <python> work/analysis/pit1/p7b_m.py
+#67 Write: <packet>\work\analysis\pit1\p8_sep.py
+#68 Bash: <python> work/analysis/pit1/p8_sep.py > work/analysis/pit1/p8_sep.txt 2>&1; cat work/analysis/pit1/p8_sep.txt
+#69 Bash: sed -n 14,80p work/analysis/pit1/p8_sep.txt
+#70 Bash: sed -n 80,200p work/analysis/pit1/p8_sep.txt
+#71 Write: <packet>\work\analysis\pit1\p9_cols.py
+#72 Bash: <python> work/analysis/pit1/p9_cols.py > work/analysis/pit1/p9_cols.txt 2>&1; cat work/analysis/pit1/p9_cols.txt
+#73 Write: <packet>\work\analysis\pit1\p10_qrows.py
+#74 Bash: <python> work/analysis/pit1/p10_qrows.py > work/analysis/pit1/p10_qrows.txt 2>&1; cat work/analysis/pit1/p10_qrows.txt
+#75 Write: <packet>\work\analysis\pit1\p11_pit2.py
+#76 Bash: <python> work/analysis/pit1/p11_pit2.py > work/analysis/pit1/p11_pit2.txt 2>&1; cat work/analysis/pit1/p11_pit2.txt
+#77 Write: <packet>\work\analysis\pit1\evalpit.py
+#78 Edit: <packet>\work\analysis\pit1\evalpit.py
+#79 Write: <packet>\work\analysis\pit1\e0_null.py
+#80 Bash: <python> work/analysis/pit1/e0_null.py
+#81 Write: <packet>\work\analysis\pit1\p12_room.py
+#82 Bash: <python> work/analysis/pit1/p12_room.py
+#83 Write: <packet>\work\analysis\pit1\p13_xprof.py
+#84 Bash: <python> work/analysis/pit1/p13_xprof.py > work/analysis/pit1/p13_xprof.txt; cat work/analysis/pit1/p13_xprof.txt
+#85 Write: <packet>\work\analysis\pit1\e1_u37.py
+#86 Bash: <python> work/analysis/pit1/e1_u37.py > work/analysis/pit1/e1_u37.txt 2>&1; cat work/analysis/pit1/e1_u37.txt
+#87 Bash: grep -n "call 1: changed" -A 14 work/analysis/pit1/e1_u37.txt | head -20; grep -n "pit-1 critical" -A 20 work/analysis/pit1/e1_u37.txt
+#88 Write: <packet>\work\analysis\pit1\e2_cands.py
+#89 Bash: for k in A B C; do <python> work/analysis/pit1/e2_cands.py $k > work/analysis/pit1/e2_cand_$k.txt 2>&1; done; for k in A B C; do echo "=== $k"; grep -E "^call|HIGH|MID |LOW " work/analysis/pit1/e2_cand_$k.txt | grep -v "^       c" | head -30; done
+#90 Bash: <python> work/analysis/pit1/e2_cands.py A > work/analysis/pit1/e2_cand_A.txt 2>&1; <python> work/analysis/pit1/e2_cands.py B > work/analysis/pit1/e2_cand_B.txt 2>&1; <python> work/analysis/pit1/e2_cands.py C > work/analysis/pit1/e2_cand_C.txt 2>&1; grep -E "^call|^     +[0-9]+ |top transitions|changed rows with" work/analysis/pit1/e2_cand_A.txt work/analysis/pit1/e2_cand_B.txt work/analysis/pit1/e2_cand_C.txt
+#91 Bash: grep -A 20 "pit-1 critical" work/analysis/pit1/e2_cand_A.txt | cut -c1-420; echo; grep -A 20 "pit-1 critical" work/analysis/pit1/e2_cand_B.txt | cut -c1-420; echo; grep -A 20 "pit-1 critical" work/analysis/pit1/e2_cand_C.txt | cut -c1-420
+#92 Write: <packet>\work\analysis\pit1\p14_zones.py
+#93 Bash: <python> work/analysis/pit1/p14_zones.py work/analysis/pit1/e2_cand_A.txt; <python> work/analysis/pit1/p14_zones.py work/analysis/pit1/e2_cand_B.txt; <python> work/analysis/pit1/p14_zones.py work/analysis/pit1/e2_cand_C.txt; <python> work/analysis/pit1/p14_zones.py work/analysis/pit1/e1_u37.txt
+#94 Bash: grep -E "^       c1" work/analysis/pit1/e2_cand_A.txt | head -80
+#95 Write: <packet>\work\analysis\pit1\p15_feat.py
+#96 Bash: <python> work/analysis/pit1/p15_feat.py > work/analysis/pit1/p15_feat.txt 2>&1; cat work/analysis/pit1/p15_feat.txt
+#97 Edit: <packet>\work\analysis\pit1\p15_feat.py
+#98 Bash: <python> work/analysis/pit1/p15_feat.py > work/analysis/pit1/p15_feat.txt 2>&1; cat work/analysis/pit1/p15_feat.txt
+#99 Bash: grep -E "^       c0" work/analysis/pit1/e2_cand_A.txt | awk '{print}' | head -70
+#100 Write: <packet>\work\analysis\pit1\e3_cands.py
+#101 Bash: <python> work/analysis/pit1/e3_cands.py D > work/analysis/pit1/e3_cand_D.txt 2>&1; <python> work/analysis/pit1/e3_cands.py AD > work/analysis/pit1/e3_cand_AD.txt 2>&1; grep -E "^call|^     +[0-9]+ |top transitions" work/analysis/pit1/e3_cand_D.txt work/analysis/pit1/e3_cand_AD.txt; <python> work/analysis/pit1/p14_zones.py work/analysis/pit1/e3_cand_D.txt; <python> work/analysis/pit1/p14_zones.py work/analysis/pit1/e3_cand_AD.txt
+#102 Bash: grep -A 20 "pit-1 critical" work/analysis/pit1/e3_cand_D.txt | cut -c1-600; grep -E "^       c1" work/analysis/pit1/e3_cand_D.txt; grep -E "^       c0" work/analysis/pit1/e3_cand_D.txt
+#103 Bash: grep -A 20 "pit-1 critical" work/analysis/pit1/e3_cand_AD.txt | grep -E "BRAKE|EDGE|replay|c1 e|c0 e" | cut -c1-400
+#104 Bash: <python> work/analysis/pit1/mont.py m_c0_pit.png 8 0:26:973:1122 0:2:1028:1132 0:17:1070:1135
+#105 Read: <packet>\work\analysis\pit1\m_c0_pit.png
+#106 Write: <packet>\work\analysis\pit1\p16_mid.py
+#107 Bash: <python> work/analysis/pit1/p16_mid.py > work/analysis/pit1/p16_mid.txt 2>&1; cat work/analysis/pit1/p16_mid.txt
+#108 Write: <packet>\work\analysis\pit1\make_cands.py
+#109 Bash: <python> work/analysis/pit1/make_cands.py
+#110 Write: <packet>\work\analysis\pit1\verify_cands.py
+#111 Bash: <python> work/analysis/pit1/verify_cands.py
+#112 Write: <packet>\work\analysis\pit1\p17_margins.py
+#113 Bash: <python> work/analysis/pit1/p17_margins.py
+#114 Bash: ls work/analysis/pit1/ && grep -E "^       c1" work/analysis/pit1/e3_cand_D.txt | wc -l && grep -E "^       c0" work/analysis/pit1/e3_cand_D.txt | wc -l
+#115 Write: <packet>\work\analysis\pit1\REPORT.md
+#116 Write: <packet>\work\analysis\pit1\p18_check.py
+#117 Bash: <python> work/analysis/pit1/p18_check.py
+#118 Edit: <packet>\work\analysis\pit1\REPORT.md
+#119 Edit: <packet>\work\analysis\pit1\REPORT.md
+#120 Edit: <packet>\work\analysis\pit1\REPORT.md
+#121 Edit: <packet>\work\analysis\pit1\REPORT.md
+#122 Edit: <packet>\work\analysis\pit1\REPORT.md
+#123 Edit: <packet>\work\analysis\pit1\REPORT.md
+#124 Edit: <packet>\work\analysis\pit1\REPORT.md
+#125 Edit: <packet>\work\analysis\pit1\REPORT.md
+#126 Edit: <packet>\work\analysis\pit1\REPORT.md
+#127 Edit: <packet>\work\analysis\pit1\REPORT.md
+#128 Edit: <packet>\work\analysis\pit1\REPORT.md
+#129 Edit: <packet>\work\analysis\pit1\REPORT.md
+#130 Edit: <packet>\work\analysis\pit1\REPORT.md
+#131 Bash: wc -l work/analysis/pit1/REPORT.md && grep -n "normal" work/analysis/pit1/REPORT.md | head
+#132 Read: <packet>\work\analysis\pit1\REPORT.md
+#133 Edit: <packet>\work\analysis\pit1\REPORT.md
+#134 Edit: <packet>\work\analysis\pit1\REPORT.md
+#135 Read: <packet>\work\analysis\pit1\REPORT.md
+#136 Edit: <packet>\work\analysis\pit1\REPORT.md
+#137 Edit: <packet>\work\analysis\pit1\REPORT.md
+#138 Read: <packet>\work\analysis\pit1\REPORT.md
+#139 Edit: <packet>\work\analysis\pit1\REPORT.md
+#140 Edit: <packet>\work\analysis\pit1\REPORT.md
+#141 Bash: wc -l work/analysis/pit1/REPORT.md && ls work/analysis/ && ls -la work/ | head -30
+#142 Bash: ls -la <packet>/work/scripts/__pycache__/ <packet>/__pycache__/
+#143 Read: <packet>\work\analysis\pit1\REPORT.md
+#144 StructuredOutput: 
+== workflows/wf_cea28eaa-551/agent-adc51f7655e048737.jsonl
+#1 Bash: ls -la <packet> <packet>/work <packet>/work/analysis 2>&1 | head -100
+#2 Bash: cat <packet>/work/BRIEF.md
+#3 Bash: cat <packet>/README.md
+#4 Bash: cat <packet>/work/analysis/SYNTHESIS.md
+#5 Bash: cat <packet>/work/why1.md; echo ----; cat <packet>/work/step1_stdout.txt; echo ----; cat <packet>/work/baseline_stdout.txt; echo; ls -la <packet>/work/scripts <packet>/work/cache <packet>/work/cands <packet>/log <packet>/log/calls <packet>/log/calls/001
+#6 Bash: cat work/scripts/common.py; echo -----; cat work/scripts/png.py; echo -----; cat work/scripts/frames.py; echo ----; cat work/scripts/compare.py
+#7 Bash: cat work/scripts/eval_edit.py; echo -----; cat work/scripts/edit_tools.py; echo -----; cat work/scripts/make_cache.py; echo ----; cat work/scripts/units_at.py; echo ----; cat work/scripts/seq.py; echo ----; cat work/scripts/qrows.py
+#8 Bash: mkdir -p work/analysis/late-zones && ls -la work/analysis/* | head -150
+#9 Bash: cat work/analysis/jump-phase/REPORT.md | head -250
+#10 Bash: sed -n 250,400p work/analysis/jump-phase/REPORT.md; echo ======; cat work/analysis/jump-phase/locate.py
+#11 Bash: ls work/analysis/pipe-zone work/analysis/synthesis work/analysis/unit-atlas-A work/analysis/unit-atlas-B work/analysis/unit-atlas-C work/analysis/low-regime | head -200
+#12 Bash: cat work/analysis/pipe-zone/REPORT.md | head -200
+#13 Bash: cat log/calls/001/result.json | head -50; cat log/ledger.jsonl; ls -la log/steps log/steps/*
+#14 Write: <packet>\work\analysis\late-zones\lz_common.py
+#15 Write: <packet>\work\analysis\late-zones\s0_overview.py
+#16 Bash: <python> work/analysis/late-zones/s0_overview.py 2>&1 | tee work/analysis/late-zones/s0_overview.txt
+#17 Bash: cat work/analysis/synthesis/mont.py; echo ----; head -50 work/analysis/synthesis/font.py; wc -l work/analysis/synthesis/font.py
+#18 Bash: cat work/analysis/jump-phase/pano.py; cat work/analysis/jump-phase/labels.py | head -120
+#19 Bash: cp work/analysis/synthesis/font.py work/analysis/late-zones/font.py && <python> -c "import numpy as np; z=np.load('work/analysis/jump-phase/pano.npz'); p=z['pano']; c=z['cnt']; print(p.shape, c.shape); import sys; xs=[1000,1100,1200,1250,1300,1350,1400,1450,1500,1550,1600,1700,1800,1900,2000,2100]; print([(x, int(c[60,x]), float(np.round(p[60,x],0)) if not np.isnan(p[60,x]) else None) for x in xs])"
+#20 Write: <packet>\work\analysis\late-zones\mont.py
+#21 Bash: <python> work/analysis/late-zones/mont.py m_e15_end.png 6 1 15:-18:0 && <python> work/analysis/late-zones/mont.py m_e9_end.png 6 1 9:-18:0
+#22 Bash: sed -i 's/    b = b + n if b <= 0 else min(b, n - 1)/    b = b + n - 1 if b <= 0 else min(b, n - 1)/' work/analysis/late-zones/mont.py && <python> work/analysis/late-zones/mont.py m_e15_end.png 6 1 15:-18:0 && <python> work/analysis/late-zones/mont.py m_e9_end.png 6 1 9:-18:0
+#23 Edit: <packet>\work\analysis\late-zones\mont.py
+#24 Bash: <python> work/analysis/late-zones/mont.py m_e15_end.png 6 1 15:-18:0
+#25 Read: <packet>\work\analysis\late-zones\m_e15_end.png
+#26 Write: <packet>\work\analysis\late-zones\s1_scroll.py
+#27 Bash: <python> work/analysis/late-zones/s1_scroll.py 1
+#28 Write: <packet>\work\analysis\late-zones\s2_locate.py
+#29 Bash: <python> work/analysis/late-zones/s2_locate.py 1
+#30 Write: <packet>\work\analysis\late-zones\mont.py
+#31 Bash: <python> work/analysis/late-zones/mont.py m_e15_end.png 5 1 15:-15:0 --rows 24:84 --k 4
+#32 Read: <packet>\work\analysis\late-zones\m_e15_end.png
+#33 Bash: for e in 20 21 28 9 11 12 24 4 8 26 3 10; do <python> work/analysis/late-zones/mont.py m_e${e}_end.png 5 1 ${e}:-15:0 --rows 14:84 --k 4; done
+#34 Write: <packet>\work\analysis\late-zones\make_ends.py
+#35 Bash: <python> work/analysis/late-zones/make_ends.py
+#36 Read: <packet>\work\analysis\late-zones\m_e9_end.png
+#37 Read: <packet>\work\analysis\late-zones\m_e11_end.png
+#38 Read: <packet>\work\analysis\late-zones\m_e12_end.png
+#39 Read: <packet>\work\analysis\late-zones\m_e24_end.png
+#40 Read: <packet>\work\analysis\late-zones\m_e4_end.png
+#41 Read: <packet>\work\analysis\late-zones\m_e8_end.png
+#42 Read: <packet>\work\analysis\late-zones\m_e26_end.png
+#43 Read: <packet>\work\analysis\late-zones\m_e3_end.png
+#44 Read: <packet>\work\analysis\late-zones\m_e10_end.png
+#45 Read: <packet>\work\analysis\late-zones\m_e20_end.png
+#46 Read: <packet>\work\analysis\late-zones\m_e21_end.png
+#47 Read: <packet>\work\analysis\late-zones\m_e28_end.png
+#48 Write: <packet>\work\analysis\late-zones\s3_tables.py
+#49 Bash: <python> work/analysis/late-zones/s3_tables.py 20 > work/analysis/late-zones/s3_tables.txt; cat work/analysis/late-zones/s3_tables.txt
+#50 Write: <packet>\work\analysis\late-zones\s4_decomp.py
+#51 Bash: <python> work/analysis/late-zones/s4_decomp.py 15:124 15:125 15:126 15:127 15:125:127 21:135:154 --top 12 && <python> work/analysis/late-zones/s4_decomp.py 21:135:154 --a 9 --top 12 && <python> work/analysis/late-zones/s4_decomp.py 20:103:106 20:107:113 --top 12
+#52 Write: <packet>\work\analysis\late-zones\s5_cols.py
+#53 Bash: <python> work/analysis/late-zones/s5_cols.py
+#54 Write: <packet>\work\analysis\late-zones\s6_pipe4.py
+#55 Bash: <python> work/analysis/late-zones/s6_pipe4.py > work/analysis/late-zones/s6_pipe4.txt; head -120 work/analysis/late-zones/s6_pipe4.txt
+#56 Bash: grep -n -E "^ +(15|20|21|28) " work/analysis/late-zones/s6_pipe4.txt | head -80; echo; grep -n "call 0" work/analysis/late-zones/s6_pipe4.txt
+#57 Bash: <python> work/analysis/late-zones/s4_decomp.py 15:118 --b 2 --top 10 && <python> work/analysis/late-zones/s4_decomp.py 15:118 --top 10 && <python> work/analysis/late-zones/s4_decomp.py 8:176 10:208 12:239 9:123 24:289 11:363 4:203 --top 10
+#58 Write: <packet>\work\analysis\late-zones\s7_brickzone.py
+#59 Bash: <python> work/analysis/late-zones/s7_brickzone.py > work/analysis/late-zones/s7_brickzone.txt; cat work/analysis/late-zones/s7_brickzone.txt
+#60 Write: <packet>\work\analysis\late-zones\s8_xprofile.py
+#61 Bash: <python> work/analysis/late-zones/s8_xprofile.py > work/analysis/late-zones/s8_xprofile.txt; cat work/analysis/late-zones/s8_xprofile.txt
+#62 Bash: <python> work/analysis/late-zones/s5_cols.py 228,273,93,189,421,399,137,129,298,510,37,70,411,339,15,427,429,447,20,230,102,162,181,227,153,89,448
+#63 Write: <packet>\work\analysis\late-zones\s9_contrast.py
+#64 Bash: <python> work/analysis/late-zones/s9_contrast.py 2 3 "1:9:1168 1:24:1167 1:11:1182" "1:3:1174 1:10:1178 1:26:1182 0:2:1204"
+#65 Write: <packet>\work\analysis\late-zones\s10_e2_check.py
+#66 Bash: <python> work/analysis/late-zones/s10_e2_check.py > work/analysis/late-zones/s10_e2_check.txt; cat work/analysis/late-zones/s10_e2_check.txt
+#67 Bash: <python> work/analysis/late-zones/mont.py z_e3_gpair.png 4 1 3:-8:0 --rows 44:84 --k 6 && <python> work/analysis/late-zones/s4_decomp.py 3:184 3:185 3:186 --top 10
+#68 Read: <packet>\work\analysis\late-zones\z_e3_gpair.png
+#69 Write: <packet>\work\analysis\late-zones\s11_units_along.py
+#70 Bash: <python> work/analysis/late-zones/s11_units_along.py 122,129,137,228,339,447,102,15,399,421,89 1:3:176:187 1:10:204:217 0:2:375:395
+#71 Bash: <python> work/analysis/late-zones/s4_decomp.py 26:180 26:181 4:208 --b 0 --top 10 && <python> work/analysis/late-zones/s4_decomp.py 26:180 26:181 4:208 --b 3 --top 10 && <python> work/analysis/late-zones/s11_units_along.py 137,129,298,510,421,37,70,93,273,228,189 1:26:176:189 1:4:203:212 1:8:172:184 1:3:168:180
+#72 Write: <packet>\work\analysis\late-zones\s12_landing_units.py
+#73 Bash: <python> work/analysis/late-zones/s12_landing_units.py > work/analysis/late-zones/s12_landing_units.txt; cat work/analysis/late-zones/s12_landing_units.txt
+#74 Write: <packet>\work\analysis\late-zones\s13_u37.py
+#75 Bash: <python> work/analysis/late-zones/s13_u37.py > work/analysis/late-zones/s13_u37.txt; cat work/analysis/late-zones/s13_u37.txt
+#76 Write: <packet>\work\analysis\late-zones\s14_up_down.py
+#77 Bash: <python> work/analysis/late-zones/s14_up_down.py > work/analysis/late-zones/s14_up_down.txt; cat work/analysis/late-zones/s14_up_down.txt
+#78 Write: <packet>\work\analysis\late-zones\s15_press_next.py
+#79 Bash: <python> work/analysis/late-zones/s15_press_next.py > work/analysis/late-zones/s15_press_next.txt; cat work/analysis/late-zones/s15_press_next.txt
+#80 Bash: <python> work/analysis/late-zones/s11_units_along.py 37,137,447,70,339,429,15,153,227 1:5:-14:999 1:6:-14:999 1:7:-12:999 1:16:-12:999 1:18:-12:999 2>&1 | head -5; <python> work/analysis/late-zones/s7_brickzone.py > /dev/null; grep -c . work/analysis/late-zones/s7_brickzone.txt
+#81 Edit: <packet>\work\analysis\late-zones\s11_units_along.py
+#82 Bash: <python> work/analysis/late-zones/s11_units_along.py 37,137,447,70,339,429,15,153,122 1:5:-14:999 1:6:-14:999 1:7:-12:999 1:16:-12:999 1:18:-12:999
+#83 Write: <packet>\work\analysis\late-zones\s16_pit_rows.py
+#84 Bash: <python> work/analysis/late-zones/s16_pit_rows.py > work/analysis/late-zones/s16_pit_rows.txt; cat work/analysis/late-zones/s16_pit_rows.txt
+#85 Bash: <python> work/analysis/late-zones/s9_contrast.py 4 3 "1:9:1156 1:24:1155 1:11:1170 1:12:1193" "1:3:1162 1:10:1166 1:26:1170 1:4:1165" && <python> work/analysis/late-zones/s4_decomp.py 9:118 24:286 --b 3 --top 12
+#86 Write: <packet>\work\analysis\late-zones\s17_base_flicker.py
+#87 Bash: <python> work/analysis/late-zones/s17_base_flicker.py > work/analysis/late-zones/s17_base_flicker.txt; cat work/analysis/late-zones/s17_base_flicker.txt
+#88 Write: <packet>\work\analysis\late-zones\s18_unit_where.py
+#89 Bash: <python> work/analysis/late-zones/s18_unit_where.py 26 && <python> work/analysis/late-zones/s18_unit_where.py 349 2 && <python> work/analysis/late-zones/s18_unit_where.py 447 2
+#90 Write: <packet>\work\analysis\late-zones\s20_eval.py
+#91 Bash: <python> work/analysis/late-zones/s20_eval.py A_u349 > work/analysis/late-zones/s20_eval_A.txt; cat work/analysis/late-zones/s20_eval_A.txt
+#92 Bash: <python> work/analysis/late-zones/s20_eval.py B_u447 > work/analysis/late-zones/s20_eval_B.txt; head -60 work/analysis/late-zones/s20_eval_B.txt; grep -A 25 "critical decisions" work/analysis/late-zones/s20_eval_B.txt
+#93 Write: <packet>\work\analysis\late-zones\s19_airpress.py
+#94 Bash: <python> work/analysis/late-zones/s19_airpress.py > work/analysis/late-zones/s19_airpress.txt; cat work/analysis/late-zones/s19_airpress.txt
+#95 Write: <packet>\work\analysis\late-zones\s21_early_ascent.py
+#96 Bash: <python> work/analysis/late-zones/s21_early_ascent.py > work/analysis/late-zones/s21_early_ascent.txt; cat work/analysis/late-zones/s21_early_ascent.txt
+#97 Bash: <python> work/analysis/late-zones/s18_unit_where.py 137 3 && <python> work/analysis/late-zones/s18_unit_where.py 463 3 && <python> work/analysis/late-zones/s18_unit_where.py 122 3
+#98 Edit: <packet>\work\analysis\late-zones\s20_eval.py
+#99 Bash: <python> work/analysis/late-zones/s20_eval.py D_u463 > work/analysis/late-zones/s20_eval_D.txt; <python> work/analysis/late-zones/s20_eval.py E_u137 > work/analysis/late-zones/s20_eval_E.txt; grep -E "changed|transitions|ep 15 pos|ep  3 pos  185|ep 20 pos  105" work/analysis/late-zones/s20_eval_D.txt; echo ======; cat work/analysis/late-zones/s20_eval_E.txt
+#100 Edit: <packet>\work\analysis\late-zones\s20_eval.py
+#101 Bash: <python> work/analysis/late-zones/s20_eval.py E_u137 > work/analysis/late-zones/s20_eval_E.txt; grep -E "MID changes|LOW changes" work/analysis/late-zones/s20_eval_E.txt
+#102 Bash: <python> work/analysis/late-zones/s11_units_along.py 137,349,463,122,15,447 1:10:15:24 1:3:166:170 1:15:123:128 1:4:206:209
+#103 Bash: <python> work/analysis/late-zones/s20_eval.py E_u137+A_u349 > work/analysis/late-zones/s20_eval_EA.txt; cat work/analysis/late-zones/s20_eval_EA.txt | grep -v "^    ep" | head -60; grep -E "^    ep" work/analysis/late-zones/s20_eval_EA.txt | head -60
+#104 Write: <packet>\work\analysis\late-zones\s22_unit_montage.py
+#105 Bash: <python> work/analysis/late-zones/s22_unit_montage.py 137 18 u137_high.png
+#106 Read: <packet>\work\analysis\late-zones\u137_high.png
+#107 Bash: <python> work/analysis/late-zones/mont.py m_e21_basejump.png 7 1 21:115:128 --rows 20:84 --k 3
+#108 Read: <packet>\work\analysis\late-zones\m_e21_basejump.png
+#109 Write: <packet>\work\analysis\late-zones\s23_chain.py
+#110 Bash: <python> work/analysis/late-zones/s23_chain.py > work/analysis/late-zones/s23_chain.txt; cat work/analysis/late-zones/s23_chain.txt
+#111 Bash: <python> work/analysis/late-zones/mont.py m_brick_survivor_vs_death.png 8 1 3:149:156 24:286:293 --rows 14:84 --k 3
+#112 Read: <packet>\work\analysis\late-zones\m_brick_survivor_vs_death.png
+#113 Bash: sed -n '/call 001/,/critical/p' work/analysis/late-zones/s20_eval_D.txt | head -40; grep -A 14 "call 001" work/analysis/late-zones/s20_eval_A.txt | head -16
+#114 Bash: grep -A 40 "=== call 001" work/analysis/late-zones/s20_eval_D.txt | head -45
+#115 Bash: ls -la --time-style=full-iso work/analysis/jump-phase/__pycache__ work/scripts/__pycache__ | head -40
+#116 Bash: rm work/analysis/jump-phase/__pycache__/labels.cpython-314.pyc work/analysis/jump-phase/__pycache__/locate.cpython-314.pyc && ls -la work/analysis/jump-phase/__pycache__
+#117 Edit: <packet>\work\analysis\late-zones\s2_locate.py
+#118 Bash: ls -la work/analysis/late-zones/
+#119 Bash: <python> work/analysis/late-zones/s4_decomp.py 15:124 15:125:127 21:135:154 20:103:106 20:107:113 --top 10 > work/analysis/late-zones/s4_decomp.txt && <python> work/analysis/late-zones/s4_decomp.py 15:118 8:176 10:208 12:239 9:123 24:289 11:363 4:203 3:185 --top 8 >> work/analysis/late-zones/s4_decomp.txt && <python> work/analysis/late-zones/s4_decomp.py 21:135:154 --a 9 --top 10 >> work/analysis/late-zones/s4_decomp.txt && <python> work/analysis/late-zones/s4_decomp.py 26:180 26:181 4:208 --b 3 --top 8 >> work/analysis/late-zones/s4_decomp.txt && <python> work/analysis/late-zones/s9_contrast.py 2 3 "1:9:1168 1:24:1167 1:11:1182" "1:3:1174 1:10:1178 1:26:1182 0:2:1204" > work/analysis/late-zones/s9_contrast.txt && wc -l work/analysis/late-zones/s4_decomp.txt work/analysis/late-zones/s9_contrast.txt
+#120 Bash: grep -E "=== call|HIGH . (press|release)|HIGH (D|G|U) " work/analysis/late-zones/s20_eval_B.txt | head -30; grep -E "=== call" work/analysis/late-zones/s20_eval_D.txt work/analysis/late-zones/s20_eval_A.txt work/analysis/late-zones/s20_eval_E.txt work/analysis/late-zones/s20_eval_EA.txt
+#121 Write: <packet>\work\analysis\late-zones\REPORT.md
+#122 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#123 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#124 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#125 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#126 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#127 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#128 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#129 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#130 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#131 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#132 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#133 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#134 Bash: grep -n -E "^\| (ep|15|20|21|28) \|" work/analysis/late-zones/REPORT.md | cut -c1-80
+#135 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#136 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#137 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#138 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#139 Read: <packet>\work\analysis\late-zones\REPORT.md
+#140 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#141 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#142 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#143 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#144 Bash: <python> work/analysis/late-zones/s11_units_along.py 137,122,349 1:0:21:21 1:7:27:27 1:8:21:21 1:11:25:25 1:16:24:25 1:27:17:17 2>&1 | grep -v "^$"
+#145 Edit: <packet>\work\analysis\late-zones\REPORT.md
+#146 Bash: wc -l work/analysis/late-zones/REPORT.md && ls work/analysis/jump-phase/__pycache__ work/scripts/__pycache__
+#147 StructuredOutput: 
