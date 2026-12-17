@@ -1,0 +1,269 @@
+segment 1: program 2.1.348, permission mode auto, MCP servers 0, model ['claude-opus-5-5'], 232 tool calls
+#1 Read: <packet>\README.md
+#2 Bash: ls -la <packet>/ 2>&1; echo "---"; find <packet> -maxdepth 3 -not -path '*/node_modules*' -not -path '*/.git/*' 2>&1 | head -100
+#3 Read: <packet>\mario_tool.py
+#4 Bash: cat config.json; echo "---"; cat requirements.txt; echo "---"; ls -la tmp tmp/claude tmp/claude/* work 2>&1
+#5 Bash: <python> mario_tool.py status; echo "exit=$?"; <python> -c "import numpy, torch, sys; print(sys.version); print(numpy.__version__, torch.__version__)"
+#6 Bash [background]: <python> mario_tool.py baseline > work/baseline_out.txt 2>&1; echo "exit=$?" >> work/baseline_out.txt
+#7 Bash: mkdir -p <packet>/work/scripts && cat > <packet>/work/scripts/static.py << 'EOF'
+import numpy as np, sys
+np.set_printoptions(precision=3, suppress=True, linewidth=160)
+w = dict(np.load(sys.argv[1]))
+for k, v in w.items():
+    print(k, v.shape, v.dtype, "mean|.|=%.4f" % np.abs(v).mean())
+A = ["noop","R","R+A","R+B","R+A+B","A","L","L+A","L+B","L+A+B","down","up"]
+b9 = w["9.bias"]; W9 = w["9.weight"]; W7 = w["7.weight"]; b7 = w["7.bias"]
+print("\n9.bias:")
+for a in range(12): print(f"  {a:2d} {A[a]:6s} bias={b9[a]: .3f}  |W9 row| L2={np.linalg.norm(W9[a]):.3f}  sum={W9[a].sum(): .3f}  pos={np.sum(W9[a]>0)}")
+print("\n7.bias stats: min %.3f max %.3f mean %.3f, #>0: %d" % (b7.min(), b7.max(), b7.mean(), (b7>0).sum()))
+rn = np.linalg.norm(W7, axis=1)
+print("7.weight row norms: min %.3f median %.3f max %.3f" % (rn.min(), np.median(rn), rn.max()))
+cn = np.linalg.norm(W9, axis=0)
+print("9.weight col norms: min %.4f median %.4f max %.4f; #col norm<0.05: %d" % (cn.min(), np.median(cn), cn.max(), (cn<0.05).sum()))
+# correlation between action rows of W9 (centered)
+Wc = W9 - W9.mean(0, keepdims=True)
+C = np.corrcoef(W9)
+print("\ncorr of W9 rows:")
+print("      " + " ".join(f"{a:>6s}" for a in A))
+for i in range(12): print(f"{A[i]:6s}" + " ".join(f"{C[i,j]:6.2f}" for j in range(12)))
+EOF
+cd <packet> && <python> work/scripts/static.py base.npz
+#8 Write: <packet>\work\scripts\static.py
+#9 Bash: <python> work/scripts/static.py base.npz
+#10 Write: <packet>\work\scripts\outliers.py
+#11 Bash: <python> work/scripts/outliers.py base.npz
+#12 Bash: <python> -c "
+import importlib
+for m in ['PIL','matplotlib','scipy','cv2']:
+    try:
+        importlib.import_module(m); print(m,'yes')
+    except Exception as e: print(m,'no')
+"; cat <packet>/tmp/claude/14581d8f7d9b9b4d/87932d10-c50c-4b05-b854-15c7f11cafc0/tasks/bp1scyo22.output 2>/dev/null; ls <packet>/log/calls/000 2>/dev/null
+#13 Write: <packet>\work\scripts\png.py
+#14 Write: <packet>\work\scripts\summ.py
+#15 Write: <packet>\work\scripts\feats.py
+#16 Bash: cat <packet>/work/baseline_out.txt 2>/dev/null; ls -la <packet>/log/calls/000 2>/dev/null; cat <packet>/log/ledger.jsonl
+#17 Write: <packet>\work\scripts\show.py
+#18 Bash: sleep 60; cat <packet>/work/baseline_out.txt 2>/dev/null; ls <packet>/log/calls/000
+#19 Bash: <python> work/scripts/summ.py log/calls/000 16
+#20 Bash: mkdir -p work/img && <python> work/scripts/show.py log/calls/000 29 -16 0 work/img/b_ep29_end.png
+#21 Read: <packet>\work\img\b_ep29_end.png
+#22 Bash: <python> -c "
+import numpy as np
+t=np.load('log/calls/000/trace.npz')
+p=t['picture'][:2000]
+v,c=np.unique(p,return_counts=True)
+o=np.argsort(-c)[:15]
+print([(int(v[i]),int(c[i])) for i in o])
+print('shape',t['picture'].shape, t['hidden'].shape, t['hidden'].dtype)
+"
+#23 Write: <packet>\work\scripts\pixstats.py
+#24 Bash: <python> work/scripts/pixstats.py log/calls/000
+#25 Edit: <packet>\work\scripts\show.py
+#26 Bash: <python> work/scripts/show.py log/calls/000 29 -8 0 work/img/b_ep29_end.png
+#27 Read: <packet>\work\img\b_ep29_end.png
+#28 Write: <packet>\work\scripts\epx.py
+#29 Bash: <python> work/scripts/epx.py log/calls/000 3 30 140
+#30 Bash: <python> work/scripts/show.py log/calls/000 3 58 74 work/img/b_ep3_pipe.png > /dev/null && <python> work/scripts/show.py log/calls/000 3 100 108 work/img/b_ep3_stuck.png > /dev/null; echo done
+#31 Read: <packet>\work\img\b_ep3_pipe.png
+#32 Read: <packet>\work\img\b_ep3_stuck.png
+#33 Bash: <python> work/scripts/show.py log/calls/000 1 -8 0 work/img/b_ep1_end.png && <python> work/scripts/show.py log/calls/000 21 -8 0 work/img/b_ep21_end.png
+#34 Read: <packet>\work\img\b_ep1_end.png
+#35 Read: <packet>\work\img\b_ep21_end.png
+#36 Write: <packet>\work\scripts\window.py
+#37 Bash: <python> work/scripts/window.py log/calls/000 640 760 30
+#38 Bash: <python> work/scripts/window.py log/calls/000 760 960 45
+#39 Bash: <python> work/scripts/window.py log/calls/000 180 340 30
+#40 Bash: <python> work/scripts/feats.py log/calls/000 work/feats000.npz
+#41 Write: <packet>\work\scripts\units.py
+#42 Bash: <python> work/scripts/units.py log/calls/000
+#43 Write: <packet>\work\scripts\stuck.py
+#44 Bash: <python> work/scripts/stuck.py log/calls/000
+#45 Bash: <python> work/scripts/show.py log/calls/000 24 -4 0 work/img/b_ep24_end.png | head -4
+#46 Read: <packet>\work\img\b_ep24_end.png
+#47 Write: <packet>\work\scripts\crop.py
+#48 Bash: <python> work/scripts/crop.py log/calls/000 24:-4,24:-3,24:-2,24:-1 40 84 0 40 8 work/img/b_ep24_zoom.png
+#49 Read: <packet>\work\img\b_ep24_zoom.png
+#50 Write: <packet>\work\scripts\margins.py
+#51 Bash: <python> work/scripts/margins.py log/calls/000
+#52 Write: <packet>\work\scripts\whatif.py
+#53 Write: <packet>\work\scripts\mk_bias.py
+#54 Bash: <python> work/scripts/mk_bias.py base.npz work/cand_R10.npz 1 1.0 && <python> work/scripts/whatif.py log/calls/000 work/feats000.npz work/cand_R10.npz list
+#55 Bash: grep -E "x +([0-9]{1,3}|1[0-9]{3}) " "<home>/.claude/projects/D--wo12-2-packet/87932d10-c50c-4b05-b854-15c7f11cafc0/tool-results/bfj9xt8j3.txt" | awk '{x=substr($2,2)+0; if (x<450 || x>=700) print}' | head -80
+#56 Bash: <python> work/scripts/whatif.py log/calls/000 work/feats000.npz work/cand_R10.npz list > work/whatif_R10.txt 2>&1; awk '/^   ep/ {x=substr($2,2)+0; if (x<450 || x>=700) print}' work/whatif_R10.txt | head -90
+#57 Bash: awk '/^   ep/ {x=substr($2,2)+0; if ((x<450 || x>=700) && $2!="2") print}' work/whatif_R10.txt | grep -v "ep 2 " | head -80
+#58 Bash: awk '/^   ep/ {q=$6+0; if (q>8) print}' work/whatif_R10.txt | head -60; echo; echo "count by Qbest bucket:"; awk '/^   ep/ {q=$6+0; b=(q<2)?"<2":(q<5)?"2-5":(q<10)?"5-10":(q<30)?"10-30":">=30"; c[b]++} END {for (k in c) print k, c[k]}' work/whatif_R10.txt
+#59 Bash: awk '/^   ep/ {x=substr($2,2)+0; if (x>=700 && x<=760) print}' work/whatif_R10.txt | head -60
+#60 Edit: <packet>\work\scripts\whatif.py
+#61 Bash: <python> work/scripts/whatif.py log/calls/000 work/feats000.npz work/cand_R10.npz list > work/whatif_R10.txt 2>&1; awk '$1=="FLIP" && $5>=700 && $5<=760' work/whatif_R10.txt | head -70
+#62 Write: <packet>\work\scripts\framediff.py
+#63 Bash: <python> work/scripts/epx.py log/calls/000 5 95 130 && <python> work/scripts/framediff.py log/calls/000 5 98 130
+#64 Write: <packet>\work\scripts\where.py
+#65 Bash: <python> work/scripts/where.py log/calls/000 9 2 4 1 && <python> work/scripts/where.py log/calls/000 5 2 4 1
+#66 Write: <packet>\work\scripts\rawpix.py
+#67 Bash: <python> work/scripts/rawpix.py log/calls/000 5 120 60 80 24 44
+#68 Write: <packet>\work\scripts\qat.py
+#69 Bash: <python> work/scripts/qat.py log/calls/000 705 760 5 > work/qat_pipe3.txt; cat work/qat_pipe3.txt
+#70 Bash: <python> work/scripts/mk_bias.py base.npz work/try1.npz 1 1.0
+#71 Write: <packet>\work\why1.md
+#72 Bash [background]: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown > work/step1_out.txt 2>&1; echo "exit=$?" >> work/step1_out.txt
+#73 Bash: <python> work/scripts/qat.py log/calls/000 900 960 7 2,9,12,17,26 > work/qat_pipe4top.txt; cat work/qat_pipe4top.txt
+#74 Bash: <python> work/scripts/window.py log/calls/000 230 330 12 > /dev/null; <python> work/scripts/show.py log/calls/000 8 -9 0 work/img/b_ep8_end.png; echo ---; <python> work/scripts/epx.py log/calls/000 1 0 40 | head -8
+#75 Read: <packet>\work\img\b_ep8_end.png
+#76 Bash: cat work/step1_out.txt
+#77 Bash: <python> work/scripts/qat.py log/calls/001 240 320 9 0,7,8,11,16,24,27,29 > work/qat_goomba1.txt; cat work/qat_goomba1.txt
+#78 Bash: <python> work/scripts/summ.py log/calls/001 14 | awk '/^ep/ {split($0,a," "); keep = ($8+0 > 1000)} keep' 
+#79 Write: <packet>\work\scripts\jumpphase.py
+#80 Bash: <python> work/scripts/jumpphase.py log/calls/001 12 > work/jumpphase001.txt; <python> work/scripts/jumpphase.py log/calls/000 12 > work/jumpphase000.txt; head -3 work/jumpphase001.txt; head -3 work/jumpphase000.txt
+#81 Bash: sed -i 's/if (dx >= 4).all():/if (dx >= 3).all():/' work/scripts/jumpphase.py && <python> work/scripts/jumpphase.py log/calls/001 9 > work/jumpphase001.txt; <python> work/scripts/jumpphase.py log/calls/000 9 > work/jumpphase000.txt; cat work/jumpphase000.txt; echo; cat work/jumpphase001.txt | head -14
+#82 Edit: <packet>\work\scripts\jumpphase.py
+#83 Bash: <python> work/scripts/jumpphase.py log/calls/000 9 > work/jumpphase000.txt; <python> work/scripts/jumpphase.py log/calls/001 9 > work/jumpphase001.txt; cat work/jumpphase000.txt; echo; head -14 work/jumpphase001.txt
+#84 Write: <packet>\work\scripts\unitseq.py
+#85 Bash: <python> work/scripts/unitseq.py log/calls/000 29 12 41 153,93,189,448,307,230,20,227,89,343 && <python> work/scripts/show.py log/calls/000 29 14 30 work/img/b_ep29_jump.png > /dev/null
+#86 Read: <packet>\work\img\b_ep29_jump.png
+#87 Bash: <python> work/scripts/summ.py log/calls/001 22 | awk '/^ep/ {keep = ($8+0 >= 680 && $8+0 <= 900)} keep'
+#88 Bash: <python> work/scripts/show.py log/calls/001 19 -8 0 work/img/s1_ep19_end.png
+#89 Read: <packet>\work\img\s1_ep19_end.png
+#90 Bash: <python> work/scripts/feats.py log/calls/001 work/feats001.npz
+#91 Bash: <python> work/scripts/qat.py log/calls/001 1000 1140 14 12,18,26,3 > work/qat_pit1.txt; cat work/qat_pit1.txt
+#92 Bash: <python> work/scripts/show.py log/calls/001 12 209 225 work/img/s1_ep12_pit.png > /dev/null; echo ok
+#93 Read: <packet>\work\img\s1_ep12_pit.png
+#94 Bash: <python> work/scripts/mk_bias.py work/try1.npz work/cand2a.npz 9 -1.0 5 -1.0 && <python> work/scripts/whatif.py log/calls/001 work/feats001.npz work/cand2a.npz list > work/whatif_2a_001.txt; head -7 work/whatif_2a_001.txt; echo; awk '$1=="FLIP" && $11+0 >= 8' work/whatif_2a_001.txt | head -40
+#95 Bash: <python> work/scripts/rawpix.py log/calls/000 29 18 48 72 30 52
+#96 Bash: <python> work/scripts/window.py log/calls/001 895 960 12
+#97 Bash: <python> work/scripts/window.py log/calls/001 728 770 8 | head -12
+#98 Write: <packet>\work\scripts\showx.py
+#99 Bash: <python> work/scripts/showx.py log/calls/001 740 748 1,4,12,18 work/img/pipe3top.png && <python> work/scripts/showx.py log/calls/001 912 922 20,23,22,26 work/img/pipe4top.png
+#100 Read: <packet>\work\img\pipe3top.png
+#101 Read: <packet>\work\img\pipe4top.png
+#102 Bash: <python> work/scripts/qat.py log/calls/001 898 945 14 20,23 > work/qat_p4climb.txt; cat work/qat_p4climb.txt
+#103 Write: <packet>\work\scripts\select.py
+#104 Bash: <python> work/scripts/select.py log/calls/000,log/calls/001
+#105 Write: <packet>\work\scripts\convsel.py
+#106 Bash: <python> work/scripts/convsel.py log/calls/000:work/feats000.npz,log/calls/001:work/feats001.npz
+#107 Bash: <python> work/scripts/show.py log/calls/001 6 -8 0 work/img/s1_ep6_end.png > /dev/null && <python> work/scripts/show.py log/calls/001 1 -8 0 work/img/s1_ep1_end.png > /dev/null; echo ok
+#108 Read: <packet>\work\img\s1_ep6_end.png
+#109 Read: <packet>\work\img\s1_ep1_end.png
+#110 Write: <packet>\work\scripts\track.py
+#111 Bash: <python> work/scripts/track.py log/calls/000 work/trk_test.npz 29 10 30
+#112 Write: <packet>\work\scripts\jumpphase2.py
+#113 Bash: <python> work/scripts/jumpphase2.py log/calls/000,log/calls/001 13 153,93,189,448,307,230,20,227,89,343,92,310,248,166,234,102,267,280,148,15,17,349,382,447
+#114 Write: <packet>\work\scripts\goomba1.py
+#115 Bash: <python> work/scripts/goomba1.py log/calls/001 240
+#116 Bash: <python> work/scripts/window.py log/calls/001 1000 1150 16; echo; <python> work/scripts/window.py log/calls/000 1000 1150 16
+#117 Write: <packet>\work\scripts\stillunits.py
+#118 Bash: <python> work/scripts/stillunits.py log/calls/000,log/calls/001
+#119 Write: <packet>\work\scripts\whatif2.py
+#120 Bash: <python> work/scripts/mk_bias.py work/try1.npz work/candA05.npz 2 -0.5 4 -0.5 5 -0.5 7 -0.5 9 -0.5 > /dev/null && <python> work/scripts/whatif2.py log/calls/001 work/feats001.npz work/candA05.npz
+#121 Bash: <python> work/scripts/window.py log/calls/001 880 960 40 | head -3; <python> work/scripts/stuck.py log/calls/001
+#122 Bash: <python> work/scripts/qat.py log/calls/001 896 899 16 2 && <python> work/scripts/qat.py log/calls/001 896 899 20 1 | tail -12
+#123 Bash: <python> work/scripts/where.py log/calls/001 9 6 8 1 && <python> work/scripts/where.py log/calls/001 7 6 8 1
+#124 Bash: <python> work/scripts/showx.py log/calls/001 268 280 0,11,16,24 work/img/g1_fail.png && <python> work/scripts/showx.py log/calls/001 268 280 1,2,3,9 work/img/g1_ok.png
+#125 Read: <packet>\work\img\g1_fail.png
+#126 Read: <packet>\work\img\g1_ok.png
+#127 Bash: <python> work/scripts/crop.py log/calls/001 11:24,11:25,11:26,11:27,11:28,11:29 40 76 20 60 6 work/img/g1_ep11_zoom.png
+#128 Read: <packet>\work\img\g1_ep11_zoom.png
+#129 Bash: <python> work/scripts/window.py log/calls/001 120 252 14
+#130 Bash: <python> work/scripts/crop.py log/calls/001 11:18,11:19,11:20,11:21,11:22,11:23,11:24,11:25,11:26,11:27,11:28,11:29 30 76 14 62 5 work/img/g1_ep11_seq.png
+#131 Read: <packet>\work\img\g1_ep11_seq.png
+#132 Bash: <python> work/scripts/track.py log/calls/001 work/trk001.npz && <python> work/scripts/track.py log/calls/000 work/trk000.npz && echo done
+#133 Write: <packet>\work\scripts\velunits.py
+#134 Bash: <python> work/scripts/velunits.py log/calls/000:work/trk000.npz,log/calls/001:work/trk001.npz
+#135 Bash: <python> work/scripts/epx.py log/calls/001 23 130 146 && <python> work/scripts/crop.py log/calls/001 23:136,23:137,23:138,23:139,23:140,23:141,20:105,20:106,20:107,20:108,20:109,20:110 30 76 14 62 5 work/img/p4top_zoom.png
+#136 Read: <packet>\work\img\p4top_zoom.png
+#137 Bash: <python> work/scripts/crop.py log/calls/001 24:20,24:21,24:22,24:23,24:24,24:25,24:26,24:27,24:28,24:29,24:30,24:31 30 76 14 70 5 work/img/g1_ep24_seq.png
+#138 Read: <packet>\work\img\g1_ep24_seq.png
+#139 Bash: <python> work/scripts/crop.py log/calls/001 24:17,24:18,24:19,24:20,24:21,24:22,24:23,24:24,24:25,24:26,24:27,24:28 30 76 14 70 5 work/img/g1_ep24_seq.png
+#140 Read: <packet>\work\img\g1_ep24_seq.png
+#141 Bash: <python> work/scripts/show.py log/calls/001 15 -8 0 work/img/s1_ep15_end.png | tail -8
+#142 Read: <packet>\work\img\s1_ep15_end.png
+#143 Bash: <python> work/scripts/mk_bias.py work/try1.npz work/cand_a08.npz 5 -0.8 > /dev/null && <python> work/scripts/whatif2.py log/calls/001 work/feats001.npz work/cand_a08.npz && <python> work/scripts/whatif2.py log/calls/000 work/feats000.npz work/cand_a08.npz
+#144 Write: <packet>\work\scripts\regionunits.py
+#145 Bash: <python> work/scripts/regionunits.py log/calls/000,log/calls/001 100 235
+#146 Write: <packet>\work\scripts\edgeface.py
+#147 Bash: <python> work/scripts/edgeface.py log/calls/000,log/calls/001
+#148 Write: <packet>\work\scripts\prejump.py
+#149 Bash: <python> work/scripts/prejump.py log/calls/001 240 | sort -t: -k2
+#150 Bash: <python> work/scripts/qat.py log/calls/001 1330 1440 12 1,23
+#151 Write: <packet>\work\scripts\second.py
+#152 Bash: <python> work/scripts/second.py log/calls/001 11 && <python> work/scripts/second.py log/calls/001 0
+#153 Write: <packet>\work\scripts\velconv.py
+#154 Bash: <python> work/scripts/velconv.py log/calls/000:work/feats000.npz:work/trk000.npz,log/calls/001:work/feats001.npz:work/trk001.npz
+#155 Write: <packet>\work\scripts\contrib.py
+#156 Bash: <python> work/scripts/contrib.py log/calls/000,log/calls/001 base.npz 9 8 && <python> work/scripts/contrib.py log/calls/000,log/calls/001 base.npz 9 1
+#157 Write: <packet>\work\scripts\rcuts.py
+#158 Bash: <python> work/scripts/rcuts.py log/calls/001 1.0
+#159 Write: <packet>\work\scripts\rcutunits.py
+#160 Bash: <python> work/scripts/rcutunits.py log/calls/001 1.0 153,93,189,448,307,15,20,230,349,322
+#161 Write: <packet>\work\scripts\rcutmargin.py
+#162 Bash: <python> work/scripts/rcutmargin.py log/calls/001 1.0
+#163 Bash: <python> work/scripts/mk_bias.py work/try1.npz work/cand_rab03.npz 4 -0.3 > /dev/null && <python> work/scripts/whatif2.py log/calls/001 work/feats001.npz work/cand_rab03.npz
+#164 Write: <packet>\work\scripts\selfcuts.py
+#165 Bash: <python> work/scripts/selfcuts.py log/calls/001 153,189,93,448
+#166 Write: <packet>\work\scripts\pressflips.py
+#167 Bash: <python> work/scripts/pressflips.py log/calls/001 work/feats001.npz work/cand_rab03.npz
+#168 Write: <packet>\work\scripts\mk_col.py
+#169 Bash: <python> work/scripts/mk_col.py work/try1.npz work/cand_h153.npz 2 153 0.1 4 153 0.1 && <python> work/scripts/whatif2.py log/calls/001 work/feats001.npz work/cand_h153.npz && <python> work/scripts/pressflips.py log/calls/001 work/feats001.npz work/cand_h153.npz | head -1
+#170 Write: <packet>\work\scripts\otherflips.py
+#171 Bash: <python> work/scripts/otherflips.py log/calls/001 work/feats001.npz work/cand_h153.npz
+#172 Bash: <python> work/scripts/mk_col.py work/try1.npz work/cand_dRab.npz 4 349 0.06 4 322 0.06 4 432 0.06 4 137 0.06 4 379 0.06 4 367 0.06 > /dev/null && <python> work/scripts/whatif2.py log/calls/001 work/feats001.npz work/cand_dRab.npz && <python> work/scripts/whatif.py log/calls/001 work/feats001.npz work/cand_dRab.npz | head -6
+#173 Bash [background]: <python> mario_tool.py score work/cand_dRab.npz > work/trial_dRab_out.txt 2>&1; echo "exit=$?" >> work/trial_dRab_out.txt
+#174 Write: <packet>\work\scripts\compare.py
+#175 Bash: sleep 150; cat <packet>/work/trial_dRab_out.txt 2>/dev/null | tail -5
+#176 Bash: <python> work/scripts/compare.py 001 002 && <python> work/scripts/stuck.py log/calls/002
+#177 Bash: <python> work/scripts/window.py log/calls/002 600 724 26 | head -14
+#178 Write: <packet>\work\scripts\pressmargin.py
+#179 Bash: <python> work/scripts/pressmargin.py log/calls/001
+#180 Bash [background]: <python> mario_tool.py score work/cand_h153.npz > work/trial_h153_out.txt 2>&1; echo "exit=$?" >> work/trial_h153_out.txt
+#181 Write: <packet>\work\scripts\mk_despair.py
+#182 Bash: <python> work/scripts/mk_despair.py work/cand_dRb.npz 3 0.025 && <python> work/scripts/whatif.py log/calls/000 work/feats000.npz work/cand_dRb.npz | head -6; <python> work/scripts/whatif.py log/calls/000 work/feats000.npz work/try1.npz | head -6
+#183 Bash: <python> work/scripts/whatif2.py log/calls/001 work/feats001.npz work/cand_dRb.npz
+#184 Bash: tail -3 work/trial_h153_out.txt && <python> work/scripts/compare.py 001 003 | tail -3
+#185 Bash [background]: <python> mario_tool.py score work/cand_dRb.npz > work/trial_dRb_out.txt 2>&1; echo "exit=$?" >> work/trial_dRb_out.txt
+#186 Bash: <python> work/scripts/mk_bias.py work/try1.npz work/candA025.npz 2 -0.25 4 -0.25 5 -0.25 7 -0.25 9 -0.25 > /dev/null && <python> work/scripts/whatif2.py log/calls/001 work/feats001.npz work/candA025.npz && <python> work/scripts/pressflips.py log/calls/001 work/feats001.npz work/candA025.npz
+#187 Bash: sleep 100; tail -3 <packet>/work/trial_dRb_out.txt
+#188 Bash: <python> work/scripts/compare.py 001 004 | tail -2 && <python> work/scripts/stuck.py log/calls/004 && <python> work/scripts/summ.py log/calls/004 0 | awk '/^ep/ && $8+0>=600 && $8+0<=900'
+#189 Bash [background]: <python> mario_tool.py score work/candA025.npz > work/trial_A025_out.txt 2>&1; echo "exit=$?" >> work/trial_A025_out.txt
+#190 Bash: sleep 120; tail -3 <packet>/work/trial_A025_out.txt
+#191 Bash: <python> work/scripts/compare.py 001 005
+#192 Bash: <python> work/scripts/regionunits.py log/calls/000,log/calls/001,log/calls/005 180 250 && <python> work/scripts/regionunits.py log/calls/000,log/calls/001,log/calls/005 240 300
+#193 Bash: for e in 1 2 11 24; do echo "== ep $e"; <python> work/scripts/unitseq.py log/calls/001 $e 0 60 122,399,139,26 | awk 'NR==1 || ($2+0>=200 && $2+0<=330)'; done
+#194 Write: <packet>\work\scripts\unitwin.py
+#195 Bash: <python> work/scripts/unitwin.py log/calls/001 1,2,11,24 200 330 122,399,139,26
+#196 Bash: <python> work/scripts/mk_col.py work/try1.npz work/cand_h122.npz 3 122 0.12 && <python> work/scripts/whatif.py log/calls/001 work/feats001.npz work/cand_h122.npz list > work/whatif_h122_001.txt; head -5 work/whatif_h122_001.txt; grep FLIP work/whatif_h122_001.txt
+#197 Write: <packet>\work\scripts\unitwhere.py
+#198 Bash: <python> work/scripts/unitwhere.py log/calls/000,log/calls/001,log/calls/002,log/calls/003,log/calls/004,log/calls/005 122 8
+#199 Write: <packet>\work\scripts\cmpnets.py
+#200 Bash: <python> work/scripts/cmpnets.py log/calls/000 work/feats000.npz work/try1.npz work/cand_h122.npz
+#201 Write: <packet>\work\scripts\h122safety.py
+#202 Bash: <python> work/scripts/h122safety.py log/calls/001,log/calls/005
+#203 Write: <packet>\work\scripts\h122low.py
+#204 Bash: <python> work/scripts/h122low.py log/calls/000,log/calls/001,log/calls/002,log/calls/003,log/calls/004,log/calls/005
+#205 Bash: cp work/cand_h122.npz work/try2.npz && <python> work/scripts/static.py work/try2.npz | sed -n '12,16p'
+#206 Write: <packet>\work\why2.md
+#207 Bash [background]: <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown > work/step2_out.txt 2>&1; echo "exit=$?" >> work/step2_out.txt
+#208 Bash: <python> work/scripts/regionunits.py log/calls/000,log/calls/001,log/calls/002,log/calls/003,log/calls/004,log/calls/005 1060 1125
+#209 Bash: <python> work/scripts/unitwin.py log/calls/001 12,26,15 1040 1130 397,298,370,213 && <python> work/scripts/unitwhere.py log/calls/000,log/calls/001,log/calls/002,log/calls/003,log/calls/004,log/calls/005 397 5
+#210 Bash: sleep 60; tail -3 <packet>/work/step2_out.txt
+#211 Bash: <python> work/scripts/compare.py 001 006
+#212 Bash: <python> work/scripts/window.py log/calls/006 600 724 18 | head -20
+#213 Bash: <python> work/scripts/crop.py log/calls/006 19:-9,19:-8,19:-7,19:-6,19:-5,19:-4,19:-3,19:-2,19:-1 36 76 10 66 5 work/img/s2_ep19.png
+#214 Read: <packet>\work\img\s2_ep19.png
+#215 Bash: <python> work/scripts/regionunits.py log/calls/000,log/calls/001,log/calls/002,log/calls/003,log/calls/004,log/calls/005,log/calls/006 640 700
+#216 Bash: <python> work/scripts/unitwin.py log/calls/006 15,20,28 1440 1530 122,397,298 && <python> work/scripts/qat.py log/calls/006 1470 1530 8 15
+#217 Write: <packet>\work\scripts\approach.py
+#218 Bash: <python> work/scripts/approach.py log/calls/000,log/calls/001,log/calls/006 722 && <python> work/scripts/approach.py log/calls/000,log/calls/001,log/calls/006 898
+#219 Write: <packet>\work\scripts\deathunits.py
+#220 Bash: <python> work/scripts/deathunits.py log/calls/001,log/calls/002,log/calls/003,log/calls/005,log/calls/006 670 715 3
+#221 Bash: <python> work/scripts/unitwin.py log/calls/006 4,25 740 830 122,349 && <python> work/scripts/qat.py log/calls/006 780 830 8 4,25
+#222 Bash: <python> work/scripts/deathunits.py log/calls/001,log/calls/002,log/calls/003,log/calls/005,log/calls/006 1110 1135 5
+#223 Bash: <python> work/scripts/feats.py log/calls/006 work/feats006.npz && <python> work/scripts/mk_col.py work/try2.npz work/cand_h122b.npz 4 122 0.12 > /dev/null && <python> work/scripts/cmpnets.py log/calls/006 work/feats006.npz work/try2.npz work/cand_h122b.npz
+#224 Bash: cd <packet>/work/scripts && mv select.py selectivity.py && ls | grep -i -E "^(select|json|re|os|sys|types|random|string|copy|io|time|math|queue|signal|socket|struct|token|code|test)\.py$" ; echo "remaining clashes listed above (none expected)"
+#225 Bash: mv <packet>/work/scripts/select.py <packet>/work/scripts/selectivity.py
+#226 Glob: work/scripts/*.py
+#227 Bash: <python> work/scripts/unitwin.py log/calls/006 8,27,29 230 312 122,399,139 && <python> work/scripts/qat.py log/calls/006 240 312 7 8
+#228 Bash: <python> work/scripts/h122safety.py log/calls/006 && <python> work/scripts/h122low.py log/calls/006
+#229 Bash: <python> work/scripts/qat.py log/calls/006 1360 1440 8 1,7,23
+#230 Bash: <python> work/scripts/window.py log/calls/006 1150 1250 14 | awk '$3+0>=1150 && $3+0<=1260 || /max  12/' | head; <python> work/scripts/summ.py log/calls/006 10 | awk '/^ep/ {keep = ($8+0 >= 1200 && $8+0 <= 1260)} keep'
+#231 Write: <packet>\work\scripts\verify.py
+#232 Bash: <python> work/scripts/verify.py log/steps/02 && <python> mario_tool.py status && cat log/steps/02/record.json

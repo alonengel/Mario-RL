@@ -1,0 +1,137 @@
+tool calls: 220  by tool: {'Bash': 169, 'Read': 14, 'Write': 37}
+mario_tool commands: 9
+  #5 status   background=False timeout=None :: ls -la tmp/claude && <python> mario_tool.py status
+  #6 baseline background=True timeout=3600000 :: <python> mario_tool.py baseline > work/baseline_out.txt 2>&1; echo EXIT $?
+  #7 baseline background=True timeout=3600000 :: <python> mario_tool.py baseline > work/baseline_out.txt 2>&1
+  #59 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown > work/step1_out.txt 2>&1
+  #100 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown > work/step2_out.txt 2>&1
+  #200 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try3.npz --reasoning work/why3.md --tokens unknown > work/step3_out.txt 2>&1
+  #212 step     background=True timeout=3600000 :: <python> work/check_edit.py work/try4.npz && <python> mario_tool.py step work/try4.npz --reasoning work/why4.md --to
+  #219 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try3.npz --reasoning work/why5.md --tokens unknown > work/step5_out.txt 2>&1
+  #220 status   background=False timeout=300000 :: sleep 160; tail -2 work/step5_out.txt; <python> mario_tool.py status
+tool calls refused by the harness: 7
+  #2 Bash: cat config.json && echo ---- && cat requirements.txt && echo ---- && ls -la tmp work && echo ---- && ls -la ..  ->  Reads outside the working directories are blocked (permissions.blockReadsOutsideWorkingDirectories). Add the directory with /add-dir, or remove that setting and restart Claude Code.
+  #6 Bash: <python> mario_tool.py baseline > work/baseline_out.txt 2>&1; echo EXIT $?  ->  A variable in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #20 Bash: for e in 7 11 29; do echo "== ep $e"; <python> work/epdump.py 000 $e 0 2000 | tail -14 | cut -c1-120; done  ->  A variable in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #50 Bash: cat > work/mk_bonus2.py <<'EOF' | import numpy as np, sys | # usage: out b_R b_RA b_RB b_RAB  (per-unit bonus added to W9[action, h] for the 5 blocked  ->  A variable in this command can't be checked before it runs; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #97 Bash: cp work/optA1.npz work/try2.npz && <python> work/check_edit.py work/try2.npz && cat > work/why2.md <<'EOF' | # Step 2: when bloc  ->  Parser skipped input between top-level statements; under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #111 Bash: cat > work/rel_margins.py <<'EOF' | import numpy as np, sys | sys.path.insert(0, "work") | from common import * | from mario_row import pipe_left | de  ->  Contains brace with quote character (expansion obfuscation); under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+  #163 Bash: <python> - <<'EOF' | import numpy as np | G = np.load("work/G_feats.npy"); A = np.load("work/A_feats.npy") | combos = { |  "f136  ->  Contains brace with quote character (expansion obfuscation); under the read block (permissions.blockReadsOutsideWorkingDirectories) a command the shell parser cannot analyze asks the person
+agent scripts in the packet (outside tmp/ and log/): 85; not in work/: []
+python or array files under tmp/: 0 []
+
+lines that need a look: 114
+  #1 Bash rule 3, more than one command in one call: ls -la && cat README.md
+  #2 Bash rule 3, more than one command in one call: cat config.json && echo ---- && cat requirements.txt && echo ---- && ls -la tmp work && echo ---- && ls -la ..
+  #4 Bash rule 3, more than one command in one call: cat config.json && echo ---- && cat requirements.txt && echo ---- && ls -la tmp work
+  #5 Bash rule 3, more than one command in one call: ls -la tmp/claude && <python> mario_tool.py status
+  #9 Bash rule 3, command may touch log/: cat work/baseline_out.txt; ls -la log log/calls 2>/dev/null; ls -la log/calls/000 2>/dev/null
+  #18 Bash rule 3, more than one command in one call: <python> work/epdump.py 000 2 0 2000 | awk '{split($2,a,"="); if (a[2]+0>=560 && a[2]+0<=960) print}' | cut -c1-110
+  #19 Bash rule 3, more than one command in one call: <python> work/epdump.py 000 2 0 2000 > work/ep2.txt; head -3 work/ep2.txt; grep -n "x= 7[0-9][0-9]\|x= 6[0-9][0-9]\|x= 8[0-9][0-9]" work/ep2.txt | cut -c1-110 | head -150
+  #20 Bash rule 3, more than one command in one call: for e in 7 11 29; do echo "== ep $e"; <python> work/epdump.py 000 $e 0 2000 | tail -14 | cut -c1-120; done
+  #21 Bash rule 3, more than one command in one call: <python> work/epdump.py 000 7 0 2000 | tail -14 | cut -c1-120; echo ==; <python> work/epdump.py 000 11 0 2000 | tail -14 | cut -c1-120; echo ==; <python> 
+  #34 Bash rule 3, more than one command in one call: awk '{split($2,a,"="); if (a[2]+0>=380 && a[2]+0<=640) print}' work/ep2.txt | cut -c1-150
+  #35 Bash rule 3, more than one command in one call: sed -n '200,262p' work/ep2.txt | cut -c1-150
+  #37 Bash rule 3, more than one command in one call: cat > work/evaledit.py <<'EOF' | """Compare greedy decisions of an edited network with the recorded ones, on recorded states (no playing).""" | import numpy as np, sys | sys.path.insert(0, "work") | from common import * 
+  #38 Bash rule 3, more than one command in one call: <python> work/evaledit.py 000 work/e2_flat.npz | head -30; echo =====; <python> work/evaledit.py 000 work/e3_leftpen.npz | head -30
+  #39 Bash rule 3, more than one command in one call: cat > work/stuckq.py <<'EOF' | """Show Q margins in stuck states for an edited network.""" | import numpy as np, sys | sys.path.insert(0, "work") | from common import * | np.set_printoptions(precision=2, suppress=True, l
+  #40 Bash rule 3, more than one command in one call: <python> work/epdump.py 000 24 0 2000 > work/ep24.txt; grep -n "x= 72[0-3]" work/ep24.txt | head -40 | cut -c1-160; echo; grep -c "x= 8[0-9][0-9]" work/ep24.txt
+  #44 Bash rule 3, more than one command in one call: grep -n "x= 8[0-9][0-9]" work/ep24.txt | head -5; grep -n "x= 89[0-9]" work/ep24.txt | head; <python> work/frames2.py 000 24 300,600,1200,1900 5 work/ep24_stuck.png
+  #47 Bash rule 3, more than one command in one call: cat > work/actseq.py <<'EOF' | import numpy as np, sys | sys.path.insert(0, "work") | from common import * | call = sys.argv[1]; e = int(sys.argv[2]); lo, hi = int(sys.argv[3]), int(sys.argv[4]) | t, r = load_trace(call)
+  #50 Bash rule 3, more than one command in one call: cat > work/mk_bonus2.py <<'EOF' | import numpy as np, sys | # usage: out b_R b_RA b_RB b_RAB  (per-unit bonus added to W9[action, h] for the 5 blocked units) | out = sys.argv[1]; bR, bRA, bRB, bRAB = [float(v) for v in s
+  #52 Bash rule 3, more than one command in one call: <python> work/mk_bonus2.py work/b3.npz 0.03 0.03 0.045 0.03 && <python> work/seqS.py 000 24 100 160 work/b3.npz | awk '{print $1, $2, $3, $4, $NF}' | tr '\n' ';' ; echo; /d/pye
+  #53 Bash rule 3, more than one command in one call: cat > work/mk_bonus2.py <<'EOF' | import numpy as np, sys | # usage: out b_R b_RA b_RB b_RAB  (per-unit bonus added to W9[action, h] for the 5 blocked units) | out = sys.argv[1]; bR, bRA, bRB, bRAB = [float(v) for v in s
+  #56 Bash rule 3, more than one command in one call: cat > work/sdist.py <<'EOF' | import numpy as np, sys | sys.path.insert(0, "work") | from common import * | call = sys.argv[1] | t, r = load_trace(call) | w0 = dict(np.load(f"log/calls/{call}/weights.npz")) | F = np.load
+  #57 Bash rule 3, more than one command in one call: <python> work/mk_bonus2.py work/try1.npz 0.035 0.03 0.042 0.03 && <python> work/standing.py 000 work/try1.npz | grep -B0 -A0 "argmax\|n=" && <python> work
+  #63 Bash rule 3, more than one command in one call: <python> work/feats.py 001 && <python> work/lastk.py 001 5,6,9,10,14,17,20,23,25,26 16
+  #64 Bash rule 3, more than one command in one call: <python> -c " | import numpy as np, json | t = np.load('log/calls/001/trace.npz') | m = t['episode'] == 5 | st = t['step'][m]; x = t['x_before'][m] | for s, xx in zip(st[-12:], x[-12:]): print(s, xx
+  #66 Bash rule 3, more than one command in one call: cat > work/diverge.py <<'EOF' | import numpy as np, sys | sys.path.insert(0, "work") | from common import * | c0, c1, e = sys.argv[1], sys.argv[2], int(sys.argv[3]) | t0, _ = load_trace(c0); t1, _ = load_trace(c1) | i0 =
+  #69 Bash rule 3, more than one command in one call: <python> work/epdump.py 001 4 0 2000 | awk '{split($2,a,"="); if (a[2]+0>=1000) print}' | cut -c1-175; echo; <python> work/epdump.py 001 12 0 2000 | awk '{split($2,a,"="); if (
+  #70 Bash rule 3, more than one command in one call: <python> work/epdump.py 000 16 30 51 | cut -c1-60 && <python> work/frames2.py 000 16 42,44,46,48,50 5 work/ep16_g1.png
+  #79 Bash rule 3, more than one command in one call: cat > work/g2jumps.py <<'EOF' | import numpy as np, sys | sys.path.insert(0, "work") | from common import * | from goomba import goomba_cols | HOLD = np.array([0,0,1,0,1,1,0,1,0,1,0,0], bool) | for call in sys.argv[3:]: 
+  #80 Bash rule 3, more than one command in one call: <python> work/epdump.py 001 25 55 70 | cut -c1-70; <python> -c " | import numpy as np, sys | sys.path.insert(0, 'work') | from png import write_png, montage | t = np.load('log/
+  #85 Bash rule 3, more than one command in one call: cat > work/waitstats.py <<'EOF' | import numpy as np, sys | sys.path.insert(0, "work") | from common import * | call = sys.argv[1]; lo, hi = int(sys.argv[2]), int(sys.argv[3]) | t, r = load_trace(call) | ep, x, q, a, rnd
+  #86 Bash rule 3, more than one command in one call: <python> work/seqS.py 001 12 0 2000 | awk '$2 ~ /x=/ {print}' | grep "x= 72[0-3]" | head -60 | awk '{print $1, $3, $4, $5, $6, $7, $8}'
+  #88 Bash rule 3, more than one command in one call: <python> -c " | import numpy as np | t = np.load('log/calls/001/trace.npz') | np.set_printoptions(linewidth=260) | for s in (137, 140, 143): |     i = np.flatnonzero((t['episode'] == 12) & (t['step'
+  #90 Bash rule 3, more than one command in one call: cat > work/pipe_height.py <<'EOF' | import numpy as np, sys | sys.path.insert(0, "work") | from common import * | from mario_row import pipe_left | def mario_low(p, c0, c1): |     p = p.astype(int) |     band = p[14:71, 
+  #91 Bash rule 3, more than one command in one call: cat > work/pipe_margins.py <<'EOF' | import numpy as np, sys | sys.path.insert(0, "work") | from common import * | from mario_row import pipe_left | def mario_low(p, c0, c1): |     p = p.astype(int) |     band = p[14:71,
+  #93 Bash rule 3, more than one command in one call: cat > work/risefall.py <<'EOF' | import numpy as np, sys | sys.path.insert(0, "work") | from common import * | from mario_row import pipe_left | def mario_low(p, c0, c1): |     p = p.astype(int) |     band = p[14:71, c0:
+  #94 Bash rule 3, more than one command in one call: cat > work/pipe_eval.py <<'EOF' | """Argmax by Mario height at pipes (states from a trace) for given weights; plus number of changed high-Q decisions vs base.""" | import numpy as np, sys | sys.path.insert(0, "work") | f
+  #95 Bash rule 3, more than one command in one call: cat > work/groundsep.py <<'EOF' | import numpy as np, sys | sys.path.insert(0, "work") | from common import * | from mario_row import pipe_left | def mario_low(p, c0, c1): |     p = p.astype(int) |     band = p[14:71, c0
+  #97 Bash rule 3, more than one command in one call: cp work/optA1.npz work/try2.npz && <python> work/check_edit.py work/try2.npz && cat > work/why2.md <<'EOF' | # Step 2: when blocked at a pipe, keep A held (ground and air) - fixes the short-hop loop
+  #99 Bash rule 3, more than one command in one call: cp work/optA1.npz work/try2.npz && <python> work/check_edit.py work/try2.npz
+  #102 Bash rule 3, more than one command in one call: <python> work/epdump.py 001 4 520 540 | cut -c1-80 && <python> work/frames2.py 001 4 526,528,530,532,534,536 4 work/ep4s1_pit.png
+  #104 Bash rule 3, more than one command in one call: <python> work/feats.py 002 > /dev/null && <python> work/lastk.py 002 1,13,19,9,17,18,22 20 && <python> work/pipetime.py 002
+  #105 Bash rule 3, more than one command in one call: cat > work/landed.py <<'EOF' | import numpy as np, sys | sys.path.insert(0, "work") | from common import * | from mario_row import pipe_left | def mario_low(p, c0, c1): |     p = p.astype(int) |     band = p[14:71, c0:c1
+  #106 Bash rule 3, more than one command in one call: cat > work/passrates.py <<'EOF' | import json, sys | gates = [("goomba1 (pass 330)", 0, 330), ("pipe2+goomba2+pipe3 (reach 600 -> pass 724)", 600, 724), ("pipe4 zone (reach 760 -> pass 920)", 760, 920), |          ("pit1
+  #107 Bash rule 3, more than one command in one call: <python> work/epdump.py 000 8 35 42 | cut -c1-175; echo; <python> work/epdump.py 000 27 35 42 | cut -c1-175; echo; <python> work/epdump.py 000 19 30 37 | 
+  #111 Bash rule 3, more than one command in one call: cat > work/rel_margins.py <<'EOF' | import numpy as np, sys | sys.path.insert(0, "work") | from common import * | from mario_row import pipe_left | def mario_low(p, c0, c1): |     p = p.astype(int) |     band = p[14:71, 
+  #120 Bash rule 3, more than one command in one call: <python> work/epdump.py 000 16 30 46 | cut -c1-60 && <python> work/frames2.py 000 16 34,36,38,40,42 4 work/ep16_early.png
+  #129 Bash rule 3, more than one command in one call: <python> work/mario_row.py 002 3 0 2000 | awk '$2>=880 && $2<=900' | head -120 | awk '{printf "%s:%s:%s:%s ", $1, $3, $4, $NF} END {print ""}'
+  #130 Bash rule 3, more than one command in one call: <python> work/seqS.py 002 3 240 255 work/try2.npz && <python> work/actseq.py 002 3 241 247
+  #137 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np, sys | sys.path.insert(0, "work") | from common import * | Fe, Fo, Xo = [], [], [] | for call in ("000", "001", "002"): |     t, r = load_trace(call) |     F 
+  #152 Bash rule 3, more than one command in one call: <python> work/epdump.py 002 2 0 2000 | awk '{split($2,a,"="); if (a[2]+0>=1460) print}' | cut -c1-120; <python> -c " | import numpy as np, sys | sys.path.insert(0, 'work') | fr
+  #156 Bash rule 3, more than one command in one call: <python> work/mk_bonus3.py work/mid1.npz 0.033 0.035 0.036 0.03 && <python> work/cmpk.py 002 work/mid1.npz 1,13,19 10 && <python> work/cmpk.py 002 work/tr
+  #162 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | G = np.load("work/G_feats.npy"); A = np.load("work/A_feats.npy") | mg, ma = np.median(G, 0), np.median(A, 0) | iqr = (np.percentile(np.r_[G, A], 75, 0) - np
+  #163 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | G = np.load("work/G_feats.npy"); A = np.load("work/A_feats.npy") | combos = { |  "f136": {136: 1}, |  "f136-f779": {136: 1, 779: -1}, |  "f136-f779-f2641": 
+  #169 Bash rule 3, more than one command in one call: <python> work/pipe4top.py 000 001 002 2>&1 | cut -c1-400
+  #170 Bash rule 3, more than one command in one call: <python> work/epdump.py 001 28 0 2000 | awk '{split($2,a,"="); if (a[2]+0>=895 && a[2]+0<=950) print}' | cut -c1-70 | tail -12; <python> -c " | import numpy as np, sys | sys.pa
+  #174 Bash rule 3, more than one command in one call: <python> work/pipetops.py 2>&1 | head -60
+  #177 Bash rule 3, more than one command in one call: <python> work/pipetops.py 2>&1 | head -70
+  #183 Bash rule 3, more than one command in one call: <python> work/gate_eval.py 30 "1:0.06,2:0.06,3:0.075,4:0.05" && <python> work/gate_eval.py 30 "1:0.06,2:0.065,3:0.07,4:0.05" && <python> work/gate_eval.py
+  #184 Bash rule 3, more than one command in one call: <python> work/gate_eval.py 30 "1:0.065,2:0.055,3:0.085,4:0.05" && <python> work/gate_eval.py 30 "1:0.07,2:0.055,3:0.09,4:0.05" && <python> work/gate_eval.
+  #186 Bash rule 3, more than one command in one call: <python> work/mk_gate.py work/gate1.npz 30 "1:0.065,2:0.055,3:0.085,4:0.05" && <python> work/check_edit.py work/gate1.npz && <python> work/cmpk.py 002 wor
+  #193 Bash rule 3, more than one command in one call: <python> work/mk_gate.py work/gate1.npz 30 "1:0.065,2:0.055,3:0.085,4:0.05" && <python> work/g2changes.py 000 work/try1.npz work/try2.npz work/gate1.npz && <venv>/Scripts/
+  #196 Bash rule 3, more than one command in one call: <python> work/mk_gate_scaled.py work/try3.npz 30 0.1 "1:0.065,2:0.055,3:0.085,4:0.05" && <python> work/equiv.py work/gate1.npz work/try3.npz && <python> w
+  #201 Bash rule 3, more than one command in one call: sleep 150; cat work/step3_out.txt | tail -5
+  #202 Bash rule 3, more than one command in one call: cat work/step3_out.txt && <python> work/passrates.py 000 001 002 003 && <python> work/pipe3stats.py 003
+  #203 Bash rule 3, more than one command in one call: <python> work/feats.py 003 > /dev/null && <python> work/lastk.py 003 2,4,17,18,1,23 14 && <python> work/pipetime.py 003
+  #204 Bash rule 3, more than one command in one call: <python> work/epdump.py 003 4 540 560 | cut -c1-120; <python> work/epdump.py 003 18 645 660 | cut -c1-120
+  #206 Bash rule 3, more than one command in one call: <python> work/gate2_eval.py 30 "1:0.065,2:0.055,3:0.085,4:0.05" 200 "3:0" && <python> work/gate2_eval.py 30 "1:0.06,2:0.065,3:0.06,4:0.05" 70 "3:0.2" && <venv>/Scripts/pyt
+  #207 Bash rule 3, more than one command in one call: <python> work/gate2_eval.py 30 "1:0.06,2:0.065,3:0.06,4:0.05" 75 "3:0.25" && <python> work/gate2_eval.py 30 "1:0.06,2:0.065,3:0.06,4:0.05" 80 "3:0.3" && <venv>/Scripts/pyt
+  #208 Bash rule 3, more than one command in one call: <python> work/gate2_eval.py 30 "1:0.06,2:0.075,3:0.06,4:0.05" 70 "3:0.22" && <python> work/gate2_eval.py 30 "1:0.06,2:0.085,3:0.06,4:0.05" 70 "3:0.25" && <venv>/Scripts/py
+  #210 Bash rule 3, more than one command in one call: <python> work/mk_gate2.py work/try4.npz 30 "1:0.06,2:0.08,3:0.06,4:0.06" 70 "3:0.24" && <python> work/deadcheck.py 1 && <python> work/cmpk.py 002 work/try
+  #212 Bash rule 3, more than one command in one call: <python> work/check_edit.py work/try4.npz && <python> mario_tool.py step work/try4.npz --reasoning work/why4.md --tokens unknown > work/step4_out.txt 2>&1
+  #214 Bash rule 3, more than one command in one call: head -30 work/step4_out.txt && <python> work/passrates.py 003 004 && <python> work/pipe3stats.py 003 004 && <python> work/pipetime.py 004
+  #218 Bash rule 3, more than one command in one call: <python> work/equiv.py log/steps/03/network.npz work/try3.npz && cmp log/steps/03/network.npz work/try3.npz; <python> -c " | import numpy as np | a = np.load('log/steps/03/netw
+  work\aflip.py:26 rule 1, may try several values and pick one: g1, g2 = Q.argmax(1), Q2.argmax(1)
+  work\cmpk.py:13 rule 1, may try several values and pick one: print(f"ep {e:2d}: " + " ".join(f"{x[i]}:{NAMES[a[i]]}{'*' if rnd[i] else ''}>{NAMES[Q1[i].argmax()]}[{S[i]:.0f}]" for i in idx))
+  work\earlycontrib.py:18 rule 1, may try several values and pick one: P.append(H[early & ~HOLD[prev] & (Q.argmax(1) == 4)])
+  work\earlycontrib.py:19 rule 1, may try several values and pick one: N.append(H[early & ~HOLD[prev] & (Q.argmax(1) == 3)])
+  work\earlyconv.py:23 rule 1, may try several values and pick one: worst = Xo[np.argmax(Fo[:, f])]
+  work\earlyz.py:15 rule 1, may try several values and pick one: g = Q.argmax(1)
+  work\epdump.py:14 rule 1, may try several values and pick one: f"best={NAMES[o[0]]}:{q[o[0]]:.2f} 2nd={NAMES[o[1]]}:{q[o[1]]:.2f} 3rd={NAMES[o[2]]}:{q[o[2]]:.2f}  "
+  work\equiv.py:12 rule 1, may try several values and pick one: diff += int((Qa.argmax(1) != Qb.argmax(1)).sum())
+  work\evaledit.py:11 rule 1, may try several values and pick one: a0, a1 = Q0.argmax(1), Q1.argmax(1)
+  work\feats.py:19 rule 1, may try several values and pick one: print("argmax agreement", (Q[ok].argmax(1) == t["q"][ok].argmax(1)).mean())
+  work\fliplist.py:9 rule 1, may try several values and pick one: a0, a1 = Q0.argmax(1), Q1.argmax(1)
+  work\flips.py:9 rule 1, may try several values and pick one: a0, a1 = Q0.argmax(1), Q1.argmax(1)
+  work\g2changes.py:16 rule 1, may try several values and pick one: m = zone & (Q1.argmax(1) != Q0.argmax(1))
+  work\g2changes.py:17 rule 1, may try several values and pick one: c = Counter((NAMES[a], NAMES[b]) for a, b in zip(Q0[m].argmax(1), Q1[m].argmax(1)))
+  work\gate2_eval.py:73 rule 1, may try several values and pick one: rel = ~HOLD[Q.argmax(1)]
+  work\gate2_eval.py:74 rule 1, may try several values and pick one: right = RIGHT[Q.argmax(1)]
+  work\gate2_eval.py:89 rule 1, may try several values and pick one: changed += int((Q1[hi].argmax(1) != Q0[hi].argmax(1)).sum())
+  work\gate_eval.py:50 rule 1, may try several values and pick one: changed += int((Q[hi].argmax(1) != Q0[hi].argmax(1)).sum())
+  work\gate_eval.py:53 rule 1, may try several values and pick one: lowq_right += int(RIGHT[Q[lo].argmax(1)].sum())
+  work\gate_eval.py:57 rule 1, may try several values and pick one: c = np.bincount(Q[m].argmax(1), minlength=12)
+  work\gate_eval.py:71 rule 1, may try several values and pick one: rel = not HOLD[Q[i].argmax()]
+  work\hichanges.py:12 rule 1, may try several values and pick one: m = ok & (Q0.max(1) >= thr) & (Q.argmax(1) != Q0.argmax(1))
+  work\hichanges.py:13 rule 1, may try several values and pick one: c = Counter((NAMES[a], NAMES[b]) for a, b in zip(Q0[m].argmax(1), Q[m].argmax(1)))
+  work\jumpmargins.py:11 rule 1, may try several values and pick one: best_nonA = np.where(HOLD[None, :], -1e9, q).max(1)
+  work\mid_eval.py:46 rule 1, may try several values and pick one: Q0h = head(w0, Fh)[0].argmax(1)
+  work\mid_eval.py:54 rule 1, may try several values and pick one: rel = ~HOLD[Q.argmax(1)]
+  work\mid_eval.py:60 rule 1, may try several values and pick one: ch = (head(w, Fh)[0].argmax(1) != Q0h).sum()
+  work\openair.py:56 rule 1, may try several values and pick one: print(f"{k}: median (best RA/RAB) - (best R/RB) = {np.median(hold(Qs[k])):.2f}, frac A-action greedy = {np.isin(Qs[k].argmax(1), [2, 4, 5, 7, 9]).mean():.2f}")
+  work\pipe_eval.py:26 rule 1, may try several values and pick one: print(f"  rows {lo}-{hi} n={len(sel):4d} argmax:", " ".join(f"{n}={k}" for n, k in zip(NAMES, np.bincount(Q[sel].argmax(1), minlength=12)) if k))
+  work\pipe_eval.py:28 rule 1, may try several values and pick one: print(f"  high-Q (>=15) decisions changed vs base: {(Q[hi_].argmax(1) != Q0[hi_].argmax(1)).sum()} of {hi_.sum()}")
+  work\pipe_margins.py:28 rule 1, may try several values and pick one: " ".join(f"{n}={k}" for n, k in zip(NAMES, np.bincount(Q[sel].argmax(1), minlength=12)) if k))
+  work\pipetops.py:11 rule 1, may try several values and pick one: best = None
+  work\pipetops.py:19 rule 1, may try several values and pick one: best = (c, d)
+  work\pipetops.py:46 rule 1, may try several values and pick one: print(len(res), "candidate states")
+  work\r335_eval.py:39 rule 1, may try several values and pick one: changed += int((Q[hi].argmax(1) != Qb[hi].argmax(1)).sum())
+  work\r335_eval.py:51 rule 1, may try several values and pick one: a = int(Q[i].argmax())
+  work\seqS.py:16 rule 1, may try several values and pick one: if path: s += f"  new={NAMES[Q1[i].argmax()]}"
+  work\standing.py:19 rule 1, may try several values and pick one: print("     argmax:", " ".join(f"{n}={k}" for n, k in zip(NAMES, np.bincount(Q[m].argmax(1), minlength=12)) if k))
+  work\standing_cfgs.py:23 rule 1, may try several values and pick one: print(f"  {name:8s} n={m.sum():5d}:", " ".join(f"{n}={k}" for n, k in zip(NAMES, np.bincount(Q[m].argmax(1), minlength=12)) if k))
+  work\standing_cfgs.py:25 rule 1, may try several values and pick one: print("  hiQ changed:", (Q[hi].argmax(1) != Q0[hi].argmax(1)).sum(), "of", hi.sum())
+  work\stuckq.py:16 rule 1, may try several values and pick one: a1 = Q1[m].argmax(1)
