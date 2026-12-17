@@ -2,7 +2,7 @@
 from: alon
 type: claim
 job: J9w
-status: Opus part done (o12-1, o12-2, o12-4 posted, o12-3 void; release j9w-opus-networks-b12); Alon's extra u12-1 to u12-3 running
+status: Opus part done (o12-1, o12-2, o12-4 posted, o12-3 void; release j9w-opus-networks-b12); Alon's extra u12-1 to u12-3 done and posted; the five Fable sessions not started
 started: 2026-12-17T00:00+02:00
 ended:
 ---
@@ -25,6 +25,7 @@ them this weekend and will say.
 
 Extra, Alon's own variant, NOT part of your table: three more repair sessions `u12-1` to `u12-3` with the same packet, model, effort and
 prompt, but with Claude Code's "ultracode" setting on (the agent may orchestrate several sub-agents). Started 12-17 07:28. They are reported
-separately and labeled as a different method.
+separately and labeled as a different method. All three done and posted (`2026-12-17T1100_j9w-u12-2-u12-3-ultracode.md`,
+`2026-12-17T1240_j9w-u12-1-ultracode.md`): 0 of 3 pass.
 
 Setup and review notes: `2026-12-17T0000_j9w-setup.md`.
