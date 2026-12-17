@@ -31,6 +31,8 @@ PPO: deterministic ("top", the headline) and sampled; hybrid and vietnh1009: arg
                  the AI repair networks of J9w (wsp-opus-b12; added 2026-12-17).
   H  buttons     finished 2- and 7-button agents without test7 scores (basic DDQN, DDQN n3 + dueling, PPO with reward
                  scaling, picture PPO on 1-1 for 10M steps), same cells as G; --only buttons (added 2026-12-16)
+  I  colors      the 12-button agents that see the picture, on 1-1 with B0's other recolorings (inverted, 1-2 palette,
+                 brightness x0.8); --only colors (added 2026-12-17). Map agents and the box solver never see colors
 "Dark sky" = innovation_eval.recolor's dark_sky: the 1-1 sky color (104, 136, 252) -> black on the RGB emulator frame,
 before each network's own preprocessing (innovation_eval.master_table). Finished jobs are skipped on a rerun;
 a CSV appears only when its job is complete (temp file + rename). At the end: repro.csv and summary.csv in --out.
@@ -58,7 +60,8 @@ OUT = PROJECT / "runs" / "master-table"
 EXP7 = PUBLIC / "experiments" / "stage-7-innovation"
 B3 = EXP7 / "2026-12-07_b3-hybrid"
 TEST_LEVELS = ("2-1", "3-3", "4-2", "5-1", "6-2", "6-4", "7-1")   # stage 8 test levels (5-1 is one here)
-FAMILIES = ("b2_next", "hybrid", "levels22", "viet", "repro", "fill", "b12", "buttons")
+FAMILIES = ("b2_next", "hybrid", "levels22", "viet", "repro", "fill", "b12", "buttons", "colors")
+MORE_COLORS = ("inverted", "palette_1-2", "brightness_0.8")   # dark_sky is in G already
 RANDOM_REF = PROJECT / "runs" / "stage-8-levels" / "random-ref"       # <actions>/metrics.csv (30 eps per level)
 COMMS = PROJECT / "Mario-RL-comms" / "alon" / "compute" / "results" / "to-baruh"
 J3 = NETWORKS / "2026-12-09_j3-weight-editing-rebuilt"   # rebuilt from base + edits.py, file sha256 = the pilot's
@@ -378,6 +381,8 @@ def plan_jobs(nets: list[dict], out: Path, episodes: int) -> list[dict]:
             m = "deterministic" if n["kind"] == "ppo" else "greedy"
             specs += [(n, m, "plain", lv, cell, n["family"]) for lv in ("1-1", "1-2", "1-3") + TEST_LEVELS]
             specs.append((n, m, "dark_sky", "1-1", cell, n["family"]))
+        if n["family"] == "b12" and n["kind"] != "cells" and "-grid" not in n["network"]:   # only agents that see the picture
+            specs += [(n, m, c, "1-1", "I", "colors") for c in MORE_COLORS]
     jobs, seen = [], set()
     for n, mode, cond, level, cell, fam in specs:
         key = (n["network"], mode, cond, level)
