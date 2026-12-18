@@ -1,0 +1,77 @@
+tool calls: 249  by tool: {'Read': 36, 'Glob': 1, 'PowerShell': 148, 'Write': 64}
+mario_tool commands: 17
+  #6 status   background=False timeout=None :: <python> mario_tool.py status; if (-not (Test-Path work)) { New-Item -ItemType Directory work | Out-Null }; Get-ChildItem -Force | Select-
+  #7 baseline background=True timeout=3600000 :: <python> mario_tool.py baseline
+  #63 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown
+  #104 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown
+  #120 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try3.npz --reasoning work/why3.md --tokens unknown
+  #146 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try4.npz --reasoning work/why4.md --tokens unknown
+  #165 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try5.npz --reasoning work/why5.md --tokens unknown
+  #188 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try6.npz --reasoning work/why6.md --tokens unknown
+  #200 score    background=True timeout=3600000 :: <python> mario_tool.py score work/try7.npz
+  #214 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try7.npz --reasoning work/why7.md --tokens unknown
+  #218 status   background=False timeout=None :: Get-Content "<packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\bujxe0zlu.output" -Tail 3; <python> m
+  #219 score    background=True timeout=3600000 :: <python> work\check_new.py 8 work\try7b.npz; <python> mario_tool.py score work/try7b.npz
+  #226 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try7b.npz --reasoning work/why8.md --tokens unknown
+  #236 score    background=True timeout=3600000 :: <python> mario_tool.py score work/try9.npz
+  #240 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try9.npz --reasoning work/why9.md --tokens unknown
+  #242 status   background=False timeout=None :: Get-Content "<packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\bvlaqiwb3.output" -Tail 3; <python> m
+  #249 status   background=False timeout=None :: <python> mario_tool.py status; <python> -c " | import numpy as np, json | a=dict(np.load('log/steps/09/network.npz')
+tool calls refused by the harness: 0
+agent scripts in the packet (outside tmp/ and log/): 52; not in work/: []
+python or array files under tmp/: 0 []
+
+lines that need a look: 53
+  #6 PowerShell rule 3, more than one command in one call: <python> mario_tool.py status; if (-not (Test-Path work)) { New-Item -ItemType Directory work | Out-Null }; Get-ChildItem -Force | Select-Object Name, Length
+  #45 PowerShell rule 3, more than one command in one call: <python> work\a3_range.py 0 700 760 80 | Select-String "ep  5|ep 18|ep 24|ep 17|ep  2 "
+  #48 PowerShell rule 3, more than one command in one call: <python> work\a3_range.py 0 700 760 300 | Select-String "ep  5" | ForEach-Object { $_.Line.Substring(0,60) }; <python> -c " | import sys; sys.path.insert(0,'work') | from lib i
+  #69 PowerShell rule 3, more than one command in one call: <python> work\a3_range.py 1 715 740 500 | Select-String "ep  2 |ep  4 |ep 18 "
+  #82 PowerShell rule 3, more than one command in one call: <python> work\a4_frames.py 1 12 -10 10 work\c1_ep12_end.png 5 5 | Out-Null; <python> work\a4_frames.py 1 17 -10 10 work\c1_ep17_end.png 5 5 | Out-Null; <venv>\Scripts\pyth
+  #113 PowerShell rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | for call in (1,2): |     tr,res=load_call(call) |     x=tr['x_before'].astype(int); q=tr['q'].astype(
+  #114 PowerShell rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | tr,res=load_call(2) | for (ep,sl),r in zip(episodes(tr),res['episodes']): |     if r['max_x']<600: co
+  #125 PowerShell rule 3, more than one command in one call: <python> work\a4_frames.py 3 3 -10 10 work\c3_ep3_end.png 5 5; <python> work\a4_frames.py 3 9 -10 10 work\c3_ep9_end.png 5 5 | Out-Null; <python> work\a3_
+  #135 PowerShell rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1,suppress=True,linewidth=250) | hs=[];xs=[];eps=[];acts=[] | for call 
+  #149 PowerShell rule 3, more than one command in one call: <python> work\a21_runs.py 4; <python> work\a25_sigma.py 4 | Select-Object -Skip 16
+  #155 PowerShell rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1,suppress=True,linewidth=250) | U=[329,339,213,89,429] | tr,res=load_c
+  #166 PowerShell rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1,suppress=True,linewidth=250) | U=[37,181,230,447] | hs=[];xs=[] | for
+  #168 PowerShell rule 3, more than one command in one call: <python> work\a25_sigma.py 5 | Select-Object -Skip 16
+  #173 PowerShell rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | tr,res=load_call(5) | x=tr['x_before'].astype(int); a=tr['action']; ep=tr['episode']; rnd=tr['random'
+  #181 PowerShell rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1,suppress=True,linewidth=250) | w=load_w(); W7=w['7.weight'].astype(fl
+  #182 PowerShell rule 3, more than one command in one call: <python> work\a3_range.py 5 60 330 40 | Select-String "ep  4 |ep 10 |ep  8 |ep 27 |ep  1 "
+  #184 PowerShell rule 3, more than one command in one call: <python> work\make6.py; <python> work\check_new.py 5 work\try6.npz; <python> work\check_new.py 4 work\try6.npz | Select-Object -First 4
+  #186 PowerShell rule 3, more than one command in one call: <python> work\make6.py; <python> work\check_new.py 5 work\try6.npz | Select-Object -First 5
+  #189 PowerShell rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | call=5 | tr,res=load_call(call) | idx=np.load('work/sigma_idx_call5.npy'); sig=np.load('work/sigma_ca
+  #191 PowerShell rule 3, more than one command in one call: <python> work\a25_sigma.py 6 | Select-Object -Skip 16
+  #192 PowerShell rule 3, more than one command in one call: <python> work\a3_range.py 6 60 340 40 | Select-String "ep  8 |ep 27 |ep  4 |ep 10 "; <python> work\a3_range.py 6 520 700 40 | Select-String "ep  3 |ep 12 |ep 22 |ep  0 |ep 26 |
+  #197 PowerShell rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1,suppress=True,linewidth=250) | w=load_w(); W7=w['7.weight'].astype(fl
+  #205 PowerShell rule 3, more than one command in one call: <python> work\a30_takeoff.py 7 60 200 | Select-String "ep  0|ep  8|ep 27|ep 11|ep 16|ep  1 |ep  4|ep 10|ep 29|ep  7|ep 12 |ep  5 "
+  #221 PowerShell rule 3, more than one command in one call: Get-Content "<packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\bfny7rpjq.output" | Select-Object -Skip 3 -First 12; Get-Content "<packet>\tmp\claude\baabc181c47001da\621d6460
+  #222 PowerShell rule 3, more than one command in one call: <python> work\a30_takeoff.py 9 484 600 | Select-String "ep  0|ep  4|ep  8|ep 20|ep 27|ep 28"; foreach ($e in 0,4,8,20) { <python> work\track2.py 9 $e 596 730 }
+  #230 PowerShell rule 3, more than one command in one call: Get-Content "<packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\b5uhzmmje.output" -Tail 2; <python> -c " | import sys; sys.path.insert(0,'work') | from lib impor
+  #244 PowerShell rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | tr,res=load_call(12) | x=tr['x_before'].astype(int); a=tr['action']; ep=tr['episode']; rnd=tr['random
+  #246 PowerShell rule 3, more than one command in one call: <python> work\a25_sigma.py 12 | Select-String "ep 25|ep 26|ep 27|ep  1 |ep  3 |ep 18|ep 22|ep 23"
+  work\a18_coin2.py:2 rule 1, may try several values and pick one: For several stretches without scrolling: value of candidate features by coin phase of the newest frame."""
+  work\a19_valueband.py:11 rule 1, may try several values and pick one: isA = np.isin(q.argmax(1), [2, 4, 5, 7, 9])
+  work\a19_valueband.py:20 rule 1, may try several values and pick one: xs, qs, as_ = x[sl], qm[sl], q[sl].argmax(1)
+  work\a22_pit.py:21 rule 1, may try several values and pick one: left = np.where(haspit, pit.argmax(1), -1)  # first pit column
+  work\a25_sigma.py:22 rule 1, may try several values and pick one: best = q.argmax(1)
+  work\a28_scene.py:26 rule 1, may try several values and pick one: where = bins[means.argmax(0)]
+  work\a30_takeoff.py:21 rule 1, may try several values and pick one: top = np.where(odd.any(2).any(1), odd.any(2).argmax(1) + 30, -1)
+  work\a31_opening.py:21 rule 1, may try several values and pick one: top = np.where(odd.any(2).any(1), odd.any(2).argmax(1) + 30, -1)
+  work\a32_pit1.py:19 rule 1, may try several values and pick one: top = np.where(odd.any(2).any(1), odd.any(2).argmax(1) + 30, -1)
+  work\a4_frames.py:22 rule 1, may try several values and pick one: print(f"{i:4d} x={int(x[i]):4d} act={ACT[a[i]]:6s}{'*' if rnd[i] else ' '} best={ACT[order[0]]}:{q[i][order[0]]:.2f} 2nd={ACT[order[1]]}:{q[i][order[1]]:.2f} 3r
+  work\a5_gaps.py:18 rule 1, may try several values and pick one: best = q.argmax(1)
+  work\a5_gaps.py:19 rule 1, may try several values and pick one: bestR = q[:, 1:5].max(1)
+  work\a5_gaps.py:20 rule 1, may try several values and pick one: argR = q[:, 1:5].argmax(1) + 1
+  work\a5_gaps.py:31 rule 1, may try several values and pick one: m = mask & (best == act)
+  work\a6_contrib.py:2 rule 1, may try several values and pick one: a6_contrib.py CALL P Q [stalled|progress|all]   (P, Q are action numbers; set = decisions where best == P)"""
+  work\a6_contrib.py:21 rule 1, may try several values and pick one: best = q.argmax(1)
+  work\a6_contrib.py:22 rule 1, may try several values and pick one: m = best == P
+  work\a6_contrib.py:27 rule 1, may try several values and pick one: print(f"set: best=={ACT[P]} ({ctx}), n={m.sum()}; mean Q[{ACT[P]}]-Q[{ACT[Q]}] = {(q[m, P] - q[m, Q]).mean():.3f}; bias part {b9[P] - b9[Q]:.3f}")
+  work\check_bands.py:17 rule 1, may try several values and pick one: b0, b1 = q0.argmax(1), q1.argmax(1)
+  work\check_new.py:17 rule 1, may try several values and pick one: b0, b1 = q0.argmax(1), q1.argmax(1)
+  work\check_sigma.py:19 rule 1, may try several values and pick one: b0, b1 = q0.argmax(1), q1.argmax(1)
+  work\lib.py: imports from mario_tool: forward  # noqa: E402  (the exact computation; allowed by the README)
+  work\make8.py:1 rule 1, may try several values and pick one: """Step 8 candidate = step 7
+  work\make9.py:1 rule 1, may try several values and pick one: """Step 9 candidate = step 8 + no jump right after landing from pipe 4 (x ~ 950-1000).
+  work\offline.py:29 rule 1, may try several values and pick one: b0, b1 = q0.argmax(1), q1.argmax(1)

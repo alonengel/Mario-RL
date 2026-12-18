@@ -1,0 +1,908 @@
+segment 1: program 2.1.351, permission mode auto, MCP servers 0, model ['claude-fable-5-2'], 249 tool calls
+#1 Read: <packet>\README.md
+#2 Glob: **/*
+#3 Read: <packet>\mario_tool.py
+#4 Read: <packet>\config.json
+#5 Read: <packet>\requirements.txt
+#6 PowerShell: <python> mario_tool.py status; if (-not (Test-Path work)) { New-Item -ItemType Directory work | Out-Null }; Get-ChildItem -Force | Select-Object Name, Length
+#7 PowerShell [background]: <python> mario_tool.py baseline
+#8 Write: <packet>\work\a0_weights.py
+#9 PowerShell: <python> work\a0_weights.py
+#10 Write: <packet>\work\lib.py
+#11 Write: <packet>\work\a1_summary.py
+#12 Write: <packet>\work\a2_static.py
+#13 PowerShell: <python> work\a2_static.py
+#14 Read: <packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\bau86z7f1.output
+#15 Write: <packet>\work\png.py
+#16 Read: <packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\bau86z7f1.output
+#17 PowerShell: <python> work\a1_summary.py 0
+#18 Write: <packet>\work\a3_range.py
+#19 PowerShell: <python> work\a3_range.py 0 150 330 40
+#20 Write: <packet>\work\a4_frames.py
+#21 PowerShell: <python> work\a4_frames.py 0 1 -70 24 work\ep1_goomba.png 8 3
+#22 Read: <packet>\work\ep1_goomba.png
+#23 PowerShell: <python> work\a4_frames.py 0 0 -12 12 work\ep0_end.png 6 4; <python> work\a4_frames.py 0 8 -12 12 work\ep8_end.png 6 4
+#24 Read: <packet>\work\ep0_end.png
+#25 Read: <packet>\work\ep8_end.png
+#26 PowerShell: <python> work\a4_frames.py 0 1 20 12 work\ep1_b.png 6 4
+#27 Read: <packet>\work\ep1_b.png
+#28 PowerShell: <python> work\a3_range.py 0 560 760 45
+#29 Write: <packet>\work\a5_gaps.py
+#30 PowerShell: <python> work\a5_gaps.py 0
+#31 PowerShell: <python> work\a4_frames.py 0 11 -14 14 work\ep11_end.png 7 4; <python> work\a4_frames.py 0 16 -14 14 work\ep16_end.png 7 4
+#32 Read: <packet>\work\ep11_end.png
+#33 Read: <packet>\work\ep16_end.png
+#34 Write: <packet>\work\a6_contrib.py
+#35 PowerShell: <python> work\a6_contrib.py 0 9 2 stalled; <python> work\a6_contrib.py 0 5 2 stalled
+#36 Write: <packet>\work\a7_units.py
+#37 PowerShell: <python> work\a7_units.py 0
+#38 Write: <packet>\work\a8_regime.py
+#39 PowerShell: <python> work\a8_regime.py 0
+#40 Write: <packet>\work\a9_sparse.py
+#41 PowerShell: <python> work\a9_sparse.py 0
+#42 Write: <packet>\work\a10_static_series.py
+#43 PowerShell: <python> work\a10_static_series.py 0 4 1000 50
+#44 Write: <packet>\work\a11_series.py
+#45 PowerShell: <python> work\a3_range.py 0 700 760 80 | Select-String "ep  5|ep 18|ep 24|ep 17|ep  2 "
+#46 Write: <packet>\work\a12_clock.py
+#47 PowerShell: <python> work\a12_clock.py 0 4 1000 40
+#48 PowerShell: <python> work\a3_range.py 0 700 760 300 | Select-String "ep  5" | ForEach-Object { $_.Line.Substring(0,60) }; <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+tr,res=load_call(0)
+sl=dict(episodes(tr))[5]
+import numpy as np
+x=tr['x_before'][sl]
+i=np.flatnonzero(x>=710)[0]
+print('first row with x>=710 in ep5:', i, 'len', len(x))
+"
+#49 PowerShell: <python> work\a11_series.py 0 5 82 62
+#50 Write: <packet>\work\a13_pressed.py
+#51 PowerShell: <python> work\a13_pressed.py 0
+#52 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+tr,res=load_call(0)
+for ep,lo,hi in ((21,880,900),(12,590,596),(20,880,900),(5,890,900),(24,890,900)):
+    sl=dict(episodes(tr))[ep]
+    x=tr['x_before'][sl]
+    idx=np.flatnonzero((x>=lo)&(x<=hi))
+    print(ep, 'rows', idx[:3], '...', idx[-3:], 'count', len(idx), 'len', len(x))
+"
+#53 PowerShell: <python> work\a11_series.py 0 21 106 48; <python> work\a11_series.py 0 12 56 34
+#54 Write: <packet>\work\a14_coin.py
+#55 PowerShell: <python> work\a14_coin.py 0
+#56 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(linewidth=250)
+tr,res=load_call(0)
+sl=dict(episodes(tr))[4]
+p=tr['picture'][sl][1030].astype(int)
+print('left edge stall frame, rows 60..80, cols 0..23')
+for r in range(58,84): print(r, ' '.join('%3d'%v for v in p[r,:24]))
+sl=dict(episodes(tr))[1]
+x=tr['x_before'][sl]
+for i in (21,25,27):
+    p=tr['picture'][sl][i].astype(int)
+    print('ep1 row',i,'x',x[i])
+    for r in range(40,76): print(r, ' '.join('%3d'%v for v in p[r,20:50]))
+"
+#57 Write: <packet>\work\a15_decide.py
+#58 PowerShell: <python> work\a15_decide.py 0 1 29 0 2; <python> work\a15_decide.py 0 8 18 3 2
+#59 Write: <packet>\work\offline.py
+#60 Write: <packet>\work\make1.py
+#61 PowerShell: <python> work\make1.py; <python> work\offline.py 0 work\try1.npz
+#62 Write: <packet>\work\why1.md
+#63 PowerShell [background]: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown
+#64 PowerShell: <python> work\a4_frames.py 0 14 -14 14 work\ep14_end.png 7 4; <python> work\a4_frames.py 0 25 -14 14 work\ep25_end.png 7 4
+#65 Read: <packet>\work\ep14_end.png
+#66 Read: <packet>\work\ep25_end.png
+#67 Read: <packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\bmnsjr38n.output
+#68 PowerShell: <python> work\a1_summary.py 1
+#69 PowerShell: <python> work\a3_range.py 1 715 740 500 | Select-String "ep  2 |ep  4 |ep 18 "
+#70 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+tr,res=load_call(1)
+sl=dict(episodes(tr))[2]
+x=tr['x_before'][sl]
+i=np.flatnonzero(x>=720)[0]
+print('first row with x>=720 in ep2:', i, 'len', len(x))
+"; <python> work\a11_series.py 1 2 142 60
+#71 PowerShell: <python> work\a4_frames.py 0 5 132 10 work\c0_ep5_jump.png 5 5; <python> work\a4_frames.py 1 2 142 10 work\c1_ep2_hop.png 5 5
+#72 Read: <packet>\work\c0_ep5_jump.png
+#73 Read: <packet>\work\c1_ep2_hop.png
+#74 Write: <packet>\work\track.py
+#75 PowerShell: <python> work\track.py 1 2 100 480 36 47 140 40
+#76 PowerShell: <python> work\track.py 0 5 100 42 28 37 118 24
+#77 PowerShell: <python> work\a4_frames.py 1 3 -12 12 work\c1_ep3_end.png 6 4; <python> work\a4_frames.py 1 20 -12 12 work\c1_ep20_end.png 6 4
+#78 Read: <packet>\work\c1_ep3_end.png
+#79 Read: <packet>\work\c1_ep20_end.png
+#80 Write: <packet>\work\a16_fall.py
+#81 PowerShell: <python> work\a16_fall.py
+#82 PowerShell: <python> work\a4_frames.py 1 12 -10 10 work\c1_ep12_end.png 5 5 | Out-Null; <python> work\a4_frames.py 1 17 -10 10 work\c1_ep17_end.png 5 5 | Out-Null; <python> work\a4_frames.py 1 21 -10 10 work\c1_ep21_end.png 5 5 | Out-Null; <python> work\a4_frames.py 1 13 -10 10 work\c1_ep13_end.png 5 5 | Out-Null; echo done
+#83 Read: <packet>\work\c1_ep12_end.png
+#84 Read: <packet>\work\c1_ep17_end.png
+#85 Read: <packet>\work\c1_ep13_end.png
+#86 PowerShell: <python> work\a15_decide.py 0 1 13 4 3; <python> work\a15_decide.py 0 1 15 4 3
+#87 Write: <packet>\work\a17_course.py
+#88 PowerShell: <python> work\a17_course.py 0 1 8 30
+#89 Write: <packet>\work\a18_coin2.py
+#90 PowerShell: <python> work\a18_coin2.py
+#91 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+tr,res=load_call(1)
+for ep in (10,12,15,17,21,23,26,5,13,19,24,9,28):
+    sl=dict(episodes(tr))[ep]
+    h=tr['hidden'][sl].astype(float); x=tr['x_before'][sl]; a=tr['action'][sl]; q=tr['q'][sl]
+    n=(h>0).sum(1)
+    print('ep',ep,' '.join('%d:%s:n%d:s%d:Q%d'%(x[i],ACT[a[i]],n[i],h[i,349]+h[i,322],q[i].max()) for i in range(len(x)-9,len(x))))
+"
+#92 Write: <packet>\work\a19_valueband.py
+#93 PowerShell: <python> work\a19_valueband.py 1
+#94 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+tr,res=load_call(1)
+for ep in (1,3,6,20,22,18,9,28):
+    sl=dict(episodes(tr))[ep]
+    x=tr['x_before'][sl]; q=tr['q'][sl].astype(float); a=tr['action'][sl]; r=tr['random'][sl]
+    i0=np.flatnonzero(x>=560)[0]; i1=np.flatnonzero(x>=760)[0]
+    i1=min(i1,i0+45)
+    print('ep',ep,' '.join('%d:%d:%s%s'%(x[i],q[i].max(),ACT[a[i]],'*' if r[i] else '') for i in range(i0,i1)))
+"
+#95 Write: <packet>\work\a20_vlin.py
+#96 PowerShell: <python> work\a20_vlin.py 1
+#97 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+tr,res=load_call(1)
+x=tr['x_before'].astype(int); q=tr['q'].astype(float); h=tr['hidden'].astype(float); a=tr['action']; rnd=tr['random']; ep=tr['episode']
+n=(h>0).sum(1); s=h[:,349]+h[:,322]
+best=q.argmax(1)
+# states in the no-scroll regime (few active units) where the greedy action is not R+A
+m=(n<=20)&(best!=2)
+d=q.max(1)-q[:,2]
+print('no-scroll states (<=20 active):',(n<=20).sum(),' greedy != R+A:',m.sum())
+print('quantiles of (best - Q[R+A]) there:',np.quantile(d[m],[.5,.75,.9,.95,.99,1.0]))
+print('static sum s quantiles there:',np.quantile(s[m],[0,.05,.25,.5,.75,.95,1]))
+print('ratio d/s quantiles:',np.quantile(d[m]/np.maximum(s[m],1e-3),[.5,.75,.9,.95,.99,1.0]))
+print('by greedy action:',{ACT[i]:int((best[m]==i).sum()) for i in range(12) if (best[m]==i).sum()})
+# the worst cases
+o=np.argsort(-(d/np.maximum(s,1e-3))*m)[:12]
+for i in o: print(' ep',ep[i],'x',x[i],'n',n[i],'s %.1f'%s[i],'best',ACT[best[i]],'d %.2f'%d[i],'ratio %.3f'%(d[i]/s[i]))
+# middle regime
+m2=(n>20)&(n<30)
+print('middle states (21..29 active):',m2.sum(),' s quantiles',np.quantile(s[m2],[.05,.25,.5,.75,.95]),' greedy:',{ACT[i]:int((best[m2]==i).sum()) for i in range(12) if (best[m2]==i).sum()})
+m3=n>=30
+print('dense states: s quantiles',np.quantile(s[m3],[.5,.75,.9,.95,.99,1.0]))
+"
+#98 Write: <packet>\work\a21_runs.py
+#99 PowerShell: <python> work\a21_runs.py 1
+#100 PowerShell: <python> work\a11_series.py 1 18 100 16; <python> work\a11_series.py 1 18 134 12
+#101 Write: <packet>\work\make2.py
+#102 PowerShell: <python> work\make2.py; <python> work\offline.py 1 work\try2.npz
+#103 Write: <packet>\work\why2.md
+#104 PowerShell [background]: <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown
+#105 Write: <packet>\work\a22_pit.py
+#106 PowerShell: <python> work\a22_pit.py 0 1
+#107 Read: <packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\bewunkmt8.output
+#108 PowerShell: <python> work\a21_runs.py 2
+#109 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+tr,res=load_call(2)
+for ep,i0,i1 in ((3,60,112),(3,128,172),(18,54,112),(22,90,136),(17,90,136),(26,108,157),(2,90,122),(9,64,98),(28,72,106),(4,62,90),(1,50,88)):
+    sl=dict(episodes(tr))[ep]
+    h=tr['hidden'][sl].astype(float); x=tr['x_before'][sl]; a=tr['action'][sl]; r=tr['random'][sl]
+    s=h[:,349]+h[:,322]
+    i1=min(i1,len(x))
+    print('ep',ep,'x',x[i0],'..',x[i1-1],':',' '.join('%d%s%s'%(round(s[i]),{2:'',4:'b',1:'r',3:'rb'}.get(a[i],'?'+ACT[a[i]]),'*' if r[i] else '') for i in range(i0,i1)))
+"
+#110 Write: <packet>\work\a23_pit2.py
+#111 PowerShell: <python> work\a23_pit2.py
+#112 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+tr,res=load_call(2)
+print('last 12 decisions: x:action:s  (s = h349+h322)')
+for (ep,sl),r in zip(episodes(tr),res['episodes']):
+    h=tr['hidden'][sl].astype(float); x=tr['x_before'][sl]; a=tr['action'][sl]; rr=tr['random'][sl]
+    s=h[:,349]+h[:,322]
+    n=len(x)
+    print('ep',ep,r['max_x'],' '.join('%d:%s%s:%d'%(x[i],ACT[a[i]],'*' if rr[i] else '',round(s[i])) for i in range(max(0,n-12),n)))
+"
+#113 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+for call in (1,2):
+    tr,res=load_call(call)
+    x=tr['x_before'].astype(int); q=tr['q'].astype(float); h=tr['hidden'].astype(float); a=tr['action']; ep=tr['episode']
+    s=h[:,349]+h[:,322]; n=(h>0).sum(1)
+    best=q.argmax(1); isA=np.isin(best,[2,4,5,7,9])
+    print('call',call,'total decisions',len(x))
+    for lo,hi in ((0.5,3),(3,5),(5,7),(7,9),(9,12),(12,16),(16,20),(20,25),(25,30)):
+        m=(s>=lo)&(s<hi)
+        xs=x[m]
+        hist=np.histogram(xs,bins=[0,400,560,600,640,730,900,1100,4000])[0]
+        qs=q[m]; top=np.sort(qs,1)
+        # margin of best A action over best no-A action
+        mA=qs[:,[2,4,5,7,9]].max(1)-qs[:,[0,1,3,6,8,10,11]].max(1)
+        print('  s in [%4.1f,%4.1f): n=%4d  greedy holds A: %.2f  A-margin q25/med/q75: %5.2f %5.2f %5.2f | by x (<400,<560,<600,<640,<730,<900,<1100,more): %s'%(lo,hi,m.sum(),isA[m].mean(),*np.quantile(mA,[.25,.5,.75]),hist))
+"
+#114 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+tr,res=load_call(2)
+for (ep,sl),r in zip(episodes(tr),res['episodes']):
+    if r['max_x']<600: continue
+    h=tr['hidden'][sl].astype(float); x=tr['x_before'][sl]; a=tr['action'][sl]; rr=tr['random'][sl]; q=tr['q'][sl]
+    s=h[:,349]+h[:,322]
+    idx=np.flatnonzero((x>=400)&(x<=660))[:40]
+    print('ep',ep,r['max_x'],' '.join('%d:%s%s:%d'%(x[i],ACT[a[i]],'*' if rr[i] else '',round(s[i])) for i in idx))
+" | Select-Object -First 14
+#115 Write: <packet>\work\bands.py
+#116 Write: <packet>\work\make3.py
+#117 Write: <packet>\work\check_bands.py
+#118 PowerShell: <python> work\make3.py; <python> work\check_bands.py 2 work\try3.npz
+#119 Write: <packet>\work\why3.md
+#120 PowerShell [background]: <python> mario_tool.py step work/try3.npz --reasoning work/why3.md --tokens unknown
+#121 Write: <packet>\work\a24_vs_goomba.py
+#122 PowerShell: <python> work\a24_vs_goomba.py 2
+#123 Read: <packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\bi4t352d0.output
+#124 PowerShell: <python> work\a21_runs.py 3
+#125 PowerShell: <python> work\a4_frames.py 3 3 -10 10 work\c3_ep3_end.png 5 5; <python> work\a4_frames.py 3 9 -10 10 work\c3_ep9_end.png 5 5 | Out-Null; <python> work\a3_range.py 3 1000 1140 30
+#126 Read: <packet>\work\c3_ep3_end.png
+#127 Read: <packet>\work\c3_ep9_end.png
+#128 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+tr,res=load_call(3)
+print('last 14 decisions: x:action:s:Qmax')
+for (ep,sl),r in zip(episodes(tr),res['episodes']):
+    if r['max_x']<600: continue
+    h=tr['hidden'][sl].astype(float); x=tr['x_before'][sl]; a=tr['action'][sl]; rr=tr['random'][sl]; q=tr['q'][sl]
+    s=h[:,349]+h[:,322]
+    n=len(x)
+    print('ep',ep,r['max_x'],' '.join('%d:%s%s:%d:%d'%(x[i],ACT[a[i]],'*' if rr[i] else '',round(s[i]),q[i].max()) for i in range(max(0,n-14),n)))
+"
+#129 PowerShell: <python> work\track.py 3 26 108 49 30 46 108 49
+#130 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+tr,res=load_call(3)
+x=tr['x_before'].astype(int); q=tr['q'].astype(float); h=tr['hidden'].astype(float); a=tr['action']; ep=tr['episode']
+s=h[:,349]+h[:,322]; n=(h>0).sum(1)
+best=q.argmax(1)
+inband=((s>=42)&(s<45.5))|((s>=50)&(s<54))
+m=(s>=20)&(~inband)&(best!=2)
+d=q.max(1)-q[:,2]
+print('states with s>=20 outside the bands:',((s>=20)&~inband).sum(),'; greedy != R+A:',m.sum())
+print('by greedy action:',{ACT[i]:int((best[m]==i).sum()) for i in range(12) if (best[m]==i).sum()})
+for name,sel in (('no-A winners (R, R+B, other)',m&np.isin(best,[0,1,3,6,8,10,11])),('A winners (R+A+B etc.)',m&np.isin(best,[4,5,7,9]))):
+    print(name,'n=',sel.sum())
+    if sel.sum():
+        print('   deficit of R+A: quantiles',np.quantile(d[sel],[.25,.5,.75,.9,.95,1.0]))
+        print('   deficit / s   : quantiles',np.quantile(d[sel]/s[sel],[.25,.5,.75,.9,.95,1.0]))
+        print('   s quantiles',np.quantile(s[sel],[0,.25,.5,.75,1.0]),' x values',np.unique(x[sel]//100*100,return_counts=True))
+"
+#131 Write: <packet>\work\a25_sigma.py
+#132 PowerShell: <python> work\a25_sigma.py 3
+#133 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+tr,res=load_call(3)
+for ep in (20,28,18,4):
+    sl=dict(episodes(tr))[ep]
+    x=tr['x_before'][sl]
+    print(ep, [ (int(i),int(x[i])) for i in range(len(x)-6,len(x))])
+"; <python> work\a15_decide.py 3 20 164 2 0; <python> work\a15_decide.py 3 20 163 2 0
+#134 PowerShell: <python> work\a15_decide.py 3 20 141 2 0; <python> work\a15_decide.py 3 20 140 2 0
+#135 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1,suppress=True,linewidth=250)
+hs=[];xs=[];eps=[];acts=[]
+for call in (0,1,2,3):
+    tr,res=load_call(call)
+    hs.append(tr['hidden'][:,[298,227,20,421,510]].astype(float)); xs.append(tr['x_before'].astype(int)); eps.append(tr['episode']+100*call); acts.append(tr['action'])
+h=np.concatenate(hs); x=np.concatenate(xs); ep=np.concatenate(eps); a=np.concatenate(acts)
+print('unit 298: fraction active overall %.3f, mean when active %.1f, max %.1f'%((h[:,0]>0).mean(), h[h[:,0]>0,0].mean(), h[:,0].max()))
+print('x bin : n, frac(298>0), mean298, q90 298 | frac(227>0) mean227')
+for lo in range(0,1900,50):
+    m=(x>=lo)&(x<lo+50)
+    if m.sum()>=10:
+        print('%5d: n=%5d  298: %.2f %5.1f %5.1f | 227: %.2f %5.1f | 20: %5.1f | 421: %5.1f'%(lo,m.sum(),(h[m,0]>0).mean(),h[m,0].mean(),np.quantile(h[m,0],.9),(h[m,1]>0).mean(),h[m,1].mean(),h[m,2].mean(),h[m,3].mean()))
+"
+#136 Write: <packet>\work\a26_pitunit.py
+#137 PowerShell: <python> work\a26_pitunit.py
+#138 Write: <packet>\work\a27_pitsum.py
+#139 PowerShell: <python> work\a27_pitsum.py 12
+#140 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+call=3
+tr,res=load_call(call)
+idx,st=stacks(tr)
+P=np.load('work/J_call3.npy'); J=P[0]+P[1]
+x=tr['x_before'][idx].astype(int); q=tr['q'][idx].astype(float); a=tr['action'][idx]; ep=tr['episode'][idx]; rnd=tr['random'][idx]
+mx={r['episode']:r['max_x'] for r in res['episodes']}
+m=(J>8)&(x<1000)
+print('states with J>8 and x<1000 (call 3): ep, max_x, x, action, pre298, pre20, J, Q[R+A]-best other, best action')
+for i in np.flatnonzero(m):
+    o=np.delete(q[i],2).max()
+    print(' ep %2d max %4d x %4d %-6s%s pre298 %6.1f pre20 %6.1f J %5.1f  R+A margin %+5.1f  best %s'%(ep[i],mx[ep[i]],x[i],ACT[a[i]],'*' if rnd[i] else ' ',P[0,i],P[1,i],J[i],q[i,2]-o,ACT[q[i].argmax()]))
+"
+#141 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+call=3
+tr,res=load_call(call)
+idx=np.load('work/sigma_idx_call3.npy'); sig=np.load('work/sigma_call3.npy')
+x=tr['x_before'][idx].astype(int); q=tr['q'][idx].astype(float); a=tr['action'][idx]; ep=tr['episode'][idx]; rnd=tr['random'][idx]
+A=[2,4,5,7,9]; N=[0,1,3,6,8,10,11]
+mA=q[:,A].max(1)-q[:,N].max(1)
+bestN=np.array(N)[q[:,N].argmax(1)]
+print('x:action:sigma:[A-margin, best no-A action]')
+for r in res['episodes']:
+    if not (600<r['max_x']<730): continue
+    k=np.flatnonzero(ep==r['episode'])[-8:]
+    print('ep %2d %4d '%(r['episode'],r['max_x'])+' '.join('%d:%s%s:%.0f:[%+.1f %s]'%(x[i],ACT[a[i]],'*' if rnd[i] else '',sig[i],mA[i],ACT[bestN[i]]) for i in k))
+print()
+m=(sig>=1)&(sig<9)
+print('all states with sigma in [1,9): n=%d; A-margin quantiles (10,25,50,75,90):'%m.sum(), np.round(np.quantile(mA[m],[.1,.25,.5,.75,.9]),1))
+for lo,hi in ((0,400),(400,500),(500,600),(600,730),(730,900),(900,2000)):
+    k=m&(x>=lo)&(x<hi)
+    if k.sum(): print('   x in [%d,%d): n=%d  margins:'%(lo,hi,k.sum()), np.round(np.sort(mA[k]),1))
+"
+#142 Write: <packet>\work\make4.py
+#143 Write: <packet>\work\check_sigma.py
+#144 PowerShell: <python> work\make4.py; <python> work\check_sigma.py 3 work\try4.npz
+#145 Write: <packet>\work\why4.md
+#146 PowerShell [background]: <python> mario_tool.py step work/try4.npz --reasoning work/why4.md --tokens unknown
+#147 PowerShell: <python> work\a15_decide.py 3 1 23 4 3
+#148 Read: <packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\bb5duzp6v.output
+#149 PowerShell: <python> work\a21_runs.py 4; <python> work\a25_sigma.py 4 | Select-Object -Skip 16
+#150 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+call=4
+tr,res=load_call(call)
+idx=np.load('work/sigma_idx_call4.npy'); sig=np.load('work/sigma_call4.npy')
+x=tr['x_before'][idx].astype(int); a=tr['action'][idx]; ep=tr['episode'][idx]; rnd=tr['random'][idx]; q=tr['q'][idx]
+for r in res['episodes']:
+    if r['max_x']<600: continue
+    k=np.flatnonzero((ep==r['episode'])&(x>=596)&(x<=735))
+    # only the last pass: take last 16 rows before leaving
+    k=k[-18:] if r['max_x']<730 else k[:26]
+    tag='DIES' if r['max_x']<730 else 'ok  '
+    print('ep %2d %s %4d '%(r['episode'],tag,r['max_x'])+' '.join('%d:%s%s:%.0f'%(x[i],ACT[a[i]],'*' if rnd[i] else '',sig[i]) for i in k))
+"
+#151 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+for call in (4,):
+    tr,res=load_call(call)
+    x=tr['x_before'].astype(int); a=tr['action']; ep=tr['episode']; rnd=tr['random']; q=tr['q'].astype(float)
+    print('call',call,': decisions with x in [596,640]: x:action[Q(L+A) - best non-left]  (non-left = noop,R,R+A,R+B,R+A+B,A,down,up)')
+    for r in res['episodes']:
+        if r['max_x']<600: continue
+        k=np.flatnonzero((ep==r['episode'])&(x>=604)&(x<=640))
+        k=k[-5:] if r['max_x']<730 else k[:5]
+        tag='DIES' if r['max_x']<730 else 'ok  '
+        nl=[0,1,2,3,4,5,10,11]
+        print('ep %2d %s %4d '%(r['episode'],tag,r['max_x'])+' '.join('%d:%s%s[%+.1f vs %s]'%(x[i],ACT[a[i]],'*' if rnd[i] else '',q[i,7]-q[i,nl].max(),ACT[nl[int(q[i,nl].argmax())]]) for i in k))
+"
+#152 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+tr,res=load_call(4)
+for ep,xx in ((0,627),(3,626),(12,623),(10,627)):
+    sl=dict(episodes(tr))[ep]
+    x=tr['x_before'][sl]
+    print(ep, xx, int(np.flatnonzero(x==xx)[0]))
+"
+#153 PowerShell: <python> work\a15_decide.py 4 0 62 7 3; <python> work\a15_decide.py 4 3 58 7 3
+#154 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1,suppress=True,linewidth=220)
+tr,res=load_call(4)
+x=tr['x_before'].astype(int); a=tr['action']; ep=tr['episode']; rnd=tr['random']; q=tr['q'].astype(float)
+best=q.argmax(1)
+nl=[0,1,2,3,4,5,10,11]
+for act in (7,6,8,9):
+    m=best==act
+    mar=q[m,act]-np.delete(q[m],act,axis=1).max(1)
+    print('greedy %s: n=%d'%(ACT[act],m.sum()))
+    for lo,hi in ((0,200),(200,313),(313,400),(400,500),(500,596),(596,645),(645,730),(730,900),(900,1150),(1150,1460),(1460,9000)):
+        k=m&(x>=lo)&(x<hi)
+        if k.sum():
+            mm=q[k,act]-np.delete(q[k],act,axis=1).max(1)
+            print('   x in [%4d,%4d): n=%3d margins over 2nd best: %s'%(lo,hi,k.sum(),np.round(np.sort(mm),1)))
+"
+#155 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1,suppress=True,linewidth=250)
+U=[329,339,213,89,429]
+tr,res=load_call(4)
+h=tr['hidden'][:,U].astype(float); x=tr['x_before'].astype(int); a=tr['action']
+print('x bin: n | mean activation of units',U,'| frac L+A chosen')
+for lo in list(range(0,1300,50)):
+    m=(x>=lo)&(x<lo+50)
+    if m.sum()>=15:
+        print('%5d: n=%4d | %s | %.2f'%(lo,m.sum(),np.round(h[m].mean(0),1),(a[m]==7).mean()))
+w=load_w()
+W9=w['9.weight']; W9c=W9-W9.mean(0,keepdims=True)
+for u in U: print(u, np.round(W9c[:,u],2))
+"
+#156 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+tot={}
+for call in (0,1,2,3,4):
+    tr,res=load_call(call)
+    x=tr['x_before'].astype(int); a=tr['action']; ep=tr['episode']; h329=tr['hidden'][:,329].astype(float)
+    out=[]
+    for r in res['episodes']:
+        if r['max_x']<650: continue
+        k=np.flatnonzero((ep==r['episode'])&(x>=600)&(x<=640))
+        # last continuous pass through 600..640 with increasing x at speed (dx>=7)
+        if len(k)==0: continue
+        seg=[k[-1]]
+        for i in k[-2::-1]:
+            if seg[-1]-i==1 and x[seg[-1]]-x[i]>=6: seg.append(i)
+            else: break
+        seg=seg[::-1]
+        nb=int(np.isin(a[seg],[6,7,8,9]).sum())
+        died=r['max_x']<730
+        fast=len(seg)>=2
+        key=(min(nb,2),died)
+        if fast:
+            tot[key]=tot.get(key,0)+1
+            out.append('%d:%db%s'%(r['episode'],nb,'X' if died else ''))
+    print('call',call,' '.join(out))
+print('fast passes over pipe 2: (left-action decisions in x 600..640 [2 = two or more], died before 730) -> count')
+for k in sorted(tot): print('  ',k,tot[k])
+"
+#157 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1,suppress=True,linewidth=250)
+hs=[];xs=[];acts=[];qs=[];rn=[]
+for call in (0,1,2,3,4):
+    tr,res=load_call(call)
+    hs.append(tr['hidden'][:,329].astype(float)); xs.append(tr['x_before'].astype(int)); acts.append(tr['action']); qs.append(tr['q'].astype(float)); rn.append(tr['random'])
+h=np.concatenate(hs); x=np.concatenate(xs); a=np.concatenate(acts); q=np.concatenate(qs); rnd=np.concatenate(rn)
+print('unit 329 active in %.3f of all states; by x bin: n, frac active, mean, q90, max'%((h>0).mean()))
+for lo,hi in ((0,100),(100,300),(300,500),(500,540),(540,570),(570,596),(596,610),(610,625),(625,640),(640,660),(660,700),(700,900),(900,1300),(1300,2000)):
+    m=(x>=lo)&(x<hi)
+    print('  [%4d,%4d): n=%5d  active %.2f  mean %5.1f  q90 %5.1f  max %5.1f'%(lo,hi,m.sum(),(h[m]>0).mean(),h[m].mean(),np.quantile(h[m],.9),h[m].max()))
+best=q.argmax(1)
+left=np.isin(best,[6,7,8,9])&~rnd
+m=left&(x>=600)&(x<=640)
+mar=q[m].max(1)-q[m][:,[0,1,2,3,4,5,10,11]].max(1)
+print('greedy left-action decisions at x 600..640: n=%d; h329 quantiles %s; margin over best non-left quantiles %s; margin/h329 quantiles %s'%(m.sum(),np.round(np.quantile(h[m],[0,.1,.5,.9,1]),1),np.round(np.quantile(mar,[.1,.5,.9,1]),2),np.round(np.quantile(mar/np.maximum(h[m],.1),[.5,.9,1]),3)))
+m2=left&~((x>=540)&(x<=660))
+print('greedy left-action decisions elsewhere: n=%d; with h329>1: %d'%(m2.sum(),(h[m2]>1).sum()))
+"
+#158 Write: <packet>\work\make5.py
+#159 PowerShell: <python> work\make5.py; <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+tr,res=load_call(4)
+new=load_w('work/try5.npz'); old=load_w('log/calls/004/weights.npz')
+h=tr['hidden'].astype(float); q0=tr['q'].astype(float)
+dq=h@(new['9.weight']-old['9.weight']).astype(float).T
+q1=q0+dq
+x=tr['x_before'].astype(int); ep=tr['episode']
+b0=q0.argmax(1); b1=q1.argmax(1)
+ch=b0!=b1
+print('changed choices:',ch.sum(),'of',len(b0))
+print('by x (<300,<500,<596,<645,<700,more):',np.histogram(x[ch],bins=[0,300,500,596,645,700,9000])[0])
+pairs={}
+for o,n_,xx in zip(b0[ch],b1[ch],x[ch]):
+    k=(ACT[o],ACT[n_],'pipe2' if 596<=xx<645 else ('before' if xx<596 else 'after'))
+    pairs[k]=pairs.get(k,0)+1
+for k,v in sorted(pairs.items(),key=lambda kv:-kv[1]): print('  ',k,v)
+left=np.isin(b1,[6,7,8,9])&(x>=596)&(x<645)
+print('left choices remaining at x 596..644:',left.sum(),' (before:',(np.isin(b0,[6,7,8,9])&(x>=596)&(x<645)).sum(),')')
+"
+#160 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1,suppress=True,linewidth=250)
+tr,res=load_call(4)
+h=tr['hidden'][:,329].astype(float); q=tr['q'].astype(float); x=tr['x_before'].astype(int); ep=tr['episode']; rnd=tr['random']
+b=q.argmax(1)
+left=np.isin(b,[6,7,8,9])
+mar=q.max(1)-q[:,[0,1,2,3,4,5,10,11]].max(1)
+m=left&(x>=596)&(x<645)
+o=np.argsort(h[m])
+print('pipe-2 left choices (n=%d): h329 sorted:'%m.sum(), h[m][o])
+print('   their margins              :', np.round(mar[m][o],1))
+m2=left&(x<596)&(h>0.5)
+print('left choices before pipe 2 with h329>0.5 (n=%d): x, ep, h329, margin'%m2.sum())
+for i in np.flatnonzero(m2): print('   x %4d ep %2d h329 %5.1f margin %4.1f %s'%(x[i],ep[i],h[i],mar[i],ACT[b[i]]))
+m3=left&(x>=645)&(h>0.5)
+print('left choices after x 645 with h329>0.5:', m3.sum(), [(int(x[i]),round(float(h[i]),1),round(float(mar[i]),1)) for i in np.flatnonzero(m3)])
+"
+#161 Write: <packet>\work\make5.py
+#162 Write: <packet>\work\check_new.py
+#163 PowerShell: <python> work\make5.py; <python> work\check_new.py 4 work\try5.npz
+#164 Write: <packet>\work\why5.md
+#165 PowerShell [background]: <python> mario_tool.py step work/try5.npz --reasoning work/why5.md --tokens unknown
+#166 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1,suppress=True,linewidth=250)
+U=[37,181,230,447]
+hs=[];xs=[]
+for call in (1,2,3,4):
+    tr,res=load_call(call)
+    hs.append(tr['hidden'][:,U].astype(float)); xs.append(tr['x_before'].astype(int))
+h=np.concatenate(hs); x=np.concatenate(xs)
+print('x bin: n | for units',U,': frac active / mean / q10 / q90')
+edges=list(range(0,260,20))+[260,280,300,320,360,400,500,600,700,800,900,1000,1100,1200,1300,1400,1500,1900]
+for lo,hi in zip(edges[:-1],edges[1:]):
+    m=(x>=lo)&(x<hi)
+    if m.sum()<8: continue
+    s=' | '.join('%.2f %5.1f %5.1f %5.1f'%((h[m,i]>0).mean(),h[m,i].mean(),np.quantile(h[m,i],.1),np.quantile(h[m,i],.9)) for i in range(len(U)))
+    print('%5d-%5d n=%4d | %s'%(lo,hi,m.sum(),s))
+"
+#167 Read: <packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\b7jnw5x0p.output
+#168 PowerShell: <python> work\a25_sigma.py 5 | Select-Object -Skip 16
+#169 Write: <packet>\work\a28_scene.py
+#170 PowerShell: <python> work\a28_scene.py 1460 1505 2 3 4 5
+#171 Write: <packet>\work\a29_goomba.py
+#172 PowerShell: <python> work\a29_goomba.py 3 4 5
+#173 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+tr,res=load_call(5)
+x=tr['x_before'].astype(int); a=tr['action']; ep=tr['episode']; rnd=tr['random']; q=tr['q'].astype(float)
+A=[2,4,5,7,9]
+for r in res['episodes']:
+    if not (1500<r['max_x']<1530): continue
+    k=np.flatnonzero((ep==r['episode'])&(x>=1380))
+    print('ep %2d %d'%(r['episode'],r['max_x']))
+    for i in k:
+        o=np.argsort(-q[i])
+        print('    x %4d %-6s%s Qmax %6.1f | best %s, 2nd %s %+.1f | R+A+B %+.1f  R+A %+.1f  R+B %+.1f'%(x[i],ACT[a[i]],'*' if rnd[i] else ' ',q[i].max(),ACT[o[0]],ACT[o[1]],q[i,o[1]]-q[i,o[0]],q[i,4]-q[i].max(),q[i,2]-q[i].max(),q[i,3]-q[i].max()))
+" | Select-Object -First 75
+#174 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+tr,res=load_call(5)
+for ep in (5,12,3,15,0):
+    sl=dict(episodes(tr))[ep]
+    x=tr['x_before'][sl]
+    i=int(np.flatnonzero(x>=596)[-1]) if ep in (5,15) else int(np.flatnonzero((x>=640)&(x<700))[0])
+    j=int(np.flatnonzero(x>=600)[0])
+    print(ep,'first row x>=600:',j,' len',len(x))
+"; <python> work\a4_frames.py 5 5 -10 10 work\c5_ep5_end.png 5 5; <python> work\a4_frames.py 5 12 56 12 work\c5_ep12_pass.png 6 5
+#175 Read: <packet>\work\c5_ep5_end.png
+#176 Read: <packet>\work\c5_ep12_pass.png
+#177 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+tr,res=load_call(5)
+x=tr['x_before'].astype(int); a=tr['action']; ep=tr['episode']; rnd=tr['random']; q=tr['q'].astype(float); h=tr['hidden'][:,329].astype(float)
+A=[2,4,5]; N=[0,1,3,10,11]
+print('x:action:h329:[best of (A, R+A, R+A+B) minus best of (noop, R, R+B, down, up)]')
+for r in res['episodes']:
+    if r['max_x']<650: continue
+    k=np.flatnonzero((ep==r['episode'])&(x>=560)&(x<=700))
+    if len(k)>16: k=k[-16:] if r['max_x']<730 else k[:16]
+    tag='DIES' if r['max_x']<730 else 'ok  '
+    print('ep %2d %s '%(r['episode'],tag)+' '.join('%d:%s%s:%.0f:[%+.1f]'%(x[i],ACT[a[i]],'*' if rnd[i] else '',h[i],q[i,A].max()-q[i,N].max()) for i in k))
+"
+#178 Write: <packet>\work\make6.py
+#179 PowerShell: <python> work\make6.py; <python> work\check_new.py 5 work\try6.npz
+#180 PowerShell: <python> work\a28_scene.py 620 650 3 4 5
+#181 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1,suppress=True,linewidth=250)
+w=load_w(); W7=w['7.weight'].astype(float); b7=w['7.bias'].astype(float)
+tr,res=load_call(5)
+idx,st=stacks(tr)
+x=tr['x_before'][idx].astype(int); ep=tr['episode'][idx]; a=tr['action'][idx]
+sel=(x<700)
+f=feats(w,st[sel]).astype(float)
+U=[329,37,181,230]
+pre=f@W7[U].T+b7[U]
+xs=x[sel]; es=ep[sel]; as_=a[sel]
+m=(xs<400)&(pre[:,0]>2)
+print('opening states (x<400) with pre329>2: n=%d'%m.sum())
+for i in np.flatnonzero(m): print('   ep %2d x %3d %-6s pre329 %5.1f pre37 %6.1f pre181 %6.1f pre230 %6.1f'%(es[i],xs[i],ACT[as_[i]],*pre[i]))
+for lo,hi in ((400,500),(500,560),(560,600),(600,625),(625,640),(640,655),(655,670),(670,700)):
+    k=(xs>=lo)&(xs<hi)
+    print('x [%d,%d): n=%4d pre329 q10/50/90: %s | pre37 q5/25/50/75/95: %s | pre181: %s'%(lo,hi,k.sum(),np.round(np.quantile(pre[k,0],[.1,.5,.9]),1),np.round(np.quantile(pre[k,1],[.05,.25,.5,.75,.95]),1),np.round(np.quantile(pre[k,2],[.05,.5,.95]),1)))
+"
+#182 PowerShell: <python> work\a3_range.py 5 60 330 40 | Select-String "ep  4 |ep 10 |ep  8 |ep 27 |ep  1 "
+#183 Write: <packet>\work\make6.py
+#184 PowerShell: <python> work\make6.py; <python> work\check_new.py 5 work\try6.npz; <python> work\check_new.py 4 work\try6.npz | Select-Object -First 4
+#185 Write: <packet>\work\make6.py
+#186 PowerShell: <python> work\make6.py; <python> work\check_new.py 5 work\try6.npz | Select-Object -First 5
+#187 Write: <packet>\work\why6.md
+#188 PowerShell [background]: <python> mario_tool.py step work/try6.npz --reasoning work/why6.md --tokens unknown
+#189 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+call=5
+tr,res=load_call(call)
+idx=np.load('work/sigma_idx_call5.npy'); sig=np.load('work/sigma_call5.npy')
+x=tr['x_before'][idx].astype(int); a=tr['action'][idx]; ep=tr['episode'][idx]; rnd=tr['random'][idx]
+inb=(sig>=1)&(sig<=8)
+runs=[]
+i=0
+n=len(sig)
+while i<n:
+    if inb[i]:
+        j=i
+        while j+1<n and inb[j+1] and ep[j+1]==ep[i]: j+=1
+        runs.append((i,j))
+        i=j+1
+    else: i+=1
+L=np.array([j-i+1 for i,j in runs])
+print('runs of consecutive decisions with sigma in [1,8]: count',len(runs),' lengths histogram',np.bincount(L)[:12])
+mx={r['episode']:r['max_x'] for r in res['episodes']}
+print('runs of length >=2: ep, max_x, x range, actions, then next 2 actions')
+for i,j in runs:
+    if j-i+1>=2:
+        nxt=[k for k in range(j+1,min(n,j+3)) if ep[k]==ep[i]]
+        print('  ep %2d (%4d) x %4d..%4d  %s | then %s'%(ep[i],mx[ep[i]],x[i],x[j],' '.join(ACT[a[k]]+('*' if rnd[k] else '') for k in range(i,j+1)),' '.join('%s:%.0f'%(ACT[a[k]],sig[k]) for k in nxt)))
+"
+#190 Read: <packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\b666yqals.output
+#191 PowerShell: <python> work\a25_sigma.py 6 | Select-Object -Skip 16
+#192 PowerShell: <python> work\a3_range.py 6 60 340 40 | Select-String "ep  8 |ep 27 |ep  4 |ep 10 "; <python> work\a3_range.py 6 520 700 40 | Select-String "ep  3 |ep 12 |ep 22 |ep  0 |ep 26 |ep 18 |ep  4 |ep 10 |ep 28 "
+#193 Write: <packet>\work\track2.py
+#194 PowerShell: foreach ($e in 5,13,4,28,12,0,18,22,3) { <python> work\track2.py 6 $e 420 700 }
+#195 Write: <packet>\work\a30_takeoff.py
+#196 PowerShell: <python> work\a30_takeoff.py 5 484 580
+#197 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1,suppress=True,linewidth=250)
+w=load_w(); W7=w['7.weight'].astype(float); b7=w['7.bias'].astype(float)
+for call in (5,):
+    tr,res=load_call(call)
+    idx,st=stacks(tr)
+    x=tr['x_before'][idx].astype(int); ep=tr['episode'][idx]; a=tr['action'][idx]
+    sel=(x>=484)&(x<=600)
+    f=feats(w,st[sel]).astype(float)
+    U=[181,329,37,230,447,20,227]
+    pre=f@W7[U].T+b7[U]
+    pic=st[sel][:,3].astype(int); band=pic[:,30:72,35:44]
+    odd=(np.abs(band-137)>10)&(band<181)
+    top=np.where(odd.any(2).any(1),odd.any(2).argmax(1)+30,-1)
+    xs=x[sel]; es=ep[sel]; as_=a[sel]
+    print('units',U)
+    for e in (1,9,14,25,0,12,5,13,19,21,23,28,3,18):
+        k=np.flatnonzero(es==e)[-10:]
+        print('ep %2d: '%e+' | '.join('%d r%d %s: %s'%(xs[i],top[i],ACT[as_[i]],' '.join('%.0f'%v for v in pre[i])) for i in k))
+"
+#198 Write: <packet>\work\make7.py
+#199 PowerShell: <python> work\make7.py; <python> work\check_new.py 5 work\try7.npz
+#200 PowerShell [background]: <python> mario_tool.py score work/try7.npz
+#201 Write: <packet>\work\make7b.py
+#202 PowerShell: <python> work\make7b.py
+#203 Read: <packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\bytq044jn.output
+#204 PowerShell: <python> work\a30_takeoff.py 7 484 600
+#205 PowerShell: <python> work\a30_takeoff.py 7 60 200 | Select-String "ep  0|ep  8|ep 27|ep 11|ep 16|ep  1 |ep  4|ep 10|ep 29|ep  7|ep 12 |ep  5 "
+#206 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+w=load_w(); W7=w['7.weight'].astype(float); b7=w['7.bias'].astype(float)
+tr,res=load_call(7)
+idx,st=stacks(tr)
+x=tr['x_before'][idx].astype(int); ep=tr['episode'][idx]; a=tr['action'][idx]; rnd=tr['random'][idx]; q=tr['q'][idx].astype(float)
+sel=(x>=1330)&(x<=1460)
+f=feats(w,st[sel]).astype(float)
+J=f@(W7[298]+W7[20])+b7[298]+b7[20]
+pic=st[sel][:,3].astype(int); band=pic[:,30:72,35:44]
+odd=(np.abs(band-137)>10)&(band<181)
+top=np.where(odd.any(2).any(1),odd.any(2).argmax(1)+30,-1)
+xs=x[sel]; es=ep[sel]; as_=a[sel]; qs=q[sel]; rs=rnd[sel]
+mx={r['episode']:r['max_x'] for r in res['episodes']}
+print('x:action:J:row:[Q(R+A) - best other]')
+for e in sorted(set(es.tolist())):
+    k=np.flatnonzero(es==e)
+    print('ep %2d (%4d): '%(e,mx[e])+' '.join('%d:%s%s:%.0f:r%d:[%+.1f]'%(xs[i],ACT[as_[i]],'*' if rs[i] else '',J[i],top[i],qs[i,2]-np.delete(qs[i],2).max()) for i in k))
+"
+#207 PowerShell: <python> work\a4_frames.py 7 1 -8 8 work\c7_ep1_pit2.png 4 6; <python> work\a4_frames.py 7 10 -22 8 work\c7_ep10_pit2.png 4 6
+#208 Read: <packet>\work\c7_ep1_pit2.png
+#209 Read: <packet>\work\c7_ep10_pit2.png
+#210 PowerShell: foreach ($e in 28,12,6,17,14,5,13,19,9,25) { <python> work\track2.py 7 $e 540 800 }
+#211 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=0,suppress=True,linewidth=250)
+w=load_w(); W7=w['7.weight'].astype(float); b7=w['7.bias'].astype(float)
+for call in (5,7):
+    tr,res=load_call(call)
+    idx,st=stacks(tr)
+    x=tr['x_before'][idx].astype(int); ep=tr['episode'][idx]; a=tr['action'][idx]
+    f=feats(w,st).astype(float)
+    sig=f@(W7[349]+W7[322])+b7[349]+b7[322]
+    p181=f@W7[181]+b7[181]
+    dx=np.zeros(len(x),int); dx[:-1]=np.where(ep[1:]==ep[:-1],x[1:]-x[:-1],0)
+    np.save('work/p181_call%d.npy'%call,p181); np.save('work/sig_call%d.npy'%call,sig)
+    print('call',call)
+    inb=(sig>=9)&(sig<15)
+    print('  states with sigma in [9,15): n=%d; by x bin (0,400,500,560,600,660,730,900,1090,1200,9000): %s'%(inb.sum(),np.histogram(x[inb],bins=[0,400,500,560,600,660,730,900,1090,1200,9000])[0]))
+    for lo,hi in ((0,400),(400,500),(500,560),(560,600),(600,660),(660,730),(730,900),(900,1090),(1090,1200),(1200,9000)):
+        m=inb&(x>=lo)&(x<hi)
+        if m.sum(): print('    x [%4d,%4d): n=%3d  pre181 quantiles (5,25,50,75,95): %s   standing (dx=0): %d'%(lo,hi,m.sum(),np.round(np.quantile(p181[m],[.05,.25,.5,.75,.95])),(dx[m]==0).sum()))
+"
+#212 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+for call in (5,7):
+    tr,res=load_call(call)
+    idx,st=stacks(tr)
+    sig=np.load('work/sig_call%d.npy'%call); p181=np.load('work/p181_call%d.npy'%call)
+    x=tr['x_before'][idx].astype(int); ep=tr['episode'][idx]; a=tr['action'][idx]; rnd=tr['random'][idx]; q=tr['q'][idx].astype(float)
+    A=[2,4,5,7,9]; N=[0,1,3,6,8,10,11]
+    mA=q[:,A].max(1)-q[:,N].max(1)
+    print('call',call,' x:action:sigma:[A-margin]')
+    for e in (6,17,12,28):
+        k=np.flatnonzero((ep==e)&(x>=640)&(x<=730))[:16]
+        print('  ep %2d: '%e+' '.join('%d:%s%s:%.0f:[%+.1f]'%(x[i],ACT[a[i]],'*' if rnd[i] else '',sig[i],mA[i]) for i in k))
+"
+#213 Write: <packet>\work\why7.md
+#214 PowerShell [background]: <python> mario_tool.py step work/try7.npz --reasoning work/why7.md --tokens unknown
+#215 Write: <packet>\work\a31_opening.py
+#216 PowerShell: <python> work\a31_opening.py 7 118 320
+#217 PowerShell: <python> work\a28_scene.py 130 232 5 7
+#218 PowerShell: Get-Content "<packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\bujxe0zlu.output" -Tail 3; <python> mario_tool.py status
+#219 PowerShell [background]: <python> work\check_new.py 8 work\try7b.npz; <python> mario_tool.py score work/try7b.npz
+#220 PowerShell: foreach ($e in 3,13,18,21,1,2,4,9,10,19) { <python> work\track2.py 8 $e 930 1150 }
+#221 PowerShell: Get-Content "<packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\bfny7rpjq.output" | Select-Object -Skip 3 -First 12; Get-Content "<packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\bfny7rpjq.output" -Tail 34
+#222 PowerShell: <python> work\a30_takeoff.py 9 484 600 | Select-String "ep  0|ep  4|ep  8|ep 20|ep 27|ep 28"; foreach ($e in 0,4,8,20) { <python> work\track2.py 9 $e 596 730 }
+#223 Write: <packet>\work\make8.py
+#224 PowerShell: <python> work\make8.py; <python> work\check_new.py 9 work\try8.npz
+#225 Write: <packet>\work\why8.md
+#226 PowerShell [background]: <python> mario_tool.py step work/try7b.npz --reasoning work/why8.md --tokens unknown
+#227 Write: <packet>\work\a32_pit1.py
+#228 PowerShell: <python> work\a32_pit1.py 9
+#229 PowerShell: <python> work\a28_scene.py 968 998 5 8 9
+#230 PowerShell: Get-Content "<packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\b5uhzmmje.output" -Tail 2; <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1,suppress=True,linewidth=250)
+U=[305,227,230,486,307]
+hs=[];xs=[]
+for call in (8,9):
+    tr,res=load_call(call)
+    hs.append(tr['hidden'][:,U].astype(float)); xs.append(tr['x_before'].astype(int))
+h=np.concatenate(hs); x=np.concatenate(xs)
+s=h[:,0]+h[:,1]+h[:,2]
+print('x bin: n | mean h305 h227 h230 | sum(305+227+230): q10 q50 q90 max')
+edges=list(range(0,700,50))+[700,740,780,820,860,900,930,950,965,980,995,1010,1025,1040,1060,1080,1100,1150,1200,1300,1400,1500,2000]
+for lo,hi in zip(edges[:-1],edges[1:]):
+    m=(x>=lo)&(x<hi)
+    if m.sum()<8: continue
+    print('%5d-%5d n=%4d | %5.1f %5.1f %5.1f | %5.1f %5.1f %5.1f %5.1f'%(lo,hi,m.sum(),h[m,0].mean(),h[m,1].mean(),h[m,2].mean(),*np.quantile(s[m],[.1,.5,.9]),s[m].max()))
+"
+#231 Write: <packet>\work\make9.py
+#232 PowerShell: <python> work\make9.py 75 1.0; <python> work\check_new.py 9 work\try9.npz
+#233 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+w=load_w(); W7=w['7.weight'].astype(float); b7=w['7.bias'].astype(float)
+for call in (9,8):
+    tr,res=load_call(call)
+    idx,st=stacks(tr)
+    x=tr['x_before'][idx].astype(int); ep=tr['episode'][idx]; a=tr['action'][idx]; rnd=tr['random'][idx]; q=tr['q'][idx].astype(float)
+    sel=(x>=965)&(x<=1035)
+    f=feats(w,st[sel]).astype(float)
+    s3=f@(W7[305]+W7[227]+W7[230])+b7[305]+b7[227]+b7[230]
+    pic=st[sel][:,3].astype(int); band=pic[:,30:72,35:44]
+    odd=(np.abs(band-137)>10)&(band<181)
+    top=np.where(odd.any(2).any(1),odd.any(2).argmax(1)+30,-1)
+    A=[2,4,5,7,9]; N=[0,1,3,6,8,10,11]
+    mA=q[sel][:,A].max(1)-q[sel][:,N].max(1)
+    xs=x[sel]; es=ep[sel]; as_=a[sel]; rs=rnd[sel]
+    mx={r['episode']:r['max_x'] for r in res['episodes']}
+    print('call',call,' x:action:row:S3:[A-margin]')
+    for e in sorted(set(es.tolist())):
+        k=np.flatnonzero(es==e)
+        tag='DIES' if mx[e]<1160 else 'ok  '
+        print('  ep %2d %s '%(e,tag)+' '.join('%d:%s%s:r%d:%.0f:[%+.1f]'%(xs[i],ACT[as_[i]],'*' if rs[i] else '',top[i],s3[i],mA[i]) for i in k))
+"
+#234 PowerShell: <python> work\make9.py 79 1.0; <python> work\check_new.py 10 work\try9.npz
+#235 PowerShell: foreach ($e in 3,18,21,25,28,2,23,1) { <python> work\track2.py 10 $e 724 900 }
+#236 PowerShell [background]: <python> mario_tool.py score work/try9.npz
+#237 Read: <packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\btxyt47ky.output
+#238 PowerShell: <python> work\a32_pit1.py 11
+#239 Write: <packet>\work\why9.md
+#240 PowerShell [background]: <python> mario_tool.py step work/try9.npz --reasoning work/why9.md --tokens unknown
+#241 PowerShell: foreach ($e in 1,3,18,2,10,19,21,22,23,25) { <python> work\track2.py 11 $e 1110 1300 }
+#242 PowerShell: Get-Content "<packet>\tmp\claude\baabc181c47001da\621d6460-3c63-4939-8301-85af4be8203f\tasks\bvlaqiwb3.output" -Tail 3; <python> mario_tool.py status
+#243 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+w=load_w(); W7=w['7.weight'].astype(float); b7=w['7.bias'].astype(float)
+tr,res=load_call(12)
+idx,st=stacks(tr)
+x=tr['x_before'][idx].astype(int); ep=tr['episode'][idx]; a=tr['action'][idx]; rnd=tr['random'][idx]; q=tr['q'][idx].astype(float)
+sel=(x>=600)&(x<=730)
+f=feats(w,st[sel]).astype(float)
+sig=f@(W7[349]+W7[322])+b7[349]+b7[322]
+p329=f@W7[329]+b7[329]; p181=f@W7[181]+b7[181]
+A=[2,4,5,7,9]; N=[0,1,3,6,8,10,11]
+mA=q[sel][:,A].max(1)-q[sel][:,N].max(1)
+xs=x[sel]; es=ep[sel]; as_=a[sel]; rs=rnd[sel]
+mx={r['episode']:r['max_x'] for r in res['episodes']}
+print('x:action:sigma:pre329:pre181:[A-margin]')
+for e in (6,17,20,14,0,8,4,12,2,10,19,21):
+    k=np.flatnonzero((es==e)&(xs>=628))[:14]
+    tag='DIES' if mx[e]<730 else 'ok  '
+    print('ep %2d %s '%(e,tag)+' '.join('%d:%s%s:%.0f:%.0f:%.0f:[%+.1f]'%(xs[i],ACT[as_[i]],'*' if rs[i] else '',sig[i],p329[i],p181[i],mA[i]) for i in k))
+"
+#244 PowerShell: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+tr,res=load_call(12)
+x=tr['x_before'].astype(int); a=tr['action']; ep=tr['episode']; rnd=tr['random']; q=tr['q'].astype(float)
+for e in (10,19,21,28,25,26,27):
+    k=np.flatnonzero(ep==e)[-12:]
+    print('ep %2d (%d): '%(e,[r for r in res['episodes'] if r['episode']==e][0]['max_x'])+' '.join('%d:%s%s:Q%.0f:[RAB%+.1f]'%(x[i],ACT[a[i]],'*' if rnd[i] else '',q[i].max(),q[i,4]-q[i].max()) for i in k))
+"; <python> work\a4_frames.py 12 10 -8 8 work\c12_ep10_end.png 4 6 | Out-Null
+#245 Read: <packet>\work\c12_ep10_end.png
+#246 PowerShell: <python> work\a25_sigma.py 12 | Select-String "ep 25|ep 26|ep 27|ep  1 |ep  3 |ep 18|ep 22|ep 23"
+#247 PowerShell: <python> work\a21_runs.py 12
+#248 PowerShell: <python> work\a28_scene.py 506 544 8 10 12
+#249 PowerShell: <python> mario_tool.py status; <python> -c "
+import numpy as np, json
+a=dict(np.load('log/steps/09/network.npz')); b=dict(np.load('work/try9.npz')); base=dict(np.load('base.npz'))
+print('step 9 network equals work/try9.npz:', all(np.array_equal(a[k],b[k]) for k in a))
+for k in a:
+    n=int((a[k]!=base[k]).sum())
+    if n: print(' ',k,'entries changed vs base:',n,'of',a[k].size)
+print(json.load(open('log/steps/09/record.json')))
+"
