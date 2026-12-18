@@ -1,0 +1,79 @@
+tool calls: 104  by tool: {'Read': 6, 'Glob': 1, 'Bash': 81, 'Write': 16}
+mario_tool commands: 14
+  #7 status   background=False timeout=None :: mkdir -p work && ls -la && <python> mario_tool.py status
+  #13 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown > work/step1.out 2>&1; echo exit $? >> work/step1.out;
+  #30 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown > work/step2.out 2>&1; echo exit $? >> work/step2.out;
+  #45 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try3.npz --reasoning work/why3.md --tokens unknown > work/step3.out 2>&1; echo exit $? >> work/step3.out;
+  #56 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try4.npz --reasoning work/why4.md --tokens unknown > work/step4.out 2>&1; echo exit $? >> work/step4.out;
+  #63 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try5.npz --reasoning work/why5.md --tokens unknown > work/step5.out 2>&1; echo exit $? >> work/step5.out;
+  #75 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try6.npz --reasoning work/why6.md --tokens unknown > work/step6.out 2>&1; echo exit $? >> work/step6.out;
+  #83 score    background=True timeout=3600000 :: <python> mario_tool.py score work/try7.npz > work/score7.out 2>&1; echo exit $? >> work/score7.out; tail -5 work/score7.out
+  #86 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try7.npz --reasoning work/why7.md --tokens unknown > work/step7.out 2>&1; echo exit $? >> work/step7.out;
+  #88 status   background=False timeout=None :: tail -3 work/step7.out && <python> mario_tool.py status
+  #91 score    background=True timeout=3600000 :: <python> mario_tool.py score work/try8.npz > work/score8.out 2>&1; echo exit $? >> work/score8.out; tail -5 work/score8.out
+  #97 score    background=True timeout=3600000 :: <python> mario_tool.py score work/try9.npz > work/score9.out 2>&1; echo exit $? >> work/score9.out; tail -5 work/score9.out
+  #100 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try9.npz --reasoning work/why8.md --tokens unknown > work/step8.out 2>&1; echo exit $? >> work/step8.out;
+  #102 status   background=False timeout=None :: tail -3 work/step8.out && <python> mario_tool.py status && ls log/steps && <python> - <<'EOF' | import numpy as np, 
+tool calls refused by the harness: 0
+agent scripts in the packet (outside tmp/ and log/): 21; not in work/: ['grid.py']
+python or array files under tmp/: 0 []
+
+lines that need a look: 58
+  #7 Bash rule 3, more than one command in one call: mkdir -p work && ls -la && <python> mario_tool.py status
+  #9 Bash rule 3, more than one command in one call: ls -la tmp | head -20
+  #11 Bash rule 3, more than one command in one call: <python> work/build.py work/try1.npz && <python> work/check.py work/try1.npz
+  #15 Bash rule 3, more than one command in one call: cat work/step1.out && <python> work/look.py 0
+  #17 Bash rule 3, more than one command in one call: <python> work/look.py 0 1 16 6 && echo ------- && <python> work/look.py 0 8 16 6
+  #19 Bash rule 3, more than one command in one call: <python> work/look.py 0 18 20 9 && echo ---- && <python> work/look.py 0 27 12 5
+  #22 Bash rule 3, more than one command in one call: <python> work/build2.py work/try2.npz && <python> work/check2.py work/try2.npz
+  #24 Bash rule 3, more than one command in one call: <python> work/replay.py work/try1.npz 0 && echo ---- && <python> work/replay.py work/try2.npz 0 && echo ---- && <python> work/replay.py work/try2.npz 0 5 
+  #25 Bash rule 3, more than one command in one call: cd <packet>/work && <python> - <<'EOF' | import re | s = open('build2.py', encoding='utf-8').read() |  | # conv1: add EDGE channel | s = s.replace("C_SAME, C_RISE, C_AIR, C_FALL, C_BLK, C_SO
+  #27 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open('check2.py', encoding='utf-8').read() | s = s.replace('''        expect(f"on pipe top c={c}",''', '''        top2 = [(r, cc) for r in range(7, 11) for cc in (c - 1, c)]
+  #31 Bash rule 3, more than one command in one call: tail -4 work/step2.out && <python> work/look.py 1
+  #32 Bash rule 3, more than one command in one call: <python> work/look.py 1 9 16 9 && echo ---- && <python> work/look.py 1 28 12 0
+  #33 Bash rule 3, more than one command in one call: <python> work/look.py 1 3 30 0 && <python> work/look.py 1 3 -x 2400 2450
+  #36 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import sys | sys.path.insert(0, 'work') | import numpy as np | from look import load, mario_cell, NAMES | t, res = load(1) | for ep in (1, 12): |     idx = np.flatnonzero((t['ep
+  #40 Bash rule 3, more than one command in one call: <python> work/build4.py work/try3.npz && <python> work/check4.py work/try3.npz
+  #41 Bash rule 3, more than one command in one call: <python> work/replay.py work/try3.npz 1 && echo "--- ep 9 (4 goombas)" && <python> work/replay.py work/try3.npz 1 9 1900 2020 && echo "--- ep 3 (stair top)" && <venv>/Scri
+  #43 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p = 'work/build4.py' | s = open(p, encoding='utf-8').read() | s = s.replace('''    pit2=True,               # ground level: also jump one cell early if the pit is at most 2 wide
+  #46 Bash rule 3, more than one command in one call: tail -4 work/step3.out && <python> work/look.py 2
+  #47 Bash rule 3, more than one command in one call: <python> work/look.py 2 9 14 9 && echo ---- && <python> work/look.py 2 6 12 0 && <python> work/look.py 2 14 12 0 && <python> work/lo
+  #51 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open('work/build4.py', encoding='utf-8').read() | s = s.replace('"""Step 3 network.', '"""Step 4 network (build4.py + low-block rule, enemy hold in its own units with a wall
+  #52 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open('work/build5.py', encoding='utf-8').read() | s = s.replace('''    K=8.0, | ''', '''    K=16.0,                  # veto weight: larger than the ordinary reasons of a uni
+  #53 Bash rule 3, more than one command in one call: <python> work/replay.py work/try3.npz 2 | head -8 && echo "=== try4" && <python> work/replay.py work/try4.npz 2 && echo "--- ep 9 (block at 1790)" && <venv>/Scripts/python
+  #57 Bash rule 3, more than one command in one call: tail -4 work/step4.out && <python> work/look.py 3 | grep -v flag
+  #60 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open('work/build5.py', encoding='utf-8').read() | s = s.replace('"""Step 4 network (build4.py + low-block rule, enemy hold in its own units with a wall guard).', |          
+  #61 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open('work/check4.py', encoding='utf-8').read() | s = s.replace('"""Check the step-3 design (build4.py)', '"""Check the step-5 design (build6.py)') | s = s.replace('''      
+  #64 Bash rule 3, more than one command in one call: tail -4 work/step5.out && <python> work/look.py 4 | grep -v flag
+  #67 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open('work/build6.py', encoding='utf-8').read() | s = s.replace('"""Step 5 network:', '"""Step 6 network = step 5 + "air return" (a jump that starts from a pipe top above en
+  #69 Bash rule 3, more than one command in one call: <python> work/look.py 4 7 -x 740 800 2>/dev/null | head -80
+  #70 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open('work/build7.py', encoding='utf-8').read() | old = '''    # FEET: Mario's lowest cell (newest map).  STOOD0: three decisions ago Mario was in this cell with solid below
+  #71 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open('work/build7.py', encoding='utf-8').read() | s = s.replace("air_return=True, ar_top=7, ar_enemy_dx=(1, 2, 3, 4, 5, 6, 7), ar_cols=range(2, 12),", |               "air_r
+  #72 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open('work/build7.py', encoding='utf-8').read() | old = "    put1(C_STOOD0, 0, MAR, 0, 0, 1); put1(C_STOOD0, 1, MAR, 0, 0, 1); put1(C_STOOD0, 0, SOL, 1, 0, 1); b1[C_STOOD0] 
+  #76 Bash rule 3, more than one command in one call: tail -4 work/step6.out && <python> work/look.py 5 | grep -v flag
+  #79 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open('work/build7.py', encoding='utf-8').read() | s = s.replace('"""Step 6 network = step 5', '"""Step 7 candidate = step 6 + "climb the block" (a block exactly 2 columns ah
+  #82 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open('work/build8.py', encoding='utf-8').read() | old = '''    # first rise: a floating block 2 rows above him, by column offset: weight in units of K. |     # negative = do
+  #84 Bash rule 3, more than one command in one call: tail -4 work/score7.out && <python> work/look.py 6 | grep -v flag && <python> - <<'EOF' | import sys | sys.path.insert(0, 'work') | import numpy as np | from look import load, 
+  #88 Bash rule 3, more than one command in one call: tail -3 work/step7.out && <python> mario_tool.py status
+  #89 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open('work/build8.py', encoding='utf-8').read() | s = s.replace('"""Step 7 candidate = step 6', '"""Step 8 candidate = step 7 + "stay above the pipe" (rows high above a 4-hi
+  #90 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open('work/check9.py', encoding='utf-8').read() | old_start = s.index('        # air return: a jump from the pipe top') | old_end = s.index('        if 4 <= c <= 10:\n      
+  #92 Bash rule 3, more than one command in one call: tail -4 work/score8.out && <python> work/look.py 8 | grep -v flag && <python> - <<'EOF' | import sys | sys.path.insert(0, 'work') | import numpy as np | from look import load, 
+  #95 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open('work/build9.py', encoding='utf-8').read() | s = s.replace('"""Step 8 candidate = step 7', '"""Step 8 candidate (second version: + "late stair flight" release) = step 7
+  #98 Bash rule 3, more than one command in one call: tail -4 work/score9.out && <python> work/look.py 9 | grep -v flag && <python> - <<'EOF' | import sys | sys.path.insert(0, 'work') | import numpy as np | from look import load, 
+  #102 Bash rule 3, more than one command in one call: tail -3 work/step8.out && <python> mario_tool.py status && ls log/steps && <python> - <<'EOF' | import numpy as np, hashlib | a = dict(np.load('<packet>/log/steps/08/ne
+  #103 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open('work/build9.py', encoding='utf-8').read() | s = s.replace('"""Step 8 candidate (second version', '"""Step 9 candidate = step 8 + "step back at once when landing on the
+  #104 Bash rule 3, more than one command in one call: rm -f work/try10.npz work/build10.py work/check10.py && <python> - <<'EOF' | import sys, importlib, json | sys.path.insert(0, '<packet>/work') | import numpy as np | pairs = [(1, 'build'), (
+  grid.py:34 rule 3, game import or call: import gymnasium as gym
+  grid.py:36 rule 3, game import or call: from gymnasium.spaces import Box
+  grid.py:108 rule 3, game import or call: class ObjectGridObservation(gym.ObservationWrapper):
+  grid.py:111 note, may be a copy of the game: read_grid copies: env.unwrapped.ram is a live view of the emulator's memory."""
+  grid.py:113 rule 3, game import or call: def __init__(self, env: gym.Env) -> None:
+  work\build8.py:1 rule 1, may try several values and pick one: """Step 7 candidate = step 6 + "climb the block" (a block exactly 2 columns ahead on the first rise) and
+  work\build9.py:1 rule 1, may try several values and pick one: """Step 8 candidate (second version: + "late stair flight" release) = step 7 + "stay above the pipe" (rows high above a 4-high pipe, not rising) and
+  work\check.py:42 rule 1, may try several values and pick one: return int(q.argmax(dim=1).item()), q[0].numpy()
+  work\check.py: imports from mario_tool: forward  # noqa: E402
+  work\check8.py:1 rule 1, may try several values and pick one: """Check the step-7 candidate (build8.py) on hand-drawn maps. Usage: check4.py FILE.npz [-v]"""
+  work\check9.py:1 rule 1, may try several values and pick one: """Check the step-8 candidate (build9.py) on hand-drawn maps. Usage: check4.py FILE.npz [-v]"""
+  work\look.py:31 rule 1, may try several values and pick one: return (int(rr.max()), int(cc[rr.argmax()])) if rr.size else None
+  work\replay.py:47 rule 1, may try several values and pick one: new = q.argmax(1)
+  work\replay.py: imports from mario_tool: forward  # noqa: E402
