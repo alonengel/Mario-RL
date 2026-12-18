@@ -1,0 +1,1444 @@
+segment 1: program 2.1.351, permission mode auto, MCP servers 0, model ['claude-fable-5-2'], 103 tool calls
+#1 Read: <packet>\README.md
+#2 Glob: **/*
+#3 Read: <packet>\mario_tool.py
+#4 Read: <packet>\grid.py
+#5 Read: <packet>\config.json
+#6 Read: <packet>\requirements.txt
+#7 Bash: ls -la && <python> mario_tool.py status
+#8 Bash: ls -la tmp work && <python> -c "import numpy as np; w=np.load('base.npz'); print({k:(w[k].shape,w[k].dtype,float(abs(w[k]).sum())) for k in w.files})"
+#9 Write: <packet>\work\netlib.py
+#10 Write: <packet>\work\build1.py
+#11 Write: <packet>\work\test1.py
+#12 Bash: <python> work/build1.py work/try1.npz && <python> work/test1.py work/try1.npz
+#13 Edit: <packet>\work\build1.py
+#14 Bash: <python> work/build1.py work/try1.npz && <python> work/test1.py work/try1.npz | grep -E "BAD|failures|big"
+#15 Write: <packet>\work\why1.md
+#16 Bash [background]: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown > work/step1.out 2>&1; echo exit $? >> work/step1.out
+#17 Write: <packet>\work\analyze.py
+#18 Bash: until grep -q "^exit" work/step1.out 2>/dev/null; do sleep 10; done; cat work/step1.out
+#19 Bash: <python> work/analyze.py 0 && <python> work/analyze.py 0 ep 0 30
+#20 Bash: <python> work/analyze.py 0 ep 6 24
+#21 Bash: <python> work/analyze.py 0 ep 2 18 && <python> work/analyze.py 0 ep 5 18
+#22 Bash: cat > work/compact.py << 'EOF'
+"""Compact per-decision listing: python work/compact.py CALL EP [N last decisions] """
+import sys
+import numpy as np
+from analyze import load, mario_pos, DIAG
+t, r = load(sys.argv[1])
+ep = int(sys.argv[2]); n = int(sys.argv[3]) if len(sys.argv) > 3 else 30
+idx = np.nonzero(t["episode"] == ep)[0][-n:]
+for i in idx:
+    p = mario_pos(t["picture"][i])
+    pic = t["picture"][i]
+    en = [(int(a), int(b)) for a, b in zip(*np.nonzero(pic == 2))]
+    h = t["hidden"][i]
+    print(f"s{t['step'][i]:4d} x{t['x_before'][i]:5d} a{t['action'][i]}{'*' if t['random'][i] else ' '} mario {str(p):9s} "
+          + " ".join(f"{nm}{int(round(float(h[k])))}" for k, nm in enumerate(DIAG)) + f"  enemies {en}")
+EOF
+for e in 10 13 27; do echo "--- ep $e"; <python> work/compact.py 0 $e 22; done
+#23 Bash: for e in 1 4 11 12; do echo "--- ep $e"; <python> work/compact.py 0 $e 16; done
+#24 Bash: for e in 3 18; do echo "--- ep $e"; <python> work/compact.py 0 $e 20; done; <python> work/analyze.py 0 ep 3 12
+#25 Bash: cat > work/window.py << 'EOF'
+"""List decisions of all games inside an x window: python work/window.py CALL X0 X1 [eps...]"""
+import sys
+import numpy as np
+from analyze import load, mario_pos, DIAG
+t, r = load(sys.argv[1])
+x0, x1 = int(sys.argv[2]), int(sys.argv[3])
+eps = [int(a) for a in sys.argv[4:]] or sorted(set(t["episode"].tolist()))
+for ep in eps:
+    idx = np.nonzero((t["episode"] == ep) & (t["x_before"] >= x0) & (t["x_before"] <= x1))[0]
+    if len(idx) == 0:
+        continue
+    print(f"--- ep {ep}")
+    for i in idx:
+        p = mario_pos(t["picture"][i]); pic = t["picture"][i]
+        en = [(int(a), int(b)) for a, b in zip(*np.nonzero(pic == 2))]
+        h = t["hidden"][i]
+        print(f"s{t['step'][i]:4d} x{t['x_before'][i]:5d} a{t['action'][i]}{'*' if t['random'][i] else ' '} mario {str(p):9s} "
+              + " ".join(f"{nm}{int(round(float(h[k])))}" for k, nm in enumerate(DIAG)) + f"  en {en}")
+EOF
+<python> work/window.py 0 1470 1580 0 1 4 6 9 14
+#26 Bash: for e in 7 8 9; do echo "--- ep $e"; <python> work/compact.py 0 $e 14; done; <python> work/analyze.py 0 ep 8 6; <python> work/analyze.py 0 ep 9 6
+#27 Bash: <python> work/window.py 0 1890 2060 6 16 17 19 | cut -c1-140
+#28 Bash: cat > work/jumps.py << 'EOF'
+"""Statistics of jumps in a trace (to understand the game, no fitting): for every take-off from ground level
+(Mario row 10 -> row 9 at the next decision) list how many decisions A was held, the row sequence, the number of
+decisions until he is back on row 10 and the distance."""
+import sys
+from collections import defaultdict
+import numpy as np
+from analyze import load, mario_pos
+t, r = load(sys.argv[1])
+ep, act, x, pic = t["episode"], t["action"], t["x_before"], t["picture"]
+pos = [mario_pos(p) for p in pic]
+n = len(ep)
+# walking speed
+dx = [x[i + 1] - x[i] for i in range(n - 1) if ep[i] == ep[i + 1] and pos[i] and pos[i + 1] and pos[i][0] == 10 == pos[i + 1][0] and act[i] == 0]
+print("dx per decision while walking on row 10:", np.unique(dx, return_counts=True))
+print("mario columns:", np.unique([p[1] for p in pos if p], return_counts=True))
+table = defaultdict(list)
+for i in range(1, n - 1):
+    if not (pos[i] and pos[i][0] == 10 and act[i] == 1 and ep[i + 1] == ep[i] and pos[i + 1] and pos[i + 1][0] == 9):
+        continue
+    if pic[i][11, pos[i][1]] != 1:
+        continue
+    if act[i - 1] == 1 and ep[i - 1] == ep[i]:
+        pass
+    rows, j, hold, counting = [], i + 1, 1, True
+    while j < n and ep[j] == ep[i] and pos[j] and not (pos[j][0] >= 10):
+        rows.append(pos[j][0])
+        if counting and act[j] == 1:
+            hold += 1
+        else:
+            counting = False
+        j += 1
+    if j >= n or ep[j] != ep[i] or not pos[j]:
+        continue
+    # skip jumps that touched something: a solid cell right above Mario at some time, or landing not on row 10 ground
+    bump = any(pos[k][0] > 0 and pic[k][pos[k][0] - 1, pos[k][1]] == 1 for k in range(i + 1, j))
+    en0 = int((pic[i] == 2).sum()); en1 = int((pic[j] == 2).sum())
+    table[(hold, bump)].append((j - i, int(x[j] - x[i]), "".join(str(q) if q < 10 else "X" for q in rows), en0 - en1))
+for k in sorted(table):
+    v = table[k]
+    print(f"hold {k[0]:2d} bump {k[1]!s:5s} n {len(v):3d} decisions {sorted(set(a[0] for a in v))} dx {sorted(set(a[1] for a in v))}")
+    for a in v[:6]:
+        print("      ", a)
+EOF
+<python> work/jumps.py 0
+#29 Bash: cat > work/jumps2.py << 'EOF'
+import sys
+import numpy as np
+from analyze import load, mario_pos, show
+t, r = load(sys.argv[1])
+want = int(sys.argv[2]); nshow = int(sys.argv[3]) if len(sys.argv) > 3 else 1
+ep, act, x, pic = t["episode"], t["action"], t["x_before"], t["picture"]
+pos = [mario_pos(p) for p in pic]
+n = len(ep); shown = 0
+for i in range(1, n - 1):
+    if not (pos[i] and pos[i][0] == 10 and act[i] == 1 and ep[i + 1] == ep[i] and pos[i + 1] and pos[i + 1][0] == 9):
+        continue
+    j, hold, counting = i + 1, 1, True
+    while j < n and ep[j] == ep[i] and pos[j] and pos[j][0] < 10:
+        if counting and act[j] == 1: hold += 1
+        else: counting = False
+        j += 1
+    if hold == want and j - i <= 16:
+        print("episode", ep[i], "take-off step", t["step"][i], "x", x[i], "decisions", j - i)
+        show(t, range(i, min(j + 1, n)), top=2)
+        shown += 1
+        if shown >= nshow: break
+EOF
+<python> work/jumps2.py 0 9 2
+#30 Bash: <python> work/window.py 0 2330 2530 17 25 16 | cut -c1-110
+#31 Write: <packet>\work\build2.py
+#32 Write: <packet>\work\scenes.py
+#33 Write: <packet>\work\test2.py
+#34 Bash: <python> - << 'EOF'
+import re
+p = "work/test2.py"
+s = open(p, encoding="utf-8").read()
+a = s.index('    ("on step 1, next to step 2, moved 1 decision ago"')
+b = s.index('    ("on step 1, standing still"')
+s = s[:a] + '    ("on step 1, landed 1 decision ago", scene([8, 8, 9, 9], col=8, edit=ST), 0),\n    ("on step 1, landed 2 decisions ago", scene([8, 9, 9, 9], col=8, edit=ST), 1),\n' + s[b:]
+a = s.index('    ("full jump from ground to stairs, 1st decision (running)"')
+b = s.index('    ("standing jump at a 4-high wall, 1st decision"')
+new = '''    ("running jump to stairs, 1st decision, column changed", scene([10, 10, 10, 9], cols=[6, 6, 6, 7], edit=ST), 1),
+    ("running jump to stairs, 1st decision, screen scrolled", frames([((10, 6), ST), ((10, 6), ST), ((10, 6), ST), ((9, 6), stairs(7, 4, top=2))]), 1),
+'''
+s = s[:a] + new + s[b:]
+s = s.replace('w, names = load(', '''def frames(spec):
+    out = []
+    for (r, c), e in spec:
+        g = ground()
+        e(g)
+        g[r, c] = 3
+        out.append(g)
+    return np.stack(out)
+
+
+w, names = load(''')
+open(p, "w", encoding="utf-8").write(s)
+EOF
+<python> work/build2.py work/try2.npz && <python> work/test2.py work/try2.npz
+#35 Bash: cat > work/replay.py << 'EOF'
+"""Run a network on the maps recorded in an earlier call and list where its decision differs from the network
+that played then (only to check that a designed change does what was meant; nothing is fitted or chosen here).
+
+    python work/replay.py CALL NET.npz [max lines]
+"""
+import sys
+from collections import Counter
+import numpy as np
+from analyze import load, mario_pos
+from netlib import run
+from scenes import load as loadnet
+
+t, r = load(sys.argv[1])
+w, names = loadnet(sys.argv[2])
+limit = int(sys.argv[3]) if len(sys.argv) > 3 else 60
+ep, pic, x = t["episode"], t["picture"], t["x_before"]
+n = len(ep)
+idx = [i for i in range(3, n) if ep[i - 3] == ep[i]]
+maps = np.stack([pic[i - 3:i + 1] for i in idx])
+q, h = run(w, maps)
+new = (q[:, 1] > q[:, 0]).astype(int)
+old = (t["q"][idx, 1] > t["q"][idx, 0]).astype(int)
+print("decisions compared", len(idx), "different", int((new != old).sum()), " old->new", Counter(zip(old[new != old].tolist(), new[new != old].tolist())))
+shown = 0
+for k in np.nonzero(new != old)[0]:
+    i = idx[k]
+    hh = h[k]
+    act = " ".join(f"{nm}{hh[j]:.0f}" for j, nm in enumerate(names) if hh[j] > 0)
+    if shown < limit:
+        print(f"ep {ep[i]:2d} s{t['step'][i]:4d} x{x[i]:5d} mario {str(mario_pos(pic[i])):9s} old {old[k]} new {new[k]}  {act}")
+    shown += 1
+EOF
+<python> work/replay.py 0 work/try2.npz 400 > work/replay2.txt; head -3 work/replay2.txt; <python> - << 'EOF'
+import re
+from collections import Counter
+c = Counter()
+for line in open("work/replay2.txt"):
+    m = re.match(r"ep +(\d+) s +(\d+) x +(\d+) mario (\(.*?\)|None) +old (\d) new (\d)  (.*)", line)
+    if not m: continue
+    x = int(m.group(3)); feats = re.sub(r"\d+", "", m.group(7))
+    c[(x // 100 * 100, m.group(5) + ">" + m.group(6), feats)] += 1
+for k in sorted(c): print(k, c[k])
+EOF
+#36 Bash: grep -E "x 1[23][0-9][0-9]" work/replay2.txt; echo; <python> work/window.py 0 1240 1330 1 | cut -c1-120
+#37 Bash: <python> work/window.py 0 1255 1300 6 14 20 22 26 17 | cut -c1-120
+#38 Write: <packet>\work\why2.md
+#39 Bash [background]: <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown > work/step2.out 2>&1; echo exit $? >> work/step2.out
+#40 Bash: <python> - << 'EOF'
+import json
+json.dump({"0": ["jump", "dR", "dF", "dG", "dT1", "dT2", "dT3"], "1": json.load(open("work/try2.names.json"))["hidden"]}, open("work/calls.json", "w"))
+p = "work/analyze.py"
+s = open(p, encoding="utf-8").read()
+s = s.replace('''def load(call):
+    folder = ROOT / "log" / "calls" / f"{int(call):03d}"
+    t = dict(np.load(folder / "trace.npz"))
+    r = json.loads((folder / "result.json").read_text())
+    return t, r
+''', '''def load(call):
+    folder = ROOT / "log" / "calls" / f"{int(call):03d}"
+    t = dict(np.load(folder / "trace.npz"))
+    r = json.loads((folder / "result.json").read_text())
+    t["names"] = json.loads((ROOT / "work" / "calls.json").read_text()).get(str(int(call)), list(DIAG))
+    return t, r
+
+
+def feats(t, i):
+    """Short text of the hidden units that are on at decision i (names of the network that played)."""
+    h = t["hidden"][i]
+    out = []
+    for k, n in enumerate(t["names"]):
+        v = float(h[k])
+        if v > 0:
+            n = n[1:] if n.startswith("d") else n
+            out.append(n if abs(v - 1) < 1e-6 else f"{n}{v:.0f}")
+    return " ".join(out)
+''')
+s = s.replace('''        hs = []
+        for i in grp:
+            h = t["hidden"][i]
+            hs.append("".join(f"{n[0] if len(n) < 3 else 'J'}{int(round(float(h[k])))}" for k, n in enumerate(names))[:16])
+        print("  ".join(f"{h:16s}" for h in hs))''', '''        print("  ".join(f"{feats(t, i)[:16]:16s}" for i in grp))''')
+open(p, "w", encoding="utf-8").write(s)
+for p in ("work/compact.py", "work/window.py"):
+    s = open(p, encoding="utf-8").read()
+    s = s.replace("from analyze import load, mario_pos, DIAG", "from analyze import load, mario_pos, feats")
+    s = s.replace('''+ " ".join(f"{nm}{int(round(float(h[k])))}" for k, nm in enumerate(DIAG)) + f"  enemies {en}")''', '''+ f"{feats(t, i):28s} en {en}")''')
+    s = s.replace('''+ " ".join(f"{nm}{int(round(float(h[k])))}" for k, nm in enumerate(DIAG)) + f"  en {en}")''', '''+ f"{feats(t, i):28s} en {en}")''')
+    open(p, "w", encoding="utf-8").write(s)
+EOF
+<python> work/compact.py 0 7 4 && <python> work/analyze.py 0 ep 7 2
+#41 Bash: cat > work/jumps3.py << 'EOF'
+import sys
+import numpy as np
+from analyze import load, mario_pos, show, feats
+t, r = load(sys.argv[1])
+ep, act, x, pic = t["episode"], t["action"], t["x_before"], t["picture"]
+pos = [mario_pos(p) for p in pic]
+n = len(ep); shown = 0
+for i in range(1, n - 1):
+    if not (pos[i] and pos[i][0] == 10 and act[i] == 1 and ep[i + 1] == ep[i] and pos[i + 1] and pos[i + 1][0] == 9):
+        continue
+    j = i + 1; rows = []
+    while j < n and ep[j] == ep[i] and pos[j] and pos[j][0] < 10:
+        rows.append(pos[j][0]); j += 1
+    s = "".join(str(q) for q in rows)
+    if s == sys.argv[2]:
+        print("episode", ep[i], "take-off step", t["step"][i], "x", x[i], "dx per decision", [int(x[k + 1] - x[k]) for k in range(i, j)],
+              "actions", "".join(str(a) + ("*" if rr else "") for a, rr in zip(act[i:j], t["random"][i:j])))
+        shown += 1
+        if shown <= int(sys.argv[3]):
+            show(t, range(i, min(j + 1, n)), top=3)
+EOF
+<python> work/jumps3.py 0 987766667778 1
+#42 Bash: cat work/step2.out | tail -4 && <python> work/analyze.py 1
+#43 Bash: for e in 14 29; do echo "--- ep $e"; <python> work/compact.py 1 $e 26 | cut -c1-130; done
+#44 Bash: <python> work/analyze.py 1 ep 25 18 | cut -c1-110; <python> work/compact.py 1 28 16 | cut -c1-130
+#45 Bash: <python> - << 'EOF'
+import sys
+sys.path.insert(0, "work")
+import numpy as np
+from analyze import load
+for call in (0, 1):
+    t, r = load(call)
+    x, rnd, act = t["x_before"], t["random"], t["action"]
+    print("call", call, "decisions", len(x), "random", rnd.mean().round(4), "forced jump share of random", act[rnd].mean().round(3))
+    bins = np.arange(0, 3300, 100)
+    n, _ = np.histogram(x, bins); k, _ = np.histogram(x[rnd], bins)
+    print(" ".join(f"{b//100}:{kk}/{nn}" for b, kk, nn in zip(bins, k, n)))
+    # forced jumps at 1255-1320
+    m = rnd & (act == 1) & (x >= 1255) & (x <= 1320)
+    print("forced jumps at x 1255-1320:", sorted(zip(t["episode"][m].tolist(), t["step"][m].tolist(), x[m].tolist())))
+    m = rnd & (x >= 2700) & (x <= 2720)
+    print("random at 2700-2720:", sorted(zip(t["episode"][m].tolist(), t["step"][m].tolist(), x[m].tolist(), act[m].tolist())))
+EOF
+#46 Bash: cat > work/group.py << 'EOF'
+"""Geometry of the 4-Goomba group near x 1930-2010 in a recorded call (statistics to understand the game).
+For every game: positions of the Goombas (from the decisions at which they change map column: exact to about 2 px),
+Mario's take-off, and what happened."""
+import sys
+import numpy as np
+from analyze import load, mario_pos
+t, r = load(sys.argv[1])
+ep, act, x, pic, step = t["episode"], t["action"], t["x_before"], t["picture"], t["step"]
+V = 16 / 7.0   # px per decision of a walking Goomba (7 decisions per cell, measured)
+for e in sorted(set(ep.tolist())):
+    idx = np.nonzero((ep == e) & (x >= 1840) & (x <= 2060))[0]
+    if len(idx) < 5:
+        continue
+    # world columns of ground enemies per decision
+    tracks = {}   # world col at first sight -> list of (decision index, world col)
+    seq = []
+    for i in idx:
+        p = mario_pos(pic[i])
+        if p is None:
+            seq.append(None); continue
+        wc = (x[i] + 8) // 16 - p[1]
+        seq.append(sorted(int(wc + c) for c in np.nonzero(pic[i][10] == 2)[0]))
+    # crossing events: for the k-th enemy from the left among those with world col >= 119
+    def pos_at(k, j):
+        """estimated centre x of enemy k (0 = leftmost of the group) at decision idx[j], from its nearest crossing"""
+        best = None
+        for a in range(1, len(idx)):
+            if seq[a] is None or seq[a - 1] is None:
+                continue
+            A = [c for c in seq[a] if c >= 117]; B = [c for c in seq[a - 1] if c >= 117]
+            if len(A) > k and len(B) > k and A[k] == B[k] - 1 and len(A) >= len(B):
+                xc = 16 * (A[k] + 1) - V / 2       # centre at decision a (just crossed the cell border)
+                cand = xc - V * (j - a)
+                if best is None or abs(j - a) < best[0]:
+                    best = (abs(j - a), cand)
+        return None if best is None else best[1]
+    # take-off: first decision with action 1 on row 10 and next row 9, x >= 1890
+    tk = None
+    for j, i in enumerate(idx[:-1]):
+        p, q = mario_pos(pic[i]), mario_pos(pic[idx[j + 1]])
+        if x[i] >= 1890 and p and q and p[0] == 10 and q[0] == 9 and act[i] == 1:
+            tk = j; break
+    if tk is None:
+        print(f"ep {e:2d}: no ground take-off found"); continue
+    i = idx[tk]
+    mx = x[i] + 8
+    g = [pos_at(k, tk) for k in range(4)]
+    d = [None if v is None else round(v - mx, 1) for v in g]
+    hold = 1
+    while tk + hold < len(idx) and act[idx[tk + hold]] == 1:
+        hold += 1
+    last = np.nonzero(ep == e)[0][-1]
+    cols = [c - ((x[i] + 8) // 16) for c in seq[tk] if c >= 117]
+    print(f"ep {e:2d} take-off s{step[i]} x{x[i]} rand {int(t['random'][i])} hold {hold:2d} cd {cols} d1..d4 {d} "
+          f"spacing {[None if (a is None or g[0] is None) else round(a - g[0], 1) for a in g[1:]]} end x {x[last]}")
+EOF
+<python> work/group.py 1
+#47 Bash: <python> - << 'EOF'
+import sys
+sys.path.insert(0, "work")
+import numpy as np
+from analyze import load, mario_pos
+t, r = load(1)
+ep, x, pic = t["episode"], t["x_before"], t["picture"]
+def phase(lo, hi):
+    out = {}
+    for e in sorted(set(ep.tolist())):
+        idx = np.nonzero((ep == e) & (x >= lo) & (x <= hi))[0]
+        d = {}
+        for i in idx:
+            p = mario_pos(pic[i])
+            if p: d.setdefault(p[1], set()).add(int((x[i] + 8) % 16))
+        if d:
+            # s = smallest fm with the lower column (col = base + [fm < s])
+            cols = sorted(d)
+            out[e] = {c: (min(d[c]), max(d[c])) for c in cols}
+    return out
+for lo, hi in ((300, 420), (1150, 1350), (1880, 1960), (2550, 2700)):
+    print("x range", lo, hi)
+    ph = phase(lo, hi)
+    for e, v in ph.items():
+        print("  ep", e, v)
+EOF
+#48 Bash: <python> work/window.py 1 1470 1535 3 10 18 0 1 2 6 12 16 | cut -c1-118
+#49 Bash: cat > work/pair.py << 'EOF'
+"""Like group.py but for any place: python work/pair.py CALL X0 X1 MINCOL TAKEOFF_X0
+Positions of the ground enemies (from their column changes) at Mario's first ground take-off with x >= TAKEOFF_X0."""
+import sys
+import numpy as np
+from analyze import load, mario_pos, feats
+t, r = load(sys.argv[1])
+X0, X1, MINCOL, TK0 = (int(a) for a in sys.argv[2:6])
+ep, act, x, pic, step = t["episode"], t["action"], t["x_before"], t["picture"], t["step"]
+V = 16 / 7.0
+for e in sorted(set(ep.tolist())):
+    idx = np.nonzero((ep == e) & (x >= X0) & (x <= X1))[0]
+    if len(idx) < 5:
+        continue
+    seq = []
+    for i in idx:
+        p = mario_pos(pic[i])
+        if p is None:
+            seq.append(None); continue
+        wc = (x[i] + 8) // 16 - p[1]
+        seq.append(sorted(int(wc + c) for c in np.nonzero(pic[i][10] == 2)[0] if wc + c >= MINCOL))
+    def pos_at(k, j):
+        best = None
+        for a in range(1, len(idx)):
+            if seq[a] is None or seq[a - 1] is None:
+                continue
+            A, B = seq[a], seq[a - 1]
+            if len(A) > k and len(B) > k and A[k] == B[k] - 1 and len(A) >= len(B):
+                cand = 16 * (A[k] + 1) - V / 2 - V * (j - a)
+                if best is None or abs(j - a) < best[0]:
+                    best = (abs(j - a), cand)
+        return None if best is None else best[1]
+    tk = None
+    for j, i in enumerate(idx[:-1]):
+        p, q = mario_pos(pic[i]), mario_pos(pic[idx[j + 1]])
+        if x[i] >= TK0 and p and q and p[0] == 10 and q[0] == 9 and act[i] == 1:
+            tk = j; break
+    if tk is None:
+        print(f"ep {e:2d}: no ground take-off"); continue
+    i = idx[tk]
+    mx = x[i] + 8
+    g = [pos_at(k, tk) for k in range(len(seq[tk]) if seq[tk] else 0)]
+    d = [None if v is None else float(round(v - mx, 1)) for v in g]
+    hold = 1
+    while tk + hold < len(idx) and act[idx[tk + hold]] == 1:
+        hold += 1
+    last = np.nonzero(ep == e)[0][-1]
+    cols = [int(c - ((x[i] + 8) // 16)) for c in seq[tk]]
+    rows = "".join(str(mario_pos(pic[k])[0]) if mario_pos(pic[k]) else "-" for k in idx[tk + 1:tk + 12])
+    print(f"ep {e:2d} s{step[i]} x{x[i]} rand {int(t['random'][i])} hold {hold:2d} cd {cols} dist {d} rows {rows} [{feats(t, i)}] end x {x[last]}")
+EOF
+<python> work/pair.py 1 1440 1560 93 1470
+#50 Bash: <python> - << 'EOF'
+s = open("work/build2.py", encoding="utf-8").read()
+s = s.replace('"""Step 2 = step 1 + two repairs that the trace of step 1 asked for.', '"""Step 3 = step 2 + (C) second release for stair hops + (D) do not land right in front of an enemy.\n\nC and D are described at their weights below. A and B are unchanged from step 2:')
+# --- conv1 additions
+s = s.replace('''    # ---- pits ---------------------------------------------------------------------------------''', '''    # C. second decision of the same hop (the first release can be overridden by a random action, then the old
+    # network held the jump and flew into the pit): Mario 2 rows above the cell he stood in, the step top 2 rows
+    # below-ahead, frame 1 shows him standing there next to the step, frame 2 one row higher in the same column.
+    net.conv1("CUTSTEP2", [(NEW, MAR, -1, -1, 1.0), (NEW, SOL, 1, 0, 1.0), (1, MAR, 1, -1, 1.0), (1, SOL, 1, 0, 1.0),
+                           (2, MAR, 0, -1, 1.0),
+                           (NEW, SOL, 0, 0, -2.0), (NEW, SOL, 0, -1, -2.0), (NEW, SOL, 1, -1, -2.0)], -4.0)
+
+    # D. plain copies of single cells, needed at full resolution by the "enemy ahead of the landing" units
+    net.conv1("E3", [(NEW, ENE, 0, 0, 1.0)], 0.0)
+    net.conv1("E2", [(2, ENE, 0, 0, 1.0)], 0.0)
+    net.conv1("S3", [(NEW, SOL, 0, 0, 1.0)], 0.0)
+    net.conv1("M2f", [(2, MAR, 0, 0, 1.0), (2, MAR, 1, 0, -1.0)], 0.0)      # Mario's feet cell in frame 2
+    taps = [(NEW, EMP, 0, 0, 1.0)] + [(NEW, c, 1, 0, -1.0) for c in (EMP, SOL, ENE, MAR)]
+    net.conv1("PIT", taps, 0.0)                                              # any empty cell of row 12 = pit column
+
+    # ---- pits ---------------------------------------------------------------------------------''')
+s = s.replace('''    summed = ("R", "F", "G", "T1far", "T1tall", "T1step", "T2", "T3", "CUTSTEP")''', '''    summed = ("R", "F", "G", "T1far", "T1tall", "T1step", "T2", "T3", "CUTSTEP", "CUTSTEP2")''')
+s = s.replace('''    for b in (0, 1):
+        net.conv3(f"PITL_0{b}", [("PITL", 0, b, 1.0)])
+''', '''    for b in (0, 1):
+        net.conv3(f"PITL_0{b}", [("PITL", 0, b, 1.0)])
+        for name in ("E3", "E2", "S3", "PIT"):                   # only needed on even rows (10 and 12)
+            net.conv3(f"{name}_0{b}", [(name, 0, b, 1.0)])
+        for a in (0, 1):
+            net.conv3(f"M2f_{a}{b}", [("M2f", a, b, 1.0)])
+''')
+s = s.replace('''("sF", -10.0), ("sCUTSTEP", -10.0)])''', '''("sF", -10.0), ("sCUTSTEP", -10.0), ("sCUTSTEP2", -10.0)])''')
+s = s.replace('''    # ---- linear 8 -----------------------------------------------------------------------------
+    net.out("jump", q1=1.0)
+    for x in range(0, 12):
+        net.out(f"cutpit{x}", q1=-10.0)''', '''    # D. "cute{x}_{x2}": Mario in the air on row 6 or 7 in column x (3rd..8th decision of a jump from the ground),
+    # a ground enemy exactly 5 columns ahead now, and in frame 2 (Mario then in column x2 = x-1, x or x+1) that
+    # enemy was still 6 or 7 columns ahead and none was 5 ahead: it has just come within 5 columns, so it is
+    # 78-96 px away. A jump released now lands about 5 decisions later = 47 px nearer to a walking Goomba, i.e.
+    # 31-49 px in front of it: room for a new jump. Holding on would land 5-25 px in front of it (measured: the
+    # second pair of the 4-Goomba group). Not when another enemy is 3-4 columns ahead (it would be at the landing
+    # spot), not with a wall on the ground within 5 columns (the jump is needed for the wall), not near a pit.
+    for x in range(0, 11):
+        for x2 in (x - 1, x, x + 1):
+            if x2 < 0:
+                continue
+            terms = [cell("Mair", 6, x, 1.0), cell("Mair", 7, x, 1.0), cell("E3", 10, x + 5, 1.0)]
+            terms += [cell("M2f", r, x2, 1.0) for r in (6, 7, 8)]
+            terms += [cell("E2", 10, x2 + d, 0.5) for d in (6, 7) if x2 + d <= 15]
+            terms += [cell("E2", 10, x2 + 5, -5.0)] if x2 + 5 <= 15 else []
+            terms += [cell("E3", 10, x + d, -5.0) for d in (3, 4)]
+            terms += [cell("S3", 10, x + d, -5.0) for d in (1, 2, 3, 4, 5)]
+            terms += [cell("PIT", 12, x + d, -5.0) for d in range(-2, 6) if 0 <= x + d <= 15]
+            net.hidden(f"cute{x}_{x2}", terms, -3.0)
+    # ---- linear 8 -----------------------------------------------------------------------------
+    net.out("jump", q1=1.0)
+    for x in range(0, 12):
+        net.out(f"cutpit{x}", q1=-10.0)
+    for name in net.h:
+        if name.startswith("cute"):
+            net.out(name, q1=-20.0)''')
+s = s.replace('"work/try2.npz"', '"work/try3.npz"')
+open("work/build3.py", "w", encoding="utf-8").write(s)
+EOF
+<python> work/build3.py work/try3.npz && <python> work/test2.py work/try3.npz | grep -E "BAD|failures"
+#51 Bash: cat > work/test3.py << 'EOF'
+"""Hand-made maps for the additions of build3.py (the cases of test2.py are run separately)."""
+import sys
+
+import numpy as np
+
+from scenes import block, both, check, enemy, ground, load, pipe, pit, scene, stairs
+
+w, names = load(sys.argv[1] if len(sys.argv) > 1 else "work/try3.npz")
+ST = stairs(8, 4, top=2)
+
+
+def frames(spec):
+    """spec: per frame ((row, col) of Mario, list of edits)."""
+    out = []
+    for (r, c), es in spec:
+        g = ground()
+        for e in es:
+            e(g)
+        g[r, c] = 3
+        out.append(g)
+    return np.stack(out)
+
+
+E = enemy
+cases = [
+    # stairs, second decision of a hop
+    ("hop from step 3: 2nd decision -> release", scene([7, 7, 6, 5], col=10, edit=ST), 0),
+    ("hop from step 1: 2nd decision -> release", scene([9, 9, 8, 7], col=8, edit=ST), 0),
+    ("hop from ground at step 1: 2nd decision -> release", scene([10, 10, 9, 8], col=7, edit=ST), 0),
+    ("standing jump at 2-high pipe: 2nd decision -> hold", scene([10, 10, 9, 8], col=7, edit=pipe(8, 2)), 1),
+    ("standing jump at 4-high pipe: 2nd decision -> hold", scene([10, 10, 9, 8], col=7, edit=pipe(8, 4)), 1),
+    ("running jump to stairs: 2nd decision -> hold", frames([((10, 5), [ST]), ((10, 6), [ST]), ((9, 6), [ST]), ((8, 7), [ST])]), 1),
+    ("flat jump: 2nd decision -> hold", scene([10, 10, 9, 8]), 1),
+    # enemy that has just come within 5 columns while Mario rises on row 7 / 6
+    ("row 7, enemy 6 -> 5 ahead: release", frames([((9, 7), [E(10, 14)]), ((8, 7), [E(10, 13)]), ((7, 7), [E(10, 13)]), ((7, 7), [E(10, 12)])]), 0),
+    ("row 6, enemy 6 -> 5 ahead: release", frames([((7, 7), [E(10, 14)]), ((7, 7), [E(10, 13)]), ((6, 7), [E(10, 13)]), ((6, 7), [E(10, 12)])]), 0),
+    ("row 6, enemy 7 -> 5 ahead: release", frames([((7, 7), [E(10, 14)]), ((7, 7), [E(10, 14)]), ((6, 7), [E(10, 14)]), ((6, 7), [E(10, 12)])]), 0),
+    ("row 6, scrolled: Mario 8 -> 7, enemy 14 -> 12: release", frames([((7, 8), [E(10, 15)]), ((7, 8), [E(10, 15)]), ((6, 8), [E(10, 14)]), ((6, 7), [E(10, 12)])]), 0),
+    ("row 6, Mario 7 -> 8, enemy stays 13 (6 -> 5): release", frames([((7, 7), [E(10, 14)]), ((7, 7), [E(10, 14)]), ((6, 7), [E(10, 13)]), ((6, 8), [E(10, 13)])]), 0),
+    ("row 6, enemy already 5 ahead before: hold", frames([((7, 7), [E(10, 13)]), ((7, 7), [E(10, 13)]), ((6, 7), [E(10, 12)]), ((6, 7), [E(10, 12)])]), 1),
+    ("row 6, enemy 5 ahead before and now (scrolled): hold", frames([((7, 8), [E(10, 14)]), ((7, 8), [E(10, 14)]), ((6, 8), [E(10, 13)]), ((6, 7), [E(10, 12)])]), 1),
+    ("row 6, pair 6,7 -> 5,6 ahead: release", frames([((7, 7), [E(10, 14)]), ((7, 7), [E(10, 14)]), ((6, 7), [E(10, 13), E(10, 14)]), ((6, 7), [E(10, 12), E(10, 13)])]), 0),
+    ("row 6, pair 5,6 before, 5,6 now (2nd came in): hold", frames([((7, 7), [E(10, 14)]), ((7, 7), [E(10, 14)]), ((6, 7), [E(10, 12), E(10, 13)]), ((6, 7), [E(10, 12), E(10, 13)])]), 1),
+    ("row 6, enemy 6 -> 5 but another 4 ahead: hold", frames([((7, 7), []), ((7, 7), []), ((6, 7), [E(10, 13), E(10, 11)]), ((6, 7), [E(10, 12), E(10, 11)])]), 1),
+    ("row 6, enemy 6 -> 5 but another 3 ahead: hold", frames([((7, 7), []), ((7, 7), []), ((6, 7), [E(10, 13), E(10, 11)]), ((6, 7), [E(10, 12), E(10, 10)])]), 1),
+    ("row 6, enemy 6 -> 5, others 1 and 2 ahead (the group): release", frames([((7, 7), []), ((7, 7), []), ((6, 7), [E(10, 13), E(10, 9), E(10, 10)]), ((6, 7), [E(10, 12), E(10, 8), E(10, 9)])]), 0),
+    ("row 6, enemy 6 -> 5, pipe between: hold", frames([((7, 7), [pipe(9, 2)]), ((7, 7), [pipe(9, 2)]), ((6, 7), [E(10, 13), pipe(9, 2)]), ((6, 7), [E(10, 12), pipe(9, 2)])]), 1),
+    ("row 6, enemy 6 -> 5, pit below: hold", frames([((7, 7), [pit(7, 9)]), ((7, 7), [pit(7, 9)]), ((6, 7), [E(10, 13), pit(7, 9)]), ((6, 7), [E(10, 12), pit(7, 9)])]), 1),
+    ("row 6, enemy 6 -> 5, pit behind (2 back): hold", frames([((7, 7), [pit(4, 5)]), ((7, 7), [pit(4, 5)]), ((6, 7), [E(10, 13), pit(4, 5)]), ((6, 7), [E(10, 12), pit(4, 5)])]), 1),
+    ("row 8 (2nd decision), enemy 6 -> 5: hold", frames([((10, 7), []), ((10, 7), []), ((9, 7), [E(10, 13)]), ((8, 7), [E(10, 12)])]), 1),
+    ("row 9 (1st decision), enemy 6 -> 5: hold", frames([((10, 7), []), ((10, 7), []), ((10, 7), [E(10, 13)]), ((9, 7), [E(10, 12)])]), 1),
+    ("row 6, enemy on bricks (row 6) 6 -> 5: hold", frames([((7, 7), []), ((7, 7), []), ((6, 7), [E(6, 13)]), ((6, 7), [E(6, 12)])]), 1),
+    ("col 8: row 7, enemy 6 -> 5: release", frames([((9, 8), []), ((8, 8), []), ((7, 8), [E(10, 14)]), ((7, 8), [E(10, 13)])]), 0),
+    ("col 10: row 6, enemy 6 -> 5 (at the edge): release", frames([((7, 10), []), ((7, 10), []), ((6, 10), []), ((6, 10), [E(10, 15)])]), 1),
+    ("col 9: row 6, enemy 15 -> 14: release", frames([((7, 9), []), ((7, 9), []), ((6, 9), [E(10, 15)]), ((6, 9), [E(10, 14)])]), 0),
+    ("falling on row 6, enemy 6 -> 5: stays 0", frames([((5, 7), []), ((5, 7), []), ((5, 7), [E(10, 13)]), ((6, 7), [E(10, 12)])]), 0),
+    ("standing on a block (row 6), enemy 6 -> 5, edge ahead", frames([((6, 7), [block(7, 7)]), ((6, 7), [block(7, 7)]), ((6, 7), [block(7, 7), E(10, 13)]), ((6, 7), [block(7, 7), E(10, 12)])]), 1),
+]
+sys.exit(1 if check(w, cases, names) else 0)
+EOF
+<python> work/test3.py work/try3.npz
+#52 Bash: <python> work/replay.py 1 work/try3.npz 400 > work/replay3.txt; head -1 work/replay3.txt; grep -c cute work/replay3.txt; grep cute work/replay3.txt | cut -c1-150
+#53 Bash: <python> work/window.py 1 205 330 1 15 26 | cut -c1-112; <python> work/window.py 1 1420 1530 20 27 | cut -c1-112
+#54 Bash: <python> - << 'EOF'
+p = "work/build3.py"
+s = open(p, encoding="utf-8").read()
+s = s.replace('''    # D. "cute{x}_{x2}": Mario in the air on row 6 or 7 in column x (3rd..8th decision of a jump from the ground),
+    # a ground enemy exactly 5 columns ahead now, and in frame 2 (Mario then in column x2 = x-1, x or x+1) that
+    # enemy was still 6 or 7 columns ahead and none was 5 ahead: it has just come within 5 columns, so it is
+    # 78-96 px away.''', '''    # D. "cute{x}_{x2}": Mario in the air on row 6 or 7 in column x and in frame 2 also on row 6 or 7 (so it is the
+    # 4th..8th decision of a jump from the ground: rows of a jump are 9,8,7,7,6,6,6,6), a ground enemy exactly 5
+    # columns ahead now, and in frame 2 (Mario then in column x2 = x-1, x or x+1) that enemy was still 6 or 7
+    # columns ahead and none was 5 ahead: it has just come within 5 columns, so it is 78-96 px away.
+    # (At the 3rd decision the full jump still reaches such an enemy and lands on it, so nothing is cut there.)''')
+s = s.replace("terms += [cell(\"M2f\", r, x2, 1.0) for r in (6, 7, 8)]", "terms += [cell(\"M2f\", r, x2, 1.0) for r in (6, 7)]")
+s = s.replace("terms += [cell(\"S3\", 10, x + d, -5.0) for d in (1, 2, 3, 4, 5)]", "terms += [cell(\"S3\", 10, x + d, -5.0) for d in (-1, 0, 1, 2, 3, 4, 5) if x + d >= 0]")
+s = s.replace("not with a wall on the ground within 5 columns (the jump is needed for the wall)", "not with a pipe or step on the ground under Mario or within 5 columns ahead (the jump is needed for it)")
+open(p, "w", encoding="utf-8").write(s)
+p = "work/test3.py"
+s = open(p, encoding="utf-8").read()
+s = s.replace('''("row 7, enemy 6 -> 5 ahead: release", frames([((9, 7), [E(10, 14)]), ((8, 7), [E(10, 13)]), ((7, 7), [E(10, 13)]), ((7, 7), [E(10, 12)])]), 0),''',
+ '''("row 7 after row 7 (4th decision), enemy 6 -> 5 ahead: release", frames([((9, 7), [E(10, 14)]), ((8, 7), [E(10, 13)]), ((7, 7), [E(10, 13)]), ((7, 7), [E(10, 12)])]), 0),
+    ("row 7 after row 8 (3rd decision), enemy 6 -> 5 ahead: hold", frames([((10, 7), [E(10, 14)]), ((9, 7), [E(10, 13)]), ((8, 7), [E(10, 13)]), ((7, 7), [E(10, 12)])]), 1),
+    ("row 6 above a pipe, enemy 6 -> 5: hold", frames([((7, 7), [pipe(6, 3)]), ((7, 7), [pipe(6, 3)]), ((6, 7), [E(10, 13), pipe(6, 3)]), ((6, 7), [E(10, 12), pipe(6, 3)])]), 1),
+    ("row 6 just past a pipe, enemy 6 -> 5: hold", frames([((7, 7), [pipe(5, 3)]), ((7, 7), [pipe(5, 3)]), ((6, 7), [E(10, 13), pipe(5, 3)]), ((6, 7), [E(10, 12), pipe(5, 3)])]), 1),''')
+s = s.replace('''("col 8: row 7, enemy 6 -> 5: release", frames([((9, 8), []), ((8, 8), []), ((7, 8), [E(10, 14)]), ((7, 8), [E(10, 13)])]), 0),''',
+ '''("col 8: row 7, enemy 6 -> 5: release", frames([((8, 8), []), ((7, 8), []), ((7, 8), [E(10, 14)]), ((7, 8), [E(10, 13)])]), 0),''')
+s = s.replace('("col 10: row 6, enemy 6 -> 5 (at the edge): release"', '("col 10: row 6, enemy appears at the edge (not seen before): hold"')
+open(p, "w", encoding="utf-8").write(s)
+EOF
+<python> work/build3.py work/try3.npz && <python> work/test3.py work/try3.npz | grep -E "BAD|failures" ; <python> work/test2.py work/try3.npz | grep -E "BAD|failures"; <python> work/replay.py 1 work/try3.npz 400 > work/replay3.txt; head -1 work/replay3.txt; grep cute work/replay3.txt | cut -c1-110; echo; grep -v cute work/replay3.txt | grep -v CUTSTEP2 | tail -n +2 | head
+#55 Write: <packet>\work\why3.md
+#56 Bash [background]: <python> mario_tool.py step work/try3.npz --reasoning work/why3.md --tokens unknown > work/step3.out 2>&1; echo exit $? >> work/step3.out
+#57 Bash: <python> - << 'EOF'
+import json
+c = json.load(open("work/calls.json"))
+c["2"] = json.load(open("work/try3.names.json"))["hidden"]
+json.dump(c, open("work/calls.json", "w"))
+EOF
+until grep -q "^exit" work/step3.out 2>/dev/null; do sleep 10; done; tail -3 work/step3.out; <python> work/analyze.py 2
+#58 Bash: <python> work/group.py 2 2>&1 | sed 's/np.int64(\([0-9]*\))/\1/g; s/np.float64(\([0-9.]*\))/\1/g' | cut -c1-200; for e in 11 15; do echo "--- ep $e"; <python> work/compact.py 2 $e 22 | cut -c1-120; done
+#59 Bash: <python> work/pair.py 2 1440 1560 93 1470 | cut -c1-150; <python> work/analyze.py 2 ep 3 10 | cut -c1-110
+#60 Bash: <python> work/pair.py 2 2620 2800 170 2650 | cut -c1-170; <python> work/analyze.py 2 ep 0 14 | cut -c1-110
+#61 Bash: <python> work/pair.py 2 1700 1840 111 1730 | cut -c1-150; <python> work/analyze.py 2 at 12 245 6 | cut -c1-110
+#62 Bash: <python> - << 'EOF'
+s = open("work/build3.py", encoding="utf-8").read()
+s = s.replace('"""Step 3 = step 2 + (C) second release for stair hops + (D) do not land right in front of an enemy.', '"""Step 4 = step 3 + (E) wait one decision before the enemy jump at the lone low block.\n\nStep 3 = step 2 + (C) second release for stair hops + (D) do not land right in front of an enemy.')
+s = s.replace('''    # ---- pits ---------------------------------------------------------------------------------''', '''    # E. copies needed by the "wait" units: Mario's feet standing on solid (frame 3), solid cells of frame 2,
+    # and "Mario was in this same row in frames 1 and 2" (he has been walking, did not just land).
+    net.conv1("Mg", [(NEW, MAR, 0, 0, 1.0), (NEW, SOL, 1, 0, 1.0)], -1.0)
+    net.conv1("S2", [(2, SOL, 0, 0, 1.0)], 0.0)
+    taps = [(NEW, MAR, 0, 0, 1.0)] + [(f, MAR, 0, dj, 1.0) for f in (1, 2) for dj in (-1, 0, 1)]
+    net.conv1("STAB", taps, -2.0)
+
+    # ---- pits ---------------------------------------------------------------------------------''', 1)
+s = s.replace('''    summed = ("R", "F", "G", "T1far", "T1tall", "T1step", "T2", "T3", "CUTSTEP", "CUTSTEP2")''', '''    summed = ("R", "F", "G", "T1far", "T1tall", "T1step", "T2", "T3", "CUTSTEP", "CUTSTEP2", "STAB")''')
+s = s.replace('''        for a in (0, 1):
+            net.conv3(f"M2f_{a}{b}", [("M2f", a, b, 1.0)])
+''', '''        for a in (0, 1):
+            net.conv3(f"M2f_{a}{b}", [("M2f", a, b, 1.0)])
+        net.conv3(f"Mg_0{b}", [("Mg", 0, b, 1.0)])               # row 10
+        net.conv3(f"S3_1{b}", [("S3", 1, b, 1.0)])               # odd rows (row 7)
+        net.conv3(f"S2_1{b}", [("S2", 1, b, 1.0)])
+''')
+s = s.replace('''    # ---- linear 8 -----------------------------------------------------------------------------
+    net.out("jump", q1=1.0)''', '''    # E. "wait{x}_{x2}": Mario stands on the ground (row 10) in column x and has been on this row for 2 decisions;
+    # a block 3 rows above him one column ahead, now and in frame 2 (so he has been in the column before the block
+    # for at least one decision: he is in its second half) and no block right above him; enemies exactly 2 and 4
+    # columns ahead (a Goomba pair whose first one has only just entered the 2nd column: none was 1 or 2 ahead of
+    # him in frame 2). Then the jump of T2 would bump the block and come down between the two Goombas; one
+    # decision later Mario is under/behind the block's column, does not bump, and lands behind the second Goomba.
+    # Output weight -1: it only cancels a jump unit of 1 (the enemy trigger alone).
+    for x in range(0, 11):
+        for x2 in (x - 1, x, x + 1):
+            if x2 < 0:
+                continue
+            terms = [cell("Mg", 10, x, 1.0), cell("S3", 7, x + 1, 1.0), cell("E3", 10, x + 2, 1.0),
+                     cell("E3", 10, x + 4, 1.0), cell("M2f", 10, x2, 1.0), cell("S2", 7, x2 + 1, 1.0), ("sSTAB", 1.0)]
+            terms += [cell("S3", 7, x, -5.0), cell("E3", 10, x + 1, -5.0), cell("E3", 10, x + 3, -5.0)]
+            terms += [cell("E2", 10, x2 + d, -5.0) for d in (1, 2)]
+            net.hidden(f"wait{x}_{x2}", terms, -6.0)
+    # ---- linear 8 -----------------------------------------------------------------------------
+    net.out("jump", q1=1.0)''')
+s = s.replace('''        if name.startswith("cute"):
+            net.out(name, q1=-20.0)''', '''        if name.startswith("cute"):
+            net.out(name, q1=-20.0)
+        if name.startswith("wait"):
+            net.out(name, q1=-1.0)''')
+s = s.replace('"work/try3.npz"', '"work/try4.npz"')
+open("work/build4.py", "w", encoding="utf-8").write(s)
+
+t = open("work/test3.py", encoding="utf-8").read()
+a = t.index("cases = [")
+head = t[:a].replace('"work/try3.npz"', '"work/try4.npz"').replace("additions of build3.py", "additions of build4.py")
+new = head + '''BR = block(7, 8)      # the lone low block, one column ahead of Mario in column 7
+R3 = lambda g: g.__setitem__((3, slice(5, 9)), 1)   # the bricks high above it (row 3), as in the level
+cases = [
+    ("block 1 ahead for 2 frames, pair just came to 2,4: wait", frames([((10, 7), [BR, R3, E(10, 10), E(10, 12)]), ((10, 7), [BR, R3, E(10, 10), E(10, 12)]), ((10, 7), [BR, R3, E(10, 10), E(10, 12)]), ((10, 7), [BR, R3, E(10, 9), E(10, 11)])]), 0),
+    ("same, screen scrolled (Mario 8 -> 7)", frames([((10, 8), [block(7, 9), E(10, 11), E(10, 13)]), ((10, 8), [block(7, 9), E(10, 11), E(10, 13)]), ((10, 8), [block(7, 9), E(10, 11), E(10, 13)]), ((10, 7), [BR, E(10, 9), E(10, 11)])]), 0),
+    ("one decision later (pair was 2,4 already): jump", frames([((10, 7), [BR, E(10, 10), E(10, 12)]), ((10, 7), [BR, E(10, 10), E(10, 12)]), ((10, 7), [BR, E(10, 9), E(10, 11)]), ((10, 7), [BR, E(10, 9), E(10, 11)])]), 1),
+    ("Mario has just reached the column before the block: jump", frames([((10, 7), [block(7, 9), E(10, 11), E(10, 13)]), ((10, 7), [block(7, 9), E(10, 11), E(10, 13)]), ((10, 7), [block(7, 9), E(10, 10), E(10, 12)]), ((10, 7), [BR, E(10, 9), E(10, 11)])]), 1),
+    ("pair at 2,3: jump", frames([((10, 7), [BR, E(10, 10), E(10, 12)]), ((10, 7), [BR, E(10, 10), E(10, 12)]), ((10, 7), [BR, E(10, 10), E(10, 11)]), ((10, 7), [BR, E(10, 9), E(10, 10)])]), 1),
+    ("single enemy 2 ahead: jump", frames([((10, 7), [BR, E(10, 10)]), ((10, 7), [BR, E(10, 10)]), ((10, 7), [BR, E(10, 10)]), ((10, 7), [BR, E(10, 9)])]), 1),
+    ("no block: jump", frames([((10, 7), [E(10, 10), E(10, 12)]), ((10, 7), [E(10, 10), E(10, 12)]), ((10, 7), [E(10, 10), E(10, 12)]), ((10, 7), [E(10, 9), E(10, 11)])]), 1),
+    ("block 2 ahead: jump", frames([((10, 7), [block(7, 9), E(10, 10), E(10, 12)]), ((10, 7), [block(7, 9), E(10, 10), E(10, 12)]), ((10, 7), [block(7, 9), E(10, 10), E(10, 12)]), ((10, 7), [block(7, 9), E(10, 9), E(10, 11)])]), 1),
+    ("under a row of blocks: jump", frames([((10, 7), [block(7, 7), BR, E(10, 10), E(10, 12)])] * 3 + [((10, 7), [block(7, 7), BR, E(10, 9), E(10, 11)])]), 1),
+    ("landed one decision ago: jump", frames([((8, 7), [BR, E(10, 10), E(10, 12)]), ((9, 7), [BR, E(10, 10), E(10, 12)]), ((10, 7), [BR, E(10, 10), E(10, 12)]), ((10, 7), [BR, E(10, 9), E(10, 11)])]), 1),
+    ("just landed: stays 0", frames([((8, 7), [BR, E(10, 10), E(10, 12)]), ((8, 7), [BR, E(10, 10), E(10, 12)]), ((9, 7), [BR, E(10, 10), E(10, 12)]), ((10, 7), [BR, E(10, 9), E(10, 11)])]), 0),
+    ("wait case but a wall 2 ahead too: jump", frames([((10, 7), [BR, pipe(9, 2), E(10, 12)])] * 3 + [((10, 7), [BR, pipe(9, 2), E(10, 11)])]), 1),
+    ("col 8 version: wait", frames([((10, 8), [block(7, 9), E(10, 11), E(10, 13)])] * 3 + [((10, 8), [block(7, 9), E(10, 10), E(10, 12)])]), 0),
+    ("pair at 2,4, enemy also 1 ahead: jump", frames([((10, 7), [BR, E(10, 10), E(10, 12)])] * 3 + [((10, 7), [BR, E(10, 8), E(10, 9), E(10, 11)])]), 1),
+]
+sys.exit(1 if check(w, cases, names) else 0)
+'''
+open("work/test4.py", "w", encoding="utf-8").write(new)
+EOF
+<python> work/build4.py work/try4.npz && <python> work/test4.py work/try4.npz; <python> work/test3.py work/try4.npz | grep -E "BAD|failures"; <python> work/test2.py work/try4.npz | grep -E "BAD|failures"
+#63 Bash: <python> work/replay.py 2 work/try4.npz 400 > work/replay4.txt; cat work/replay4.txt | cut -c1-150
+#64 Bash: <python> - << 'EOF'
+p = "work/build4.py"
+s = open(p, encoding="utf-8").read()
+s = s.replace('''    net.conv1("S2", [(2, SOL, 0, 0, 1.0)], 0.0)
+''', '''    net.conv1("S2", [(2, SOL, 0, 0, 1.0)], 0.0)
+    net.conv1("S1", [(1, SOL, 0, 0, 1.0)], 0.0)
+    net.conv1("M1f", [(1, MAR, 0, 0, 1.0), (1, MAR, 1, 0, -1.0)], 0.0)
+''')
+s = s.replace('''        net.conv3(f"S2_1{b}", [("S2", 1, b, 1.0)])
+''', '''        net.conv3(f"S2_1{b}", [("S2", 1, b, 1.0)])
+        net.conv3(f"S1_1{b}", [("S1", 1, b, 1.0)])
+        net.conv3(f"M1f_0{b}", [("M1f", 0, b, 1.0)])             # row 10
+''')
+a = s.index('    # E. "wait{x}_{x2}"')
+b = s.index('    # ---- linear 8')
+new = '''    # E. "wait{x}_{x2}_{x1}": Mario stands on the ground (row 10) in column x (x2, x1 = his columns in frames 2, 1)
+    # and was on this row in frames 1 and 2; a block 3 rows above him is ONE column ahead now and in frame 2 but
+    # was TWO columns ahead in frame 1: he entered the column before the block one decision ago, so he is 7-14 px
+    # into it. No block right above him. Enemies exactly 2 and 4 columns ahead (a Goomba pair), and in frame 2
+    # none was 1 or 2 ahead (the first one has only just come within 2 columns).
+    # Measured in calls 001/002 at the lone brick (x 1504-1520): in exactly this phase (take-off x 1490-1492) the
+    # jump bumps the brick, is over after 5 decisions and Mario comes down in the 23 px between the two Goombas
+    # (4 of 5 died); take-offs one decision later (x 1495-1501) pass the brick without a bump and land behind
+    # the second Goomba (6 of 6 lived). So: wait one decision. Output weight -1: it only cancels a jump unit
+    # of 1 (the enemy trigger alone); next decision frame 2 has the enemy 2 ahead and the unit is off.
+    for x in range(0, 11):
+        for x2 in (x - 1, x, x + 1):
+            for x1 in (x - 1, x, x + 1):
+                if x2 < 0 or x1 < 0 or x1 + 2 > 15:
+                    continue
+                terms = [cell("Mg", 10, x, 1.0), cell("S3", 7, x + 1, 1.0), cell("E3", 10, x + 2, 1.0),
+                         cell("E3", 10, x + 4, 1.0), cell("M2f", 10, x2, 1.0), cell("S2", 7, x2 + 1, 1.0),
+                         cell("M1f", 10, x1, 1.0), cell("S1", 7, x1 + 2, 1.0), ("sSTAB", 1.0)]
+                terms += [cell("S3", 7, x, -5.0), cell("E3", 10, x + 1, -5.0), cell("E3", 10, x + 3, -5.0)]
+                terms += [cell("E2", 10, x2 + d, -5.0) for d in (1, 2)]
+                net.hidden(f"wait{x}_{x2}_{x1}", terms, -8.0)
+'''
+s = s[:a] + new + s[b:]
+open(p, "w", encoding="utf-8").write(s)
+
+p = "work/test4.py"
+t = open(p, encoding="utf-8").read()
+a = t.index("cases = [")
+head = t[:a]
+new = head + '''B8, B9 = block(7, 8), block(7, 9)
+cases = [
+    ("entered the column before the block 1 decision ago, pair just came to 2,4: wait",
+     frames([((10, 7), [B9, R3, E(10, 11), E(10, 13)]), ((10, 7), [B9, R3, E(10, 11), E(10, 13)]), ((10, 7), [B8, R3, E(10, 10), E(10, 12)]), ((10, 7), [B8, R3, E(10, 9), E(10, 11)])]), 0),
+    ("same, Mario's column changes instead of the screen (6,6,7,7)",
+     frames([((10, 6), [B8, E(10, 10), E(10, 12)]), ((10, 6), [B8, E(10, 10), E(10, 12)]), ((10, 7), [B8, E(10, 10), E(10, 12)]), ((10, 7), [B8, E(10, 9), E(10, 11)])]), 0),
+    ("same, columns 7,7,8 then screen scrolls back to 7",
+     frames([((10, 7), [B9, E(10, 11), E(10, 13)]), ((10, 7), [B9, E(10, 11), E(10, 13)]), ((10, 8), [B9, E(10, 11), E(10, 13)]), ((10, 7), [B8, E(10, 9), E(10, 11)])]), 0),
+    ("in that column for 2 decisions already: jump",
+     frames([((10, 7), [B9, E(10, 11), E(10, 13)]), ((10, 7), [B8, E(10, 10), E(10, 12)]), ((10, 7), [B8, E(10, 10), E(10, 12)]), ((10, 7), [B8, E(10, 9), E(10, 11)])]), 1),
+    ("just entered that column: jump",
+     frames([((10, 7), [B9, E(10, 11), E(10, 13)]), ((10, 7), [B9, E(10, 11), E(10, 13)]), ((10, 7), [B9, E(10, 10), E(10, 12)]), ((10, 7), [B8, E(10, 9), E(10, 11)])]), 1),
+    ("one decision after the wait (pair was 2,4 in frame 2): jump",
+     frames([((10, 7), [B9, E(10, 11), E(10, 13)]), ((10, 7), [B8, E(10, 10), E(10, 12)]), ((10, 7), [B8, E(10, 9), E(10, 11)]), ((10, 7), [B8, E(10, 9), E(10, 11)])]), 1),
+    ("pair at 2,3: jump",
+     frames([((10, 7), [B9, E(10, 11), E(10, 12)]), ((10, 7), [B9, E(10, 11), E(10, 12)]), ((10, 7), [B8, E(10, 10), E(10, 11)]), ((10, 7), [B8, E(10, 9), E(10, 10)])]), 1),
+    ("single enemy: jump",
+     frames([((10, 7), [B9, E(10, 11)]), ((10, 7), [B9, E(10, 11)]), ((10, 7), [B8, E(10, 10)]), ((10, 7), [B8, E(10, 9)])]), 1),
+    ("no block: jump",
+     frames([((10, 7), [E(10, 11), E(10, 13)]), ((10, 7), [E(10, 11), E(10, 13)]), ((10, 7), [E(10, 10), E(10, 12)]), ((10, 7), [E(10, 9), E(10, 11)])]), 1),
+    ("block right above Mario as well: jump",
+     frames([((10, 7), [B9, block(7, 8), E(10, 11), E(10, 13)]), ((10, 7), [B9, block(7, 8), E(10, 11), E(10, 13)]), ((10, 7), [B8, block(7, 7), E(10, 10), E(10, 12)]), ((10, 7), [B8, block(7, 7), E(10, 9), E(10, 11)])]), 1),
+    ("landed one decision ago: jump",
+     frames([((8, 7), [B9, E(10, 11), E(10, 13)]), ((9, 7), [B9, E(10, 11), E(10, 13)]), ((10, 7), [B8, E(10, 10), E(10, 12)]), ((10, 7), [B8, E(10, 9), E(10, 11)])]), 1),
+    ("pair at 2,4 and an enemy 1 ahead: jump",
+     frames([((10, 7), [B9, E(10, 11), E(10, 13)]), ((10, 7), [B9, E(10, 11), E(10, 13)]), ((10, 7), [B8, E(10, 10), E(10, 12)]), ((10, 7), [B8, E(10, 8), E(10, 9), E(10, 11)])]), 1),
+    ("col 8 version: wait",
+     frames([((10, 8), [block(7, 10), E(10, 12), E(10, 14)]), ((10, 8), [block(7, 10), E(10, 12), E(10, 14)]), ((10, 8), [B9, E(10, 11), E(10, 13)]), ((10, 8), [B9, E(10, 10), E(10, 12)])]), 0),
+]
+sys.exit(1 if check(w, cases, names) else 0)
+'''
+open(p, "w", encoding="utf-8").write(new)
+EOF
+<python> work/build4.py work/try4.npz && <python> work/test4.py work/try4.npz | cut -c1-130; <python> work/test3.py work/try4.npz | grep -E "BAD|failures"; <python> work/test2.py work/try4.npz | grep -E "BAD|failures"; <python> work/replay.py 2 work/try4.npz 400 | cut -c1-150
+#65 Write: <packet>\work\why4.md
+#66 Bash [background]: <python> mario_tool.py step work/try4.npz --reasoning work/why4.md --tokens unknown > work/step4.out 2>&1; echo exit $? >> work/step4.out
+#67 Bash: <python> - << 'EOF'
+import json
+c = json.load(open("work/calls.json"))
+c["3"] = json.load(open("work/try4.names.json"))["hidden"]
+json.dump(c, open("work/calls.json", "w"))
+EOF
+until grep -q "^exit" work/step4.out 2>/dev/null; do sleep 10; done; tail -3 work/step4.out; <python> work/analyze.py 3 | grep -v flag
+#68 Bash: <python> work/compact.py 3 10 26 | cut -c1-125; <python> work/analyze.py 3 ep 10 6 | cut -c1-110
+#69 Bash: <python> - << 'EOF'
+import sys
+sys.path.insert(0, "work")
+import numpy as np
+from analyze import load, mario_pos
+t, r = load(3)
+ep, x, act, rnd, pic, step = t["episode"], t["x_before"], t["action"], t["random"], t["picture"], t["step"]
+end = {e["episode"]: e["max_x"] for e in r["episodes"]}
+# every take-off from the ground row (row 10 -> row 9) with its cause and what followed
+print("take-offs between x 1150 and 1260 (cause, rows that followed, where the game ended)")
+n = len(ep)
+for i in range(n - 1):
+    p, q = mario_pos(pic[i]), mario_pos(pic[i + 1]) if ep[i + 1] == ep[i] else None
+    if not (p and q and p[0] == 10 and q[0] == 9 and act[i] == 1 and 1150 <= x[i] <= 1260):
+        continue
+    rows = []
+    j = i + 1
+    while j < n and ep[j] == ep[i] and len(rows) < 14:
+        pp = mario_pos(pic[j]); rows.append("-" if pp is None else format(pp[0], "x")); j += 1
+    xs = [int(x[k]) for k in range(i, min(i + 10, n)) if ep[k] == ep[i]]
+    print(f"ep {ep[i]:2d} s{step[i]} x{x[i]} {'forced' if rnd[i] else 'policy'} rows {''.join(rows)} x {xs[-1]} end {end[int(ep[i])]}")
+EOF
+#70 Bash: <python> work/analyze.py 3 at 8 192 8 | cut -c1-145
+#71 Bash: <python> - << 'EOF'
+s = open("work/build4.py", encoding="utf-8").read()
+s = s.replace('"""Step 4 = step 3 + (E) wait one decision before the enemy jump at the lone low block.', '"""Step 5 = step 4 + (F) do not rise into an enemy that is above-ahead + (G) 3-wide pit 3 columns ahead.\n\nStep 4 = step 3 + (E) wait one decision before the enemy jump at the lone low block.')
+s = s.replace('''    # ---- pits ---------------------------------------------------------------------------------''', '''    # F. enemy 1 or 2 rows above Mario and 1 or 2 columns ahead (a Goomba walking on the bricks he would rise
+    # beside): rising on would put him next to it. centre = up-right of Mario's cell; value = number of enemies.
+    taps = [(NEW, MAR, 1, -1, 4.0)] + [(NEW, ENE, di, dj, 1.0) for di in (-1, 0) for dj in (0, 1)]
+    net.conv1("ENUP", taps, -4.0)
+
+    # ---- pits ---------------------------------------------------------------------------------''', 1)
+s = s.replace('''"CUTSTEP", "CUTSTEP2", "STAB")''', '''"CUTSTEP", "CUTSTEP2", "STAB", "ENUP")''')
+a = s.index('    net.hidden("jump", [')
+b = s.index('    for name in summed:\n        net.hidden("d" + name')
+s = s[:a] + '''    # two units since step 5: "jump" = standing triggers, "hold" = rising. ENUP and the stair releases only
+    # switch the holding off; a standing trigger (e.g. a Goomba falling in front of Mario) is not affected.
+    net.hidden("jump", [("sT1far", 1.0), ("sT1tall", 1.0), ("sT1step", 1.0), ("sT2", 1.0), ("sT3", 1.0), ("sF", -10.0)])
+    net.hidden("hold", [("sR", 1.0), ("sF", -10.0), ("sCUTSTEP", -10.0), ("sCUTSTEP2", -10.0), ("sENUP", -10.0)])
+''' + s[b:]
+s = s.replace('''    for x in range(0, 12):                                       # Mario's column
+        terms = [cell("Mair", 8, x, 1.0), cell("Mair", 9, x, 1.0)]
+        terms += [cell("PITL", 12, x + d, 1.0) for d in (4, 5, 6) if x + d <= 15]
+        net.hidden(f"cutpit{x}", terms, -1.0)''', '''    for x in range(0, 12):                                       # Mario's column
+        terms = [cell("Mair", 8, x, 1.0), cell("Mair", 9, x, 1.0)]
+        terms += [cell("PITL", 12, x + d, 1.0) for d in (4, 5, 6) if x + d <= 15]
+        net.hidden(f"cutpit{x}", terms, -1.0)
+    # G. the same for a pit that starts 3 columns ahead and is 3 wide (its 3rd column is pit too): there the
+    # full jump (84 px) cannot reach the far side (it needs 92-108) while the short one lands 42 px on, which is
+    # before the edge for 6 of the 16 px of Mario's position. For a 2-wide pit nothing changes (full jump clears).
+    for x in range(0, 11):
+        terms = [cell("Mair", 8, x, 1.0), cell("Mair", 9, x, 1.0), cell("PITL", 12, x + 3, 1.0), cell("PIT", 12, x + 5, 1.0)]
+        net.hidden(f"cutpitw{x}", terms, -2.0)''')
+s = s.replace('''    net.out("jump", q1=1.0)
+    for x in range(0, 12):
+        net.out(f"cutpit{x}", q1=-10.0)''', '''    net.out("jump", q1=1.0)
+    net.out("hold", q1=1.0)
+    for x in range(0, 12):
+        net.out(f"cutpit{x}", q1=-10.0)''')
+s = s.replace('''        if name.startswith("wait"):
+            net.out(name, q1=-1.0)''', '''        if name.startswith("wait"):
+            net.out(name, q1=-1.0)
+        if name.startswith("cutpitw"):
+            net.out(name, q1=-10.0)''')
+s = s.replace('"work/try4.npz"', '"work/try5.npz"')
+open("work/build5.py", "w", encoding="utf-8").write(s)
+EOF
+grep -n "cutpit" work/build5.py | head -20; <python> work/build5.py work/try5.npz
+#72 Bash: cat > work/test5.py << 'EOF'
+"""Hand-made maps for the additions of build5.py."""
+import sys
+
+import numpy as np
+
+from scenes import block, both, check, enemy, ground, load, pipe, pit, scene, stairs
+
+w, names = load(sys.argv[1] if len(sys.argv) > 1 else "work/try5.npz")
+
+
+def frames(spec):
+    out = []
+    for (r, c), es in spec:
+        g = ground()
+        for e in es:
+            e(g)
+        g[r, c] = 3
+        out.append(g)
+    return np.stack(out)
+
+
+E = enemy
+BR = lambda g: g.__setitem__((7, slice(9, 12)), 1)     # low bricks at columns 9-11
+cases = [
+    # F: Goomba on the bricks, Mario rises beside them (game 8 of the calls)
+    ("rising (row 8), Goomba on bricks 2 up 2 ahead: release", frames([((10, 8), [BR, E(6, 11)]), ((10, 8), [BR, E(6, 11)]), ((9, 8), [BR, E(6, 10)]), ((8, 8), [BR, E(6, 10)])]), 0),
+    ("rising (row 7), Goomba 1 up 1 ahead: release", frames([((10, 8), [BR, E(6, 10)]), ((9, 8), [BR, E(6, 10)]), ((8, 8), [BR, E(6, 10)]), ((7, 8), [BR, E(6, 9)])]), 0),
+    ("rising (row 9), Goomba 3 up: hold", frames([((10, 8), [BR, E(6, 11)]), ((10, 8), [BR, E(6, 11)]), ((10, 8), [BR, E(6, 10)]), ((9, 8), [BR, E(6, 10)])]), 1),
+    ("rising (row 8), Goomba 2 up but 3 ahead: hold", frames([((10, 8), [BR, E(6, 11)]), ((10, 8), [BR, E(6, 11)]), ((9, 8), [BR, E(6, 11)]), ((8, 8), [BR, E(6, 11)])]), 1),
+    ("rising (row 8), Goomba 2 up behind: hold", frames([((10, 8), []), ((10, 8), []), ((9, 8), [E(6, 7)]), ((8, 8), [E(6, 7)])]), 1),
+    ("rising over a ground Goomba (below-ahead): hold", frames([((10, 7), [E(10, 9)]), ((10, 7), [E(10, 9)]), ((9, 7), [E(10, 9)]), ((8, 7), [E(10, 8)])]), 1),
+    ("standing, Goomba falling 1 up 2 ahead: jump", scene([10] * 4, edit=E(9, 9)), 1),
+    ("standing, Goomba falling 1 up 1 ahead: jump", scene([10] * 4, edit=E(9, 8)), 1),
+    ("standing under bricks with a Goomba on them: no jump", scene([10] * 4, col=8, edit=both(BR, E(6, 10))), 0),
+    ("rising, Goomba above-ahead AND wall ahead (stair hop case does not exist): release", frames([((10, 7), [pipe(8, 4), E(7, 9)])] * 2 + [((9, 7), [pipe(8, 4), E(7, 9)]), ((8, 7), [pipe(8, 4), E(7, 9)])]), 1),
+    # G: 3-wide pit 3 columns ahead
+    ("jump 1st decision, 3-wide pit starts 3 ahead: release", scene([10, 10, 10, 9], edit=pit(10, 12)), 0),
+    ("jump 2nd decision, 3-wide pit starts 3 ahead: release", scene([10, 10, 9, 8], edit=pit(10, 12)), 0),
+    ("jump 1st decision, 2-wide pit starts 3 ahead: hold", scene([10, 10, 10, 9], edit=pit(10, 11)), 1),
+    ("jump 1st decision, 3-wide pit starts 2 ahead: hold", scene([10, 10, 10, 9], edit=pit(9, 11)), 1),
+    ("jump 1st decision, 3-wide pit starts 1 ahead (the pit jump): hold", scene([10, 10, 10, 9], edit=pit(8, 10)), 1),
+    ("jump 3rd decision (row 7), 3-wide pit 3 ahead: hold", scene([10, 9, 8, 7], edit=pit(10, 12)), 1),
+    ("standing, 3-wide pit 3 ahead: nothing", scene([10] * 4, edit=pit(10, 12)), 0),
+    ("col 8: jump 1st decision, 3-wide pit 3 ahead: release", scene([10, 10, 10, 9], col=8, edit=pit(11, 13)), 0),
+    # the split into "jump" and "hold" must not change anything
+    ("standing, pipe 2 ahead", scene([10] * 4, edit=pipe(9, 2)), 1),
+    ("just landed, enemy ahead", scene([8, 8, 9, 10], edit=E(10, 9)), 0),
+    ("rising", scene([10, 10, 9, 8]), 1),
+    ("falling", scene([7, 7, 8, 9]), 0),
+]
+sys.exit(1 if check(w, cases, names) else 0)
+EOF
+<python> work/test5.py work/try5.npz | cut -c1-140; for tname in test4 test3 test2; do <python> work/$tname.py work/try5.npz | grep -E "BAD|failures"; done
+#73 Bash: sed -i 's/("rising, Goomba above-ahead AND wall ahead (stair hop case does not exist): release", \(.*\), 1),/("rising beside a wall with an enemy above-ahead: release", \1, 0),/' work/test5.py && <python> work/test5.py work/try5.npz | grep -E "BAD|failures"; <python> work/replay.py 3 work/try5.npz 400 | cut -c1-150
+#74 Write: <packet>\work\why5.md
+#75 Bash [background]: <python> mario_tool.py step work/try5.npz --reasoning work/why5.md --tokens unknown > work/step5.out 2>&1; echo exit $? >> work/step5.out
+#76 Bash: until grep -q "^exit" work/step5.out 2>/dev/null; do sleep 10; done; tail -3 work/step5.out; <python> - << 'EOF'
+import json
+c = json.load(open("work/calls.json"))
+c["4"] = json.load(open("work/try5.names.json"))["hidden"]
+json.dump(c, open("work/calls.json", "w"))
+EOF
+<python> work/analyze.py 4 | grep -v flag
+#77 Bash: cat > work/landing.py << 'EOF'
+"""Statistics (to understand the game): at the first observation where Mario is back on row 10 after being
+higher (the "landing observation"), was he already standing? Evidence: when action 1 was applied there (random
+action, the networks so far never press there) did a jump start (row 9 at the next observation)?
+Grouped by the rows of the 3 frames before (the kind of jump)."""
+import sys
+from collections import defaultdict
+import numpy as np
+from analyze import load, mario_pos
+res = defaultdict(lambda: [0, 0, []])
+for call in sys.argv[1:]:
+    t, r = load(call)
+    ep, act, rnd, pic, x, step = t["episode"], t["action"], t["random"], t["picture"], t["x_before"], t["step"]
+    pos = [mario_pos(p) for p in pic]
+    n = len(ep)
+    for i in range(3, n - 2):
+        if not (ep[i - 3] == ep[i] == ep[i + 2]):
+            continue
+        p = pos[i - 3:i + 3]
+        if any(q is None for q in p):
+            continue
+        rows = [q[0] for q in p]
+        if rows[3] != 10 or rows[2] >= 10 or pic[i][11, p[3][1]] != 1:
+            continue
+        if act[i] != 1:
+            continue
+        key = "".join(format(v, "x") for v in rows[:3])
+        jumped = rows[4] == 9
+        # make sure a jump at i+1 is not the explanation: if act[i+1]==1 a jump would show at rows[5]
+        res[key][0 if jumped else 1] += 1
+        res[key][2].append((int(call), int(ep[i]), int(step[i]), int(x[i]), bool(rnd[i]), rows[4], rows[5]))
+for k in sorted(res):
+    a, b, lst = res[k]
+    print(f"rows before {k}: pressed at the landing observation {a + b} times, jump started {a}, not {b}")
+    for it in lst[:8]:
+        print("     call %d ep %d s%d x%d random %s next rows %s %s" % it)
+EOF
+<python> work/landing.py 0 1 2 3 4
+#78 Bash: cat > work/landing2.py << 'EOF'
+"""Unique landing observations (first observation on a surface after being one or two rows higher) at which
+action 1 was applied: did a jump start? Any surface (solid below Mario), not only the ground."""
+import sys
+from collections import defaultdict
+import numpy as np
+from analyze import load, mario_pos
+seen = {}
+for call in sys.argv[1:]:
+    t, r = load(call)
+    ep, act, rnd, pic, x, step = t["episode"], t["action"], t["random"], t["picture"], t["x_before"], t["step"]
+    pos = [mario_pos(p) for p in pic]
+    n = len(ep)
+    for i in range(3, n - 2):
+        if not (ep[i - 3] == ep[i] == ep[i + 2]):
+            continue
+        p = pos[i - 3:i + 3]
+        if any(q is None for q in p):
+            continue
+        rows = [q[0] for q in p]
+        r3 = rows[3]
+        if r3 >= 12 or pic[i][r3 + 1, p[3][1]] != 1:          # must have solid below now
+            continue
+        drop = r3 - rows[2]
+        if drop not in (1, 2) or act[i] != 1:
+            continue
+        # was A released in the decision before (otherwise no jump can start)?
+        if act[i - 1] == 1:
+            continue
+        key = (int(ep[i]), int(step[i]), int(x[i]))
+        jumped = rows[4] == r3 - 1
+        seen[key] = (drop, "".join(format(v, "x") for v in rows[:4]), jumped, bool(rnd[i]), int(call))
+tab = defaultdict(lambda: [0, 0])
+for k, (drop, rows, jumped, rnd, call) in sorted(seen.items()):
+    tab[drop][0 if jumped else 1] += 1
+    print(f"ep {k[0]:2d} s{k[1]:4d} x{k[2]:5d} drop {drop} rows {rows} random {rnd} jumped {jumped} (call {call})")
+for d in sorted(tab):
+    print("drop of", d, "row(s) in the last decision: jump started", tab[d][0], "not", tab[d][1])
+EOF
+<python> work/landing2.py 0 1 2 3 4
+#79 Bash: <python> work/window.py 4 1880 2010 13 | cut -c1-125
+#80 Bash: <python> - << 'EOF'
+s = open("work/build5.py", encoding="utf-8").read()
+s = s.replace('"""Step 5 = step 4 + (F)', '"""Step 6 = step 5 + (H) no waiting decision after a fast landing.\n\nStep 5 = step 4 + (F)')
+s = s.replace('''    # ---- pits ---------------------------------------------------------------------------------''', '''    # H. a landing that came down one row per decision: frame 1 two rows above, frame 2 one row above the feet.
+    # Measured: A applied at such a landing observation started a jump in every case (Mario stands already), so
+    # the standing triggers need not wait one decision there. centre = the cell above the feet.
+    taps = [(NEW, MAR, 1, 0, 1.0)] + [(2, MAR, 0, dj, 1.0) for dj in (-1, 0, 1)] + [(1, MAR, -1, dj, 1.0) for dj in (-1, 0, 1)]
+    net.conv1("FAST", taps, -2.0)
+    # ... and one decision after such a landing (rows r-2, r-1, r, r in frames 0..3), used to let go once if the
+    # jump did not start although a trigger was on at the landing.
+    taps = [(NEW, MAR, 1, 0, 1.0)] + [(2, MAR, 1, dj, 1.0) for dj in (-1, 0, 1)]
+    taps += [(1, MAR, 0, dj, 1.0) for dj in (-1, 0, 1)] + [(0, MAR, -1, dj, 1.0) for dj in (-1, 0, 1)]
+    net.conv1("REL1", taps, -3.0)
+    # the standing triggers as they were in frame 2 (same filters on the channels of frame 2)
+    net.conv1("T1far2", [(2, MAR, 0, -1, 1.0), (2, SOL, 1, -1, 1.0), (2, SOL, 0, 1, 1.0), (2, SOL, 0, 0, -1.0)], -2.0)
+    net.conv1("T1tall2", [(2, MAR, 0, -1, 1.0), (2, SOL, 1, -1, 1.0), (2, SOL, 0, 0, 1.0), (2, SOL, -1, 0, 1.0)], -3.0)
+    A = 6.0
+    taps = [(2, MAR, 0, -1, A), (2, SOL, 1, -1, A)] + [(2, ENE, di, dj, 1.0) for di in (-1, 0, 1) for dj in (0, 1)]
+    net.conv1("T2p", taps, -2 * A)
+    net.conv1("T3p", [(2, MAR, -1, -1, 1.0), (2, SOL, 0, -1, 1.0), (2, SOL, 0, 0, -1.0), (2, SOL, 1, 0, -1.0)], -1.0)
+
+    # ---- pits ---------------------------------------------------------------------------------''', 1)
+s = s.replace('''"CUTSTEP", "CUTSTEP2", "STAB", "ENUP")''', '''"CUTSTEP", "CUTSTEP2", "STAB", "ENUP",
+              "FAST", "REL1", "T1far2", "T1tall2", "T2p", "T3p")''')
+s = s.replace('''    net.hidden("jump", [("sT1far", 1.0), ("sT1tall", 1.0), ("sT1step", 1.0), ("sT2", 1.0), ("sT3", 1.0), ("sF", -10.0)])''',
+'''    # H: F (= fell during the last decision) no longer blocks the triggers when the landing was a fast one.
+    net.hidden("jump", [("sT1far", 1.0), ("sT1tall", 1.0), ("sT1step", 1.0), ("sT2", 1.0), ("sT3", 1.0), ("sF", -10.0),
+                        ("sFAST", 10.0)])
+    # H: one decision after a fast landing at which a trigger was on, Mario is still on the same row: the press
+    # did not start a jump (he was not down yet), A is held -> let go for this one decision.
+    net.hidden("letgo", [("sREL1", 8.0), ("sT1far2", 1.0), ("sT1tall2", 1.0), ("sT2p", 1.0), ("sT3p", 1.0)], -8.0)''')
+s = s.replace('''    net.out("jump", q1=1.0)
+    net.out("hold", q1=1.0)''', '''    net.out("jump", q1=1.0)
+    net.out("hold", q1=1.0)
+    net.out("letgo", q1=-10.0)''')
+s = s.replace('"work/try5.npz"', '"work/try6.npz"')
+open("work/build6.py", "w", encoding="utf-8").write(s)
+EOF
+<python> work/build6.py work/try6.npz && cat > work/test6.py << 'EOF'
+"""Hand-made maps for the additions of build6.py (fast landing)."""
+import sys
+
+import numpy as np
+
+from scenes import block, both, check, enemy, ground, load, pipe, pit, scene, stairs
+
+w, names = load(sys.argv[1] if len(sys.argv) > 1 else "work/try6.npz")
+E = enemy
+cases = [
+    ("landing rows 7,8,9,10, enemy 2 ahead: jump at once", scene([7, 8, 9, 10], edit=E(10, 9)), 1),
+    ("landing rows 8,8,9,10 (bumped jump), enemy 1 ahead: jump at once", scene([8, 8, 9, 10], edit=E(10, 8)), 1),
+    ("landing rows 7,8,9,10, nothing ahead: 0", scene([7, 8, 9, 10]), 0),
+    ("landing rows 6,7,8,10 (2 rows in the last decision), enemy: wait", scene([6, 7, 8, 10], edit=E(10, 9)), 0),
+    ("landing rows 6,7,9,10, enemy: wait", scene([6, 7, 9, 10], edit=E(10, 9)), 0),
+    ("landing rows 9,9,9,10 (bounce), enemy: wait", scene([9, 9, 9, 10], edit=E(10, 9)), 0),
+    ("step down rows 9,9,9,10, wall ahead: wait", scene([9, 9, 9, 10], edit=pipe(9, 2)), 0),
+    ("landing rows 7,8,9,10, pipe 2 ahead: jump at once", scene([7, 8, 9, 10], edit=pipe(9, 2)), 1),
+    ("landing rows 7,8,9,10 in the last column before a pit: jump at once", scene([7, 8, 9, 10], edit=pit(8, 10)), 1),
+    ("falling past row 9 in the air (rows 7,8,9, no ground yet)", scene([6, 7, 8, 9], edit=E(10, 9)), 0),
+    ("one decision after a fast landing with enemy, still standing: let go", scene([8, 9, 10, 10], edit=E(10, 9)), 0),
+    ("two decisions after: jump", scene([9, 10, 10, 10], edit=E(10, 9)), 1),
+    ("one decision after a fast landing, enemy only now within 2: jump",
+     np.stack([scene([8, 9, 10, 10], edit=E(10, 10))[k] if k < 3 else scene([8, 9, 10, 10], edit=E(10, 9))[3] for k in range(4)]), 1),
+    ("one decision after a fast landing at a pipe, still standing: let go", scene([8, 9, 10, 10], edit=pipe(9, 4)), 0),
+    ("one decision after a slow landing (rows 9,9,10,10) with enemy: jump", scene([9, 9, 10, 10], edit=E(10, 9)), 1),
+    ("one decision after a 2-row landing (rows 7,8,10,10) with enemy: jump", scene([7, 8, 10, 10], edit=E(10, 9)), 1),
+    ("walking, enemy 2 ahead: jump", scene([10] * 4, edit=E(10, 9)), 1),
+    ("landing on a pipe top's last column, rows 5,6,7,8: jump at once", scene([5, 6, 7, 8], edit=pipe(6, 2)), 1),
+    ("rising: hold", scene([10, 10, 9, 8]), 1),
+    ("falling in the air: 0", scene([5, 6, 7, 8]), 0),
+    ("landing rows 7,8,9,10 screen scrolled", scene([7, 8, 9, 10], cols=[7, 8, 7, 8], edit=E(10, 10)), 1),
+]
+sys.exit(1 if check(w, cases, names) else 0)
+EOF
+<python> work/test6.py work/try6.npz | cut -c1-150; for tname in test5 test4 test3; do <python> work/$tname.py work/try6.npz | grep -E "BAD|failures"; done; <python> work/test2.py work/try6.npz | grep -E "BAD|failures"
+#81 Bash: <python> work/replay.py 4 work/try6.npz 400 > work/replay6.txt; head -1 work/replay6.txt; grep "old 0 new 1" work/replay6.txt | cut -c1-150
+#82 Bash: <python> - << 'EOF'
+s = open("work/build6.py", encoding="utf-8").read()
+# H restricted to the enemy trigger and to pit edges
+a = s.index("    # the standing triggers as they were in frame 2")
+b = s.index("    # ---- pits ----", a)
+s = s[:a] + '''    # the enemy trigger as it was in frame 2 (same filter on the channels of frame 2)
+    A = 6.0
+    taps = [(2, MAR, 0, -1, A), (2, SOL, 1, -1, A)] + [(2, ENE, di, dj, 1.0) for di in (-1, 0, 1) for dj in (0, 1)]
+    net.conv1("T2p", taps, -2 * A)
+
+''' + s[b:]
+s = s.replace('''              "FAST", "REL1", "T1far2", "T1tall2", "T2p", "T3p")''', '''              "FAST", "REL1", "T2p")''')
+a = s.index("    # H: F (= fell during the last decision) no longer blocks")
+b = s.index('    net.hidden("hold", [')
+s = s[:a] + '''    # H: three trigger units. "jumpE" = the enemy trigger; F (= fell during the last decision) does not block it
+    # when the landing was a fast one. "jump" = walls and drops, as before (waiting there costs nothing).
+    net.hidden("jump", [("sT1far", 1.0), ("sT1tall", 1.0), ("sT1step", 1.0), ("sT3", 1.0), ("sF", -10.0)])
+    net.hidden("jumpE", [("sT2", 1.0), ("sF", -10.0), ("sFAST", 10.0)])
+    # one decision after a fast landing at which the enemy trigger was on, Mario is still on the same row: the
+    # press did not start a jump (he was not down yet), A is held -> let go for this one decision.
+    net.hidden("letgo", [("sREL1", 8.0), ("sT2p", 1.0)], -8.0)
+''' + s[b:]
+s = s.replace('''    net.out("jump", q1=1.0)
+    net.out("hold", q1=1.0)
+    net.out("letgo", q1=-10.0)''', '''    # fast landing on the ground in the last column before a pit: jump at once (one decision later Mario may
+    # already be past the edge)
+    for x in range(0, 15):
+        net.hidden(f"pitnow{x}", [cell("Mg", 10, x, 1.0), cell("PIT", 12, x + 1, 1.0), ("sFAST", 1.0)], -2.0)
+    net.out("jump", q1=1.0)
+    net.out("jumpE", q1=1.0)
+    net.out("hold", q1=1.0)
+    net.out("letgo", q1=-10.0)
+    for x in range(0, 15):
+        net.out(f"pitnow{x}", q1=10.0)''')
+s = s.replace("no waiting decision after a fast landing.", "no waiting decision after a fast landing, for the enemy trigger and at pit edges.")
+open("work/build6.py", "w", encoding="utf-8").write(s)
+t = open("work/test6.py", encoding="utf-8").read()
+t = t.replace('("landing rows 7,8,9,10, pipe 2 ahead: jump at once", scene([7, 8, 9, 10], edit=pipe(9, 2)), 1),', '("landing rows 7,8,9,10, pipe 2 ahead: waits as before", scene([7, 8, 9, 10], edit=pipe(9, 2)), 0),')
+t = t.replace('("one decision after a fast landing at a pipe, still standing: let go", scene([8, 9, 10, 10], edit=pipe(9, 4)), 0),', '("one decision after a fast landing at a pipe: jump (as before)", scene([8, 9, 10, 10], edit=pipe(9, 4)), 1),')
+t = t.replace('("landing on a pipe top\'s last column, rows 5,6,7,8: jump at once", scene([5, 6, 7, 8], edit=pipe(6, 2)), 1),', '("landing on a pipe top\'s last column, rows 5,6,7,8: waits as before", scene([5, 6, 7, 8], edit=pipe(6, 2)), 0),\n    ("slow landing (rows 9,9,9,10) in the last column before a pit: waits", scene([9, 9, 9, 10], edit=pit(8, 10)), 0),\n    ("fast landing two columns before a pit: 0", scene([7, 8, 9, 10], edit=pit(9, 10)), 0),')
+open("work/test6.py", "w", encoding="utf-8").write(t)
+EOF
+<python> work/build6.py work/try6.npz && <python> work/test6.py work/try6.npz | grep -E "BAD|failures"; for tname in test5 test4 test3; do <python> work/$tname.py work/try6.npz | grep -E "BAD|failures"; done; <python> work/replay.py 4 work/try6.npz 400 | cut -c1-150
+#83 Bash: <python> work/window.py 4 240 300 0 | cut -c1-120; <python> work/window.py 4 1610 1660 26 | cut -c1-120; <python> work/window.py 4 2700 2760 28 | cut -c1-120
+#84 Bash: cat > work/probe.py << 'EOF'
+"""A probe, not a candidate: the network of step 5 plus one unit that presses A at EVERY landing observation
+(Mario fell during the last decision and now has solid under him). Scored once as a trial to measure, from the
+trace, at which kinds of landing a press at the landing observation already starts a jump (statistics about the
+game; nothing is fitted to it)."""
+import json
+import sys
+
+from build5 import build
+
+net = build()
+net.hidden("probe", [("sF", 1.0), ("sG", 1.0)], -1.0)     # F >= 1 and G = 1
+net.out("probe", q1=10.0)
+out = "work/probe.npz"
+w = net.save(out)
+json.dump({"hidden": list(net.h)}, open(out.replace(".npz", ".names.json"), "w"))
+print("saved", out, "hidden units", len(net.h))
+EOF
+<python> work/probe.py && <python> - << 'EOF'
+import sys
+sys.path.insert(0, "work")
+import numpy as np
+from scenes import load, scene, enemy, pipe
+from netlib import run
+w, names = load("work/probe.npz")
+cases = {"landing 7,8,9,10 nothing ahead": scene([7, 8, 9, 10]), "landing 6,7,8,10": scene([6, 7, 8, 10]),
+         "walking": scene([10] * 4), "falling in the air": scene([6, 7, 8, 9]), "landed one decision ago": scene([8, 9, 10, 10]),
+         "bounce landing 9,9,9,10": scene([9, 9, 9, 10]), "landing on pipe top 5,6,7,8": scene([5, 6, 7, 8], edit=pipe(7, 2))}
+q, h = run(w, np.stack(list(cases.values())))
+for (k, _), qq in zip(cases.items(), q):
+    print(f"{k:34s} action {int(qq[1] > qq[0])}")
+EOF
+#85 Bash [background]: <python> mario_tool.py score work/probe.npz > work/probe.out 2>&1; echo exit $? >> work/probe.out; tail -3 work/probe.out
+#86 Bash: cat > work/landing3.py << 'EOF'
+"""From a trace in which A was pressed at landing observations: for each kind of landing, did the jump start?
+Kind = how many rows above the landing row Mario was in the 3 frames before (frame 0, 1, 2), e.g. 321 = one row
+per decision; and whether he had a solid cell right above him in one of them (a bumped jump)."""
+import sys
+from collections import defaultdict
+import numpy as np
+from analyze import load, mario_pos
+tab = defaultdict(lambda: [0, 0])
+examples = defaultdict(list)
+for call in sys.argv[1:]:
+    t, r = load(call)
+    ep, act, rnd, pic, x, step = t["episode"], t["action"], t["random"], t["picture"], t["x_before"], t["step"]
+    pos = [mario_pos(p) for p in pic]
+    n = len(ep)
+    for i in range(3, n - 1):
+        if not (ep[i - 3] == ep[i] == ep[i + 1]):
+            continue
+        p = pos[i - 3:i + 2]
+        if any(q is None for q in p):
+            continue
+        rows = [q[0] for q in p]
+        r3 = rows[3]
+        if r3 >= 12 or pic[i][r3 + 1, p[3][1]] != 1:
+            continue
+        drop = r3 - rows[2]
+        if drop < 1 or act[i] != 1 or act[i - 1] == 1:
+            continue
+        rel = tuple(min(r3 - v, 9) for v in rows[:3])
+        bump = any(pos[k][0] > 0 and pic[k][pos[k][0] - 1, pos[k][1]] == 1 for k in range(i - 3, i))
+        ground = "ground" if r3 == 10 else "block"
+        key = ("".join(str(max(v, 0)) for v in rel), "bumped" if bump else "free", ground)
+        jumped = rows[4] == r3 - 1
+        tab[key][0 if jumped else 1] += 1
+        if len(examples[key]) < 3:
+            examples[key].append((int(ep[i]), int(step[i]), int(x[i]), jumped))
+print("rows above the landing row in frames 0,1,2 | bumped? | surface | pressed | jump started | share")
+for key in sorted(tab):
+    a, b = tab[key]
+    print(f"{key[0]} {key[1]:6s} {key[2]:6s} {a + b:4d} {a:4d} {a / (a + b):5.2f}   e.g. {examples[key]}")
+EOF
+until grep -q "^exit" work/probe.out 2>/dev/null; do sleep 10; done; tail -3 work/probe.out; <python> - << 'EOF'
+import json
+c = json.load(open("work/calls.json"))
+c["5"] = json.load(open("work/probe.names.json"))["hidden"]
+json.dump(c, open("work/calls.json", "w"))
+EOF
+<python> work/landing3.py 5
+#87 Bash: <python> - << 'EOF'
+s = open("work/build5.py", encoding="utf-8").read()
+s = s.replace('"""Step 5 = step 4 + (F)', '"""Step 6 = step 5 + (H) no waiting decision after a landing where Mario is known to stand already.\n\nStep 5 = step 4 + (F)')
+s = s.replace('''    # ---- pits ---------------------------------------------------------------------------------''', '''    # H. kinds of landing, read from the frames (centre of both filters = the cell above the feet):
+    # FAST = frame 2 one row above the feet, frame 1 higher than that, frame 0 not on that row either
+    #        (he came down at least one row per decision). Probe trial (call 005): a press at such a landing
+    #        observation started a jump in 474 of 478 cases, also after a bumped jump (35 of 35).
+    taps = [(NEW, MAR, 1, 0, 1.0)] + [(2, MAR, 0, dj, 1.0) for dj in (-1, 0, 1)]
+    taps += [(1, MAR, di, dj, -1.0) for di in (0, 1) for dj in (-1, 0, 1)] + [(0, MAR, 0, dj, -1.0) for dj in (-1, 0, 1)]
+    net.conv1("FAST", taps, -1.0)
+    # SLOW1 = frames 0, 1, 2 all one row above the feet (landing of the small bounce after a stomp, or a step down).
+    #        On the ground row a press started a jump in 16 of 16 cases; on blocks only 11 of 35, so the units
+    #        that use it are tied to row 10.
+    taps = [(NEW, MAR, 1, 0, 1.0)] + [(f, MAR, 0, dj, 1.0) for f in (0, 1, 2) for dj in (-1, 0, 1)]
+    net.conv1("SLOW1", taps, -3.0)
+    # one decision after a FAST landing (rows r-2, r-1, r, r in frames 0..3)
+    taps = [(NEW, MAR, 1, 0, 1.0)] + [(2, MAR, 1, dj, 1.0) for dj in (-1, 0, 1)]
+    taps += [(1, MAR, 0, dj, 1.0) for dj in (-1, 0, 1)] + [(0, MAR, -1, dj, 1.0) for dj in (-1, 0, 1)]
+    net.conv1("REL1", taps, -3.0)
+    # the enemy trigger as it was in frame 2, and "T2 minus 1" (so that T2 - T2m1 is 1 for any number of enemies)
+    A = 6.0
+    taps = [(2, MAR, 0, -1, A), (2, SOL, 1, -1, A)] + [(2, ENE, di, dj, 1.0) for di in (-1, 0, 1) for dj in (0, 1)]
+    net.conv1("T2p", taps, -2 * A)
+    taps = [(NEW, MAR, 0, -1, A), (NEW, SOL, 1, -1, A)] + [(NEW, ENE, di, dj, 1.0) for di in (-1, 0, 1) for dj in (0, 1)]
+    net.conv1("T2m1", taps, -2 * A - 1)
+
+    # ---- pits ---------------------------------------------------------------------------------''', 1)
+s = s.replace('''"CUTSTEP", "CUTSTEP2", "STAB", "ENUP")''', '''"CUTSTEP", "CUTSTEP2", "STAB", "ENUP",
+              "FAST", "SLOW1", "REL1", "T2p", "T2m1")''')
+a = s.index('    net.hidden("jump", [("sT1far", 1.0)')
+b = s.index('    net.hidden("hold", [')
+s = s[:a] + '''    # H: "jump" = walls and drops, as before (F = fell during the last decision blocks them for one decision;
+    # waiting costs nothing there). "jumpE" = the enemy trigger: F does not block it after a FAST landing.
+    net.hidden("jump", [("sT1far", 1.0), ("sT1tall", 1.0), ("sT1step", 1.0), ("sT3", 1.0), ("sF", -10.0)])
+    net.hidden("jumpE", [("sT2", 1.0), ("sF", -10.0), ("sFAST", 10.0)])
+    # one decision after a FAST landing at which the enemy trigger was on, Mario is still on the same row: the
+    # press did not start a jump (the 1 % where he was not down yet), A is held -> let go for this one decision.
+    net.hidden("letgo", [("sREL1", 8.0), ("sT2p", 1.0)], -8.0)
+''' + s[b:]
+s = s.replace('''    net.out("jump", q1=1.0)
+    net.out("hold", q1=1.0)''', '''    for x in range(0, 15):
+        # FAST landing on the ground in the last column before a pit: jump at once (a decision later Mario may be
+        # past the edge already)
+        net.hidden(f"pitnow{x}", [cell("Mg", 10, x, 1.0), cell("PIT", 12, x + 1, 1.0), ("sFAST", 1.0)], -2.0)
+    for x in range(0, 16):
+        # bounce landing on the ground with an enemy within 2 columns: jump at once
+        net.hidden(f"bnc{x}", [cell("Mg", 10, x, 1.0), ("sSLOW1", 1.0), ("sT2", 1.0), ("sT2m1", -1.0)], -2.0)
+    net.out("jump", q1=1.0)
+    net.out("jumpE", q1=1.0)
+    net.out("hold", q1=1.0)
+    net.out("letgo", q1=-10.0)
+    for name in list(net.h):
+        if name.startswith("pitnow") or name.startswith("bnc"):
+            net.out(name, q1=10.0)''')
+s = s.replace('"work/try5.npz"', '"work/try6.npz"')
+open("work/build6.py", "w", encoding="utf-8").write(s)
+EOF
+<python> work/build6.py work/try6.npz && cat > work/test6.py << 'EOF'
+"""Hand-made maps for the additions of build6.py (landings)."""
+import sys
+
+import numpy as np
+
+from scenes import block, both, check, enemy, ground, load, pipe, pit, scene, stairs
+
+w, names = load(sys.argv[1] if len(sys.argv) > 1 else "work/try6.npz")
+E = enemy
+cases = [
+    ("landing rows 7,8,9,10, enemy 2 ahead: jump at once", scene([7, 8, 9, 10], edit=E(10, 9)), 1),
+    ("landing rows 6,7,9,10, enemy 2 ahead: jump at once", scene([6, 7, 9, 10], edit=E(10, 9)), 1),
+    ("landing rows 8,8,9,10 (bumped or short jump), enemy 1 ahead: jump at once", scene([8, 8, 9, 10], edit=E(10, 8)), 1),
+    ("landing rows 8,8,9,10, two enemies within 2: jump at once", scene([8, 8, 9, 10], edit=both(E(10, 8), E(10, 9))), 1),
+    ("landing rows 7,8,9,10, nothing ahead: 0", scene([7, 8, 9, 10]), 0),
+    ("landing rows 6,7,8,10 (2 rows in the last decision), enemy: wait", scene([6, 7, 8, 10], edit=E(10, 9)), 0),
+    ("landing rows 8,9,9,10, enemy: wait", scene([8, 9, 9, 10], edit=E(10, 9)), 0),
+    ("landing rows 9,8,9,10 (tiny hop), enemy: wait", scene([9, 8, 9, 10], edit=E(10, 9)), 0),
+    ("landing rows 9,9,9,10 on the ground (bounce), enemy 2 ahead: jump at once", scene([9, 9, 9, 10], edit=E(10, 9)), 1),
+    ("landing rows 9,9,9,10 on the ground, two enemies within 2: jump at once", scene([9, 9, 9, 10], edit=both(E(10, 8), E(10, 9))), 1),
+    ("landing rows 9,9,9,10 on the ground, nothing: 0", scene([9, 9, 9, 10]), 0),
+    ("landing rows 9,9,9,10, wall ahead: waits as before", scene([9, 9, 9, 10], edit=pipe(9, 2)), 0),
+    ("slow step down onto a block (rows 8,8,8,9), enemy ahead on the block level: wait", scene([8, 8, 8, 9], edit=both(lambda g: g.__setitem__((10, slice(6, 12)), 1), E(9, 9))), 0),
+    ("landing rows 7,8,9,10, pipe 2 ahead: waits as before", scene([7, 8, 9, 10], edit=pipe(9, 2)), 0),
+    ("landing rows 7,8,9,10 in the last column before a pit: jump at once", scene([7, 8, 9, 10], edit=pit(8, 10)), 1),
+    ("landing rows 8,8,9,10 in the last column before a pit: jump at once", scene([8, 8, 9, 10], edit=pit(8, 9)), 1),
+    ("landing rows 9,9,9,10 in the last column before a pit: waits", scene([9, 9, 9, 10], edit=pit(8, 10)), 0),
+    ("fast landing two columns before a pit: 0", scene([7, 8, 9, 10], edit=pit(9, 10)), 0),
+    ("falling past row 9 in the air (no ground yet)", scene([6, 7, 8, 9], edit=E(10, 9)), 0),
+    ("one decision after a fast landing with enemy, still standing: let go", scene([8, 9, 10, 10], edit=E(10, 9)), 0),
+    ("two decisions after: jump", scene([9, 10, 10, 10], edit=E(10, 9)), 1),
+    ("one decision after a fast landing, enemy only now within 2: jump",
+     np.stack([scene([8, 9, 10, 10], edit=E(10, 10))[k] if k < 3 else scene([8, 9, 10, 10], edit=E(10, 9))[3] for k in range(4)]), 1),
+    ("one decision after a fast landing at a pipe: jump (as before)", scene([8, 9, 10, 10], edit=pipe(9, 4)), 1),
+    ("one decision after a slow landing (rows 9,9,10,10) with enemy: jump", scene([9, 9, 10, 10], edit=E(10, 9)), 1),
+    ("one decision after a 2-row landing (rows 7,8,10,10) with enemy: jump", scene([7, 8, 10, 10], edit=E(10, 9)), 1),
+    ("walking, enemy 2 ahead: jump", scene([10] * 4, edit=E(10, 9)), 1),
+    ("walking, two enemies: jump", scene([10] * 4, edit=both(E(10, 8), E(10, 9))), 1),
+    ("landing on a pipe top's last column, rows 5,6,7,8: waits as before", scene([5, 6, 7, 8], edit=pipe(6, 2)), 0),
+    ("rising: hold", scene([10, 10, 9, 8]), 1),
+    ("falling in the air: 0", scene([5, 6, 7, 8]), 0),
+    ("landing rows 7,8,9,10 screen scrolled", scene([7, 8, 9, 10], cols=[7, 8, 7, 8], edit=E(10, 10)), 1),
+    ("fast landing at the lone brick with a pair at 2,4 (no walking before): jump at once", scene([7, 8, 9, 10], edit=both(block(7, 8), E(10, 9), E(10, 11))), 1),
+]
+sys.exit(1 if check(w, cases, names) else 0)
+EOF
+<python> work/test6.py work/try6.npz | grep -E "BAD|failures"; for tname in test5 test4 test3; do <python> work/$tname.py work/try6.npz | grep -E "BAD|failures"; done; <python> work/replay.py 4 work/try6.npz 400 | cut -c1-150
+#88 Write: <packet>\work\why6.md
+#89 Bash [background]: <python> mario_tool.py step work/try6.npz --reasoning work/why6.md --tokens unknown > work/step6.out 2>&1; echo exit $? >> work/step6.out
+#90 Bash: until grep -q "^exit" work/step6.out 2>/dev/null; do sleep 10; done; tail -3 work/step6.out; <python> - << 'EOF'
+import json
+c = json.load(open("work/calls.json"))
+c["6"] = json.load(open("work/try6.names.json"))["hidden"]
+json.dump(c, open("work/calls.json", "w"))
+EOF
+<python> work/analyze.py 6 | grep -v flag
+#91 Bash: <python> work/analyze.py 6 ep 0 9 | cut -c1-165; <python> work/compact.py 6 13 8 | cut -c1-125; <python> work/compact.py 6 15 8 | cut -c1-125
+#92 Bash: <python> work/compact.py 6 11 12 | cut -c1-125; echo; <python> work/compact.py 6 9 10 | cut -c1-125; echo; <python> work/compact.py 6 7 16 | cut -c1-125
+#93 Bash: for c in 2 4 6; do echo "== call $c"; <python> work/pair.py $c 1700 1840 111 1730 | cut -c1-140 | grep -v "no ground"; done 2>&1 | sort -k4 -t' ' | awk '{print}' | sort -u -k2,2n -k3,3 | head -80
+#94 Bash: <python> - << 'EOF'
+import sys
+sys.path.insert(0, "work")
+import numpy as np
+from analyze import load
+for call in (0, 4, 5, 6):
+    t, r = load(call)
+    pic, ep, x = t["picture"], t["episode"], t["x_before"]
+    nm = (pic == 3).sum(axis=(1, 2))
+    big = np.nonzero(nm >= 2)[0]
+    print(f"call {call}: decisions with 2 Mario cells: {len(big)}", sorted(set(ep[big].tolist()))[:10], "x range", (int(x[big].min()), int(x[big].max())) if len(big) else None)
+    lens = [e["length"] for e in r["episodes"]]
+    print("   longest game", max(lens), "decisions; ends:", {k: sum(e["end"] == k for e in r["episodes"]) for k in ("flag", "died", "time_limit")})
+EOF
+#95 Bash: <python> - << 'EOF'
+s = open("work/build6.py", encoding="utf-8").read()
+s = s.replace('"""Step 6 = step 5 + (H)', '"""Step 7 = step 6 + (I) jump over a pit from the second observation in its last column, not the first.\n\nStep 6 = step 5 + (H)')
+s = s.replace('''    net.out("jump", q1=1.0)
+    net.out("jumpE", q1=1.0)''', '''    # I. The pit jump. A jump released by a random action after k decisions is only 7 (k + 5) px long. From the
+    # first observation in the last ground column (Mario 0-7 px into it) the 3-wide pit needs 53-60 px: a
+    # release at decision 1 or 2 (and 3 for the first 4 px) falls in. One decision later (7-14 px into the column)
+    # it needs 46-53 px: only a release at decision 1 (and 2 for the first 4 px) falls in.
+    # "pwait{x}_{x2}": Mario stands in the last column before a pit (pit below-ahead) and in frame 2 the column
+    # ahead of him still had ground (he entered the last column during the last decision) -> cancel the drop
+    # trigger once (weight -1 against a jump unit of 1). Next decision frame 2 shows the pit ahead: no wait.
+    for x in range(0, 15):
+        for x2 in (x - 1, x, x + 1):
+            if x2 < 0 or x2 + 1 > 15:
+                continue
+            net.hidden(f"pwait{x}_{x2}", [cell("Mg", 10, x, 1.0), cell("PIT", 12, x + 1, 1.0),
+                                          cell("M2f", 10, x2, 1.0), cell("S2", 11, x2 + 1, 1.0)], -3.0)
+    # "over{x}": last chance if the jump at the second observation was taken away by a random action: Mario is
+    # still on the ground row but his column is already the pit (he stands on the edge with his back foot, up to
+    # about 4 px past it), ground right behind him, same row in frames 1 and 2 -> press.
+    for x in range(1, 16):
+        net.hidden(f"over{x}", [cell("Mair", 10, x, 1.0), cell("PIT", 12, x, 1.0), cell("S3", 11, x - 1, 1.0),
+                                ("sSTAB", 1.0)], -3.0)
+    net.out("jump", q1=1.0)
+    net.out("jumpE", q1=1.0)''')
+s = s.replace('''        if name.startswith("pitnow") or name.startswith("bnc"):
+            net.out(name, q1=10.0)''', '''        if name.startswith("pitnow") or name.startswith("bnc") or name.startswith("over"):
+            net.out(name, q1=10.0)
+        if name.startswith("pwait"):
+            net.out(name, q1=-1.0)''')
+s = s.replace('"work/try6.npz"', '"work/try7.npz"')
+open("work/build7.py", "w", encoding="utf-8").write(s)
+EOF
+<python> work/build7.py work/try7.npz && cat > work/test7.py << 'EOF'
+"""Hand-made maps for the additions of build7.py (pit jump one decision later)."""
+import sys
+
+import numpy as np
+
+from scenes import block, both, check, enemy, ground, load, pipe, pit, scene, stairs
+
+w, names = load(sys.argv[1] if len(sys.argv) > 1 else "work/try7.npz")
+E = enemy
+
+
+def frames(spec):
+    out = []
+    for (r, c), es in spec:
+        g = ground()
+        for e in es:
+            e(g)
+        g[r, c] = 3
+        out.append(g)
+    return np.stack(out)
+
+
+P = lambda a, b: pit(a, b)
+cases = [
+    ("just entered the last column (screen scrolled: pit 9-11 -> 8-10): wait", frames([((10, 7), [P(9, 11)]), ((10, 7), [P(9, 11)]), ((10, 7), [P(9, 11)]), ((10, 7), [P(8, 10)])]), 0),
+    ("just entered the last column (Mario's column 6 -> 7): wait", frames([((10, 6), [P(8, 10)]), ((10, 6), [P(8, 10)]), ((10, 6), [P(8, 10)]), ((10, 7), [P(8, 10)])]), 0),
+    ("second observation in the last column: jump", scene([10] * 4, edit=P(8, 10)), 1),
+    ("second observation, screen scrolled meanwhile (Mario 8 -> 7): jump", frames([((10, 8), [P(10, 12)]), ((10, 8), [P(10, 12)]), ((10, 8), [P(9, 11)]), ((10, 7), [P(8, 10)])]), 1),
+    ("just entered the last column, 2-wide pit: wait", frames([((10, 7), [P(9, 10)]), ((10, 7), [P(9, 10)]), ((10, 7), [P(9, 10)]), ((10, 7), [P(8, 9)])]), 0),
+    ("just entered the last column, enemy 2 ahead beyond... on the pit side none; enemy behind irrelevant: wait", frames([((10, 7), [P(9, 11), E(10, 3)])] * 3 + [((10, 7), [P(8, 10), E(10, 2)])]), 0),
+    ("fast landing in the last column: jump at once", scene([7, 8, 9, 10], edit=P(8, 10)), 1),
+    ("slow landing (2 rows) in the last column: waits (F)", scene([6, 7, 8, 10], edit=P(8, 10)), 0),
+    ("one decision after a landing in the last column: jump", scene([7, 8, 10, 10], edit=P(8, 10)), 1),
+    ("centre already over the pit, still on row 10, ground behind: press", frames([((10, 7), [P(8, 10)]), ((10, 7), [P(8, 10)]), ((10, 7), [P(8, 10)]), ((10, 7), [P(7, 9)])]), 1),
+    ("the same one decision later (still row 10): press", scene([10] * 4, edit=P(7, 9)), 1),
+    ("falling in the pit (row 11): 0", frames([((10, 7), [P(7, 9)]), ((10, 7), [P(7, 9)]), ((10, 7), [P(7, 9)]), ((11, 7), [P(7, 9)])]), 0),
+    ("in the air on row 10 over the middle of the pit (no ground behind): 0", scene([10] * 4, edit=P(6, 9)), 0),
+    ("walking, pit 2 ahead: 0", scene([10] * 4, edit=P(9, 11)), 0),
+    ("on the stair top before the pit (row 6), just entered the last column: jumps as before", frames([((6, 7), [stairs(5, 4, top=2), P(10, 11)])] * 3 + [((6, 7), [stairs(4, 4, top=2), P(9, 10)])][:0] + [((6, 7), [stairs(3, 4, top=2), P(8, 9)])]), 1),
+    ("on a pipe top, last column: jumps as before", scene([8] * 4, edit=pipe(6, 2)), 1),
+    ("pit jump, 1st decision: hold", scene([10, 10, 10, 9], edit=P(8, 10)), 1),
+    ("walking, nothing: 0", scene([10] * 4), 0),
+]
+sys.exit(1 if check(w, cases, names) else 0)
+EOF
+<python> work/test7.py work/try7.npz | cut -c1-140; for tname in test6 test5 test4 test3; do <python> work/$tname.py work/try7.npz | grep -E "BAD|failures"; done
+#96 Bash: <python> work/replay.py 6 work/try7.npz 400 > work/replay7.txt; head -1 work/replay7.txt; <python> - << 'EOF'
+import re
+from collections import Counter
+c = Counter()
+for line in open("work/replay7.txt"):
+    m = re.match(r"ep +(\d+) s +(\d+) x +(\d+) mario (\(.*?\)|None) +old (\d) new (\d)  (.*)", line)
+    if not m: continue
+    x = int(m.group(3)); feats = " ".join(sorted(set(re.sub(r"[0-9_]+", "", w) for w in m.group(7).split())))
+    c[(x // 50 * 50, m.group(5) + ">" + m.group(6), feats)] += 1
+for k in sorted(c): print(k, c[k])
+EOF
+grep -E "x 10[0-9][0-9]|x 13[0-9][0-9]" work/replay7.txt | head -8 | cut -c1-130
+#97 Write: <packet>\work\why7.md
+#98 Bash [background]: <python> mario_tool.py step work/try7.npz --reasoning work/why7.md --tokens unknown > work/step7.out 2>&1; echo exit $? >> work/step7.out
+#99 Bash: <python> - << 'EOF'
+import sys
+sys.path.insert(0, "work")
+import numpy as np
+from analyze import load, mario_pos, feats
+t, r = load(6)
+ep, x, act, pic, step, rnd = t["episode"], t["x_before"], t["action"], t["picture"], t["step"], t["random"]
+print("stairs-2 top: the T3 take-off (first action 1 with Mario on row 6, x 2405-2450) and the following x")
+cnt = 0
+for e in sorted(set(ep.tolist())):
+    idx = np.nonzero((ep == e) & (x >= 2395) & (x <= 2560))[0]
+    for j, i in enumerate(idx[:-1]):
+        p, q = mario_pos(pic[i]), mario_pos(pic[idx[j + 1]])
+        if p and q and p[0] == 6 and q[0] == 5 and act[i] == 1 and 2405 <= x[i] <= 2450:
+            xs = [int(x[k]) for k in idx[max(0, j - 4):j + 14]]
+            rows = "".join(format(mario_pos(pic[k])[0], "x") if mario_pos(pic[k]) else "-" for k in idx[max(0, j - 4):j + 14])
+            acts = "".join(str(int(a)) + ("*" if rr else "") for a, rr in zip(act[idx[max(0, j - 4):j + 14]], rnd[idx[max(0, j - 4):j + 14]]))
+            print(f"ep {e:2d} take-off x {x[i]} [{feats(t, i)}] x: {xs} rows {rows} acts {acts}")
+            cnt += 1
+            break
+print(cnt, "games")
+EOF
+#100 Bash: until grep -q "^exit" work/step7.out 2>/dev/null; do sleep 10; done; tail -3 work/step7.out; <python> - << 'EOF'
+import json
+c = json.load(open("work/calls.json"))
+c["7"] = json.load(open("work/try7.names.json"))["hidden"]
+json.dump(c, open("work/calls.json", "w"))
+EOF
+<python> work/analyze.py 7 | grep -v flag
+#101 Bash: <python> work/window.py 7 1070 1110 2 3 | cut -c1-120; <python> work/window.py 6 1070 1110 2 3 | cut -c1-120; <python> work/window.py 7 1340 1420 5 | cut -c1-120
+#102 Bash: <python> mario_tool.py status && for i in 01 02 03 04 05 06 07; do <python> -c "import json;r=json.load(open('log/steps/$i/record.json'));print(r['step'],r['call'],r['score'])"; done; ls work | tr '\n' ' '
+#103 Bash: <python> - << 'EOF'
+import numpy as np
+a = dict(np.load("log/steps/07/network.npz")); b = dict(np.load("work/try7.npz"))
+print("step 7 network equals work/try7.npz:", all((a[k] == b[k]).all() for k in a))
+print({k: (int((v != 0).sum()), v.size) for k, v in a.items()})
+used1 = int((np.abs(a["1.weight"]).sum(axis=(1, 2, 3)) > 0).sum()); used3 = int((np.abs(a["3.weight"]).sum(axis=(1, 2, 3)) > 0).sum()); used6 = int((np.abs(a["6.weight"]).sum(axis=1) > 0).sum())
+print("conv1 filters used", used1, "of 32; conv3", used3, "of 64; hidden units", used6, "of 512")
+EOF
+for tname in test7 test6 test4 test3; do <python> work/$tname.py log/steps/07/network.npz | grep -E "failures"; done

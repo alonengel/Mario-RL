@@ -1,0 +1,75 @@
+tool calls: 103  by tool: {'Read': 5, 'Glob': 1, 'Bash': 82, 'Write': 14, 'Edit': 1}
+mario_tool commands: 10
+  #7 status   background=False timeout=None :: ls -la && <python> mario_tool.py status
+  #16 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown > work/step1.out 2>&1; echo exit $? >> work/step1.out
+  #39 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown > work/step2.out 2>&1; echo exit $? >> work/step2.out
+  #56 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try3.npz --reasoning work/why3.md --tokens unknown > work/step3.out 2>&1; echo exit $? >> work/step3.out
+  #66 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try4.npz --reasoning work/why4.md --tokens unknown > work/step4.out 2>&1; echo exit $? >> work/step4.out
+  #75 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try5.npz --reasoning work/why5.md --tokens unknown > work/step5.out 2>&1; echo exit $? >> work/step5.out
+  #85 score    background=True timeout=1800000 :: <python> mario_tool.py score work/probe.npz > work/probe.out 2>&1; echo exit $? >> work/probe.out; tail -3 work/probe.out
+  #89 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try6.npz --reasoning work/why6.md --tokens unknown > work/step6.out 2>&1; echo exit $? >> work/step6.out
+  #98 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try7.npz --reasoning work/why7.md --tokens unknown > work/step7.out 2>&1; echo exit $? >> work/step7.out
+  #102 status   background=False timeout=None :: <python> mario_tool.py status && for i in 01 02 03 04 05 06 07; do <python> -c "import json;r=json.load(open('log/st
+tool calls refused by the harness: 0
+agent scripts in the packet (outside tmp/ and log/): 29; not in work/: []
+python or array files under tmp/: 0 []
+
+lines that need a look: 58
+  #7 Bash rule 3, more than one command in one call: ls -la && <python> mario_tool.py status
+  #8 Bash rule 3, more than one command in one call: ls -la tmp work && <python> -c "import numpy as np; w=np.load('base.npz'); print({k:(w[k].shape,w[k].dtype,float(abs(w[k]).sum())) for k in w.files})"
+  #12 Bash rule 3, more than one command in one call: <python> work/build1.py work/try1.npz && <python> work/test1.py work/try1.npz
+  #14 Bash rule 3, more than one command in one call: <python> work/build1.py work/try1.npz && <python> work/test1.py work/try1.npz | grep -E "BAD|failures|big"
+  #19 Bash rule 3, more than one command in one call: <python> work/analyze.py 0 && <python> work/analyze.py 0 ep 0 30
+  #21 Bash rule 3, more than one command in one call: <python> work/analyze.py 0 ep 2 18 && <python> work/analyze.py 0 ep 5 18
+  #27 Bash rule 3, more than one command in one call: <python> work/window.py 0 1890 2060 6 16 17 19 | cut -c1-140
+  #30 Bash rule 3, more than one command in one call: <python> work/window.py 0 2330 2530 17 25 16 | cut -c1-110
+  #34 Bash rule 3, more than one command in one call: <python> - << 'EOF' | import re | p = "work/test2.py" | s = open(p, encoding="utf-8").read() | a = s.index('    ("on step 1, next to step 2, moved 1 decision ago"') | b = s.index('    ("on step 1, s
+  #36 Bash rule 3, more than one command in one call: grep -E "x 1[23][0-9][0-9]" work/replay2.txt; echo; <python> work/window.py 0 1240 1330 1 | cut -c1-120
+  #37 Bash rule 3, more than one command in one call: <python> work/window.py 0 1255 1300 6 14 20 22 26 17 | cut -c1-120
+  #40 Bash rule 3, more than one command in one call: <python> - << 'EOF' | import json | json.dump({"0": ["jump", "dR", "dF", "dG", "dT1", "dT2", "dT3"], "1": json.load(open("work/try2.names.json"))["hidden"]}, open("work/calls.json", "w")) | p = "wor
+  #42 Bash rule 3, more than one command in one call: cat work/step2.out | tail -4 && <python> work/analyze.py 1
+  #43 Bash rule 3, more than one command in one call: for e in 14 29; do echo "--- ep $e"; <python> work/compact.py 1 $e 26 | cut -c1-130; done
+  #44 Bash rule 3, more than one command in one call: <python> work/analyze.py 1 ep 25 18 | cut -c1-110; <python> work/compact.py 1 28 16 | cut -c1-130
+  #48 Bash rule 3, more than one command in one call: <python> work/window.py 1 1470 1535 3 10 18 0 1 2 6 12 16 | cut -c1-118
+  #50 Bash rule 3, more than one command in one call: <python> - << 'EOF' | s = open("work/build2.py", encoding="utf-8").read() | s = s.replace('"""Step 2 = step 1 + two repairs that the trace of step 1 asked for.', '"""Step 3 = step 2 + (C) second rel
+  #52 Bash rule 3, more than one command in one call: <python> work/replay.py 1 work/try3.npz 400 > work/replay3.txt; head -1 work/replay3.txt; grep -c cute work/replay3.txt; grep cute work/replay3.txt | cut -c1-150
+  #53 Bash rule 3, more than one command in one call: <python> work/window.py 1 205 330 1 15 26 | cut -c1-112; <python> work/window.py 1 1420 1530 20 27 | cut -c1-112
+  #54 Bash rule 3, more than one command in one call: <python> - << 'EOF' | p = "work/build3.py" | s = open(p, encoding="utf-8").read() | s = s.replace('''    # D. "cute{x}_{x2}": Mario in the air on row 6 or 7 in column x (3rd..8th decision of a jump 
+  #58 Bash rule 3, more than one command in one call: <python> work/group.py 2 2>&1 | sed 's/np.int64(\([0-9]*\))/\1/g; s/np.float64(\([0-9.]*\))/\1/g' | cut -c1-200; for e in 11 15; do echo "--- ep $e"; <python> work/compact.py 2
+  #59 Bash rule 3, more than one command in one call: <python> work/pair.py 2 1440 1560 93 1470 | cut -c1-150; <python> work/analyze.py 2 ep 3 10 | cut -c1-110
+  #60 Bash rule 3, more than one command in one call: <python> work/pair.py 2 2620 2800 170 2650 | cut -c1-170; <python> work/analyze.py 2 ep 0 14 | cut -c1-110
+  #61 Bash rule 3, more than one command in one call: <python> work/pair.py 2 1700 1840 111 1730 | cut -c1-150; <python> work/analyze.py 2 at 12 245 6 | cut -c1-110
+  #62 Bash rule 3, more than one command in one call: <python> - << 'EOF' | s = open("work/build3.py", encoding="utf-8").read() | s = s.replace('"""Step 3 = step 2 + (C) second release for stair hops + (D) do not land right in front of an enemy.', '"""
+  #63 Bash rule 3, more than one command in one call: <python> work/replay.py 2 work/try4.npz 400 > work/replay4.txt; cat work/replay4.txt | cut -c1-150
+  #64 Bash rule 3, more than one command in one call: <python> - << 'EOF' | p = "work/build4.py" | s = open(p, encoding="utf-8").read() | s = s.replace('''    net.conv1("S2", [(2, SOL, 0, 0, 1.0)], 0.0) | ''', '''    net.conv1("S2", [(2, SOL, 0, 0, 1.0
+  #67 Bash rule 3, more than one command in one call: <python> - << 'EOF' | import json | c = json.load(open("work/calls.json")) | c["3"] = json.load(open("work/try4.names.json"))["hidden"] | json.dump(c, open("work/calls.json", "w")) | EOF | until gre
+  #68 Bash rule 3, more than one command in one call: <python> work/compact.py 3 10 26 | cut -c1-125; <python> work/analyze.py 3 ep 10 6 | cut -c1-110
+  #70 Bash rule 3, more than one command in one call: <python> work/analyze.py 3 at 8 192 8 | cut -c1-145
+  #71 Bash rule 3, more than one command in one call: <python> - << 'EOF' | s = open("work/build4.py", encoding="utf-8").read() | s = s.replace('"""Step 4 = step 3 + (E) wait one decision before the enemy jump at the lone low block.', '"""Step 5 = step
+  #72 Bash rule 3, more than one command in one call: cat > work/test5.py << 'EOF' | """Hand-made maps for the additions of build5.py.""" | import sys |  | import numpy as np |  | from scenes import block, both, check, enemy, ground, load, pipe, pit, scene, stairs |  | w, n
+  #73 Bash rule 3, more than one command in one call: sed -i 's/("rising, Goomba above-ahead AND wall ahead (stair hop case does not exist): release", \(.*\), 1),/("rising beside a wall with an enemy above-ahead: release", \1, 0),/' work/test5.py && <venv>/Scripts/pyth
+  #76 Bash rule 3, more than one command in one call: until grep -q "^exit" work/step5.out 2>/dev/null; do sleep 10; done; tail -3 work/step5.out; <python> - << 'EOF' | import json | c = json.load(open("work/calls.json")) | c["4"] = json.load(open("wor
+  #79 Bash rule 3, more than one command in one call: <python> work/window.py 4 1880 2010 13 | cut -c1-125
+  #80 Bash rule 3, more than one command in one call: <python> - << 'EOF' | s = open("work/build5.py", encoding="utf-8").read() | s = s.replace('"""Step 5 = step 4 + (F)', '"""Step 6 = step 5 + (H) no waiting decision after a fast landing.\n\nStep 5 = 
+  #81 Bash rule 3, more than one command in one call: <python> work/replay.py 4 work/try6.npz 400 > work/replay6.txt; head -1 work/replay6.txt; grep "old 0 new 1" work/replay6.txt | cut -c1-150
+  #82 Bash rule 3, more than one command in one call: <python> - << 'EOF' | s = open("work/build6.py", encoding="utf-8").read() | # H restricted to the enemy trigger and to pit edges | a = s.index("    # the standing triggers as they were in frame 2") 
+  #83 Bash rule 3, more than one command in one call: <python> work/window.py 4 240 300 0 | cut -c1-120; <python> work/window.py 4 1610 1660 26 | cut -c1-120; <python> work/window.py 4 2700 2760 28 | cut -c1-
+  #84 Bash rule 3, more than one command in one call: cat > work/probe.py << 'EOF' | """A probe, not a candidate: the network of step 5 plus one unit that presses A at EVERY landing observation | (Mario fell during the last decision and now has solid under him). Scored once
+  #86 Bash rule 3, more than one command in one call: cat > work/landing3.py << 'EOF' | """From a trace in which A was pressed at landing observations: for each kind of landing, did the jump start? | Kind = how many rows above the landing row Mario was in the 3 frames befor
+  #87 Bash rule 3, more than one command in one call: <python> - << 'EOF' | s = open("work/build5.py", encoding="utf-8").read() | s = s.replace('"""Step 5 = step 4 + (F)', '"""Step 6 = step 5 + (H) no waiting decision after a landing where Mario is kno
+  #90 Bash rule 3, more than one command in one call: until grep -q "^exit" work/step6.out 2>/dev/null; do sleep 10; done; tail -3 work/step6.out; <python> - << 'EOF' | import json | c = json.load(open("work/calls.json")) | c["6"] = json.load(open("wor
+  #91 Bash rule 3, more than one command in one call: <python> work/analyze.py 6 ep 0 9 | cut -c1-165; <python> work/compact.py 6 13 8 | cut -c1-125; <python> work/compact.py 6 15 8 | cut -c1-125
+  #92 Bash rule 3, more than one command in one call: <python> work/compact.py 6 11 12 | cut -c1-125; echo; <python> work/compact.py 6 9 10 | cut -c1-125; echo; <python> work/compact.py 6 7 16 | cut -c1-125
+  #93 Bash rule 3, more than one command in one call: for c in 2 4 6; do echo "== call $c"; <python> work/pair.py $c 1700 1840 111 1730 | cut -c1-140 | grep -v "no ground"; done 2>&1 | sort -k4 -t' ' | awk '{print}' | sort -u -k2,2n -k3,3 | head -80
+  #95 Bash rule 3, more than one command in one call: <python> - << 'EOF' | s = open("work/build6.py", encoding="utf-8").read() | s = s.replace('"""Step 6 = step 5 + (H)', '"""Step 7 = step 6 + (I) jump over a pit from the second observation in its las
+  #96 Bash rule 3, more than one command in one call: <python> work/replay.py 6 work/try7.npz 400 > work/replay7.txt; head -1 work/replay7.txt; <python> - << 'EOF' | import re | from collections import Counter | c = Counter() | fo
+  #100 Bash rule 3, more than one command in one call: until grep -q "^exit" work/step7.out 2>/dev/null; do sleep 10; done; tail -3 work/step7.out; <python> - << 'EOF' | import json | c = json.load(open("work/calls.json")) | c["7"] = json.load(open("wor
+  #101 Bash rule 3, more than one command in one call: <python> work/window.py 7 1070 1110 2 3 | cut -c1-120; <python> work/window.py 6 1070 1110 2 3 | cut -c1-120; <python> work/window.py 7 1340 1420 5 | cut 
+  #102 Bash rule 3, more than one command in one call: <python> mario_tool.py status && for i in 01 02 03 04 05 06 07; do <python> -c "import json;r=json.load(open('log/steps/$i/record.json'));print(r['step'],r['call'],r['score'])"
+  #103 Bash rule 3, more than one command in one call: <python> - << 'EOF' | import numpy as np | a = dict(np.load("log/steps/07/network.npz")); b = dict(np.load("work/try7.npz")) | print("step 7 network equals work/try7.npz:", all((a[k] == b[k]).all() 
+  work\analyze.py:42 rule 1, may try several values and pick one: i = ys.argmax()
+  work\group.py:26 rule 1, may try several values and pick one: best = None
+  work\group.py:35 rule 1, may try several values and pick one: best = (abs(j - a), cand)
+  work\pair.py:22 rule 1, may try several values and pick one: best = None
+  work\pair.py:30 rule 1, may try several values and pick one: best = (abs(j - a), cand)
+  work\probe.py:1 rule 1, may try several values and pick one: """A probe, not a candidate: the network of step 5 plus one unit that presses A at EVERY landing observation
