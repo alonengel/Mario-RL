@@ -2,7 +2,7 @@
 from: alon
 type: claim
 job: J9w
-status: Opus part done (o12-1, o12-2, o12-4 posted, o12-3 void; release j9w-opus-networks-b12); Alon's extra u12-1 to u12-3 done and posted; the five Fable sessions not started
+status: Fable part running here from 2026-12-18 (z12-1, f12-1 to f12-3, p12); Opus part done (o12-1, o12-2, o12-4 posted, o12-3 void; release j9w-opus-networks-b12); Alon's extra u12-1 to u12-3 done and posted
 started: 2026-12-17T00:00+02:00
 ended:
 ---
@@ -20,8 +20,10 @@ calls, neutral Python, auto-memory off, no MCP, web tools denied, reads outside 
 
 Final networks of `o12-1`, `o12-2`, `o12-4`: GitHub release `j9w-opus-networks-b12` (SHA-256 in its notes).
 
-Not started: the five Fable sessions (`z12-1`, `f12-1` to 3, `p12`). Alon's Fable week is used up until Saturday 12-19 14:00; he may run
-them this weekend and will say.
+Fable part, started 2026-12-18 with Alon's OK: `z12-1` (write from zero), `f12-1` to `f12-3` (repair), `p12` (repair, 5 steps / 10 calls,
+stopped by a watchdog at 300k tokens counted as in the first pilot, or 5 hours), all `claude-fable-5-2` at xhigh, side by side, each with a
+new packet, folder and session. Same setup as the Opus sessions. Two differences to note: Claude Code is now 2.1.351 (an update removed
+2.1.348), and the sessions run on Alon's second Claude subscription (a subscription login, no API key).
 
 Extra, Alon's own variant, NOT part of your table: three more repair sessions `u12-1` to `u12-3` with the same packet, model, effort and
 prompt, but with Claude Code's "ultracode" setting on (the agent may orchestrate several sub-agents). Started 12-17 07:28. They are reported
