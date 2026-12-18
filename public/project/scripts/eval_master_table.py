@@ -591,7 +591,7 @@ def fill_test7(jobs: list[dict]) -> list[dict]:
                          "n_networks": len(ms), "n_networks_planned": len(per),
                          "episodes_per_network": f"{len(lvs)} levels x random {acts}",
                          "per_network": ";".join(f"{n}={v:.3f}" for n, v in sorted(sc.items()))})
-        if cell in ("G", "H"):
+        if cell in ("G", "H", "J"):
             sc = {n: mean([v[l] for l in TEST_LEVELS]) for n, v in per.items()}
             ms = list(sc.values())
             rows.append({"cell": cell, "group": group, "mode": mode, "level": "test7_distance", "condition": cond,
