@@ -1,0 +1,1154 @@
+segment 1: program 2.1.351, permission mode auto, MCP servers 0, model ['claude-fable-5-2'], 110 tool calls
+#1 Read: <packet>\README.md
+#2 Glob: **/*
+#3 Read: <packet>\mario_tool.py
+#4 Read: <packet>\grid.py
+#5 Read: <packet>\config.json
+#6 Read: <packet>\requirements.txt
+#7 Bash: ls -la && <python> mario_tool.py status
+#8 Bash [background]: <python> mario_tool.py baseline > work/baseline_out.txt 2>&1
+#9 Bash: ls -la tmp work
+#10 Bash: cat work/baseline_out.txt; ls log 2>/dev/null && ls log/calls 2>/dev/null
+#11 Bash: mkdir -p work && cat > work/look0.py << 'EOF'
+import numpy as np, sys
+t = np.load("log/calls/000/trace.npz")
+print({k: (t[k].shape, t[k].dtype) for k in t.files})
+ep, step, x, act, rnd, pic = t["episode"], t["step"], t["x_before"], t["action"], t["random"], t["picture"]
+CH = np.array(list(".#eM"))
+def show(p):
+    return "\n".join("".join(CH[row]) for row in p)
+# episode 0: print every few frames
+for e in [0]:
+    idx = np.flatnonzero(ep == e)
+    print("episode", e, "n", len(idx), "steps", step[idx[0]], step[idx[-1]])
+    for i in idx[::3]:
+        print(f"--- step {step[i]} x {x[i]} act {act[i]} rnd {rnd[i]}")
+        print(show(pic[i]))
+# stats on Mario's cell
+rows, cols = [], []
+for i in range(len(ep)):
+    ys, xs = np.nonzero(pic[i] == 3)
+    if len(ys):
+        rows.append(ys.max()); cols.append(xs[0])
+    else:
+        rows.append(-1); cols.append(-1)
+rows, cols = np.array(rows), np.array(cols)
+print("mario col hist", np.unique(cols, return_counts=True))
+print("mario row hist", np.unique(rows, return_counts=True))
+# col as function of x
+for lo in range(0, 700, 40):
+    m = (x >= lo) & (x < lo + 40)
+    if m.any():
+        print(lo, np.unique(cols[m], return_counts=True))
+EOF
+<python> work/look0.py
+#12 Bash: cat > work/look1.py << 'EOF'
+import numpy as np, sys
+t = np.load("log/calls/000/trace.npz")
+ep, step, x, act, rnd, pic = t["episode"], t["step"], t["x_before"], t["action"], t["random"], t["picture"]
+def mario(p):
+    ys, xs = np.nonzero(p == 3)
+    return (int(ys.max()), int(xs[0]), len(ys)) if len(ys) else (-1, -1, 0)
+def enemies(p):
+    ys, xs = np.nonzero(p == 2)
+    return [(int(a), int(b)) for a, b in zip(ys, xs)]
+e = int(sys.argv[1]); lo = int(sys.argv[2]); hi = int(sys.argv[3])
+idx = np.flatnonzero(ep == e)
+prev = None
+for i in idx:
+    if not (lo <= step[i] <= hi): continue
+    r, c, n = mario(pic[i])
+    # column of first wall right of mario in his row, and ground below
+    row = pic[i][r] if r >= 0 else None
+    wall = next((j - c for j in range(c + 1, 16) if row[j] == 1), None) if r >= 0 else None
+    print(f"st {step[i]:4d} x {x[i]:4d} dx {'' if prev is None else x[i]-prev:>3} a {act[i]} {'R' if rnd[i] else ' '} mario r{r} c{c} n{n} wall+{wall} en {enemies(pic[i])}")
+    prev = x[i]
+EOF
+<python> work/look1.py 4 0 140
+#13 Bash: cat > work/look2.py << 'EOF'
+import numpy as np, sys
+t = np.load("log/calls/000/trace.npz")
+ep, step, x, act, rnd, pic = t["episode"], t["step"], t["x_before"], t["action"], t["random"], t["picture"]
+def mario(p):
+    ys, xs = np.nonzero(p == 3)
+    return (int(ys.max()), int(xs[0])) if len(ys) else (-1, -1)
+M = np.array([mario(p) for p in pic])
+# all presses: print row sequence for following 16 decisions
+n = len(ep)
+cnt = 0
+for i in range(n):
+    if act[i] == 1 and (i == 0 or act[i-1] == 0 or ep[i-1] != ep[i]):
+        j = i
+        seq = []
+        while j < n and ep[j] == ep[i] and j < i + 18:
+            seq.append(f"{M[j][0]}{'A' if act[j] else ''}")
+            j += 1
+        xs = [int(x[k]) for k in range(i, min(j, i + 18))]
+        print(f"ep {ep[i]:2d} st {step[i]:4d} x {x[i]:4d}  rows: {' '.join(seq)}   dx: {[xs[k+1]-xs[k] for k in range(len(xs)-1)]}")
+        cnt += 1
+print(cnt)
+EOF
+<python> work/look2.py | head -150
+#14 Bash: cat > work/look3.py << 'EOF'
+import numpy as np
+t = np.load("log/calls/000/trace.npz")
+ep, step, x, act, rnd, pic = t["episode"], t["step"], t["x_before"], t["action"], t["random"], t["picture"]
+CH = np.array(list(".#eM"))
+show = lambda p: "\n".join("".join(CH[row]) for row in p)
+print("frames with non-solid ground cells:", int((pic[:, 11:13, :] != 1).any(axis=(1, 2)).sum()))
+print("classes in rows 11,12:", np.unique(pic[:, 11:13, :]))
+# big mario ever?
+nm = (pic == 3).sum(axis=(1, 2))
+print("mario cell count hist", np.unique(nm, return_counts=True))
+# where are enemies relative to rows
+ys, = np.nonzero((pic == 2).any(axis=(1, 2)))
+er = np.concatenate([np.nonzero(pic[i] == 2)[0] for i in ys])
+print("enemy rows hist", np.unique(er, return_counts=True))
+# show some frames around pipes: ep 4 steps 725..740
+for e, s0, s1 in [(4, 724, 742)]:
+    for i in np.flatnonzero((ep == e) & (step >= s0) & (step <= s1)):
+        print(f"--- ep {e} step {step[i]} x {x[i]} act {act[i]} rnd {rnd[i]}")
+        print(show(pic[i]))
+EOF
+<python> work/look3.py
+#15 Write: <packet>\work\netlib.py
+#16 Write: <packet>\work\design1.py
+#17 Write: <packet>\work\check1.py
+#18 Bash: <python> work/design1.py && <python> work/check1.py work/try1.npz
+#19 Bash: cat > work/replay.py << 'EOF'
+"""Show what a design would decide on the recorded maps of a call (the game itself is not re-played)."""
+import sys
+import numpy as np
+sys.path.insert(0, "work"); sys.path.insert(0, ".")
+from netlib import stacks_from_trace
+from check1 import net_actions
+path, call, e, lo, hi = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5])
+w = dict(np.load(path))
+units = np.load(path.replace(".npz", "_units.npy"), allow_pickle=True)
+idx, stacks, t = stacks_from_trace(f"log/calls/{call}/trace.npz")
+a, q, h = net_actions(w, stacks)
+ep, step, x, act, rnd, pic = t["episode"], t["step"], t["x_before"], t["action"], t["random"], t["picture"]
+for k, i in enumerate(idx):
+    if ep[i] != e or not (lo <= step[i] <= hi):
+        continue
+    p = pic[i]
+    ys, xs = np.nonzero(p == 3)
+    m = (int(ys.max()), int(xs[ys.argmax()])) if len(ys) else None
+    en = [(int(y), int(xx)) for y, xx in zip(*np.nonzero(p == 2))]
+    fired = [f"{units[u][0]}@{units[u][1]},{units[u][2]}={h[k][u]:.0f}" for u in np.flatnonzero(h[k] > 0)]
+    print(f"st {step[i]:4d} x {x[i]:4d} played {act[i]}{'R' if rnd[i] else ' '} | design {int(a[k])} {fired} | mario {m} en {en}")
+EOF
+<python> work/replay.py work/try1.npz 000 4 30 70
+#20 Write: <packet>\work\why1.md
+#21 Bash [background]: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown > work/step1_out.txt 2>&1
+#22 Write: <packet>\work\deaths.py
+#23 Bash: cp work/try1_units.npy work/units_001.npy && sleep 240; cat work/step1_out.txt
+#24 Bash: <python> work/deaths.py 001 14 5 12 13 15 27 2>&1 | head -150
+#25 Bash: <python> work/deaths.py 001 16 15 27 3 16 29 2>&1 | grep -v "^ep  [0-9] \|^ep [12][0-9] " | head -230; <python> work/deaths.py 001 0 | grep "^ep" | grep -v flag
+#26 Bash: <python> work/deaths.py 001 14 22 19 25 18 2>&1 | grep -v "^ep  [0-9] \|^ep [12][0-9] " | head -200
+#27 Bash: <python> work/deaths.py 001 22 1 4 24 2>&1 | grep -v "^ep  [0-9] \|^ep [12][0-9] " | head -200
+#28 Bash: <python> work/deaths.py 001 26 6 7 28 2>&1 | grep -v "^ep  [0-9] \|^ep [12][0-9] " | head -150
+#29 Bash: cat > work/jumps.py << 'EOF'
+"""Empirical jump table from a trace: for every jump that starts on the ground row 10 and ends on row 10,
+group by the action sequence while rising and show the row sequences. Statistics only."""
+import sys
+from collections import Counter, defaultdict
+import numpy as np
+call = sys.argv[1]
+t = np.load(f"log/calls/{call}/trace.npz")
+ep, step, x, act, pic = t["episode"], t["step"], t["x_before"], t["action"], t["picture"]
+def mrow(p):
+    ys = np.nonzero(p == 3)[0]
+    return int(ys.max()) if len(ys) else -1
+rows = np.array([mrow(p) for p in pic])
+n = len(ep)
+table = defaultdict(Counter)
+i = 1
+while i < n - 1:
+    if ep[i] == ep[i-1] == ep[min(i+1, n-1)] and rows[i] == 10 and rows[i-1] == 10 and act[i] == 1 and rows[i+1] == 9:
+        j = i + 1
+        while j < n and ep[j] == ep[i] and rows[j] != 10 and rows[j] != -1 and j - i < 30:
+            j += 1
+        if j < n and ep[j] == ep[i] and rows[j] == 10:
+            seq = rows[i:j+1]
+            acts = act[i:j]
+            # number of leading A decisions
+            k = 0
+            while k < len(acts) and acts[k] == 1:
+                k += 1
+            dx = x[j] - x[i]
+            table[k][(tuple(int(v) for v in seq), int(dx))] += 1
+        i = j
+    else:
+        i += 1
+for k in sorted(table):
+    print(f"== {k} leading A decisions: {sum(table[k].values())} jumps")
+    for (seq, dx), c in table[k].most_common(8):
+        print(f"   x{c:3d} air {len(seq)-1:2d} dx {dx:4d} rows {' '.join(map(str, seq))}")
+EOF
+<python> work/jumps.py 001
+#30 Bash: cat > work/zone.py << 'EOF'
+"""Print the decisions of chosen episodes inside an x range. usage: zone.py CALL x0 x1 ep [ep ...]"""
+import sys
+import numpy as np
+call, x0, x1 = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+eps = [int(a) for a in sys.argv[4:]]
+t = np.load(f"log/calls/{call}/trace.npz")
+ep, step, x, act, rnd, pic, hid = (t[k] for k in ("episode", "step", "x_before", "action", "random", "picture", "hidden"))
+try:
+    units = np.load(f"work/units_{call}.npy", allow_pickle=True)
+except OSError:
+    units = None
+for e in eps:
+    print("=== episode", e)
+    for i in np.flatnonzero((ep == e) & (x >= x0) & (x <= x1)):
+        p = pic[i]
+        ys, xs = np.nonzero(p == 3)
+        m = (int(ys.max()), int(xs[ys.argmax()])) if len(ys) else None
+        en = [(int(a), int(b)) for a, b in zip(*np.nonzero(p == 2))]
+        fired = "" if units is None else " ".join(f"{units[u][0]}@{units[u][1]},{units[u][2]}" for u in np.flatnonzero(hid[i] > 0))
+        col = ""
+        if m:  # height of the solid column under/ahead of Mario: top solid row in cols c-1..c+4
+            tops = []
+            for cc in range(m[1] - 1, min(16, m[1] + 5)):
+                s = np.nonzero(p[:, cc] == 1)[0]
+                tops.append(str(int(s.min())) if len(s) else "--")
+            col = "tops[c-1..c+4] " + " ".join(tops)
+        print(f"st {step[i]:4d} x {x[i]:4d} a {act[i]}{'R' if rnd[i] else ' '} mario {m} {col} en {en} {fired}")
+EOF
+<python> work/zone.py 001 2330 2540 0 2
+#31 Bash: cat > work/zone2.py << 'EOF'
+"""Compact view of jumps inside an x range for all episodes: press position, enemy offsets at press, A count, landing."""
+import sys
+import numpy as np
+call, x0, x1 = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+t = np.load(f"log/calls/{call}/trace.npz")
+ep, step, x, act, rnd, pic = (t[k] for k in ("episode", "step", "x_before", "action", "random", "picture"))
+def mario(p):
+    ys, xs = np.nonzero(p == 3)
+    return (int(ys.max()), int(xs[ys.argmax()])) if len(ys) else None
+def en_rel(p, m):
+    return sorted((int(b) - m[1], int(a)) for a, b in zip(*np.nonzero(p == 2)))
+for e in range(30):
+    idx = np.flatnonzero((ep == e) & (x >= x0) & (x <= x1))
+    if len(idx) == 0:
+        continue
+    last = np.flatnonzero(ep == e)[-1]
+    died_here = x0 <= x[last] <= x1
+    out = []
+    prev_row = None
+    for i in idx:
+        m = mario(pic[i])
+        if m is None:
+            out.append("gone"); break
+        tag = f"{'A' if act[i] else '.'}{'r' if rnd[i] else ''}"
+        out.append(f"{x[i]}:{m[0]}{tag}[{' '.join(str(d) for d, r in en_rel(pic[i], m) if -1 <= d <= 8)}]")
+    print(f"ep {e:2d} {'DIED' if died_here else 'ok  '} " + " ".join(out))
+EOF
+<python> work/zone2.py 001 1900 2030 | cut -c1-900
+#32 Bash: <python> work/zone2.py 001 1436 1560 | cut -c1-700
+#33 Bash: <python> work/zone2.py 001 610 760 | cut -c1-620 | head -40; <python> -c "
+import numpy as np
+t=np.load('log/calls/001/trace.npz'); pic=t['picture']
+cols=[]; 
+for p in pic:
+    ys,xs=np.nonzero(p==3)
+    cols.append(int(xs[0]) if len(xs) else -1)
+cols=np.array(cols); x=t['x_before']
+print('col hist', np.unique(cols, return_counts=True))
+for lo in range(0,3200,400):
+    m=(x>=lo)&(x<lo+400)&(cols>=0)
+    print(lo, np.unique(cols[m], return_counts=True))
+nm=(pic==3).sum(axis=(1,2)); print('mario cells', np.unique(nm, return_counts=True))
+"
+#34 Bash: <python> work/zone2.py 001 2640 2800 | cut -c1-560 | head -14; echo; <python> work/zone2.py 001 1640 1760 | cut -c1-430 | head -8; echo; <python> work/zone2.py 001 255 345 | cut -c1-330 | head -8
+#35 Write: <packet>\work\design2.py
+#36 Write: <packet>\work\check2.py
+#37 Bash: <python> work/design2.py && <python> work/check2.py design2 work/try2.npz 000 001
+#38 Bash: cat > work/replay2.py << 'EOF'
+"""What a design would decide on the recorded maps of a call, next to what was played (the game is not re-played).
+usage: replay2.py NPZ CALL x0 x1 ep [ep ...]"""
+import sys
+import numpy as np, torch
+sys.path.insert(0, "work"); sys.path.insert(0, ".")
+from mario_tool import forward
+from netlib import stacks_from_trace
+path, call, x0, x1 = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+eps = [int(a) for a in sys.argv[5:]]
+w = dict(np.load(path)); units = np.load(path.replace(".npz", "_units.npy"), allow_pickle=True)
+idx, stacks, t = stacks_from_trace(f"log/calls/{call}/trace.npz")
+ep, step, x, act, rnd, pic = (t[k] for k in ("episode", "step", "x_before", "action", "random", "picture"))
+sel = np.flatnonzero(np.isin(ep[idx], eps) & (x[idx] >= x0) & (x[idx] <= x1))
+with torch.no_grad():
+    q, h = forward({k: torch.from_numpy(v) for k, v in w.items()}, torch.from_numpy(stacks[sel]))
+a = (q[:, 1] > q[:, 0]).numpy(); h = h.numpy()
+last = None
+for k, j in enumerate(sel):
+    i = idx[j]
+    if ep[i] != last:
+        print("=== episode", ep[i]); last = ep[i]
+    p = pic[i]
+    ys, xs = np.nonzero(p == 3)
+    m = (int(ys.max()), int(xs[ys.argmax()])) if len(ys) else None
+    en = sorted((int(b) - m[1], int(aa)) for aa, b in zip(*np.nonzero(p == 2))) if m else []
+    fired = " ".join(f"{units[u][0]}" for u in np.flatnonzero(h[k][:len(units)] > 0))
+    pits = [c - m[1] for c in range(16) if p[12, c] == 0 and p[11, c] == 0] if m else []
+    print(f"st {step[i]:4d} x {x[i]:4d} played {act[i]}{'R' if rnd[i] else ' '} design {int(a[k])} {fired:18s} mario {m} en(dc,row) {[e for e in en if -2 <= e[0] <= 8]} pit dc {pits}")
+EOF
+<python> work/replay2.py work/try2.npz 001 1900 2012 7 8
+#39 Bash: <python> work/replay2.py work/try2.npz 001 1060 1150 0 18 | head -40; <python> work/replay2.py work/try2.npz 001 1310 1420 13 27 | head -40
+#40 Bash: <python> work/replay2.py work/try2.npz 001 2340 2480 0 2 | cut -c1-150
+#41 Bash: <python> work/zone2.py 001 760 925 | cut -c1-640 | head -12
+#42 Bash: <python> work/zone2.py 001 1190 1345 | cut -c1-520 | head -10; echo; <python> work/zone.py 001 1225 1300 0 | cut -c1-140
+#43 Write: <packet>\work\design2.py
+#44 Bash: <python> work/design2.py && <python> work/check2.py design2 work/try2.npz 000 001
+#45 Bash: cat > work/diffplay.py << 'EOF'
+"""Where would a new design decide differently from what the logged network played? (recorded maps of one call;
+random decisions excluded). usage: diffplay.py NPZ CALL"""
+import sys
+from collections import Counter
+import numpy as np, torch
+sys.path.insert(0, "work"); sys.path.insert(0, ".")
+from mario_tool import forward
+from netlib import stacks_from_trace
+path, call = sys.argv[1], sys.argv[2]
+w = dict(np.load(path)); units = np.load(path.replace(".npz", "_units.npy"), allow_pickle=True)
+old_units = np.load(f"work/units_{call}.npy", allow_pickle=True)
+idx, stacks, t = stacks_from_trace(f"log/calls/{call}/trace.npz")
+ep, step, x, act, rnd, pic, hid = (t[k] for k in ("episode", "step", "x_before", "action", "random", "picture", "hidden"))
+with torch.no_grad():
+    q, h = forward({k: torch.from_numpy(v) for k, v in w.items()}, torch.from_numpy(stacks))
+a = (q[:, 1] > q[:, 0]).numpy().astype(int); h = h.numpy()
+old_a = (t["q"][idx, 1] > t["q"][idx, 0]).astype(int)       # what the logged network wanted (also on random steps)
+d = np.flatnonzero(a != old_a)
+print("decisions", len(idx), "different", len(d), "new presses", int((a[d] == 1).sum()), "new releases", int((a[d] == 0).sum()))
+kinds = Counter()
+for k in d:
+    i = idx[k]
+    new = "+".join(sorted({units[u][0] for u in np.flatnonzero(h[k][:len(units)] > 0)})) or "-"
+    old = "+".join(sorted({old_units[u][0] for u in np.flatnonzero(hid[i][:len(old_units)] > 0)})) or "-"
+    kinds[(old, new)] += 1
+for (old, new), c in kinds.most_common():
+    print(f"  logged [{old}] -> new [{new}]: {c}")
+if len(sys.argv) > 3:
+    want = sys.argv[3]
+    shown = 0
+    for k in d:
+        i = idx[k]
+        new = "+".join(sorted({units[u][0] for u in np.flatnonzero(h[k][:len(units)] > 0)})) or "-"
+        old = "+".join(sorted({old_units[u][0] for u in np.flatnonzero(hid[i][:len(old_units)] > 0)})) or "-"
+        if f"{old}>{new}" == want and shown < 25:
+            p = pic[i]; ys, xs = np.nonzero(p == 3)
+            m = (int(ys.max()), int(xs[ys.argmax()])) if len(ys) else None
+            en = sorted((int(b) - m[1], int(aa)) for aa, b in zip(*np.nonzero(p == 2))) if m else []
+            prev = [tuple(int(v[0]) for v in np.nonzero(pic[i - j] == 3)) for j in (1, 2, 3)]
+            print(f"    ep {ep[i]} st {step[i]} x {x[i]} mario {m} prev(row,col) {prev} en {[e for e in en if -2 <= e[0] <= 9]}")
+            shown += 1
+EOF
+<python> work/diffplay.py work/try2.npz 001
+#46 Bash: <python> work/diffplay.py work/try2.npz 001 "hold>-" | tail -26; <python> work/diffplay.py work/try2.npz 001 "press>-" | tail -25 | cut -c1-150
+#47 Bash: sed -i 's/^NEAR, ZONE, BEYOND = (0, 1, 2), (3, 4, 5), (6, 7, 8)   # enemy columns ahead of Mario/NEAR, ZONE, BEYOND = (0, 1, 2), (3, 4, 5), (6,)   # enemy columns ahead of Mario/' work/design2.py && grep -n "^NEAR" work/design2.py && <python> work/design2.py && <python> work/check2.py design2 work/try2.npz 001 | grep -E "TOTAL|ACTION" && <python> work/diffplay.py work/try2.npz 001 "hold>-" | cut -c1-170
+#48 Read: <packet>\work\design2.py
+#49 Bash: cat > work/patch2.py << 'EOF'
+import re
+p = "work/design2.py"
+s = open(p, encoding="utf-8").read()
+s = s.replace('''NEAR, ZONE, BEYOND = (0, 1, 2), (3, 4, 5), (6,)   # enemy columns ahead of Mario
+W_NEAR, W_ZONE, W_BEYOND = 1, 5, -2
+PIT_AHEAD = (0, 1, 2, 3)
+''', '''NEAR, ZONE, NEXT = (0, 1, 2), (3, 4, 5), 6        # enemy columns ahead of Mario
+W_NEAR, W_ZONE = 1, 5
+PIT_AHEAD = (0, 1, 2, 3)
+PITPRESS_ROWS = range(5, 11)   # rows from which a pit is ever jumped (ground = 10, top of the stairs = 6)
+LETGO_ROWS = range(5, 10)      # rows of a Mario who is rising from the ground
+''')
+s = s.replace('''            # PIT PRESS: one decision ago I stood at (r, c) and the next column had no ground already then
+            n.rule("pitpress", "G1", r, c, [("PIT1", 12, c + 1, 1)])
+            # HOLD for enemies while rising (enemies in my row or up to 6 rows below):
+            #   one 3-5 cells ahead -> hold (letting go now would bring me down just in front of it)
+            #   one 0-2 cells ahead -> hold (not yet past it), unless another one is 6-8 cells ahead: then let go,
+            #                          come down between the two groups and jump again
+            terms = [("E", r + dr, c + dc, wt) for dr in EROWS
+                     for cols, wt in ((NEAR, W_NEAR), (ZONE, W_ZONE), (BEYOND, W_BEYOND)) for dc in cols]
+            n.rule("holden", "AH", r, c, terms)
+''', '''            # PIT PRESS: one decision ago I stood at (r, c) and the next column had no ground already then
+            if r in PITPRESS_ROWS:
+                n.rule("pitpress", "G1", r, c, [("PIT1", 12, c + 1, 1)])
+            # HOLD for enemies while rising (enemies in my row or up to 6 rows below):
+            #   one 0-2 cells ahead -> hold (not yet past it)
+            #   one 3-5 cells ahead -> hold (letting go now would bring me down just in front of it)
+            terms = [("E", r + dr, c + dc, wt) for dr in EROWS for cols, wt in ((NEAR, W_NEAR), (ZONE, W_ZONE)) for dc in cols]
+            n.rule("holden", "AH", r, c, terms)
+            # LET GO (output weight -10, overrules the holds): rising, an enemy 0-2 cells ahead AND another one exactly
+            #   6 cells ahead, none 3-5 ahead, open ground in between (no solid in row 10 in the next 5 columns) and
+            #   no pit near: come down between the two groups and jump again, instead of flying on into the second one.
+            if r in LETGO_ROWS:
+                terms = [("E", r + dr, c + dc, 1) for dr in EROWS for dc in NEAR]
+                terms += [("E", r + dr, c + NEXT, 2) for dr in EROWS]
+                terms += [("E", r + dr, c + dc, -3) for dr in EROWS for dc in ZONE]
+                terms += [("S", 10, c + dc, -3) for dc in range(1, 6)]
+                terms += [("PIT", 12, c + d, -3) for d in PIT_AHEAD]
+                n.rule("letgo", "AH", r, c, terms, out_weight=-10.0, bias=-2.0)
+''')
+s = s.replace('''    out = dict(wall=False, wallhold=False, press=False, pitpress=False, holden=False, holdpit=False)
+''', '''    out = dict(wall=False, wallhold=False, press=False, pitpress=False, holden=False, holdpit=False, letgo=False)
+''')
+s = s.replace('''            out["holden"] = ah and (W_NEAR * cnt(NEAR) + W_ZONE * cnt(ZONE) + W_BEYOND * cnt(BEYOND)) > 0
+''', '''            out["holden"] = ah and (cnt(NEAR) + cnt(ZONE)) > 0
+            if r in LETGO_ROWS:
+                wall10 = sum(at(S, 10, c + dc) for dc in range(1, 6))
+                pits = sum(pit(S, c + d) for d in PIT_AHEAD)
+                out["letgo"] = ah and (cnt(NEAR) + 2 * cnt((NEXT,)) - 3 * cnt(ZONE) - 3 * wall10 - 3 * pits - 2) > 0
+''')
+s = s.replace('''        if r in MR and c in MC:
+            g1 = at(S1, r + 1, c)''', '''        if r in PITPRESS_ROWS and c in MC:
+            g1 = at(S1, r + 1, c)''')
+open(p, "w", encoding="utf-8").write(s)
+EOF
+<python> work/patch2.py && grep -n "letgo\|PITPRESS_ROWS\|NEXT" work/design2.py | head -30
+#50 Bash: cat > work/patch2b.py << 'EOF'
+p = "work/design2.py"
+s = open(p, encoding="utf-8").read()
+s = s.replace("out_weight=-10.0, bias=-2.0)", "out_weight=-50.0, bias=-2.0)")
+s = s.replace("# LET GO (output weight -10, overrules the holds)", "# LET GO (output weight -50, overrules the holds)")
+s = s.replace('''if __name__ == "__main__":''', '''def action(o):
+    """the action that follows from the rules: any reason to press/hold, unless 'let go' overrules"""
+    return any(v for k, v in o.items() if k != "letgo") and not o["letgo"]
+
+
+if __name__ == "__main__":''')
+open(p, "w", encoding="utf-8").write(s)
+p = "work/check2.py"
+s = open(p, encoding="utf-8").read()
+s = s.replace("    want_a = np.array([any(r.values()) for r in refs])",
+              "    act_of = getattr(design, 'action', lambda r: any(r.values()))\n    want_a = np.array([act_of(r) for r in refs])")
+open(p, "w", encoding="utf-8").write(s)
+EOF
+<python> work/patch2b.py && <python> work/design2.py && <python> work/check2.py design2 work/try2.npz 000 001 && <python> work/diffplay.py work/try2.npz 001 "hold>letgo" | cut -c1-170
+#51 Bash: cat > work/check_targeted.py << 'EOF'
+"""Extra made-up maps that exercise the enemy-hold / let-go / pit rules of a design: Mario rising from the ground
+with enemies placed at chosen columns ahead, optional pipe, optional pit.  usage: check_targeted.py design2 work/try2.npz"""
+import importlib, sys
+import numpy as np, torch
+sys.path.insert(0, "work"); sys.path.insert(0, ".")
+from mario_tool import forward
+design = importlib.import_module(sys.argv[1]); path = sys.argv[2]
+w = dict(np.load(path)); units = np.load(path.replace(".npz", "_units.npy"), allow_pickle=True)
+labels = np.array([u[0] for u in units]); names = sorted(set(labels))
+rng = np.random.default_rng(7)
+N = 40000
+out = np.zeros((N, 4, 13, 16), np.uint8)
+for i in range(N):
+    g = np.zeros((13, 16), np.uint8); g[11:, :] = 1
+    c = int(rng.integers(3, 13))
+    floor = 10
+    if rng.random() < 0.25:                                   # a pipe / wall somewhere ahead
+        x = c + int(rng.integers(1, 7)); h = int(rng.integers(1, 5))
+        if x < 16: g[11 - h:11, x:x + 2] = 1
+    if rng.random() < 0.25:                                   # a pit somewhere ahead
+        x = c + int(rng.integers(0, 6))
+        if x < 16: g[11:, x:x + int(rng.integers(2, 4))] = 0
+    if rng.random() < 0.2:                                    # Mario stands/rises on a raised floor (stairs)
+        h = int(rng.integers(1, 5)); g[11 - h:11, max(0, c - 1):c + 1] = 1; floor = 10 - h
+    k = int(rng.integers(0, 6))                               # rows risen so far
+    rows = [floor - k]
+    for _ in range(3):
+        rows.append(min(floor, rows[-1] + int(rng.integers(0, 2))))
+    rows = [max(0, r) for r in rows]
+    ens = [c + int(d) for d in rng.choice(np.arange(-1, 9), size=int(rng.integers(0, 4)), replace=False)]
+    for f in range(4):
+        m = g.copy()
+        for ex in ens:
+            exx = ex + (f if rng.random() < 0.5 else 0)       # enemies drift between frames (older = further right)
+            if 0 <= exx < 16 and m[10, exx] == 0: m[10, exx] = 2
+        cc = int(np.clip(c + rng.integers(-1, 2), 0, 15)) if f else c
+        if m[rows[f], cc] != 1: m[rows[f], cc] = 3
+        elif f == 0: m[rows[f], cc] = 3
+        out[i, 3 - f] = m
+with torch.no_grad():
+    q, h = forward({k: torch.from_numpy(v) for k, v in w.items()}, torch.from_numpy(out))
+a = (q[:, 1] > q[:, 0]).numpy(); h = h.numpy()[:, :len(units)]
+refs = [design.ref(s) for s in out]
+tot = 0
+for nm in names:
+    want = np.array([r[nm] for r in refs]); got = (h[:, labels == nm] > 0).any(axis=1)
+    tot += int((want != got).sum())
+    print(f"  rule {nm:9s}: fires {int(want.sum()):6d}  disagree {int((want != got).sum())}")
+want_a = np.array([design.action(r) for r in refs])
+tot += int((want_a != a).sum())
+print(f"  ACTION: A in {int(want_a.sum())} of {N}, disagree {int((want_a != a).sum())}   TOTAL {tot}")
+EOF
+<python> work/check_targeted.py design2 work/try2.npz
+#52 Bash: <python> work/diffplay.py work/try2.npz 001 "->holden" | tail -26 | cut -c1-175; <python> work/diffplay.py work/try2.npz 001 "->holdpit" | tail -22 | cut -c1-150
+#53 Bash: <python> work/zone2.py 001 1736 1850 | cut -c1-470 | head -22
+#54 Bash: <python> work/replay2.py work/try2.npz 001 1926 1990 7 8 | cut -c1-165; <python> work/replay2.py work/try2.npz 001 675 735 11 | cut -c1-165
+#55 Write: <packet>\work\why2.md
+#56 Bash [background]: cp work/try2_units.npy work/units_002.npy && <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown > work/step2_out.txt 2>&1
+#57 Bash: sleep 420; cat work/step2_out.txt | tail -8
+#58 Bash: <python> work/deaths.py 002 0 | grep -v flag
+#59 Bash: <python> work/zone2.py 002 1900 2030 | cut -c1-900
+#60 Bash: <python> work/zone.py 002 1330 1440 1 5 15 18 | cut -c1-150
+#61 Bash: cat > work/pitpress_stats.py << 'EOF'
+"""For every decision where A was actually played while a 'pitpress' unit fired: where was Mario relative to the pit
+edge and did a jump start? (statistics from a recorded call)"""
+import sys
+import numpy as np
+call = sys.argv[1]
+t = np.load(f"log/calls/{call}/trace.npz")
+units = np.load(f"work/units_{call}.npy", allow_pickle=True)
+ep, step, x, act, rnd, pic, hid = (t[k] for k in ("episode", "step", "x_before", "action", "random", "picture", "hidden"))
+pp = np.array([u[0] == "pitpress" for u in units])
+edges = {1104: "pit1", 1376: "pit2", 2448: "pit3"}
+rows = []
+for i in np.flatnonzero((hid[:, :len(units)][:, pp] > 0).any(axis=1)):
+    if i + 1 >= len(ep) or ep[i + 1] != ep[i]:
+        continue
+    r0 = np.nonzero(pic[i] == 3)[0]; r1 = np.nonzero(pic[i + 1] == 3)[0]
+    if not len(r0) or not len(r1):
+        continue
+    edge = min(edges, key=lambda e: abs(e - x[i]))
+    jumped = r1.max() < r0.max()
+    rows.append((edges[edge], int(x[i]) - edge, int(act[i]), bool(rnd[i]), bool(jumped), int(ep[i]), int(step[i])))
+for name in ("pit1", "pit2", "pit3"):
+    sel = [r for r in rows if r[0] == name]
+    print(name, "pitpress events", len(sel))
+    for dx in sorted({r[1] for r in sel}):
+        s = [r for r in sel if r[1] == dx]
+        print(f"   x - edge = {dx:4d} (centre {dx+8:+d}): n {len(s)}, A played {sum(r[2] for r in s)}, jump started {sum(r[4] for r in s)}"
+              f"   {[(r[5], r[6]) for r in s if r[2] and not r[4]][:4]}")
+EOF
+<python> work/pitpress_stats.py 002
+#62 Bash: <python> work/zone.py 002 2380 2480 13 | cut -c1-150; <python> work/zone.py 002 610 670 22 | cut -c1-150; <python> work/zone.py 002 2680 2760 2 9 | cut -c1-170
+#63 Bash: <python> work/zone.py 002 400 612 22 | cut -c1-130 | awk 'NR<75'
+#64 Bash: <python> work/zone2.py 002 1478 1545 | cut -c1-330
+#65 Bash: cp work/design2.py work/design3.py && cat > work/patch3.py << 'EOF'
+p = "work/design3.py"
+s = open(p, encoding="utf-8").read()
+s = s.replace('"""Design 2.  Run from the packet folder:  python work/design2.py   -> work/try2.npz\nRules are explained in work/why2.md.',
+              '"""Design 3 = design 2 + three narrow additions.  python work/design3.py -> work/try3.npz\nRules are explained in work/why2.md and work/why3.md.')
+s = s.replace('''PITPRESS_ROWS = range(5, 11)   # rows from which a pit is ever jumped (ground = 10, top of the stairs = 6)
+LETGO_ROWS = range(5, 10)      # rows of a Mario who is rising from the ground
+''', '''PITPRESS_ROWS = range(6, 11)   # rows from which a pit is ever jumped (ground = 10, top of the stairs = 6)
+LETGO_ROWS = range(6, 10)      # rows of a Mario who is rising from the ground
+LEDGE_ROWS, LEDGE_COLS = range(6, 9), range(5, 13)   # standing on a pipe top (2, 3 or 4 high)
+QUICK_ROWS = (10,)             # "quick press" only on the ground row
+''')
+# new conv1 detector GL + carry
+s = s.replace('''    # WP "press for a wall"''', '''    # GL "just came down": Mario here, solid below, and one decision ago he was one row higher
+    n.conv1("GL", [(T0, MARIO, 0, 0, 1), (T0, SOLID, 1, 0, 1)] + row3(T1, MARIO, -1, 1), bias=-2)
+    # WP "press for a wall"''')
+s = s.replace('''    n.carry("WH", [("WH1a", 1), ("WH1b", 1), ("WH2a", 1), ("WH2b", 1)])
+''', '''    n.carry("WH", [("WH1a", 1), ("WH1b", 1), ("WH2a", 1), ("WH2b", 1)])
+    n.carry("GL", [("GL", 1)])
+''')
+s = s.replace('''            # HOLD while rising over / before a pit, unless a step top is right below-ahead (hopping up the stairs)
+            n.rule("holdpit", "AH", r, c, [("PIT", 12, c + d, 1) for d in PIT_AHEAD] + [("S", r + 1, c + 1, -4)])
+''', '''            # HOLD while rising over / before a pit, unless a step top is right below-ahead (hopping up the stairs).
+            # New: "- PIT(c+5)": a pit that starts 3 columns ahead and is 3 wide is out of reach of a full jump
+            # (84 px); then do not hold, come down before the edge and jump it properly.
+            n.rule("holdpit", "AH", r, c, [("PIT", 12, c + d, 1) for d in PIT_AHEAD] + [("PIT", 12, c + 5, -1), ("S", r + 1, c + 1, -4)])
+            # LEDGE (new): standing on a pipe top, no floor in the next column, a lone enemy 3-4 cells ahead on lower
+            # ground (walking off would land me right in front of it) -> jump off instead and fly over it.
+            if r in LEDGE_ROWS and c in LEDGE_COLS:
+                terms = [("E", r + dr, c + dc, 1) for dr in range(1, 5) for dc in (3, 4)]
+                terms += [("E", r + dr, c + dc, -3) for dr in range(0, 5) for dc in (0, 1, 2)]
+                terms += [("S", r + 1, c + 1, -3)]
+                n.rule("ledge", "GJ", r, c, terms)
+            # QUICK PRESS (new): I have just come down onto the ground (one row higher a decision ago) and an enemy is
+            # in the very next cell: waiting one more decision is certain death, so press at once.
+            if r in QUICK_ROWS:
+                n.rule("quick", "GL", r, c, [("E", r, c + 1, 1)])
+''')
+s = s.replace('''    out = dict(wall=False, wallhold=False, press=False, pitpress=False, holden=False, holdpit=False, letgo=False)
+''', '''    out = dict(wall=False, wallhold=False, press=False, pitpress=False, holden=False, holdpit=False, letgo=False,
+               ledge=False, quick=False)
+''')
+s = s.replace('''            out["holdpit"] = ah and any(pit(S, c + d) for d in PIT_AHEAD) and not at(S, r + 1, c + 1)
+''', '''            out["holdpit"] = ah and (sum(pit(S, c + d) for d in PIT_AHEAD) - pit(S, c + 5)) > 0 and not at(S, r + 1, c + 1)
+            if r in LEDGE_ROWS and c in LEDGE_COLS:
+                lone = sum(at(E, r + dr, c + dc) for dr in range(1, 5) for dc in (3, 4))
+                close = sum(at(E, r + dr, c + dc) for dr in range(0, 5) for dc in (0, 1, 2))
+                out["ledge"] = gj and lone > 0 and close == 0 and not at(S, r + 1, c + 1)
+            if r in QUICK_ROWS:
+                out["quick"] = below and near(M1, r - 1, c) and at(E, r, c + 1)
+''')
+s = s.replace('n.save("work/try2.npz")', 'n.save("work/try3.npz")')
+open(p, "w", encoding="utf-8").write(s)
+EOF
+<python> work/patch3.py && <python> work/design3.py && <python> work/check2.py design3 work/try3.npz 001 002 | grep -E "disagree [1-9]|TOTAL|ACTION|ledge|quick" ; <python> work/check_targeted.py design3 work/try3.npz
+#66 Bash: cat > work/diffeps.py << 'EOF'
+"""Per-episode list of the decisions where a new design differs from the logged network of a call (recorded maps).
+usage: diffeps.py NPZ CALL"""
+import sys, json
+import numpy as np, torch
+sys.path.insert(0, "work"); sys.path.insert(0, ".")
+from mario_tool import forward
+from netlib import stacks_from_trace
+path, call = sys.argv[1], sys.argv[2]
+w = dict(np.load(path)); units = np.load(path.replace(".npz", "_units.npy"), allow_pickle=True)
+old_units = np.load(f"work/units_{call}.npy", allow_pickle=True)
+res = json.load(open(f"log/calls/{call}/result.json"))
+end = {r["episode"]: r["end"] for r in res["episodes"]}
+idx, stacks, t = stacks_from_trace(f"log/calls/{call}/trace.npz")
+ep, step, x, act, rnd, pic, hid = (t[k] for k in ("episode", "step", "x_before", "action", "random", "picture", "hidden"))
+with torch.no_grad():
+    q, h = forward({k: torch.from_numpy(v) for k, v in w.items()}, torch.from_numpy(stacks))
+a = (q[:, 1] > q[:, 0]).numpy().astype(int); h = h.numpy()
+old_a = (t["q"][idx, 1] > t["q"][idx, 0]).astype(int)
+for e in range(30):
+    d = [k for k in np.flatnonzero((a != old_a) & (ep[idx] == e))]
+    if not d:
+        continue
+    first = d[0]; i = idx[first]
+    lab = lambda k: "+".join(sorted({units[u][0] for u in np.flatnonzero(h[k][:len(units)] > 0)})) or "-"
+    olab = lambda i: "+".join(sorted({old_units[u][0] for u in np.flatnonzero(hid[i][:len(old_units)] > 0)})) or "-"
+    p = pic[i]; ys, xs = np.nonzero(p == 3)
+    m = (int(ys.max()), int(xs[ys.argmax()])) if len(ys) else None
+    en = sorted((int(b) - m[1], int(aa)) for aa, b in zip(*np.nonzero(p == 2))) if m else []
+    print(f"ep {e:2d} ({end[e]:5s}) {len(d):3d} diffs; first at st {step[i]} x {x[i]} {'RANDOM step ' if rnd[i] else ''}logged [{olab(i)}] -> new [{lab(first)}] mario {m} en {[v for v in en if -2 <= v[0] <= 8]}")
+EOF
+<python> work/diffeps.py work/try3.npz 002
+#67 Bash: <python> work/zone.py 002 600 760 23 | cut -c1-150
+#68 Bash: cat > work/patch3b.py << 'EOF'
+p = "work/design3.py"
+s = open(p, encoding="utf-8").read()
+s = s.replace("LEDGE_ROWS, LEDGE_COLS = range(6, 9), range(5, 13)   # standing on a pipe top (2, 3 or 4 high)",
+              "LEDGE_ROWS, LEDGE_COLS = (7,), range(4, 14)   # standing on the top of the 3-high pipe")
+s = s.replace("QUICK_ROWS = (10,)             # \"quick press\" only on the ground row", "QUICK_ROWS = ()                # (quick press: tried on recorded maps, not used - see why3.md)")
+open(p, "w", encoding="utf-8").write(s)
+EOF
+<python> work/patch3b.py && <python> work/design3.py && <python> work/check2.py design3 work/try3.npz 001 002 | grep -E "TOTAL|ACTION|ledge|quick" ; <python> work/check_targeted.py design3 work/try3.npz | tail -3; <python> work/diffeps.py work/try3.npz 002
+#69 Bash: <python> work/replay2.py work/try3.npz 002 1290 1400 8 | cut -c1-150; <python> work/replay2.py work/try3.npz 002 1300 1380 1 18 | cut -c1-150
+#70 Write: <packet>\work\why3.md
+#71 Bash [background]: cp work/try3_units.npy work/units_003.npy && <python> mario_tool.py step work/try3.npz --reasoning work/why3.md --tokens unknown > work/step3_out.txt 2>&1
+#72 Bash: sleep 400; tail -4 work/step3_out.txt
+#73 Bash: <python> work/deaths.py 003 0 | grep -v flag; <python> work/deaths.py 003 0 | grep -E "^ep ( 1|18|22) "
+#74 Bash: cp work/design3.py work/design4.py && cat > work/patch4.py << 'EOF'
+p = "work/design4.py"
+s = open(p, encoding="utf-8").read()
+s = s.replace('"""Design 3 = design 2 + three narrow additions.  python work/design3.py -> work/try3.npz\nRules are explained in work/why2.md and work/why3.md.',
+              '"""Design 4 = design 3 + pre-hop before the 3-wide pit + press at once after a stomp bounce.\npython work/design4.py -> work/try4.npz.   Rules are explained in work/why2.md, why3.md, why4.md.')
+s = s.replace('QUICK_ROWS = ()                # (quick press: tried on recorded maps, not used - see why3.md)',
+              'GROUND = 10                    # Mario row when he stands on the ground')
+# conv1: replace GL by GL2
+s = s.replace('''    # GL "just came down": Mario here, solid below, and one decision ago he was one row higher
+    n.conv1("GL", [(T0, MARIO, 0, 0, 1), (T0, SOLID, 1, 0, 1)] + row3(T1, MARIO, -1, 1), bias=-2)
+''', '''    # GL2 "came down slowly": Mario here, solid below, and he was one row higher both 1 and 2 decisions ago
+    #     (that is what the end of a stomp bounce looks like; a real fall crosses a row per decision)
+    n.conv1("GL2", [(T0, MARIO, 0, 0, 1), (T0, SOLID, 1, 0, 1)] + row3(T1, MARIO, -1, 1) + row3(T2, MARIO, -1, 1), bias=-3)
+''')
+s = s.replace('    n.carry("GL", [("GL", 1)])\n', '    n.carry("GL2", [("GL2", 1)])\n')
+s = s.replace('''            # QUICK PRESS (new): I have just come down onto the ground (one row higher a decision ago) and an enemy is
+            # in the very next cell: waiting one more decision is certain death, so press at once.
+            if r in QUICK_ROWS:
+                n.rule("quick", "GL", r, c, [("E", r, c + 1, 1)])
+''', '''            if r == GROUND:
+                # PRE-HOP (new): on the ground, a pit exactly 5, 6 AND 7 columns ahead (= the 3-wide pit, 73-80 px
+                # away): start a 1-decision hop now. It lands 29-36 px before the edge, well before the real jump, and
+                # while he is in the air a forced random A cannot start a hop from the 37-50 px zone, from which
+                # neither a hop nor a full jump gets him across.
+                n.rule("prehop", "GJ", r, c, [("PIT", 12, c + d, 1) for d in (5, 6, 7)], bias=-2.0)
+                # BOUNCE PRESS (new): just down from a stomp bounce and an enemy in the very next cell: press at once
+                # (waiting for the usual "stood here one decision" is too late there).
+                n.rule("bounce", "GL2", r, c, [("E", r, c + 1, 1)])
+''')
+s = s.replace('''               ledge=False, quick=False)''', '''               ledge=False, prehop=False, bounce=False)''')
+s = s.replace('''            if r in QUICK_ROWS:
+                out["quick"] = below and near(M1, r - 1, c) and at(E, r, c + 1)
+''', '''            if r == GROUND:
+                out["prehop"] = gj and all(pit(S, c + d) for d in (5, 6, 7))
+                out["bounce"] = below and near(M1, r - 1, c) and near(M2, r - 1, c) and at(E, r, c + 1)
+''')
+s = s.replace('n.save("work/try3.npz")', 'n.save("work/try4.npz")')
+open(p, "w", encoding="utf-8").write(s)
+EOF
+<python> work/patch4.py && <python> work/design4.py && <python> work/check2.py design4 work/try4.npz 002 003 | grep -E "TOTAL|ACTION|prehop|bounce" ; <python> work/check_targeted.py design4 work/try4.npz | grep -E "prehop|bounce|TOTAL"; <python> work/diffeps.py work/try4.npz 003
+#75 Bash: cat > work/window.py << 'EOF'
+"""Forced random actions of every episode inside an x window of a recorded call (to see which games a change that
+only acts in that window can touch)."""
+import sys
+import numpy as np
+call, x0, x1 = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+t = np.load(f"log/calls/{call}/trace.npz")
+ep, step, x, act, rnd, pic = (t[k] for k in ("episode", "step", "x_before", "action", "random", "picture"))
+for e in range(30):
+    idx = np.flatnonzero((ep == e) & (x >= x0) & (x <= x1))
+    if not len(idx):
+        continue
+    r = [(int(step[i]), int(x[i]), int(act[i]), int(np.nonzero(pic[i] == 3)[0].max()) if (pic[i] == 3).any() else -1) for i in idx if rnd[i]]
+    if r:
+        print(f"ep {e:2d} steps {step[idx[0]]}-{step[idx[-1]]}: random (step, x, action, mario row) {r}")
+EOF
+<python> work/window.py 003 1285 1372
+#76 Bash: <python> work/replay2.py work/try4.npz 003 1960 2012 0 4 11 24 | cut -c1-165
+#77 Write: <packet>\work\why4.md
+#78 Bash [background]: cp work/try4_units.npy work/units_004.npy && <python> mario_tool.py step work/try4.npz --reasoning work/why4.md --tokens unknown > work/step4_out.txt 2>&1
+#79 Bash: sleep 360; tail -3 work/step4_out.txt
+#80 Bash: <python> work/deaths.py 004 0 | grep -v flag; echo; <python> - << 'EOF'
+import json
+a = {r["episode"]: r for r in json.load(open("log/calls/003/result.json"))["episodes"]}
+b = {r["episode"]: r for r in json.load(open("log/calls/004/result.json"))["episodes"]}
+for e in range(30):
+    if a[e]["max_x"] != b[e]["max_x"] or a[e]["end"] != b[e]["end"] or a[e]["length"] != b[e]["length"]:
+        print(f"ep {e:2d}: step3 {a[e]['max_x']} {a[e]['end']} len {a[e]['length']}  ->  step4 {b[e]['max_x']} {b[e]['end']} len {b[e]['length']}")
+EOF
+#81 Bash: <python> work/pitpress_stats.py 004 | head -30; <python> - << 'EOF'
+import numpy as np, json
+t = np.load("log/calls/004/trace.npz")
+units = np.load("work/units_004.npy", allow_pickle=True)
+lab = np.array([u[0] for u in units])
+hid = t["hidden"][:, :len(units)]; ep = t["episode"]; act = t["action"]; rnd = t["random"]
+print("how often each rule fired (decisions) and in how many games:")
+for name in sorted(set(lab)):
+    f = (hid[:, lab == name] > 0).any(axis=1)
+    print(f"  {name:9s} {int(f.sum()):5d} decisions in {len(set(ep[f]))} games")
+res = json.load(open("log/calls/004/result.json"))
+L = [r["length"] for r in res["episodes"] if r["end"] == "flag"]
+print("finish lengths: min", min(L), "max", max(L), "mean", round(float(np.mean(L)), 1))
+print("A fraction", round(float(act.mean()), 3), "random fraction", round(float(rnd.mean()), 4))
+EOF
+#82 Bash: <python> work/window.py 004 1850 1940; <python> work/zone2.py 004 1843 1935 | cut -c1-330 | head -34
+#83 Bash: <python> - << 'EOF'
+import numpy as np
+from collections import Counter
+for call in ("001", "004"):
+    t = np.load(f"log/calls/{call}/trace.npz")
+    pic, x = t["picture"], t["x_before"]
+    hits = Counter(); hits2 = Counter()
+    for p, xx in zip(pic, x):
+        ys, xs = np.nonzero(p == 3)
+        if not len(ys): continue
+        r, c = int(ys.max()), int(xs[ys.argmax()])
+        if r != 10 or c + 5 > 15: continue
+        S = p == 1
+        if S[7, c + 1] and not S[7, c + 2] and S[3, c + 4] and S[3, c + 5]:
+            hits[int(xx) // 16 * 16] += 1
+        if S[7, c + 1] and not S[7, c + 2] and not S[7, c] and S[3, c + 4] and S[3, c + 5] and S[3, c + 6]:
+            hits2[int(xx) // 16 * 16] += 1
+    print(call, "pattern A true at x (16-px bins):", sorted(hits.items()))
+    print(call, "pattern B true at x (16-px bins):", sorted(hits2.items()))
+EOF
+#84 Bash: cp work/design4.py work/design5.py && cat > work/patch5.py << 'EOF'
+p = "work/design5.py"
+s = open(p, encoding="utf-8").read()
+s = s.replace('"""Design 4 = design 3 + pre-hop before the 3-wide pit + press at once after a stomp bounce.\npython work/design4.py -> work/try4.npz.   Rules are explained in work/why2.md, why3.md, why4.md.',
+              '"""Design 5 = design 4 + pre-hop before the double Goomba pair + no enemy hold under a low ceiling.\npython work/design5.py -> work/try5.npz.   Rules are explained in work/why2.md ... why5.md.')
+s = s.replace('''            terms = [("E", r + dr, c + dc, wt) for dr in EROWS for cols, wt in ((NEAR, W_NEAR), (ZONE, W_ZONE)) for dc in cols]
+            n.rule("holden", "AH", r, c, terms)
+''', '''            #   New: not if a solid cell is 2 rows above me (I am about to hit my head): a held jump that bumps is
+            #   SHORTER (5 decisions in the air) than a 1-decision hop (6, and it stays below the block).
+            terms = [("E", r + dr, c + dc, wt) for dr in EROWS for cols, wt in ((NEAR, W_NEAR), (ZONE, W_ZONE)) for dc in cols]
+            terms += [("S", r - 2, c, -50)]
+            n.rule("holden", "AH", r, c, terms)
+''')
+s = s.replace('''                n.rule("prehop", "GJ", r, c, [("PIT", 12, c + d, 1) for d in (5, 6, 7)], bias=-2.0)
+''', '''                n.rule("prehop", "GJ", r, c, [("PIT", 12, c + d, 1) for d in (5, 6, 7)], bias=-2.0)
+                # PRE-HOP 2 (new): the place 4 columns before the double Goomba pair, recognised by its blocks:
+                # a single block 3 rows up in the next column (none above me, none in the column after) and bricks
+                # 7 rows up in columns +4, +5, +6. Recorded maps: true only for x 1864-1880. A 1-decision hop from
+                # there lands at x ~1908; a forced random A between x 1882 and 1905 (first pair 4-5 cells away) is
+                # lethal on the ground and harmless in the air.
+                n.rule("prehop2", "GJ", r, c, [("S", 7, c + 1, 1), ("S", 3, c + 4, 1), ("S", 3, c + 5, 1), ("S", 3, c + 6, 1),
+                                               ("S", 7, c, -1), ("S", 7, c + 2, -1)], bias=-3.0)
+''')
+s = s.replace('''               ledge=False, prehop=False, bounce=False)''', '''               ledge=False, prehop=False, bounce=False, prehop2=False)''')
+s = s.replace('''            out["holden"] = ah and (cnt(NEAR) + cnt(ZONE)) > 0
+''', '''            out["holden"] = ah and (cnt(NEAR) + cnt(ZONE)) > 0 and not at(S, r - 2, c)
+''')
+s = s.replace('''                out["bounce"] = below and near(M1, r - 1, c) and near(M2, r - 1, c) and at(E, r, c + 1)
+''', '''                out["bounce"] = below and near(M1, r - 1, c) and near(M2, r - 1, c) and at(E, r, c + 1)
+                out["prehop2"] = (gj and at(S, 7, c + 1) and at(S, 3, c + 4) and at(S, 3, c + 5) and at(S, 3, c + 6)
+                                  and not at(S, 7, c) and not at(S, 7, c + 2))
+''')
+s = s.replace('n.save("work/try4.npz")', 'n.save("work/try5.npz")')
+open(p, "w", encoding="utf-8").write(s)
+EOF
+<python> work/patch5.py && <python> work/design5.py && <python> work/check2.py design5 work/try5.npz 003 004 | grep -E "TOTAL|ACTION|prehop2|holden" ; <python> work/check_targeted.py design5 work/try5.npz | grep -E "prehop2|holden|TOTAL"; <python> work/diffeps.py work/try5.npz 004
+#85 Bash: cat > work/patch5b.py << 'EOF'
+p = "work/design5.py"
+s = open(p, encoding="utf-8").read()
+s = s.replace('''            #   New: not if a solid cell is 2 rows above me (I am about to hit my head): a held jump that bumps is
+            #   SHORTER (5 decisions in the air) than a 1-decision hop (6, and it stays below the block).
+            terms = [("E", r + dr, c + dc, wt) for dr in EROWS for cols, wt in ((NEAR, W_NEAR), (ZONE, W_ZONE)) for dc in cols]
+            terms += [("S", r - 2, c, -50)]
+            n.rule("holden", "AH", r, c, terms)
+''', '''            terms = [("E", r + dr, c + dc, wt) for dr in EROWS for cols, wt in ((NEAR, W_NEAR), (ZONE, W_ZONE)) for dc in cols]
+            n.rule("holden", "AH", r, c, terms)
+            # LOW CEILING (new, output weight -50 like "let go"): rising, solid 2 rows above me AND 2 rows above the next
+            # column (a ceiling at least 2 blocks wide, so I cannot slip past it) -> release. A held jump that bumps
+            # is SHORTER (5 decisions in the air) than a 1-decision hop (6; it stays below the blocks).
+            if r in CEIL_ROWS:
+                n.rule("ceiling", "AH", r, c, [("S", r - 2, c, 1), ("S", r - 2, c + 1, 1)], out_weight=-50.0, bias=-1.0)
+''')
+s = s.replace('''GROUND = 10                    # Mario row when he stands on the ground
+''', '''GROUND = 10                    # Mario row when he stands on the ground
+CEIL_ROWS = (9,)               # first row of a jump from the ground (the low blocks are in row 7)
+''')
+s = s.replace('''               ledge=False, prehop=False, bounce=False, prehop2=False)''', '''               ledge=False, prehop=False, bounce=False, prehop2=False, ceiling=False)''')
+s = s.replace('''            out["holden"] = ah and (cnt(NEAR) + cnt(ZONE)) > 0 and not at(S, r - 2, c)
+''', '''            out["holden"] = ah and (cnt(NEAR) + cnt(ZONE)) > 0
+            if r in CEIL_ROWS:
+                out["ceiling"] = ah and at(S, r - 2, c) and at(S, r - 2, c + 1)
+''')
+s = s.replace('''    return any(v for k, v in o.items() if k != "letgo") and not o["letgo"]''',
+              '''    return any(v for k, v in o.items() if k not in ("letgo", "ceiling")) and not o["letgo"] and not o["ceiling"]''')
+open(p, "w", encoding="utf-8").write(s)
+EOF
+<python> work/patch5b.py && <python> work/design5.py && <python> work/check2.py design5 work/try5.npz 003 004 | grep -E "TOTAL|ACTION|prehop2|ceiling" ; <python> work/check_targeted.py design5 work/try5.npz | grep -E "ceiling|TOTAL"; <python> work/diffeps.py work/try5.npz 004 | grep -v "prehop2\]"
+#86 Bash: sed -i 's/^PITPRESS_ROWS = range(6, 11)   # rows from which a pit is ever jumped (ground = 10, top of the stairs = 6)/PITPRESS_ROWS = (6, 10)        # rows from which a pit is ever jumped (ground = 10, top of the stairs = 6)/' work/design5.py && grep -n "^PITPRESS_ROWS" work/design5.py && <python> work/design5.py && <python> work/check2.py design5 work/try5.npz 003 004 | grep -E "TOTAL|ACTION|prehop2|ceiling|pitpress" ; <python> work/check_targeted.py design5 work/try5.npz | grep -E "ceiling|pitpress|TOTAL"; <python> work/diffeps.py work/try5.npz 004 | grep -v "prehop2\]"
+#87 Bash: <python> work/diffplay.py work/try5.npz 004 | head -12; <python> - << 'EOF'
+import sys, json
+import numpy as np, torch
+sys.path.insert(0, "work"); sys.path.insert(0, ".")
+from mario_tool import forward
+from netlib import stacks_from_trace
+w = dict(np.load("work/try5.npz")); units = np.load("work/try5_units.npy", allow_pickle=True)
+lab = np.array([u[0] for u in units])
+idx, stacks, t = stacks_from_trace("log/calls/004/trace.npz")
+ep, step, x, act, rnd, pic = (t[k] for k in ("episode", "step", "x_before", "action", "random", "picture"))
+with torch.no_grad():
+    q, h = forward({k: torch.from_numpy(v) for k, v in w.items()}, torch.from_numpy(stacks))
+a = (q[:, 1] > q[:, 0]).numpy().astype(int); h = h.numpy()[:, :len(units)]
+old_a = (t["q"][idx, 1] > t["q"][idx, 0]).astype(int)
+res = {r["episode"]: r["end"] for r in json.load(open("log/calls/004/result.json"))["episodes"]}
+print("ceiling veto fires:")
+for k in np.flatnonzero((h[:, lab == "ceiling"] > 0).any(axis=1)):
+    i = idx[k]
+    p = pic[i]; ys, xs = np.nonzero(p == 3); m = (int(ys.max()), int(xs[ys.argmax()]))
+    en = sorted((int(b) - m[1], int(aa)) for aa, b in zip(*np.nonzero(p == 2)))
+    others = sorted({units[u][0] for u in np.flatnonzero(h[k] > 0)})
+    print(f"  ep {ep[i]:2d} ({res[int(ep[i])]}) st {step[i]} x {x[i]} mario {m} en {[e for e in en if -2 <= e[0] <= 8]} fired {others} logged action {old_a[k]} new {a[k]} played {act[i]}{'R' if rnd[i] else ''}")
+EOF
+#88 Bash: cat > work/check_blocks.py << 'EOF'
+"""Made-up maps with random blocks in rows 3 and 7 around a Mario on the ground or one row up, to exercise the
+landmark pre-hop and the low-ceiling rule of a design.  usage: check_blocks.py design5 work/try5.npz"""
+import importlib, sys
+import numpy as np, torch
+sys.path.insert(0, "work"); sys.path.insert(0, ".")
+from mario_tool import forward
+design = importlib.import_module(sys.argv[1]); path = sys.argv[2]
+w = dict(np.load(path)); units = np.load(path.replace(".npz", "_units.npy"), allow_pickle=True)
+labels = np.array([u[0] for u in units]); names = sorted(set(labels))
+rng = np.random.default_rng(11)
+N = 40000
+out = np.zeros((N, 4, 13, 16), np.uint8)
+for i in range(N):
+    g = np.zeros((13, 16), np.uint8); g[11:, :] = 1
+    c = int(rng.integers(3, 12))
+    for row, p in ((7, 0.45), (3, 0.6)):
+        for x in range(max(0, c - 1), min(16, c + 8)):
+            if rng.random() < p: g[row, x] = 1
+    rising = rng.random() < 0.5
+    rows = [9, 10, 10, 10] if rising else [10, 10, 10, 10]
+    if rng.random() < 0.15: rows[2] = 9
+    ens = [c + int(d) for d in rng.choice(np.arange(0, 8), size=int(rng.integers(0, 3)), replace=False)]
+    for f in range(4):
+        m = g.copy()
+        for ex in ens:
+            if 0 <= ex + f < 16 and m[10, ex + f] == 0: m[10, ex + f] = 2
+        cc = c if f == 0 else int(np.clip(c + rng.integers(-1, 2), 0, 15))
+        m[rows[f], cc] = 3
+        out[i, 3 - f] = m
+with torch.no_grad():
+    q, h = forward({k: torch.from_numpy(v) for k, v in w.items()}, torch.from_numpy(out))
+a = (q[:, 1] > q[:, 0]).numpy(); h = h.numpy()[:, :len(units)]
+refs = [design.ref(s) for s in out]
+tot = 0
+for nm in names:
+    want = np.array([r[nm] for r in refs]); got = (h[:, labels == nm] > 0).any(axis=1)
+    tot += int((want != got).sum())
+    if want.sum() or got.sum():
+        print(f"  rule {nm:9s}: fires {int(want.sum()):6d}  disagree {int((want != got).sum())}")
+want_a = np.array([design.action(r) for r in refs])
+tot += int((want_a != a).sum())
+print(f"  ACTION: A in {int(want_a.sum())} of {N}, disagree {int((want_a != a).sum())}   TOTAL {tot}")
+EOF
+<python> work/check_blocks.py design5 work/try5.npz
+#89 Write: <packet>\work\why5.md
+#90 Bash [background]: cp work/try5_units.npy work/units_005.npy && <python> mario_tool.py step work/try5.npz --reasoning work/why5.md --tokens unknown > work/step5_out.txt 2>&1
+#91 Bash: sleep 420; tail -3 work/step5_out.txt
+#92 Bash: <python> work/deaths.py 005 0 | grep -v flag; echo; <python> - << 'EOF'
+import json
+a = {r["episode"]: r for r in json.load(open("log/calls/004/result.json"))["episodes"]}
+b = {r["episode"]: r for r in json.load(open("log/calls/005/result.json"))["episodes"]}
+for e in range(30):
+    if a[e]["max_x"] != b[e]["max_x"] or a[e]["end"] != b[e]["end"] or a[e]["length"] != b[e]["length"]:
+        print(f"ep {e:2d}: step4 {a[e]['max_x']} {a[e]['end']} len {a[e]['length']}  ->  step5 {b[e]['max_x']} {b[e]['end']} len {b[e]['length']}")
+EOF
+<python> work/zone.py 005 2680 2760 2 9 | cut -c1-150; <python> work/deaths.py 005 12 11 24 | grep -A13 "^ep 11\|^ep 24" | cut -c1-150
+#93 Bash: <python> - << 'EOF'
+import numpy as np
+from collections import Counter
+for call in ("004", "005"):
+    t = np.load(f"log/calls/{call}/trace.npz")
+    pic, x = t["picture"], t["x_before"]
+    hits = Counter(); rows = Counter()
+    for p, xx in zip(pic, x):
+        ys, xs = np.nonzero(p == 3)
+        if not len(ys): continue
+        r, c = int(ys.max()), int(xs[ys.argmax()])
+        if c + 4 > 15 or c < 1: continue
+        S = p == 1
+        if S[7, c] and S[7, c + 1] and S[7, c + 2] and S[7, c + 3] and not S[7, c - 1] and not S[7, c + 4]:
+            hits[int(xx)] += 1; rows[r] += 1
+    print(call, "4-block pattern (any Mario row) true at x:", sorted(hits.items()), "rows", dict(rows))
+EOF
+<python> work/zone2.py 005 2650 2745 | cut -c1-260 | head -30
+#94 Bash: <python> - << 'EOF'
+import numpy as np
+# After a clean 1-decision hop on flat ground (rows 10 9 8 8 8 9 10), was Mario already standing at the first map
+# back in row 10?  Test: whenever A was played on that decision (forced or not), did a new jump start?
+tot = jumped = 0
+ex = []
+for call in ("000", "001", "002", "003", "004", "005"):
+    t = np.load(f"log/calls/{call}/trace.npz")
+    ep, step, x, act, rnd, pic = (t[k] for k in ("episode", "step", "x_before", "action", "random", "picture"))
+    rows = np.array([int(np.nonzero(p == 3)[0].max()) if (p == 3).any() else -1 for p in pic])
+    n = len(ep)
+    for i in range(n - 8):
+        if ep[i] != ep[i + 8]:
+            continue
+        if list(rows[i:i + 7]) == [10, 9, 8, 8, 8, 9, 10] and act[i] == 1 and not act[i + 1:i + 6].any() and (x[i + 6] - x[i]) == 42:
+            j = i + 6                       # first map back in row 10
+            if act[j] == 1:
+                tot += 1
+                ok = rows[j + 1] == 9
+                jumped += ok
+                ex.append((call, int(ep[j]), int(step[j]), int(x[j]), bool(rnd[j]), bool(ok), list(rows[j:j + 3])))
+print("A played on the first row-10 map after a 1-decision hop:", tot, "times; a jump started:", jumped)
+for e in ex[:20]:
+    print("  ", e)
+EOF
+#95 Bash: <python> - << 'EOF'
+import numpy as np
+ex = []
+for call in ("000", "001", "002", "003", "004", "005"):
+    t = np.load(f"log/calls/{call}/trace.npz")
+    ep, step, x, act, rnd, pic = (t[k] for k in ("episode", "step", "x_before", "action", "random", "picture"))
+    rows = np.array([int(np.nonzero(p == 3)[0].max()) if (p == 3).any() else -1 for p in pic])
+    n = len(ep)
+    for i in range(n - 8):
+        if ep[i] != ep[i + 8]:
+            continue
+        r = list(rows[i:i + 7])
+        # hop-like landings: ... 8 8 9 10 or 8 9 10 with the first row-10 map at j
+        if r[4:7] == [8, 9, 10] and rows[i + 3] == 8 and (x[i + 6] - x[i + 3]) == 21:
+            j = i + 6
+            if act[j] == 1 and act[j - 1] == 0:
+                ok = rows[j + 1] == 9
+                ex.append((call, int(ep[j]), int(step[j]), int(x[j]), "forced" if rnd[j] else "policy", "JUMP" if ok else "no jump", r, list(rows[j + 1:j + 3])))
+print(len(ex), "cases: A newly pressed on the first row-10 map after coming down 8,8,9,10")
+import collections
+print(collections.Counter(e[5] for e in ex))
+for e in ex[:30]:
+    print("  ", e)
+EOF
+#96 Bash: cp work/design5.py work/design6.py && cat > work/patch6.py << 'EOF'
+p = "work/design6.py"
+s = open(p, encoding="utf-8").read()
+s = s.replace('"""Design 5 = design 4 + pre-hop before the double Goomba pair + no enemy hold under a low ceiling.\npython work/design5.py -> work/try5.npz.   Rules are explained in work/why2.md ... why5.md.',
+              '"""Design 6 = design 5 + pre-hop under the four low blocks before the last Goomba pair.\npython work/design6.py -> work/try6.npz.   Rules are explained in work/why2.md ... why6.md.')
+s = s.replace('''                n.rule("prehop2", "GJ", r, c, [("S", 7, c + 1, 1), ("S", 3, c + 4, 1), ("S", 3, c + 5, 1), ("S", 3, c + 6, 1),
+                                               ("S", 7, c, -1), ("S", 7, c + 2, -1)], bias=-3.0)
+''', '''                n.rule("prehop2", "GJ", r, c, [("S", 7, c + 1, 1), ("S", 3, c + 4, 1), ("S", 3, c + 5, 1), ("S", 3, c + 6, 1),
+                                               ("S", 7, c, -1), ("S", 7, c + 2, -1)], bias=-3.0)
+                # PRE-HOP 3 (new): standing under the first of exactly four low blocks in a row (block above me and in
+                # columns +1, +2, +3, none in -1 and +4). Recorded maps: true only for x 2681-2695, just before the last
+                # Goomba pair shows up. A hop from there (the low-ceiling rule keeps it a 1-decision hop) is down at
+                # x ~2725; a forced random A between x 2695 and 2716 is lethal on the ground (see why6.md).
+                n.rule("prehop3", "GJ", r, c, [("S", 7, c + d, 1) for d in (0, 1, 2, 3)] + [("S", 7, c - 1, -1), ("S", 7, c + 4, -1)],
+                       bias=-3.0)
+''')
+s = s.replace('''               ledge=False, prehop=False, bounce=False, prehop2=False, ceiling=False)''',
+              '''               ledge=False, prehop=False, bounce=False, prehop2=False, ceiling=False, prehop3=False)''')
+s = s.replace('''                out["prehop2"] = (gj and at(S, 7, c + 1) and at(S, 3, c + 4) and at(S, 3, c + 5) and at(S, 3, c + 6)
+                                  and not at(S, 7, c) and not at(S, 7, c + 2))
+''', '''                out["prehop2"] = (gj and at(S, 7, c + 1) and at(S, 3, c + 4) and at(S, 3, c + 5) and at(S, 3, c + 6)
+                                  and not at(S, 7, c) and not at(S, 7, c + 2))
+                out["prehop3"] = (gj and all(at(S, 7, c + d) for d in (0, 1, 2, 3))
+                                  and not at(S, 7, c - 1) and not at(S, 7, c + 4))
+''')
+s = s.replace('n.save("work/try5.npz")', 'n.save("work/try6.npz")')
+open(p, "w", encoding="utf-8").write(s)
+EOF
+<python> work/patch6.py && <python> work/design6.py && <python> work/check2.py design6 work/try6.npz 004 005 | grep -E "TOTAL|ACTION|prehop3" ; <python> work/check_blocks.py design6 work/try6.npz | grep -E "prehop3|TOTAL"; <python> work/diffplay.py work/try6.npz 005 | head -8; <python> work/diffeps.py work/try6.npz 005 | cut -c1-140
+#97 Bash: cat > work/patch6b.py << 'EOF'
+p = "work/design6.py"
+s = open(p, encoding="utf-8").read()
+s = s.replace('''            # LOW CEILING (new, output weight -50 like "let go"): rising, solid 2 rows above me AND 2 rows above the next
+            # column (a ceiling at least 2 blocks wide, so I cannot slip past it) -> release. A held jump that bumps
+            # is SHORTER (5 decisions in the air) than a 1-decision hop (6; it stays below the blocks).
+            if r in CEIL_ROWS:
+                n.rule("ceiling", "AH", r, c, [("S", r - 2, c, 1), ("S", r - 2, c + 1, 1)], out_weight=-50.0, bias=-1.0)
+''', '''            # LOW CEILING (output weight -50 like "let go"): rising, solid 2 rows above me AND above the columns before
+            # and after me (inside a ceiling at least 3 blocks wide) -> release. A held jump that bumps is SHORTER
+            # (5 decisions in the air) than a 1-decision hop (6; it stays below the blocks).
+            if r in CEIL_ROWS:
+                n.rule("ceiling", "AH", r, c, [("S", r - 2, c - 1, 1), ("S", r - 2, c, 1), ("S", r - 2, c + 1, 1)],
+                       out_weight=-50.0, bias=-2.0)
+                # PRE-HOP 3, second decision: still under the first of the four blocks -> keep A down, so that this
+                # hop bumps and is down after 5 decisions (x ~2718), one decision before the usual press at the pair.
+                n.rule("prehop3h", "AH", r, c, [("S", 7, c + d, 1) for d in (0, 1, 2, 3)] + [("S", 7, c - 1, -1), ("S", 7, c + 4, -1)],
+                       bias=-3.0)
+''')
+s = s.replace('''               ledge=False, prehop=False, bounce=False, prehop2=False, ceiling=False, prehop3=False)''',
+              '''               ledge=False, prehop=False, bounce=False, prehop2=False, ceiling=False, prehop3=False, prehop3h=False)''')
+s = s.replace('''                out["ceiling"] = ah and at(S, r - 2, c) and at(S, r - 2, c + 1)
+''', '''                out["ceiling"] = ah and at(S, r - 2, c - 1) and at(S, r - 2, c) and at(S, r - 2, c + 1)
+                out["prehop3h"] = (ah and all(at(S, 7, c + d) for d in (0, 1, 2, 3))
+                                   and not at(S, 7, c - 1) and not at(S, 7, c + 4))
+''')
+open(p, "w", encoding="utf-8").write(s)
+EOF
+<python> work/patch6b.py && <python> work/design6.py && <python> work/check2.py design6 work/try6.npz 004 005 | grep -E "TOTAL|ACTION|prehop3|ceiling" ; <python> work/check_blocks.py design6 work/try6.npz | grep -E "prehop3|ceiling|TOTAL"; <python> work/check_targeted.py design6 work/try6.npz | tail -1; <python> work/diffplay.py work/try6.npz 005 | head -8
+#98 Bash: <python> work/window.py 005 2672 2745
+#99 Write: <packet>\work\why6.md
+#100 Bash [background]: cp work/try6_units.npy work/units_006.npy && <python> mario_tool.py step work/try6.npz --reasoning work/why6.md --tokens unknown > work/step6_out.txt 2>&1
+#101 Bash: sleep 440; tail -3 work/step6_out.txt
+#102 Bash: <python> - << 'EOF'
+import numpy as np, json
+t = np.load("log/calls/006/trace.npz")
+units = np.load("work/units_006.npy", allow_pickle=True)
+lab = np.array([u[0] for u in units])
+ep, step, x, act, rnd, pic, hid, q = (t[k] for k in ("episode", "step", "x_before", "action", "random", "picture", "hidden", "q"))
+res = json.load(open("log/calls/006/result.json"))
+print("score", res["score"], "finished", res["finished_level"])
+print("not finished:", [(r["episode"], r["max_x"], r["end"]) for r in res["episodes"] if r["end"] != "flag"])
+L = [r["length"] for r in res["episodes"] if r["end"] == "flag"]
+print("finish lengths min/mean/max:", min(L), round(float(np.mean(L)), 1), max(L))
+cols = np.array([int(np.nonzero(p == 3)[1][0]) if (p == 3).any() else -1 for p in pic])
+rows = np.array([int(np.nonzero(p == 3)[0].max()) if (p == 3).any() else -1 for p in pic])
+print("Mario column range:", cols[cols >= 0].min(), cols.max(), " rows:", rows[rows >= 0].min(), rows.max(), " cells per map max:", int((pic == 3).sum(axis=(1, 2)).max()))
+h = hid[:, :len(units)]
+for name in sorted(set(lab)):
+    f = (h[:, lab == name] > 0).any(axis=1)
+    print(f"  {name:9s} fired in {int(f.sum()):5d} decisions, {len(set(ep[f]))} games")
+# longest run of consecutive "wanted A while standing in the same cell, x not changing" (stuck with A held)
+want = q[:, 1] > q[:, 0]
+best = 0; cur = 0
+for i in range(1, len(ep)):
+    if ep[i] == ep[i - 1] and want[i] and want[i - 1] and x[i] == x[i - 1] and rows[i] == rows[i - 1] == rows[max(i - 2, 0)]:
+        cur += 1; best = max(best, cur)
+    else:
+        cur = 0
+print("longest run of 'A wanted, nothing moves' decisions:", best)
+# decisions at the same x (blocked) per finished game
+blocked = [int(((ep == r["episode"]) & (np.r_[1, np.diff(x)] == 0)).sum()) for r in res["episodes"] if r["end"] == "flag"]
+print("blocked decisions per finished game: mean", round(float(np.mean(blocked)), 1), "max", max(blocked))
+EOF
+#103 Bash: cp work/design6.py work/design7.py && cat > work/patch7.py << 'EOF'
+p = "work/design7.py"
+s = open(p, encoding="utf-8").read()
+s = s.replace('"""Design 6 = design 5 + pre-hop under the four low blocks before the last Goomba pair.\npython work/design6.py -> work/try6.npz.   Rules are explained in work/why2.md ... why6.md.',
+              '"""Design 7 = design 6 + an earlier first chance at the 2-wide pits.\npython work/design7.py -> work/try7.npz.   Rules are explained in work/why2.md ... why7.md.')
+s = s.replace('''CEIL_ROWS = (9,)               # first row of a jump from the ground (the low blocks are in row 7)
+''', '''CEIL_ROWS = (9,)               # first row of a jump from the ground (the low blocks are in row 7)
+SC = range(5, 13)              # Mario columns for the special-place rules (he is in column 7-11 at all of them)
+''')
+# new conv1 detectors
+s = s.replace('''    # WP "press for a wall"''', '''    # PIT3: no ground in this column three decisions ago (row 12).
+    n.conv1("PIT3", [(T3, SOLID, 0, 0, -1), (T3, SOLID, -1, 0, -1)], bias=1)
+    # G3, at the cell where Mario stood THREE decisions ago (solid below him in that frame); he is in that row now and
+    #     was one decision ago (so he has been walking on the flat since).
+    n.conv1("G3", [(T3, MARIO, 0, 0, 1), (T3, SOLID, 1, 0, 1)] + row3(T0, MARIO, 0, 1) + row3(T1, MARIO, 0, 1), bias=-3)
+    # WP "press for a wall"''')
+s = s.replace('''    n.carry("GL2", [("GL2", 1)])
+''', '''    n.carry("GL2", [("GL2", 1)])
+    n.carry("PIT3", [("PIT3", 1)])
+    n.carry("G3", [("G3", 1)])
+''')
+s = s.replace('''            if r in PITPRESS_ROWS:
+                n.rule("pitpress", "G1", r, c, [("PIT1", 12, c + 1, 1)])
+''', '''            if r in PITPRESS_ROWS:
+                n.rule("pitpress", "G1", r, c, [("PIT1", 12, c + 1, 1)])
+                # PIT EARLY (new): three decisions ago I stood at (r, c) and a 2-wide pit began 2 columns ahead (pit in
+                # +2, none in +4). I have walked 21 px since, so my centre is now at least 5 px into the last ground
+                # column: press. When a map falls on 5-6 px this is one decision before the usual press, which then
+                # still exists as a second chance; a 1-decision hop from there already clears a 2-wide pit.
+                n.rule("pitearly", "G3", r, c, [("PIT3", 12, c + 2, 1), ("PIT3", 12, c + 4, -1)])
+''')
+# restrict special rules to SC columns
+s = s.replace('''            if r in CEIL_ROWS:
+                n.rule("ceiling", "AH", r, c,''', '''            if r in CEIL_ROWS and c in SC:
+                n.rule("ceiling", "AH", r, c,''')
+s = s.replace('''            if r == GROUND:
+                # PRE-HOP (new)''', '''            if r == GROUND and c in SC:
+                # PRE-HOP (new)''')
+s = s.replace('''               ledge=False, prehop=False, bounce=False, prehop2=False, ceiling=False, prehop3=False, prehop3h=False)''',
+              '''               ledge=False, prehop=False, bounce=False, prehop2=False, ceiling=False, prehop3=False, prehop3h=False,
+               pitearly=False)''')
+s = s.replace('''            if r in CEIL_ROWS:
+                out["ceiling"] = ah and''', '''            if r in CEIL_ROWS and c in SC:
+                out["ceiling"] = ah and''')
+s = s.replace('''            if r == GROUND:
+                out["prehop"] = gj and''', '''            if r == GROUND and c in SC:
+                out["prehop"] = gj and''')
+s = s.replace('''    ys, xs = np.nonzero(M1)
+    if len(ys):
+        r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell one decision ago''', '''    ys, xs = np.nonzero(M3)
+    if len(ys):
+        r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell three decisions ago
+        if r in PITPRESS_ROWS and c in MC:
+            S3 = stack[0] == 1
+            g3 = at(S3, r + 1, c) and near(M0, r, c) and near(M1, r, c)
+            out["pitearly"] = g3 and pit(S3, c + 2) and not pit(S3, c + 4)
+    ys, xs = np.nonzero(M1)
+    if len(ys):
+        r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell one decision ago''')
+s = s.replace('n.save("work/try6.npz")', 'n.save("work/try7.npz")')
+open(p, "w", encoding="utf-8").write(s)
+EOF
+<python> work/patch7.py && <python> work/design7.py && <python> work/check2.py design7 work/try7.npz 005 006 | grep -E "TOTAL|ACTION|pitearly|disagree [1-9]" ; <python> work/check_blocks.py design7 work/try7.npz | tail -1; <python> work/check_targeted.py design7 work/try7.npz | grep -E "pitearly|pitpress|TOTAL"
+#104 Bash: <python> work/diffplay.py work/try7.npz 006 | head -8; <python> - << 'EOF'
+import sys, json
+import numpy as np, torch
+sys.path.insert(0, "work"); sys.path.insert(0, ".")
+from mario_tool import forward
+from netlib import stacks_from_trace
+w = dict(np.load("work/try7.npz")); units = np.load("work/try7_units.npy", allow_pickle=True)
+lab = np.array([u[0] for u in units])
+idx, stacks, t = stacks_from_trace("log/calls/006/trace.npz")
+ep, step, x, act, rnd, pic = (t[k] for k in ("episode", "step", "x_before", "action", "random", "picture"))
+with torch.no_grad():
+    q, h = forward({k: torch.from_numpy(v) for k, v in w.items()}, torch.from_numpy(stacks))
+a = (q[:, 1] > q[:, 0]).numpy().astype(int); h = h.numpy()[:, :len(units)]
+old_a = (t["q"][idx, 1] > t["q"][idx, 0]).astype(int)
+res = {r["episode"]: r["end"] for r in json.load(open("log/calls/006/result.json"))["episodes"]}
+edges = {1104: "pit1", 1376: "pit2", 2448: "pit3"}
+print("decisions that change (new A, logged no A):")
+for k in np.flatnonzero(a != old_a):
+    i = idx[k]
+    e = min(edges, key=lambda v: abs(v - x[i]))
+    fired = sorted({units[u][0] for u in np.flatnonzero(h[k] > 0)})
+    # forced actions of this episode in the next 8 decisions
+    nxt = [(int(step[j]), int(act[j])) for j in range(i, min(i + 9, len(ep))) if ep[j] == ep[i] and rnd[j]]
+    print(f"  ep {ep[i]:2d} ({res[int(ep[i])]}) st {step[i]} x {x[i]} = {edges[e]} edge{int(x[i]) - e:+d} {fired} logged {old_a[k]} new {a[k]} played {act[i]}{'R' if rnd[i] else ''}; forced in next 8: {nxt}")
+EOF
+#105 Bash: cat > work/patch7b.py << 'EOF'
+p = "work/design7.py"
+s = open(p, encoding="utf-8").read()
+s = s.replace('''                # PIT EARLY (new): three decisions ago I stood at (r, c) and a 2-wide pit began 2 columns ahead (pit in
+                # +2, none in +4).''', '''                # PIT EARLY (new): three decisions ago I stood at (r, c) and a 2-wide pit began 2 columns ahead (pit in
+                # +2, none in +1 and +4).''')
+s = s.replace('''                n.rule("pitearly", "G3", r, c, [("PIT3", 12, c + 2, 1), ("PIT3", 12, c + 4, -1)])''',
+              '''                n.rule("pitearly", "G3", r, c, [("PIT3", 12, c + 2, 1), ("PIT3", 12, c + 4, -1), ("PIT3", 12, c + 1, -1)])''')
+s = s.replace('''            out["pitearly"] = g3 and pit(S3, c + 2) and not pit(S3, c + 4)''',
+              '''            out["pitearly"] = g3 and pit(S3, c + 2) and not pit(S3, c + 4) and not pit(S3, c + 1)''')
+open(p, "w", encoding="utf-8").write(s)
+EOF
+<python> work/patch7b.py && <python> work/design7.py && <python> work/check2.py design7 work/try7.npz 001 006 | grep -E "TOTAL|ACTION|pitearly|disagree [1-9]" ; <python> work/check_blocks.py design7 work/try7.npz | tail -1; <python> work/check_targeted.py design7 work/try7.npz | grep -E "pitearly|TOTAL"; <python> work/diffplay.py work/try7.npz 006 | head -4; <python> work/diffeps.py work/try7.npz 006 | cut -c1-120
+#106 Write: <packet>\work\why7.md
+#107 Bash [background]: cp work/try7_units.npy work/units_007.npy && <python> mario_tool.py step work/try7.npz --reasoning work/why7.md --tokens unknown > work/step7_out.txt 2>&1
+#108 Bash: sleep 450; tail -3 work/step7_out.txt
+#109 Bash: <python> mario_tool.py status; <python> work/deaths.py 007 0 | grep -v flag; <python> work/zone.py 007 2420 2500 13 | cut -c1-140; <python> work/pitpress_stats.py 007 2>/dev/null | head -4
+#110 Bash: ls log/steps && <python> - << 'EOF'
+import numpy as np, json, hashlib
+a = dict(np.load("work/try7.npz")); b = dict(np.load("log/steps/07/network.npz"))
+print("work/try7.npz identical to log/steps/07/network.npz:", all((a[k] == b[k]).all() for k in a))
+print({k: (int((v != 0).sum()), v.size) for k, v in a.items()})
+print("distinct weight values:", {k: sorted(set(np.unique(v).tolist()))[:12] for k, v in a.items() if k.endswith("weight")})
+for i in range(1, 8):
+    r = json.load(open(f"log/steps/{i:02d}/record.json"))
+    c = json.load(open(f"log/calls/{r['call']:03d}/result.json"))
+    print(f"step {i}: score {r['score']:8.2f}  finished {c['finished_level']}/30  median {c['median']}")
+EOF

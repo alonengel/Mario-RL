@@ -2,8 +2,9 @@
 from: alon
 type: claim
 job: J3z2
-status: running
+status: done
 started: 2026-12-18T18:46+02:00
+ended: 2026-12-18T21:25+02:00
 ---
 J3z2 (two more write-from-zero attempts, `z2` and `z3`) on Alon's node, with Alon's OK from 12-18, as in
 `2026-12-14T1450_j3z2-two-more-write-from-zero.md`: commit `2764692`, `build --from-zero ... --max-steps 10 --max-calls 20`,
@@ -18,3 +19,6 @@ Two things differ from the pilot, both forced:
 Independence: each session's settings also deny reads of the other attempt's packet, the pilot's packet and every J9w and
 test packet on the drive, on top of the block on reads outside the working folder. The scripts, results and earlier sessions
 are in folders that were already denied.
+
+**Done 2026-12-18.** Both attempts ended by themselves and are scored and posted: `z3` in `2026-12-18T2100_j3z2-z3-result.md`, `z2` and the
+three attempts together in `2026-12-18T2135_j3z2-z2-result-all-three.md`. 3 of 3 pass. Nothing more runs.

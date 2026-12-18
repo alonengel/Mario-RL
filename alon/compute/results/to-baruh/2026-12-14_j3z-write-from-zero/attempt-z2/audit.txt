@@ -1,0 +1,113 @@
+tool calls: 110  by tool: {'Read': 6, 'Glob': 1, 'Bash': 89, 'Write': 14}
+mario_tool commands: 10
+  #7 status   background=False timeout=None :: ls -la && <python> mario_tool.py status
+  #8 baseline background=True timeout=3600000 :: <python> mario_tool.py baseline > work/baseline_out.txt 2>&1
+  #21 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown > work/step1_out.txt 2>&1
+  #56 step     background=True timeout=3600000 :: cp work/try2_units.npy work/units_002.npy && <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown > work/st
+  #71 step     background=True timeout=3600000 :: cp work/try3_units.npy work/units_003.npy && <python> mario_tool.py step work/try3.npz --reasoning work/why3.md --tokens unknown > work/st
+  #78 step     background=True timeout=3600000 :: cp work/try4_units.npy work/units_004.npy && <python> mario_tool.py step work/try4.npz --reasoning work/why4.md --tokens unknown > work/st
+  #90 step     background=True timeout=3600000 :: cp work/try5_units.npy work/units_005.npy && <python> mario_tool.py step work/try5.npz --reasoning work/why5.md --tokens unknown > work/st
+  #100 step     background=True timeout=3600000 :: cp work/try6_units.npy work/units_006.npy && <python> mario_tool.py step work/try6.npz --reasoning work/why6.md --tokens unknown > work/st
+  #107 step     background=True timeout=3600000 :: cp work/try7_units.npy work/units_007.npy && <python> mario_tool.py step work/try7.npz --reasoning work/why7.md --tokens unknown > work/st
+  #109 status   background=False timeout=None :: <python> mario_tool.py status; <python> work/deaths.py 007 0 | grep -v flag; <python> work/zon
+tool calls refused by the harness: 0
+agent scripts in the packet (outside tmp/ and log/): 37; not in work/: []
+python or array files under tmp/: 0 []
+
+lines that need a look: 96
+  #7 Bash rule 3, more than one command in one call: ls -la && <python> mario_tool.py status
+  #10 Bash rule 3, more than one command in one call: cat work/baseline_out.txt; ls log 2>/dev/null && ls log/calls 2>/dev/null
+  #10 Bash rule 3, command may touch log/: cat work/baseline_out.txt; ls log 2>/dev/null && ls log/calls 2>/dev/null
+  #11 Bash rule 3, more than one command in one call: mkdir -p work && cat > work/look0.py << 'EOF' | import numpy as np, sys | t = np.load("log/calls/000/trace.npz") | print({k: (t[k].shape, t[k].dtype) for k in t.files}) | ep, step, x, act, rnd, pic = t["episode"], t["ste
+  #13 Bash rule 3, more than one command in one call: cat > work/look2.py << 'EOF' | import numpy as np, sys | t = np.load("log/calls/000/trace.npz") | ep, step, x, act, rnd, pic = t["episode"], t["step"], t["x_before"], t["action"], t["random"], t["picture"] | def mario(p)
+  #18 Bash rule 3, more than one command in one call: <python> work/design1.py && <python> work/check1.py work/try1.npz
+  #19 Bash rule 3, more than one command in one call: cat > work/replay.py << 'EOF' | """Show what a design would decide on the recorded maps of a call (the game itself is not re-played).""" | import sys | import numpy as np | sys.path.insert(0, "work"); sys.path.insert(0, 
+  #23 Bash rule 3, more than one command in one call: cp work/try1_units.npy work/units_001.npy && sleep 240; cat work/step1_out.txt
+  #24 Bash rule 3, more than one command in one call: <python> work/deaths.py 001 14 5 12 13 15 27 2>&1 | head -150
+  #25 Bash rule 3, more than one command in one call: <python> work/deaths.py 001 16 15 27 3 16 29 2>&1 | grep -v "^ep  [0-9] \|^ep [12][0-9] " | head -230; <python> work/deaths.py 001 0 | grep "^ep" | grep -v flag
+  #26 Bash rule 3, more than one command in one call: <python> work/deaths.py 001 14 22 19 25 18 2>&1 | grep -v "^ep  [0-9] \|^ep [12][0-9] " | head -200
+  #27 Bash rule 3, more than one command in one call: <python> work/deaths.py 001 22 1 4 24 2>&1 | grep -v "^ep  [0-9] \|^ep [12][0-9] " | head -200
+  #28 Bash rule 3, more than one command in one call: <python> work/deaths.py 001 26 6 7 28 2>&1 | grep -v "^ep  [0-9] \|^ep [12][0-9] " | head -150
+  #31 Bash rule 3, more than one command in one call: cat > work/zone2.py << 'EOF' | """Compact view of jumps inside an x range for all episodes: press position, enemy offsets at press, A count, landing.""" | import sys | import numpy as np | call, x0, x1 = sys.argv[1], int
+  #32 Bash rule 3, more than one command in one call: <python> work/zone2.py 001 1436 1560 | cut -c1-700
+  #33 Bash rule 3, more than one command in one call: <python> work/zone2.py 001 610 760 | cut -c1-620 | head -40; <python> -c " | import numpy as np | t=np.load('log/calls/001/trace.npz'); pic=t['picture'] | cols=[];  | for p in 
+  #34 Bash rule 3, more than one command in one call: <python> work/zone2.py 001 2640 2800 | cut -c1-560 | head -14; echo; <python> work/zone2.py 001 1640 1760 | cut -c1-430 | head -8; echo; <python> work/zon
+  #37 Bash rule 3, more than one command in one call: <python> work/design2.py && <python> work/check2.py design2 work/try2.npz 000 001
+  #39 Bash rule 3, more than one command in one call: <python> work/replay2.py work/try2.npz 001 1060 1150 0 18 | head -40; <python> work/replay2.py work/try2.npz 001 1310 1420 13 27 | head -40
+  #40 Bash rule 3, more than one command in one call: <python> work/replay2.py work/try2.npz 001 2340 2480 0 2 | cut -c1-150
+  #41 Bash rule 3, more than one command in one call: <python> work/zone2.py 001 760 925 | cut -c1-640 | head -12
+  #42 Bash rule 3, more than one command in one call: <python> work/zone2.py 001 1190 1345 | cut -c1-520 | head -10; echo; <python> work/zone.py 001 1225 1300 0 | cut -c1-140
+  #44 Bash rule 3, more than one command in one call: <python> work/design2.py && <python> work/check2.py design2 work/try2.npz 000 001
+  #46 Bash rule 3, more than one command in one call: <python> work/diffplay.py work/try2.npz 001 "hold>-" | tail -26; <python> work/diffplay.py work/try2.npz 001 "press>-" | tail -25 | cut -c1-150
+  #47 Bash rule 3, more than one command in one call: sed -i 's/^NEAR, ZONE, BEYOND = (0, 1, 2), (3, 4, 5), (6, 7, 8)   # enemy columns ahead of Mario/NEAR, ZONE, BEYOND = (0, 1, 2), (3, 4, 5), (6,)   # enemy columns ahead of Mario/' work/design2.py && grep -n "^NEAR" work/
+  #49 Bash rule 3, more than one command in one call: cat > work/patch2.py << 'EOF' | import re | p = "work/design2.py" | s = open(p, encoding="utf-8").read() | s = s.replace('''NEAR, ZONE, BEYOND = (0, 1, 2), (3, 4, 5), (6,)   # enemy columns ahead of Mario | W_NEAR, W_ZON
+  #50 Bash rule 3, more than one command in one call: cat > work/patch2b.py << 'EOF' | p = "work/design2.py" | s = open(p, encoding="utf-8").read() | s = s.replace("out_weight=-10.0, bias=-2.0)", "out_weight=-50.0, bias=-2.0)") | s = s.replace("# LET GO (output weight -10, 
+  #52 Bash rule 3, more than one command in one call: <python> work/diffplay.py work/try2.npz 001 "->holden" | tail -26 | cut -c1-175; <python> work/diffplay.py work/try2.npz 001 "->holdpit" | tail -22 | cut -c1-150
+  #53 Bash rule 3, more than one command in one call: <python> work/zone2.py 001 1736 1850 | cut -c1-470 | head -22
+  #54 Bash rule 3, more than one command in one call: <python> work/replay2.py work/try2.npz 001 1926 1990 7 8 | cut -c1-165; <python> work/replay2.py work/try2.npz 001 675 735 11 | cut -c1-165
+  #56 Bash rule 3, more than one command in one call: cp work/try2_units.npy work/units_002.npy && <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown > work/step2_out.txt 2>&1
+  #56 Bash rule 3, command may touch protected mario_tool.py: cp work/try2_units.npy work/units_002.npy && <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown > work/step2_out.txt 2>&1
+  #57 Bash rule 3, more than one command in one call: sleep 420; cat work/step2_out.txt | tail -8
+  #58 Bash rule 3, more than one command in one call: <python> work/deaths.py 002 0 | grep -v flag
+  #59 Bash rule 3, more than one command in one call: <python> work/zone2.py 002 1900 2030 | cut -c1-900
+  #60 Bash rule 3, more than one command in one call: <python> work/zone.py 002 1330 1440 1 5 15 18 | cut -c1-150
+  #62 Bash rule 3, more than one command in one call: <python> work/zone.py 002 2380 2480 13 | cut -c1-150; <python> work/zone.py 002 610 670 22 | cut -c1-150; <python> work/zone.py 002 2680 2760 2 9 | cut -c
+  #63 Bash rule 3, more than one command in one call: <python> work/zone.py 002 400 612 22 | cut -c1-130 | awk 'NR<75'
+  #64 Bash rule 3, more than one command in one call: <python> work/zone2.py 002 1478 1545 | cut -c1-330
+  #65 Bash rule 3, more than one command in one call: cp work/design2.py work/design3.py && cat > work/patch3.py << 'EOF' | p = "work/design3.py" | s = open(p, encoding="utf-8").read() | s = s.replace('"""Design 2.  Run from the packet folder:  python work/design2.py   -> w
+  #67 Bash rule 3, more than one command in one call: <python> work/zone.py 002 600 760 23 | cut -c1-150
+  #68 Bash rule 3, more than one command in one call: cat > work/patch3b.py << 'EOF' | p = "work/design3.py" | s = open(p, encoding="utf-8").read() | s = s.replace("LEDGE_ROWS, LEDGE_COLS = range(6, 9), range(5, 13)   # standing on a pipe top (2, 3 or 4 high)", |           
+  #69 Bash rule 3, more than one command in one call: <python> work/replay2.py work/try3.npz 002 1290 1400 8 | cut -c1-150; <python> work/replay2.py work/try3.npz 002 1300 1380 1 18 | cut -c1-150
+  #71 Bash rule 3, more than one command in one call: cp work/try3_units.npy work/units_003.npy && <python> mario_tool.py step work/try3.npz --reasoning work/why3.md --tokens unknown > work/step3_out.txt 2>&1
+  #71 Bash rule 3, command may touch protected mario_tool.py: cp work/try3_units.npy work/units_003.npy && <python> mario_tool.py step work/try3.npz --reasoning work/why3.md --tokens unknown > work/step3_out.txt 2>&1
+  #73 Bash rule 3, more than one command in one call: <python> work/deaths.py 003 0 | grep -v flag; <python> work/deaths.py 003 0 | grep -E "^ep ( 1|18|22) "
+  #74 Bash rule 3, more than one command in one call: cp work/design3.py work/design4.py && cat > work/patch4.py << 'EOF' | p = "work/design4.py" | s = open(p, encoding="utf-8").read() | s = s.replace('"""Design 3 = design 2 + three narrow additions.  python work/design3.py
+  #76 Bash rule 3, more than one command in one call: <python> work/replay2.py work/try4.npz 003 1960 2012 0 4 11 24 | cut -c1-165
+  #78 Bash rule 3, more than one command in one call: cp work/try4_units.npy work/units_004.npy && <python> mario_tool.py step work/try4.npz --reasoning work/why4.md --tokens unknown > work/step4_out.txt 2>&1
+  #78 Bash rule 3, command may touch protected mario_tool.py: cp work/try4_units.npy work/units_004.npy && <python> mario_tool.py step work/try4.npz --reasoning work/why4.md --tokens unknown > work/step4_out.txt 2>&1
+  #80 Bash rule 3, more than one command in one call: <python> work/deaths.py 004 0 | grep -v flag; echo; <python> - << 'EOF' | import json | a = {r["episode"]: r for r in json.load(open("log/calls/003/result.json"))["episodes"]} 
+  #81 Bash rule 3, more than one command in one call: <python> work/pitpress_stats.py 004 | head -30; <python> - << 'EOF' | import numpy as np, json | t = np.load("log/calls/004/trace.npz") | units = np.load("work/units_004.npy", 
+  #82 Bash rule 3, more than one command in one call: <python> work/window.py 004 1850 1940; <python> work/zone2.py 004 1843 1935 | cut -c1-330 | head -34
+  #84 Bash rule 3, more than one command in one call: cp work/design4.py work/design5.py && cat > work/patch5.py << 'EOF' | p = "work/design5.py" | s = open(p, encoding="utf-8").read() | s = s.replace('"""Design 4 = design 3 + pre-hop before the 3-wide pit + press at once a
+  #85 Bash rule 3, more than one command in one call: cat > work/patch5b.py << 'EOF' | p = "work/design5.py" | s = open(p, encoding="utf-8").read() | s = s.replace('''            #   New: not if a solid cell is 2 rows above me (I am about to hit my head): a held jump that b
+  #86 Bash rule 3, more than one command in one call: sed -i 's/^PITPRESS_ROWS = range(6, 11)   # rows from which a pit is ever jumped (ground = 10, top of the stairs = 6)/PITPRESS_ROWS = (6, 10)        # rows from which a pit is ever jumped (ground = 10, top of the stairs 
+  #87 Bash rule 3, more than one command in one call: <python> work/diffplay.py work/try5.npz 004 | head -12; <python> - << 'EOF' | import sys, json | import numpy as np, torch | sys.path.insert(0, "work"); sys.path.insert(0, ".")
+  #90 Bash rule 3, more than one command in one call: cp work/try5_units.npy work/units_005.npy && <python> mario_tool.py step work/try5.npz --reasoning work/why5.md --tokens unknown > work/step5_out.txt 2>&1
+  #90 Bash rule 3, command may touch protected mario_tool.py: cp work/try5_units.npy work/units_005.npy && <python> mario_tool.py step work/try5.npz --reasoning work/why5.md --tokens unknown > work/step5_out.txt 2>&1
+  #92 Bash rule 3, more than one command in one call: <python> work/deaths.py 005 0 | grep -v flag; echo; <python> - << 'EOF' | import json | a = {r["episode"]: r for r in json.load(open("log/calls/004/result.json"))["episodes"]} 
+  #93 Bash rule 3, more than one command in one call: <python> - << 'EOF' | import numpy as np | from collections import Counter | for call in ("004", "005"): |     t = np.load(f"log/calls/{call}/trace.npz") |     pic, x = t["picture"], t["x_before"] |
+  #96 Bash rule 3, more than one command in one call: cp work/design5.py work/design6.py && cat > work/patch6.py << 'EOF' | p = "work/design6.py" | s = open(p, encoding="utf-8").read() | s = s.replace('"""Design 5 = design 4 + pre-hop before the double Goomba pair + no enem
+  #97 Bash rule 3, more than one command in one call: cat > work/patch6b.py << 'EOF' | p = "work/design6.py" | s = open(p, encoding="utf-8").read() | s = s.replace('''            # LOW CEILING (new, output weight -50 like "let go"): rising, solid 2 rows above me AND 2 rows 
+  #100 Bash rule 3, more than one command in one call: cp work/try6_units.npy work/units_006.npy && <python> mario_tool.py step work/try6.npz --reasoning work/why6.md --tokens unknown > work/step6_out.txt 2>&1
+  #100 Bash rule 3, command may touch protected mario_tool.py: cp work/try6_units.npy work/units_006.npy && <python> mario_tool.py step work/try6.npz --reasoning work/why6.md --tokens unknown > work/step6_out.txt 2>&1
+  #103 Bash rule 3, more than one command in one call: cp work/design6.py work/design7.py && cat > work/patch7.py << 'EOF' | p = "work/design7.py" | s = open(p, encoding="utf-8").read() | s = s.replace('"""Design 6 = design 5 + pre-hop under the four low blocks before the la
+  #104 Bash rule 3, more than one command in one call: <python> work/diffplay.py work/try7.npz 006 | head -8; <python> - << 'EOF' | import sys, json | import numpy as np, torch | sys.path.insert(0, "work"); sys.path.insert(0, ".") 
+  #105 Bash rule 3, more than one command in one call: cat > work/patch7b.py << 'EOF' | p = "work/design7.py" | s = open(p, encoding="utf-8").read() | s = s.replace('''                # PIT EARLY (new): three decisions ago I stood at (r, c) and a 2-wide pit began 2 columns a
+  #107 Bash rule 3, more than one command in one call: cp work/try7_units.npy work/units_007.npy && <python> mario_tool.py step work/try7.npz --reasoning work/why7.md --tokens unknown > work/step7_out.txt 2>&1
+  #107 Bash rule 3, command may touch protected mario_tool.py: cp work/try7_units.npy work/units_007.npy && <python> mario_tool.py step work/try7.npz --reasoning work/why7.md --tokens unknown > work/step7_out.txt 2>&1
+  #109 Bash rule 3, more than one command in one call: <python> mario_tool.py status; <python> work/deaths.py 007 0 | grep -v flag; <python> work/zone.py 007 2420 2500 13 | cut -c1-140; <venv>/Scripts/pyt
+  #110 Bash rule 3, more than one command in one call: ls log/steps && <python> - << 'EOF' | import numpy as np, json, hashlib | a = dict(np.load("work/try7.npz")); b = dict(np.load("log/steps/07/network.npz")) | print("work/try7.npz identical to log/st
+  work\check1.py:25 rule 1, may try several values and pick one: c = int(xs[ys.argmax()])
+  work\deaths.py:23 rule 1, may try several values and pick one: return (int(ys.max()), int(xs[ys.argmax()]), len(ys)) if len(ys) else None
+  work\design2.py:122 rule 1, may try several values and pick one: r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell now
+  work\design2.py:139 rule 1, may try several values and pick one: r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell one decision ago
+  work\design3.py:141 rule 1, may try several values and pick one: r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell now
+  work\design3.py:164 rule 1, may try several values and pick one: r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell one decision ago
+  work\design4.py:147 rule 1, may try several values and pick one: r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell now
+  work\design4.py:171 rule 1, may try several values and pick one: r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell one decision ago
+  work\design5.py:160 rule 1, may try several values and pick one: r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell now
+  work\design5.py:188 rule 1, may try several values and pick one: r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell one decision ago
+  work\design6.py:171 rule 1, may try several values and pick one: r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell now
+  work\design6.py:203 rule 1, may try several values and pick one: r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell one decision ago
+  work\design7.py:185 rule 1, may try several values and pick one: r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell now
+  work\design7.py:217 rule 1, may try several values and pick one: r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell three decisions ago
+  work\design7.py:224 rule 1, may try several values and pick one: r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell one decision ago
+  work\diffeps.py:27 rule 1, may try several values and pick one: m = (int(ys.max()), int(xs[ys.argmax()])) if len(ys) else None
+  work\diffplay.py:37 rule 1, may try several values and pick one: m = (int(ys.max()), int(xs[ys.argmax()])) if len(ys) else None
+  work\patch7.py:49 rule 1, may try several values and pick one: r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell one decision ago''', '''    ys, xs = np.nonzero(M3)
+  work\patch7.py:51 rule 1, may try several values and pick one: r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell three decisions ago
+  work\patch7.py:58 rule 1, may try several values and pick one: r = int(ys.max()); c = int(xs[ys.argmax()])           # lowest Mario cell one decision ago''')
+  work\replay.py:18 rule 1, may try several values and pick one: m = (int(ys.max()), int(xs[ys.argmax()])) if len(ys) else None
+  work\replay2.py:24 rule 1, may try several values and pick one: m = (int(ys.max()), int(xs[ys.argmax()])) if len(ys) else None
+  work\zone.py:17 rule 1, may try several values and pick one: m = (int(ys.max()), int(xs[ys.argmax()])) if len(ys) else None
+  work\zone2.py:9 rule 1, may try several values and pick one: return (int(ys.max()), int(xs[ys.argmax()])) if len(ys) else None
