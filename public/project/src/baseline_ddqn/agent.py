@@ -68,6 +68,10 @@ class DDQNConfig:
     n_step: int = 1           # L09 multi-step target; 1 = the tutorial's one-step target
     dueling: bool = False     # L09 dueling head; False = the tutorial's single Q head
     obs_type: str = "pixels"  # stage 7: "pixels" | "grid" (recorded; the net follows from state_dim)
+    goals: str = "none"       # separate goals (goals.py): "none" | "split" | "danger" | "random"
+    goal_gammas: str = ""     # split: one discount per goal
+    danger_k: int = 0         # danger / random: look this many decisions ahead
+    helper_weight: float = 0.0
 
     def to_dict(self) -> dict:
         # the L09 fields are left out while at their default, so a default run writes the same config
@@ -75,7 +79,8 @@ class DDQNConfig:
         return {k: v for k, v in asdict(self).items() if not (k in UPGRADE_DEFAULTS and v == UPGRADE_DEFAULTS[k])}
 
 
-UPGRADE_DEFAULTS = {"n_step": 1, "dueling": False, "obs_type": "pixels"}
+UPGRADE_DEFAULTS = {"n_step": 1, "dueling": False, "obs_type": "pixels", "goals": "none", "goal_gammas": "",
+                    "danger_k": 0, "helper_weight": 0.0}
 
 
 class ReplayBuffer:
