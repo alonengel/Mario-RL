@@ -33,6 +33,7 @@ PPO: deterministic ("top", the headline) and sampled; hybrid and vietnh1009: arg
                  scaling, picture PPO on 1-1 for 10M steps), same cells as G; --only buttons (added 2026-12-16)
   I  colors      the 12-button agents that see the picture, on 1-1 with B0's other recolorings (inverted, 1-2 palette,
                  brightness x0.8); --only colors (added 2026-12-17). Map agents and the box solver never see colors
+  J  goals       the separate-goals runs (runs/stage-10-goals), same cells as G; --only goals (added 2026-12-18)
 "Dark sky" = innovation_eval.recolor's dark_sky: the 1-1 sky color (104, 136, 252) -> black on the RGB emulator frame,
 before each network's own preprocessing (innovation_eval.master_table). Finished jobs are skipped on a rerun;
 a CSV appears only when its job is complete (temp file + rename). At the end: repro.csv and summary.csv in --out.
@@ -60,7 +61,8 @@ OUT = PROJECT / "runs" / "master-table"
 EXP7 = PUBLIC / "experiments" / "stage-7-innovation"
 B3 = EXP7 / "2026-12-07_b3-hybrid"
 TEST_LEVELS = ("2-1", "3-3", "4-2", "5-1", "6-2", "6-4", "7-1")   # stage 8 test levels (5-1 is one here)
-FAMILIES = ("b2_next", "hybrid", "levels22", "viet", "repro", "fill", "b12", "buttons", "colors")
+FAMILIES = ("b2_next", "hybrid", "levels22", "viet", "repro", "fill", "b12", "buttons", "colors", "goals")
+GOAL_RUNS = PROJECT / "runs" / "stage-10-goals"   # separate goals: one folder per run, ddqn-goals-<arm>-b12_s<seed>
 MORE_COLORS = ("inverted", "palette_1-2", "brightness_0.8")   # dark_sky is in G already
 RANDOM_REF = PROJECT / "runs" / "stage-8-levels" / "random-ref"       # <actions>/metrics.csv (30 eps per level)
 COMMS = PROJECT / "Mario-RL-comms" / "alon" / "compute" / "results" / "to-baruh"
@@ -163,15 +165,15 @@ def node_network(run: str) -> dict:
 
 
 def b12_networks() -> list[dict]:
-    """The finished J9 runs; a run counts as finished when its summary.json says so."""
+    """The finished J9 runs and separate-goals runs; a run counts as finished when its summary.json says so."""
     nets = []
-    for d in sorted(B12.glob("*_s*")) if B12.is_dir() else []:
+    for d in [*sorted(B12.glob("*_s*")), *sorted(GOAL_RUNS.glob("ddqn-goals-*_s*"))]:
         kind = d.name.split("-")[0]
         if kind not in B12_FILES or not (d / "summary.json").is_file():
             continue
         if json.loads((d / "summary.json").read_text(encoding="utf-8")).get("status") != "finished":
             continue
-        nets.append({"family": "b12", "group": d.name.rsplit("_s", 1)[0], "network": d.name, "kind": kind,
+        nets.append({"family": "goals" if d.parent == GOAL_RUNS else "b12", "group": d.name.rsplit("_s", 1)[0], "network": d.name, "kind": kind,
                      "actions": "complex12", **plain_file(d / B12_FILES[kind])})
     for a, want in B12_OPUS.items():                  # J9w, Opus repair: each attempt's final network
         net = plain_file(B12_AI / "opus" / f"j9w-{a}_final-agent_checkpoint_final.pt")
@@ -355,7 +357,7 @@ def plan_jobs(nets: list[dict], out: Path, episodes: int) -> list[dict]:
     by_name = {n["network"]: n for n in nets}
     specs = []                              # (net, mode, condition, level, cell)
     for n in nets:
-        if n["family"] in ("repro", "fill", "b12", "buttons"):
+        if n["family"] in ("repro", "fill", "b12", "buttons", "goals"):
             continue
         modes = {"ppo": ["deterministic", "sampled"], "hybrid": ["greedy"], "viet": ["deterministic"], "viet7": ["deterministic"]}[n["kind"]]
         if n["kind"] == "viet7":                         # test levels only (B7)
@@ -376,8 +378,8 @@ def plan_jobs(nets: list[dict], out: Path, episodes: int) -> list[dict]:
     specs += [(by_name[r["network"]], r["mode"], r["condition"], r["level"], "F", "fill") for r in FILL_REPRO
               if r["network"] in by_name and by_name[r["network"]]["family"] != "b12"]
     for n in nets:
-        if n["family"] in ("b12", "buttons"):
-            cell = "G" if n["family"] == "b12" else "H"
+        if n["family"] in ("b12", "buttons", "goals"):
+            cell = {"b12": "G", "buttons": "H", "goals": "J"}[n["family"]]
             m = "deterministic" if n["kind"] == "ppo" else "greedy"
             specs += [(n, m, "plain", lv, cell, n["family"]) for lv in ("1-1", "1-2", "1-3") + TEST_LEVELS]
             specs.append((n, m, "dark_sky", "1-1", cell, n["family"]))
@@ -565,10 +567,10 @@ def fill_test7(jobs: list[dict]) -> list[dict]:
     ref, rows = random_ref(), []
     groups: dict[tuple, list[dict]] = {}
     for j in jobs:
-        if j["cell"] in ("F", "G", "H") and j["level"] in TEST_LEVELS:
+        if j["cell"] in ("F", "G", "H", "J") and j["level"] in TEST_LEVELS:
             groups.setdefault((j["cell"], j["group"], j["mode"], j["condition"], j["actions"]), []).append(j)
     for (cell, group, mode, cond, acts), js in sorted(groups.items()):
-        if cell in ("G", "H"):      # runs arrive one by one: use the networks whose 7 levels are done
+        if cell in ("G", "H", "J"):      # runs arrive one by one: use the networks whose 7 levels are done
             js = [j for j in js if all(Path(k["csv"]).is_file() for k in js if k["network"] == j["network"])]
         if not js or not all(Path(j["csv"]).is_file() for j in js) or acts not in ref:
             continue
