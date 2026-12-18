@@ -1,0 +1,98 @@
+tool calls: 156  by tool: {'Read': 30, 'Glob': 1, 'Bash': 125}
+mario_tool commands: 9
+  #6 status   background=False timeout=None :: <python> mario_tool.py status; ls -la
+  #7 baseline background=True timeout=3600000 :: <python> mario_tool.py baseline > work/baseline_out.txt 2>&1
+  #49 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown > work/step1_out.txt 2>&1; tail -5 work/step1_out.txt
+  #65 step     background=True timeout=3600000 :: cat > work/make2.py <<'EOF' | import sys; sys.path.insert(0,'work') | from edits import * | w = load("log/steps/01/network.npz") | w = circuit_doom(w, spares=(1
+  #101 step     background=True timeout=3600000 :: cat > work/why3.md <<'EOF' | # Step 3 - make Mario re-press A at the foot of the tall pipes (pipes 3 and 4) |  | ## What step 2 did (call 002, score 946.5; step
+  #107 step     background=True timeout=3600000 :: cat > work/make4.py <<'EOF' | import sys; sys.path.insert(0,'work') | from edits import * | w = load("log/steps/03/network.npz") | w = circuit_doom_press(w, spa
+  #129 step     background=True timeout=3600000 :: cat > work/make5.py <<'EOF' | import sys; sys.path.insert(0,'work') | import numpy as np | from edits import * | POINTS=[(16.5,0),(17,5),(20.25,5),(20.75,1),(23
+  #140 step     background=True timeout=3600000 :: cat > work/make6.py <<'EOF' | import sys; sys.path.insert(0,'work') | from edits import * | w = load("log/steps/05/network.npz") | w, kinks = circuit_unnoticed2
+  #156 status   background=False timeout=None :: <python> mario_tool.py status && <python> - <<'EOF' | import numpy as np, json | b=dict(np.load("base.npz")); w=dict
+tool calls refused by the harness: 0
+agent scripts in the packet (outside tmp/ and log/): 76; not in work/: []
+python or array files under tmp/: 0 []
+
+lines that need a look: 82
+  #8 Bash rule 3, more than one command in one call: ls -la tmp work && cat > work/static1.py <<'EOF' | import numpy as np | w = dict(np.load("base.npz")) | for k,v in w.items(): |     print(k, v.shape, v.dtype, float(np.abs(v).mean())) | np.set_printoptions(precision=3, s
+  #12 Bash rule 3, command may touch log/: sleep 240; cat work/baseline_out.txt; ls log/calls 2>/dev/null; ls log/calls/000 2>/dev/null
+  #16 Bash rule 3, more than one command in one call: cat > work/view2.py <<'EOF' | import sys, numpy as np | sys.path.insert(0, "work") | from lib import * | # usage: call ep start count [stride] [scale] [cols] ; crops lower part of picture | call, ep, start, count = sys.a
+  #18 Bash rule 3, more than one command in one call: <python> work/view2.py 0 19 -36 36 1 3 9 && <python> -c " | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, su
+  #21 Bash rule 3, more than one command in one call: <python> work/view2.py 0 3 60 36 1 3 9 && <python> work/view2.py 0 3 1000 18 1 3 9
+  #34 Bash rule 3, more than one command in one call: cat > work/an3.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | T=Trace(0) | w=dict(np.load("base.npz")) | W9=
+  #35 Bash rule 3, more than one command in one call: cat > work/an4.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=2, suppress=True, linewidth=250) | T=Trace(0) | w=dict(np.load("base.npz")) | W9=
+  #36 Bash rule 3, more than one command in one call: cat > work/an5.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | T=Trace(0) | w=dict(np.load("base.npz")) | W9=
+  #39 Bash rule 3, more than one command in one call: cat > work/an7.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | T=Trace(0) | H=T.h | units=[322,349,432,137,46
+  #41 Bash rule 3, more than one command in one call: cat > work/an9.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | T=Trace(0) | w=dict(np.load("base.npz")); W9=w
+  #45 Bash rule 3, more than one command in one call: mkdir -p work/nets && cat > work/edits.py <<'EOF' | """Hand-designed circuits. Each function takes a weight dict (copied) and returns the edited dict.""" | import numpy as np |  | def load(path="base.npz"): |     return 
+  #47 Bash rule 3, more than one command in one call: cat >> work/edits.py <<'EOF' |  | def circuit_wall2(w, spares=(177, 374), theta=6.0, c=4.0, X=10.0, delta=3.0, src=349): |     """Wall-stuck circuit, version 2 (original unit 349 untouched). |     Gate g = clip((pre349 -
+  #48 Bash rule 3, more than one command in one call: cat > work/make1.py <<'EOF' | import sys; sys.path.insert(0,'work') | from edits import * | w = circuit_wall2(load(), spares=(177, 374), theta=6.0, c=4.0, X=10.0, delta=3.0, src=349) | save(w, "work/try1.npz") | b = load
+  #50 Bash rule 3, more than one command in one call: cat >> work/edits.py <<'EOF' |  | def circuit_doom(w, spares=(149, 16), theta=14.0, c=8.0, X=12.0, delta=-3.7, srcs=(122, 432)): |     """Enemy-doom circuit. S = pre122 + pre432 ('enemy very close' + 'trouble'). |     Ga
+  #51 Bash rule 3, more than one command in one call: sleep 200; cat work/step1_out.txt | tail -40
+  #52 Bash rule 3, more than one command in one call: <python> work/an1.py 001 && <python> work/feats.py 1
+  #53 Bash rule 3, more than one command in one call: cat > work/an13.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | call=int(sys.argv[1]); ep=int(sys.argv[2]); n
+  #58 Bash rule 3, more than one command in one call: cat > work/an15.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | call=int(sys.argv[1]) | T=Trace(call) | base=
+  #60 Bash rule 3, more than one command in one call: <python> work/an13.py 1 21 16 122 177 | head -30; <python> work/view2.py 1 21 -15 15 1 5 5
+  #62 Bash rule 3, more than one command in one call: cat > work/an17.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | T=Trace(0) | F=np.load("work/feats_000.npy").
+  #65 Bash rule 3, more than one command in one call: cat > work/make2.py <<'EOF' | import sys; sys.path.insert(0,'work') | from edits import * | w = load("log/steps/01/network.npz") | w = circuit_doom(w, spares=(149, 16), theta=14.0, c=8.0, X=12.0, delta=-3.7, srcs=(122, 4
+  #69 Bash rule 3, more than one command in one call: cat work/step2_out.txt | tail -34
+  #71 Bash rule 3, more than one command in one call: for ep in 21 26 14 25 19; do <python> work/an13.py 2 $ep 9 122 177 149 15 429 447 | cut -c1-150; done
+  #74 Bash rule 3, more than one command in one call: <python> work/view2.py 2 15 -18 18 1 4 6 && <python> work/view2.py 2 23 -14 12 1 4 6
+  #77 Bash rule 3, more than one command in one call: cat > work/an21.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | T=Trace(int(sys.argv[1])); x0=int(sys.argv[2]); x1=int(sys.argv[3]) | for ep in range(30): |     rows=np.flatn
+  #80 Bash rule 3, more than one command in one call: cat > work/an24.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | call=int(sys.argv[1]); ep=int(sys.argv[2]); s
+  #88 Bash rule 3, more than one command in one call: sed -i 's/for r in range(6, 72 - H_ + 1 + 4):          # allow feet down to row 75 (falling into pit)/for r in range(6, 72 - H_ + 1):/' work/mario_y.py && <python> work/mario_y.py 2 3 180 28 && /d/p
+  #90 Bash rule 3, more than one command in one call: cat > work/an25.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np, hashlib | np.set_printoptions(precision=2, suppress=True, linewidth=250) | base=dict(np.load("base.npz")); W7=b
+  #91 Bash rule 3, more than one command in one call: cat > work/an26.py <<'EOF' | import sys; sys.path.insert(0,'work') | import numpy as np | np.set_printoptions(precision=2, suppress=True, linewidth=250) | F=np.load("work/lab_F.npy"); L=np.load("work/lab_L.npy"); X=np.lo
+  #92 Bash rule 3, more than one command in one call: <python> work/an13.py 2 0 8 122 149 16 | cut -c1-140; <python> work/an13.py 2 8 6 122 149 16 | cut -c1-140; <python> work/an13.py 2 29 6 122 149 16 | cut 
+  #93 Bash rule 3, more than one command in one call: cat > work/an27.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | base=dict(np.load("base.npz")); W9=base["9.we
+  #94 Bash rule 3, more than one command in one call: cat > work/an28.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | base=dict(np.load("base.npz")); W9=base["9.we
+  #95 Bash rule 3, more than one command in one call: sed -i 's/if abs(int(T.x\[t\])-xb)<=1 and r\[t\]==66 and 0<=r\[t+1\]<=63 and T.ep\[t+8\]==T.ep\[t\] and T.h\[t,349\]>3:/if abs(int(T.x[t])-xb)<=3 and r[t]>=65 and 0<=r[t+1]<=r[t]-2 and T.ep[t+8]==T.ep[t]:/' work/an28.py 
+  #97 Bash rule 3, more than one command in one call: cat > work/an29.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | base=dict(np.load("base.npz")); W7=base["7.we
+  #101 Bash rule 3, more than one command in one call: cat > work/why3.md <<'EOF' | # Step 3 - make Mario re-press A at the foot of the tall pipes (pipes 3 and 4) |  | ## What step 2 did (call 002, score 946.5; step 1: 851.7; baseline 758.8) | As predicted, 4 of the 7 first-
+  #102 Bash rule 3, more than one command in one call: cat > work/an31.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | T=Trace(2); Y=np.load("work/y_002.npy"); r=Y[
+  #104 Bash rule 3, more than one command in one call: cat > work/an32.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | T=Trace(2) | base=dict(np.load("base.npz")); 
+  #106 Bash rule 3, more than one command in one call: <python> work/feats.py 3 > /dev/null; <python> work/mario_y2.py 3; cat > work/an33.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np |
+  #107 Bash rule 3, more than one command in one call: cat > work/make4.py <<'EOF' | import sys; sys.path.insert(0,'work') | from edits import * | w = load("log/steps/03/network.npz") | w = circuit_doom_press(w, spare=109, theta=38.0, slope=1.5, srcs=(122, 432)) | save(w, "w
+  #108 Bash rule 3, more than one command in one call: cat > work/an34.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | call=3 | T=Trace(call); Y=np.load(f"work/y_{c
+  #109 Bash rule 3, more than one command in one call: cat > work/an35.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=2, suppress=True, linewidth=250) | call=3 | T=Trace(call) | base=dict(np.load("b
+  #114 Bash rule 3, more than one command in one call: <python> work/feats.py 4 > /dev/null; <python> work/mario_y2.py 4; for ep in 0 13 10; do <python> work/an13.py 4 $ep 9 122 177 254 | cut -c1-150; done; /d
+  #117 Bash rule 3, more than one command in one call: <python> work/an20.py 4 14 7 24 9 28 3 4 5 2>&1 | grep -v "h429" 
+  #122 Bash rule 3, more than one command in one call: cat > work/an37.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | base=dict(np.load("base.npz")); W7=base["7.we
+  #127 Bash rule 3, more than one command in one call: cat > work/an41.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | call=4 | T=Trace(call); Y=np.load(f"work/y_{c
+  #128 Bash rule 3, more than one command in one call: sed -i 's/^POINTS=.*/POINTS=[(16.5,0),(17,5),(20.25,5),(20.75,1),(23.0,1),(23.5,12),(25.5,12),(26,-3),(28,-3),(28.5,16),(30.5,16),(31,-3),(33,-3),(33.5,19),(35.5,19),(36,-3),(38,-3),(38.5,23)]/' work/try_5.py && <local path>
+  #129 Bash rule 3, more than one command in one call: cat > work/make5.py <<'EOF' | import sys; sys.path.insert(0,'work') | import numpy as np | from edits import * | POINTS=[(16.5,0),(17,5),(20.25,5),(20.75,1),(23.0,1),(23.5,12),(25.5,12),(26,-3),(28,-3),(28.5,16),(30.5,16
+  #131 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | call=4 | T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0] | print("x:act/r(urge Q4-Q
+  #132 Bash rule 3, more than one command in one call: cat > work/an43.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | base=dict(np.load("base.npz")); W7=base["7.we
+  #134 Bash rule 3, more than one command in one call: <python> work/feats.py 5 > /dev/null; <python> work/mario_y2.py 5; cat > work/an44.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np |
+  #135 Bash rule 3, more than one command in one call: cat > work/an45.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | base=dict(np.load("base.npz")); W7=base["7.we
+  #136 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | base=dict(np.load("base.npz"));
+  #139 Bash rule 3, more than one command in one call: sed -i 's/points=((28, 0), (32, 3), (52, 3), (56, 0))/points=((35, 0), (38, 3), (52, 3), (56, 0))/' work/edits.py && <python> work/try_6b.py 2>&1 | head -40
+  #140 Bash rule 3, more than one command in one call: cat > work/make6.py <<'EOF' | import sys; sys.path.insert(0,'work') | from edits import * | w = load("log/steps/05/network.npz") | w, kinks = circuit_unnoticed2(w, spares=(7, 96, 276, 150), points=((35, 0), (38, 3), (52,
+  #141 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | T=Trace(5); Y=np.load("work/y_005.npy"); r=Y[:,0] | A=[2,4,5,7,9]; N=[0,1,3,6,8,10,11] | print("
+  #142 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | T=Trace(5); Y=np.load("work/y_0
+  #144 Bash rule 3, more than one command in one call: <python> work/feats.py 6 > /dev/null; <python> work/mario_y2.py 6; <python> - <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import
+  #147 Bash rule 3, more than one command in one call: cat > work/an46.py <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | base=dict(np.load("base.npz")); W7=base["7.we
+  #149 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | base=dict(np.load("base.npz"));
+  #150 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | base=dict(np.load("base.npz"));
+  #151 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np, hashlib | np.set_printoptions(precision=1, suppress=True, linewidth=250) | base=dict(np.load("bas
+  #153 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import sys; sys.path.insert(0,'work') | from lib import * | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | base=dict(np.load("base.npz"));
+  #156 Bash rule 3, more than one command in one call: <python> mario_tool.py status && <python> - <<'EOF' | import numpy as np, json | b=dict(np.load("base.npz")); w=dict(np.load("log/steps/06/network.npz")) | for k in b: |     d=
+  work\an17.py:18 rule 1, may try several values and pick one: r,c=np.unravel_index(np.abs(d[ch]).argmax(),(7,7))
+  work\an18.py:14 rule 1, may try several values and pick one: best=[]
+  work\an29.py:12 rule 1, may try several values and pick one: for kk in (2.0,3.0):
+  work\an42.py:13 rule 1, may try several values and pick one: q=T.q.copy(); a0=q.argmax(1); q[:,4]+=k*E; a1=q.argmax(1)
+  work\make3.py:20 rule 1, may try several values and pick one: q0 = q(w0); q1 = q(w); a0 = q0.argmax(1); a1 = q1.argmax(1); V = q0.max(1)
+  work\mario_y.py:7 rule 1, may try several values and pick one: def candidates(p):
+  work\mario_y.py:30 rule 1, may try several values and pick one: cand = candidates(T.pic[i])
+  work\mario_y2.py:35 rule 1, may try several values and pick one: k = s.argmax(); r, c = divmod(k, 48)
+  work\sim.py:14 rule 1, may try several values and pick one: a0 = q0.argmax(1); a1 = q1.argmax(1)
+  work\try_5.py:20 rule 1, may try several values and pick one: q0=q(w0); q1=q(w1); a0=q0.argmax(1); a1=q1.argmax(1); V=q0.max(1)
+  work\try_6.py:15 rule 1, may try several values and pick one: q0,h0=q(w0); q1,h1=q(w1); a0=q0.argmax(1); a1=q1.argmax(1)
+  work\try_6b.py:16 rule 1, may try several values and pick one: q0=q(w0); q1=q(w1); a0=q0.argmax(1); a1=q1.argmax(1)
+  work\try_7.py:16 rule 1, may try several values and pick one: q0=q(w0); q1=q(w1); a0=q0.argmax(1); a1=q1.argmax(1)
+  work\try_g2.py:15 rule 1, may try several values and pick one: a0=q0.argmax(1); a1=q1.argmax(1); V=q0.max(1)
+  work\try_h.py:7 rule 1, may try several values and pick one: q=T.q.copy(); a0=q.argmax(1); V=q.max(1)
+  work\try_p.py:14 rule 1, may try several values and pick one: q0,h0=q(w0); q1,h1=q(w1); a0=q0.argmax(1); a1=q1.argmax(1); V=q0.max(1)
+  work\try_t.py:19 rule 1, may try several values and pick one: print("spare candidates (most negative max pre):", cand[:24], mx[cand[:24]])
+  work\try_t.py:29 rule 1, may try several values and pick one: q0=q(w0); q1=q(w1); a0=q0.argmax(1); a1=q1.argmax(1); V=q0.max(1)
+  work\try_t2.py:18 rule 1, may try several values and pick one: q0=q(w0); q1=q(w1); a0=q0.argmax(1); a1=q1.argmax(1); V=q0.max(1)

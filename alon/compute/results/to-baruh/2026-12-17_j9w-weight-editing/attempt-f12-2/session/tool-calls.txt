@@ -1,0 +1,2750 @@
+segment 1: program 2.1.351, permission mode auto, MCP servers 0, model ['claude-fable-5-2'], 156 tool calls
+#1 Read: <packet>\README.md
+#2 Glob: **/*
+#3 Read: <packet>\mario_tool.py
+#4 Read: <packet>\config.json
+#5 Read: <packet>\requirements.txt
+#6 Bash: <python> mario_tool.py status; ls -la
+#7 Bash [background]: <python> mario_tool.py baseline > work/baseline_out.txt 2>&1
+#8 Bash: ls -la tmp work && cat > work/static1.py <<'EOF'
+import numpy as np
+w = dict(np.load("base.npz"))
+for k,v in w.items():
+    print(k, v.shape, v.dtype, float(np.abs(v).mean()))
+np.set_printoptions(precision=3, suppress=True, linewidth=200)
+print("9.bias", w["9.bias"])
+W9 = w["9.weight"]
+print("W9 row norms", np.linalg.norm(W9, axis=1))
+print("W9 row means", W9.mean(axis=1))
+# correlation between action rows
+c = np.corrcoef(W9)
+print(c)
+print("7.bias stats", w["7.bias"].min(), w["7.bias"].max(), w["7.bias"].mean())
+EOF
+<python> work/static1.py
+#9 Bash: cat > work/an1.py <<'EOF'
+import numpy as np, json, sys
+call = sys.argv[1] if len(sys.argv)>1 else "000"
+np.set_printoptions(precision=2, suppress=True, linewidth=220)
+r = json.load(open(f"log/calls/{call}/result.json"))
+print("score", r["score"], "median", r["median"], "max", r["max"], "finished", r["finished_level"])
+t = np.load(f"log/calls/{call}/trace.npz")
+ep, st, x, q, a, rnd = t["episode"], t["step"], t["x_before"], t["q"], t["action"], t["random"]
+print("rows", len(ep))
+print("action hist (all):", np.bincount(a, minlength=12))
+print("action hist (greedy):", np.bincount(a[~rnd], minlength=12))
+for e in r["episodes"]:
+    m = ep == e["episode"]
+    xs = x[m]; acts = a[m]
+    print(f"ep {e['episode']:2d} start {e['start_steps']:2d} len {e['length']:4d} max_x {e['max_x']:4d} end {e['end']:10s} last_x {xs[-1]:4d} last acts {acts[-12:]} rnd {rnd[m][-12:].astype(int)}")
+EOF
+echo ok
+#10 Bash: <python> -c "
+import importlib
+for m in ['PIL','matplotlib','cv2','scipy','imageio','sklearn','pandas','torch','numpy']:
+    try:
+        mod = importlib.import_module(m); print(m, 'ok', getattr(mod,'__version__',''))
+    except Exception as e:
+        print(m, 'NO', type(e).__name__)
+"
+#11 Bash: cat > work/lib.py <<'EOF'
+import numpy as np, zlib, struct, json
+
+def write_png(path, img):
+    """img: uint8 (H,W) gray or (H,W,3) rgb"""
+    img = np.asarray(img, dtype=np.uint8)
+    if img.ndim == 2:
+        ctype = 0; raw = img
+    else:
+        ctype = 2; raw = img.reshape(img.shape[0], -1)
+    h, w = img.shape[:2]
+    data = b"".join(b"\x00" + raw[i].tobytes() for i in range(h))
+    def chunk(tag, d):
+        c = struct.pack(">I", len(d)) + tag + d
+        return c + struct.pack(">I", zlib.crc32(tag + d) & 0xffffffff)
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, ctype, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(data, 6)) + chunk(b"IEND", b"")
+    open(path, "wb").write(png)
+
+FONT = {
+ '0':["111","101","101","101","111"], '1':["010","110","010","010","111"], '2':["111","001","111","100","111"],
+ '3':["111","001","111","001","111"], '4':["101","101","111","001","001"], '5':["111","100","111","001","111"],
+ '6':["111","100","111","101","111"], '7':["111","001","001","001","001"], '8':["111","101","111","101","111"],
+ '9':["111","101","111","001","111"], ' ':["000","000","000","000","000"], '-':["000","000","111","000","000"],
+ '.':["000","000","000","000","010"], 'r':["000","110","100","100","100"], 'x':["000","101","010","101","000"],
+ 'a':["010","101","111","101","101"], 's':["011","100","010","001","110"], '*':["101","010","111","010","101"],
+ 'q':["111","101","111","001","001"], 'e':["111","100","110","100","111"], ':':["000","010","000","010","000"],
+}
+def text_img(s, scale=2):
+    h = 5; w = 4*len(s)
+    im = np.zeros((h, w), np.uint8)
+    for i, ch in enumerate(s):
+        g = FONT.get(ch, FONT[' '])
+        for r in range(5):
+            for c in range(3):
+                if g[r][c] == '1': im[r, 4*i+c] = 255
+    return np.kron(im, np.ones((scale, scale), np.uint8))
+
+def montage(pics, labels=None, cols=8, scale=3, path=None):
+    """pics: list of (84,84) uint8; labels: list of strings"""
+    n = len(pics); rows = (n + cols - 1)//cols
+    ph, pw = pics[0].shape[0]*scale, pics[0].shape[1]*scale
+    lab_h = 14
+    H = rows*(ph+lab_h+2); W = cols*(pw+2)
+    out = np.full((H, W), 60, np.uint8)
+    for i, p in enumerate(pics):
+        r, c = divmod(i, cols)
+        y0 = r*(ph+lab_h+2); x0 = c*(pw+2)
+        out[y0+lab_h:y0+lab_h+ph, x0:x0+pw] = np.kron(p, np.ones((scale, scale), np.uint8))
+        if labels:
+            t = text_img(labels[i], 2)
+            t = t[:, :pw]
+            out[y0+2:y0+2+t.shape[0], x0:x0+t.shape[1]] = t
+    if path: write_png(path, out)
+    return out
+
+class Trace:
+    def __init__(self, call):
+        call = f"{int(call):03d}"
+        self.result = json.load(open(f"log/calls/{call}/result.json"))
+        t = np.load(f"log/calls/{call}/trace.npz")
+        self.ep, self.st, self.x, self.q, self.a, self.rnd = t["episode"], t["step"], t["x_before"], t["q"].astype(np.float32), t["action"], t["random"]
+        self.h = t["hidden"].astype(np.float32); self.pic = t["picture"]
+        self.n = len(self.ep)
+        # index of first row per episode
+        self.first = np.r_[0, np.flatnonzero(np.diff(self.ep)) + 1]
+        self.last = np.r_[self.first[1:] - 1, self.n - 1]
+        # rows where the 4-stack can be rebuilt exactly
+        pos = np.arange(self.n) - self.first[self.ep]
+        self.pos = pos
+        self.full = pos >= 3
+    def stack(self, i):
+        """(4,84,84) uint8 stack for row i (requires self.full[i])"""
+        return self.pic[i-3:i+1]
+    def stacks(self, idx):
+        idx = np.asarray(idx)
+        return np.stack([self.pic[i-3:i+1] for i in idx])
+
+def conv_feats(w, x_uint8):
+    """(B,4,84,84) uint8 -> flattened conv features (B,3136) as torch tensor"""
+    import torch, torch.nn.functional as F
+    x = torch.from_numpy(np.ascontiguousarray(x_uint8)).float().div_(255.0)
+    tw = {k: torch.from_numpy(v) for k, v in w.items() if k[0] in "024"}
+    x = F.relu(F.conv2d(x, tw["0.weight"], tw["0.bias"], stride=4))
+    x = F.relu(F.conv2d(x, tw["2.weight"], tw["2.bias"], stride=2))
+    x = F.relu(F.conv2d(x, tw["4.weight"], tw["4.bias"])).flatten(1)
+    return x
+EOF
+echo done
+#12 Bash: sleep 240; cat work/baseline_out.txt; ls log/calls 2>/dev/null; ls log/calls/000 2>/dev/null
+#13 Bash: <python> work/an1.py 000
+#14 Bash: cat > work/view.py <<'EOF'
+import sys, numpy as np
+sys.path.insert(0, "work")
+from lib import *
+call, ep, start, count = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+stride = int(sys.argv[5]) if len(sys.argv) > 5 else 1
+T = Trace(call)
+rows = np.flatnonzero(T.ep == ep)
+if start < 0: sel = rows[start:][::stride][:count] if False else rows[len(rows)+start:len(rows)+start+count*stride:stride]
+else: sel = rows[start:start+count*stride:stride]
+pics = [T.pic[i] for i in sel]
+labels = [f"{T.st[i]} x{T.x[i]} a{T.a[i]}" + ("*" if T.rnd[i] else "") for i in sel]
+out = f"work/v_{call}_{ep}_{start}.png"
+montage(pics, labels, cols=8, scale=2, path=out)
+print(out)
+np.set_printoptions(precision=2, suppress=True, linewidth=220)
+for i in sel:
+    print(T.st[i], T.x[i], T.a[i], int(T.rnd[i]), T.q[i])
+EOF
+<python> work/view.py 0 0 -24 24
+#15 Read: <packet>\work\v_0_0_-24.png
+#16 Bash: cat > work/view2.py <<'EOF'
+import sys, numpy as np
+sys.path.insert(0, "work")
+from lib import *
+# usage: call ep start count [stride] [scale] [cols] ; crops lower part of picture
+call, ep, start, count = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+stride = int(sys.argv[5]) if len(sys.argv) > 5 else 1
+scale = int(sys.argv[6]) if len(sys.argv) > 6 else 4
+cols = int(sys.argv[7]) if len(sys.argv) > 7 else 6
+T = Trace(call)
+rows = np.flatnonzero(T.ep == ep)
+if start < 0: start = len(rows) + start
+sel = rows[start:start+count*stride:stride]
+pics = [T.pic[i][30:84] for i in sel]
+labels = [f"{T.st[i]} x{T.x[i]} a{T.a[i]}" + ("*" if T.rnd[i] else "") for i in sel]
+out = f"work/w_{call}_{ep}_{start}.png"
+montage(pics, labels, cols=cols, scale=scale, path=out)
+print(out)
+EOF
+<python> work/view2.py 0 0 -12 12
+#17 Read: <packet>\work\w_0_0_15.png
+#18 Bash: <python> work/view2.py 0 19 -36 36 1 3 9 && <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=220)
+T=Trace(0)
+rows=np.flatnonzero(T.ep==19)[-40:]
+for i in rows: print(T.st[i], T.x[i], T.a[i], int(T.rnd[i]), T.q[i])
+"
+#19 Read: <packet>\work\w_0_19_34.png
+#20 Bash: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=220)
+T=Trace(0)
+for ep in [3,4,15,28,24]:
+    rows=np.flatnonzero(T.ep==ep)
+    x=T.x[rows]; a=T.a[rows]
+    # first time reach max
+    imax=int(np.argmax(x))
+    print('ep',ep,'n',len(rows),'argmax x at pos',imax,'x',x[imax])
+    # x over time coarse
+    print(' x every 50:', x[::50][:45])
+    print(' action hist after max:', np.bincount(a[imax:],minlength=12))
+    # unique x values in last 1000
+    u,c=np.unique(x[-1000:],return_counts=True)
+    print(' x last1000:', dict(zip(u.tolist(),c.tolist())))
+    qq=T.q[rows[-1000:]]
+    print(' mean q last 1000:', qq.mean(0))
+    print(' std q last 1000:', qq.std(0))
+"
+#21 Bash: <python> work/view2.py 0 3 60 36 1 3 9 && <python> work/view2.py 0 3 1000 18 1 3 9
+#22 Read: <packet>\work\w_0_3_60.png
+#23 Read: <packet>\work\w_0_3_1000.png
+#24 Bash: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+T=Trace(0)
+for ep in range(30):
+    rows=np.flatnonzero((T.ep==ep)&(T.x>=150)&(T.x<=400))
+    # only the first pass (before going beyond 400)
+    s=' '.join(f'{T.x[i]}:{T.a[i]}'+('*' if T.rnd[i] else '') for i in rows[:40])
+    print('ep',ep,'start',T.result['episodes'][ep]['start_steps'],'max',T.result['episodes'][ep]['max_x'],'|',s)
+"
+#25 Bash: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+T=Trace(0)
+for ep in range(30):
+    rows=np.flatnonzero((T.ep==ep)&(T.x>=540)&(T.x<=800))
+    if len(rows)==0: continue
+    s=' '.join(f'{T.x[i]}:{T.a[i]}'+('*' if T.rnd[i] else '') for i in rows[:34])
+    print('ep',ep,'max',T.result['episodes'][ep]['max_x'],T.result['episodes'][ep]['end'],'|',s)
+"
+#26 Bash: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=220)
+T=Trace(0)
+rows=np.flatnonzero((T.ep==2))
+i0=np.flatnonzero(T.x[rows]>=520)[0]
+for i in rows[i0:i0+75]: print(T.st[i], T.x[i], T.a[i], int(T.rnd[i]), T.q[i])
+"; <python> work/view2.py 0 2 40 54 1 3 9
+#27 Read: <packet>\work\w_0_2_40.png
+#28 Bash: <python> -c "
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=220)
+T=Trace(0)
+rows=np.flatnonzero((T.ep==5))
+i0=np.flatnonzero(T.x[rows]>=690)[0]
+for i in rows[i0:i0+60]: print(T.st[i], T.x[i], T.a[i], int(T.rnd[i]), T.q[i])
+"; <python> work/view2.py 0 5 76 54 1 3 9
+#29 Read: <packet>\work\w_0_5_76.png
+#30 Bash: <python> work/view2.py 0 23 -16 16 1 5 8; <python> work/view2.py 0 25 -12 12 1 5 6
+#31 Read: <packet>\work\w_0_23_60.png
+#32 Read: <packet>\work\w_0_25_53.png
+#33 Bash: cat > work/an2.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=2, suppress=True, linewidth=230)
+T=Trace(0)
+w=dict(np.load("base.npz"))
+W9=w["9.weight"]; b9=w["9.bias"]
+H=T.h
+print("hidden shape",H.shape, "mean act", H.mean(), "frac active", (H>0).mean())
+fa=(H>0).mean(0)
+print("units never active:", int((fa==0).sum()), "active <1%:", int((fa<0.01).sum()), "active >99%:", int((fa>0.99).sum()))
+print("never active idx:", np.flatnonzero(fa==0))
+# check reconstruction of q
+qr=H@W9.T+b9
+print("q recon err (float16 hidden):", np.abs(qr-T.q).max(), np.abs(qr-T.q).mean())
+V=T.q.max(1)
+print("V quantiles", np.quantile(V,[0,0.05,0.1,0.25,0.5,0.75,0.9,1]))
+# states categories
+coll = V<6
+norm = V>40
+print("collapsed n", coll.sum(), "normal n", norm.sum(), "mid", ((V>=6)&(V<=40)).sum())
+# per unit mean in each
+mc=H[coll].mean(0); mn=H[norm].mean(0)
+wm=W9.mean(0)  # mean output weight
+contrib_n = mn*wm; contrib_c = mc*wm
+print("sum contrib normal", contrib_n.sum(), "collapsed", contrib_c.sum())
+order=np.argsort(contrib_n-contrib_c)[::-1]
+print("units with biggest V contribution drop from normal to collapsed:")
+for h in order[:25]:
+    print(f" h{h:3d} act n {mn[h]:6.2f} c {mc[h]:6.2f} wmean {wm[h]:6.3f} dV {contrib_n[h]-contrib_c[h]:7.2f}  W9[:,h] {W9[:,h]}")
+print("units with biggest V contribution rise (negative units on in collapsed):")
+for h in order[-15:]:
+    print(f" h{h:3d} act n {mn[h]:6.2f} c {mc[h]:6.2f} wmean {wm[h]:6.3f} dV {contrib_n[h]-contrib_c[h]:7.2f}  W9[:,h] {W9[:,h]}")
+EOF
+<python> work/an2.py
+#34 Bash: cat > work/an3.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+T=Trace(0)
+w=dict(np.load("base.npz"))
+W9=w["9.weight"]; b9=w["9.bias"]
+H=T.h
+act_units=np.flatnonzero((H>0).mean(0)>0)
+print("active units:", act_units, len(act_units))
+units=[322,349,432,137,463,244,148]
+def show(ep, s0, s1):
+    rows=np.flatnonzero((T.ep==ep)&(T.st>=s0)&(T.st<=s1))
+    print(f"--- ep {ep} steps {s0}-{s1}; cols: step x a | maxQ Q3 Q4 Q2 | "+" ".join(f"h{u}" for u in units))
+    for i in rows:
+        print(f"{T.st[i]:4d} {T.x[i]:4d} a{T.a[i]:<2d}{'*' if T.rnd[i] else ' '} | {T.q[i].max():6.1f} {T.q[i,3]:6.1f} {T.q[i,4]:6.1f} {T.q[i,2]:6.1f} | "+" ".join(f"{H[i,u]:5.1f}" for u in units))
+show(2,82,100)
+show(0,40,49)
+show(5,100,132)
+show(5,150,165)
+show(3,1000,1012)
+EOF
+<python> work/an3.py
+#35 Bash: cat > work/an4.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=2, suppress=True, linewidth=250)
+T=Trace(0)
+w=dict(np.load("base.npz"))
+W9=w["9.weight"]; b9=w["9.bias"]
+H=T.h; V=T.q.max(1)
+act=np.flatnonzero((H>0).mean(0)>0)
+coll=V<6
+print("b9", b9)
+print("unit: frac_active_all, mean_coll, mean_norm(V>40), frac_active_coll | W9 column")
+for u in act:
+    print(f"h{u:3d} fa {np.mean(H[:,u]>0):.3f} mc {H[coll,u].mean():6.2f} mn {H[V>40,u].mean():6.2f} fac {np.mean(H[coll,u]>0):.3f} | {W9[:,u]}")
+EOF
+<python> work/an4.py
+#36 Bash: cat > work/an5.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+T=Trace(0)
+w=dict(np.load("base.npz"))
+W9=w["9.weight"]; b9=w["9.bias"]
+H=T.h; V=T.q.max(1)
+S=[322,349,367,379,432,137,463,244,335,129,148,446]
+print("units", S)
+for xb in [594,722,898]:
+    for ep in range(30):
+        m=(T.ep==ep)&(T.x==xb)&(V<8)
+        if m.sum()<3: continue
+        hs=H[m][:,S]
+        d43=T.q[m,4]-T.q[m,3]; d23=T.q[m,2]-T.q[m,3]
+        print(f"x={xb} ep{ep:2d} n={m.sum():4d} mean {hs.mean(0)} sd349 {hs[:,1].std():.1f} | Q4-Q3 {d43.mean():5.1f}±{d43.std():.1f}  Q2-Q3 {d23.mean():5.1f}±{d23.std():.1f} | acts {np.bincount(T.a[m],minlength=12)}")
+# refuge states
+for ep,xr in [(3,612),(4,611),(15,611),(28,611),(24,812)]:
+    m=(T.ep==ep)&(T.x==xr)&(V<8)
+    hs=H[m][:,S]
+    d43=T.q[m,4]-T.q[m,3]; d23=T.q[m,2]-T.q[m,3]
+    print(f"refuge ep{ep:2d} x={xr} n={m.sum():4d} mean {hs.mean(0)} sd349 {hs[:,1].std():.1f} | Q4-Q3 {d43.mean():5.1f}±{d43.std():.1f}  Q2-Q3 {d23.mean():5.1f}±{d23.std():.1f}")
+    print("     meanQ", T.q[m].mean(0))
+EOF
+<python> work/an5.py
+#37 Bash: cat > work/pix.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(linewidth=300)
+T=Trace(0)
+def dump(ep, st, r0=40, r1=76, c0=20, c1=60):
+    i=np.flatnonzero((T.ep==ep)&(T.st==st))[0]
+    p=T.pic[i]
+    print(f"ep {ep} step {st} x {T.x[i]} a {T.a[i]} rows {r0}-{r1} cols {c0}-{c1}")
+    print("     "+"".join(f"{c:4d}" for c in range(c0,c1)))
+    for r in range(r0,r1):
+        print(f"{r:3d}: "+"".join(f"{v:4d}" for v in p[r,c0:c1]))
+dump(5,150)
+dump(5,160)
+EOF
+<python> work/pix.py
+#38 Bash: cat > work/an6.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=2, suppress=True, linewidth=250)
+T=Trace(0)
+H=T.h; V=T.q.max(1)
+S=[322,349,367,379,432,137,463,244,335,129]
+bins=[(-100,6),(6,20),(20,40),(40,70),(70,200)]
+for u in S:
+    s=f"h{u}: "
+    for lo,hi in bins:
+        m=(V>=lo)&(V<hi)
+        s+=f" V[{lo},{hi}) n={m.sum()} mean {H[m,u].mean():5.1f} p>1 {np.mean(H[m,u]>1):.2f} p>5 {np.mean(H[m,u]>5):.2f} q10 {np.quantile(H[m,u],0.1):4.1f} |"
+    print(s)
+# in stuck states, distribution of h322
+m=V<6
+print("h322 quantiles in V<6:", np.quantile(H[m,322],[0,0.01,0.05,0.25,0.5,0.75,0.95,1]))
+print("h349 quantiles in V<6:", np.quantile(H[m,349],[0,0.01,0.05,0.25,0.5,0.75,0.95,1]))
+# normal states with h322>5: what are they
+m=(V>40)&(H[:,322]>3)
+print("normal states with h322>3:", m.sum())
+idx=np.flatnonzero(m)[:40]
+for i in idx: print(T.ep[i],T.st[i],T.x[i],T.a[i],round(float(V[i]),1),H[i,[322,349,432]])
+EOF
+<python> work/an6.py
+#39 Bash: cat > work/an7.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+T=Trace(0)
+H=T.h
+units=[322,349,432,137,463,244,335,129,367,379]
+def show(ep, x0, x1, maxrows=30):
+    rows=np.flatnonzero((T.ep==ep)&(T.x>=x0)&(T.x<=x1))[:maxrows]
+    print(f"--- ep {ep}; step x a | maxQ Q0 Q3 Q4 Q2 Q7 | "+" ".join(f"h{u}" for u in units))
+    for i in rows:
+        q=T.q[i]
+        print(f"{T.st[i]:4d} {T.x[i]:4d} a{T.a[i]:<2d}{'*' if T.rnd[i] else ' '} | {q.max():6.1f} {q[0]:6.1f} {q[3]:6.1f} {q[4]:6.1f} {q[2]:6.1f} {q[7]:6.1f} | "+" ".join(f"{H[i,u]:5.1f}" for u in units))
+for ep in [3,9,8,11,16,27,29,7]:
+    show(ep,215,345)
+EOF
+<python> work/an7.py
+#40 Bash: cat > work/an8.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+T=Trace(0)
+H=T.h; V=T.q.max(1)
+m=(H[:,432]>5)&(H[:,349]<3)
+idx=np.flatnonzero(m)
+print("n states h432>5 & h349<3:", len(idx))
+# group into runs (consecutive rows same episode, allowing gap 1)
+runs=[]; cur=[idx[0]]
+for i in idx[1:]:
+    if i-cur[-1]<=2 and T.ep[i]==T.ep[cur[-1]]: cur.append(i)
+    else: runs.append(cur); cur=[i]
+runs.append(cur)
+print("runs:", len(runs))
+for r in runs:
+    a=r[0]-2; b=min(r[-1]+3, T.last[T.ep[r[0]]])
+    a=max(a, T.first[T.ep[r[0]]])
+    died = (T.last[T.ep[r[0]]]-r[-1])<=3 and T.result['episodes'][T.ep[r[0]]]['end']=='died'
+    print(f"ep {T.ep[r[0]]} steps {T.st[a]}-{T.st[b]} x {T.x[a]}-{T.x[b]} {'DIED' if died else ''}")
+    print("   h432:", H[a:b+1,432])
+    print("   h322:", H[a:b+1,322])
+    print("   V   :", V[a:b+1])
+    print("   act :", T.a[a:b+1], " Q4-Q3:", (T.q[a:b+1,4]-T.q[a:b+1,3]))
+EOF
+<python> work/an8.py
+#41 Bash: cat > work/an9.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+T=Trace(0)
+w=dict(np.load("base.npz")); W9=w["9.weight"]
+H=T.h
+act=np.flatnonzero((H>0).mean(0)>0)
+wm=W9.mean(0)
+def table(ep, steps):
+    rows=[np.flatnonzero((T.ep==ep)&(T.st==s))[0] for s in steps]
+    print(f"=== ep {ep} steps {steps}; x {[int(T.x[i]) for i in rows]} a {[int(T.a[i]) for i in rows]} V {[round(float(T.q[i].max()),1) for i in rows]}")
+    print("unit  wmean | activations ... | contribution to meanQ ...")
+    for u in act:
+        a=H[rows,u]
+        if a.max()<1.0: continue
+        print(f"h{u:3d} {wm[u]:6.2f} | "+" ".join(f"{v:6.1f}" for v in a)+" | "+" ".join(f"{v*wm[u]:6.1f}" for v in a))
+table(8,[38,39,40,41,42,43,44])
+table(3,[28,29,30,31,32,33,34])
+EOF
+<python> work/an9.py
+#42 Bash: cat > work/an10.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+T=Trace(0)
+H=T.h; V=T.q.max(1)
+U=int(sys.argv[1]); thr=float(sys.argv[2])
+m=(H[:,U]>thr)
+idx=np.flatnonzero(m)
+print(f"n states h{U}>{thr}:", len(idx))
+runs=[]; cur=[idx[0]]
+for i in idx[1:]:
+    if i-cur[-1]<=2 and T.ep[i]==T.ep[cur[-1]]: cur.append(i)
+    else: runs.append(cur); cur=[i]
+runs.append(cur)
+print("runs:", len(runs))
+for r in runs[:int(sys.argv[3]) if len(sys.argv)>3 else 60]:
+    e=T.ep[r[0]]
+    a=max(r[0]-2, T.first[e]); b=min(r[-1]+3, T.last[e])
+    died = (T.last[e]-r[-1])<=3 and T.result['episodes'][e]['end']=='died'
+    print(f"ep {e} steps {T.st[a]}-{T.st[b]} x {T.x[a]}-{T.x[b]} {'DIED' if died else ''}")
+    print(f"   h{U}:", H[a:b+1,U])
+    print("   h432:", H[a:b+1,432])
+    print("   V   :", V[a:b+1])
+    print("   act :", T.a[a:b+1])
+EOF
+<python> work/an10.py 122 4
+#43 Bash: cat > work/feats.py <<'EOF'
+# compute and cache pre-activations of Linear 7 for all rows with full stacks (base weights), for analysis
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np, torch
+call=sys.argv[1]
+T=Trace(call)
+w=dict(np.load("base.npz"))
+idx=np.flatnonzero(T.full)
+W7=torch.from_numpy(w["7.weight"]); b7=torch.from_numpy(w["7.bias"])
+pre=np.zeros((T.n,512),np.float32)
+feats=np.zeros((T.n,3136),np.float16)
+with torch.no_grad():
+    for s in range(0,len(idx),512):
+        ii=idx[s:s+512]
+        f=conv_feats(w,T.stacks(ii))
+        pre[ii]=(f@W7.T+b7).numpy()
+        feats[ii]=f.numpy().astype(np.float16)
+# check against recorded hidden
+h=np.maximum(pre[idx],0)
+err=np.abs(h-T.h[idx])
+print("max err vs recorded hidden:", err.max(), "mean", err.mean())
+np.save(f"work/pre_{int(call):03d}.npy", pre)
+np.save(f"work/feats_{int(call):03d}.npy", feats)
+print("saved", pre.shape)
+EOF
+<python> work/feats.py 0
+#44 Bash: cat > work/an11.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+T=Trace(0)
+pre=np.load("work/pre_000.npy")
+V=T.q.max(1); full=T.full
+for u in [349,122,432,322]:
+    p=pre[full,u]
+    print(f"pre{u}: quantiles all", np.quantile(p,[0,0.01,0.05,0.25,0.5,0.75,0.95,0.99,1]))
+    for lo,hi in [(-100,6),(6,40),(40,70),(70,300)]:
+        m=full&(V>=lo)&(V<hi)
+        print(f"    V[{lo},{hi}) n={m.sum()}", np.quantile(pre[m,u],[0,0.05,0.25,0.5,0.75,0.95,1]))
+# dead units: pre-activation ranges, to pick spare units
+dead=np.flatnonzero((T.h>0).mean(0)==0)
+mx=pre[full][:,dead].max(0)
+print("dead units max pre (closest to firing):", np.sort(mx)[-10:], "min of max:", mx.min())
+print("most negative-max dead units:", dead[np.argsort(mx)[:12]], np.sort(mx)[:12])
+w=dict(np.load("base.npz"))
+print("W9 col norms of those:", np.linalg.norm(w["9.weight"][:,dead[np.argsort(mx)[:12]]],axis=0))
+print("b7 of those:", w["7.bias"][dead[np.argsort(mx)[:12]]])
+EOF
+<python> work/an11.py
+#45 Bash: mkdir -p work/nets && cat > work/edits.py <<'EOF'
+"""Hand-designed circuits. Each function takes a weight dict (copied) and returns the edited dict."""
+import numpy as np
+
+def load(path="base.npz"):
+    return {k: v.copy() for k, v in np.load(path).items()}
+
+def save(w, path):
+    for k in w: assert w[k].dtype == np.float32, k
+    np.savez(path, **w)
+
+def new_unit(w, idx, row, bias, col):
+    """Overwrite hidden unit idx: input row (3136,), bias, output column (12,)."""
+    w["7.weight"][idx] = np.asarray(row, np.float32)
+    w["7.bias"][idx] = np.float32(bias)
+    w["9.weight"][:, idx] = np.asarray(col, np.float32)
+
+def circuit_wall(w, spare=177, c=8.0, X=10.0, delta=3.0, src=349):
+    """Wall-stuck circuit. Gate G = min(h349, c) (h349 = the network's own 'stuck at a wall' unit).
+    Q[3] += X*G/c ; Q[4] += (X+delta)*G/c.  Spare unit = ReLU(pre349 - c) subtracts the part above c."""
+    W7, b7, W9 = w["7.weight"], w["7.bias"], w["9.weight"]
+    col = np.zeros(12, np.float32)
+    col[3] = -X / c
+    col[4] = -(X + delta) / c
+    new_unit(w, spare, W7[src].copy(), b7[src] - c, col)
+    W9[3, src] += np.float32(X / c)
+    W9[4, src] += np.float32((X + delta) / c)
+    return w
+EOF
+cat > work/sim.py <<'EOF'
+"""Offline check of an edited network on recorded states: which greedy decisions would change (analysis only)."""
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+def qvals(w, feats):
+    h = np.maximum(feats.astype(np.float32) @ w["7.weight"].T + w["7.bias"], 0)
+    return h @ w["9.weight"].T + w["9.bias"], h
+def compare(call, w, verbose=True):
+    T = Trace(call)
+    feats = np.load(f"work/feats_{int(call):03d}.npy")
+    wcall = dict(np.load(f"log/calls/{int(call):03d}/weights.npz"))
+    full = T.full
+    q0, h0 = qvals(wcall, feats[full]); q1, h1 = qvals(w, feats[full])
+    a0 = q0.argmax(1); a1 = q1.argmax(1)
+    V = q0.max(1)
+    out = {"T": T, "full": np.flatnonzero(full), "q0": q0, "q1": q1, "a0": a0, "a1": a1, "h1": h1, "V": V}
+    if verbose:
+        print("rows", len(a0), "changed", int((a0 != a1).sum()))
+        for lo, hi in [(-100, 6), (6, 20), (20, 40), (40, 70), (70, 300)]:
+            m = (V >= lo) & (V < hi)
+            ch = m & (a0 != a1)
+            print(f" V[{lo},{hi}) n={m.sum():5d} changed {ch.sum():5d} ({ch.sum()/max(m.sum(),1):.2f})  new action hist {np.bincount(a1[m], minlength=12)}  old {np.bincount(a0[m], minlength=12)}")
+    return out
+EOF
+cat > work/try_w.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+import numpy as np
+from edits import *
+from sim import *
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+w = circuit_wall(load())
+o = compare(0, w)
+T=o["T"]; idx=o["full"]; a0=o["a0"]; a1=o["a1"]; V=o["V"]; q0=o["q0"]; q1=o["q1"]
+# changed decisions in V>=40
+m=(V>=40)&(a0!=a1)
+print("changes at V>=40:")
+for j in np.flatnonzero(m)[:60]:
+    i=idx[j]; print(f"  ep {T.ep[i]} st {T.st[i]} x {T.x[i]} V {V[j]:.1f} {a0[j]}->{a1[j]}  h349 {T.h[i,349]:.1f} gap_old {q0[j].max()-np.sort(q0[j])[-2]:.1f}")
+# at-base sequences: new action strings
+def seq(ep, s0, s1):
+    sel=[j for j in range(len(idx)) if T.ep[idx[j]]==ep and s0<=T.st[idx[j]]<=s1]
+    print(f"ep {ep} {s0}-{s1} x {T.x[idx[sel[0]]]}..{T.x[idx[sel[-1]]]}")
+    print("   old:", "".join(f"{a:x}" for a in a0[sel]))
+    print("   new:", "".join(f"{a:x}" for a in a1[sel]))
+    print("   new Q4-Q3:", (q1[sel,4]-q1[sel,3])[:40])
+seq(5,105,165); seq(2,84,130); seq(3,1000,1030); seq(12,80,110); seq(24,300,340); seq(18,100,134)
+EOF
+<python> work/try_w.py
+#46 Bash: cat > work/an12.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+T=Trace(0)
+pre=np.load("work/pre_000.npy")
+V=T.q.max(1); full=T.full
+S=pre[:,122]+pre[:,432]
+S[~full]=-99
+for th in [15,20,24,28]:
+    m=S>th
+    print(f"S>{th}: n={m.sum()}  by V bins:", [int((m&(V>=lo)&(V<hi)).sum()) for lo,hi in [(-100,6),(6,20),(20,40),(40,70),(70,300)]])
+idx=np.flatnonzero(S>12)
+runs=[]; cur=[idx[0]]
+for i in idx[1:]:
+    if i-cur[-1]<=2 and T.ep[i]==T.ep[cur[-1]]: cur.append(i)
+    else: runs.append(cur); cur=[i]
+runs.append(cur)
+print("runs S>12:", len(runs))
+for r in runs:
+    e=T.ep[r[0]]
+    a=max(r[0]-1, T.first[e]+3); b=min(r[-1]+2, T.last[e])
+    died = (T.last[e]-r[-1])<=3 and T.result['episodes'][e]['end']=='died'
+    q=T.q[a:b+1]
+    top_other=np.delete(q,[3,4],axis=1).max(1)
+    print(f"ep {e} steps {T.st[a]}-{T.st[b]} x {T.x[a]}-{T.x[b]} {'DIED' if died else ''}")
+    print("   S    :", S[a:b+1])
+    print("   p122 :", pre[a:b+1,122])
+    print("   p432 :", pre[a:b+1,432])
+    print("   p349 :", pre[a:b+1,349])
+    print("   V    :", V[a:b+1])
+    print("   act  :", T.a[a:b+1])
+    print("   Q4-Q3:", q[:,4]-q[:,3])
+    print("   topOther-Q3:", top_other-q[:,3], " topOther-Q4:", top_other-q[:,4])
+EOF
+<python> work/an12.py
+#47 Bash: cat >> work/edits.py <<'EOF'
+
+def circuit_wall2(w, spares=(177, 374), theta=6.0, c=4.0, X=10.0, delta=3.0, src=349):
+    """Wall-stuck circuit, version 2 (original unit 349 untouched).
+    Gate g = clip((pre349 - theta)/c, 0, 1), built from two spare units:
+      n1 = ReLU(pre349 - theta), n2 = ReLU(pre349 - theta - c),  g = (n1 - n2)/c.
+    Q[3] += X*g ; Q[4] += (X+delta)*g."""
+    W7, b7 = w["7.weight"], w["7.bias"]
+    col = np.zeros(12, np.float32)
+    col[3] = X / c
+    col[4] = (X + delta) / c
+    new_unit(w, spares[0], W7[src].copy(), b7[src] - theta, col)
+    new_unit(w, spares[1], W7[src].copy(), b7[src] - theta - c, -col)
+    return w
+EOF
+cat > work/try_w2.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+import numpy as np
+from edits import *
+from sim import *
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+w = circuit_wall2(load())
+o = compare(0, w)
+T=o["T"]; idx=o["full"]; a0=o["a0"]; a1=o["a1"]; V=o["V"]; q0=o["q0"]; q1=o["q1"]
+m=(V>=40)&(a0!=a1)
+print("changes at V>=40:")
+for j in np.flatnonzero(m)[:60]:
+    i=idx[j]; print(f"  ep {T.ep[i]} st {T.st[i]} x {T.x[i]} V {V[j]:.1f} {a0[j]}->{a1[j]}  h349 {T.h[i,349]:.1f} gap_old {q0[j].max()-np.sort(q0[j])[-2]:.1f}")
+m=(V<6)&(a1!=3)&(a1!=4)
+print("stuck states (V<6) where new action is not 3/4:", m.sum())
+for j in np.flatnonzero(m)[:20]:
+    i=idx[j]; print(f"  ep {T.ep[i]} st {T.st[i]} x {T.x[i]} V {V[j]:.1f} {a0[j]}->{a1[j]}  h349 {T.h[i,349]:.1f} q1 {q1[j]}")
+def seq(ep, s0, s1):
+    sel=[j for j in range(len(idx)) if T.ep[idx[j]]==ep and s0<=T.st[idx[j]]<=s1]
+    print(f"ep {ep} {s0}-{s1} x {T.x[idx[sel[0]]]}..{T.x[idx[sel[-1]]]}")
+    print("   old:", "".join(f"{a:x}" for a in a0[sel]))
+    print("   new:", "".join(f"{a:x}" for a in a1[sel]))
+seq(5,95,165); seq(2,80,130); seq(12,70,110); seq(18,90,134); seq(19,60,82); seq(24,255,300); seq(17,240,310)
+# fraction of 3 among at-base stuck states by wall
+for xb in [594,722,898]:
+    sel=np.array([j for j in range(len(idx)) if T.x[idx[j]]==xb and V[j]<8])
+    print(f"x={xb}: n={len(sel)} new hist {np.bincount(a1[sel],minlength=12)}")
+EOF
+<python> work/try_w2.py
+#48 Bash: cat > work/make1.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from edits import *
+w = circuit_wall2(load(), spares=(177, 374), theta=6.0, c=4.0, X=10.0, delta=3.0, src=349)
+save(w, "work/try1.npz")
+b = load()
+for k in w:
+    d = (w[k] != b[k]).sum()
+    if d: print(k, "changed entries:", int(d))
+EOF
+<python> work/make1.py && cat > work/why1.md <<'EOF'
+# Step 1 - "wall-stuck" circuit: when the network gives up at a pipe, push right and re-press A
+
+## What I saw in the baseline (call 000, score 758.8)
+- 5 of 30 games end by the time limit with Mario parked at the left edge of the screen
+  (x = 611/612 after failing pipe 3, x = 812 after failing pipe 4), pressing A / left+A+B for ~1900 decisions.
+  9 games end at x = 722 (pipe 3), 4 more at about 898 (pipe 4).
+- Cause: Mario often arrives at a pipe with A already held (A was pressed in the air). A held on the
+  ground does not jump, so he walks into the pipe. The Q values then collapse to about 0 for all actions.
+- Only 67 of the 512 hidden units ever fire. In the collapsed states a small set of them carries the
+  whole output: 349, 322, 367, 379, 432 (negative, and most negative for action 4 = right+A+B, e.g.
+  W9[4,349] = -1.31) against 137, 463, 244, 148, 446 (positive). Net result: Q[4] and Q[3] are the lowest,
+  Q[5] and Q[9] the highest -> Mario holds A or retreats to the left edge and never releases A.
+- Unit 349 is the cleanest "stuck at a wall" signal: >= 11.5 in 95 % of the collapsed states,
+  0 in 99 % of the states with max Q >= 70.
+- Evidence that a jump from the pipe base works: episode 5, decisions 156-165. One decision of action 3
+  (A released) followed by right+A started a jump at x = 722; the network then recognised the jump itself
+  (Q[4] 15-23 against about 10 for the rest), held 4 and cleared pipe 3.
+- In the collapsed states at a pipe base Q[4]-Q[3] is about -3 on average and oscillates by +-1 to 3 with
+  Mario's walking animation (period about 4 decisions). It is much more negative while he falls along the
+  pipe (-9), about -1.4 on the refuge, and +5 to +8 once a jump is rising.
+
+## The edit (two spare units, nothing else touched)
+Units 177 and 374 never fire in the baseline (largest pre-activation -8.4 and -6.3, |W9| about 0.1).
+I overwrite them with copies of the input row of unit 349 with a shifted bias:
+  n1 = ReLU(pre349 - 6),  n2 = ReLU(pre349 - 10),  gate g = (n1 - n2)/4  (0 below 6, 1 above 10).
+Output weights: Q[3] += 10*g, Q[4] += 13*g  (W9[3,n1] = 2.5, W9[4,n1] = 3.25, n2 the negatives, other rows 0).
+Unit 349 itself, all biases and all other weights are unchanged.
+
+## Why these numbers
+- +10 for both right actions: in collapsed states the other actions lead Q[3] by at most about 7,
+  so only 3 (right+B, A released) and 4 (right+A+B) remain candidates. Mario stops retreating.
+- +3 more for action 4: this centres Q[4]-Q[3] on 0 at a pipe base, so the walking-animation oscillation
+  makes him alternate 3 and 4 -> A is released and pressed again within a few decisions -> jump.
+  While he falls along a pipe the difference stays negative (3: A is released before landing); on the
+  refuge and during a rising jump it is positive (4: go right / keep holding A).
+  If the centring is off at some wall he still pushes right, and a random action (5 %) breaks the hold.
+- Threshold 6..10 keeps the gate off in normal play: on the recorded baseline states the greedy action
+  changes in 1 of 1621 states with max Q >= 70 and 5 of 486 with max Q 40-70, but in 98 % of the collapsed
+  states, where the new choice is 3 or 4 in all but 6.
+
+## What I expect
+- No more games parked at the left screen edge; pipes 2-4 are cleared sooner after a failed first jump.
+- The 5 refuge games and some of the 5 deaths at x = 722 should get further (pipe 4 or beyond).
+- Deaths at the first Goomba (7 games, x about 305) are untouched by this step.
+- Expected score about 850-950. Risk: more deaths to the Goombas between pipes 3 and 4, which costs nothing
+  compared with standing still, because only the furthest x counts.
+EOF
+echo written
+#49 Bash [background]: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown > work/step1_out.txt 2>&1; tail -5 work/step1_out.txt
+#50 Bash: cat >> work/edits.py <<'EOF'
+
+def circuit_doom(w, spares=(149, 16), theta=14.0, c=8.0, X=12.0, delta=-3.7, srcs=(122, 432)):
+    """Enemy-doom circuit. S = pre122 + pre432 ('enemy very close' + 'trouble').
+    Gate g = clip((S - theta)/c, 0, 1) from two spare units. Q[3] += X*g ; Q[4] += (X+delta)*g."""
+    W7, b7 = w["7.weight"], w["7.bias"]
+    row = W7[srcs[0]] + W7[srcs[1]]
+    bias = b7[srcs[0]] + b7[srcs[1]]
+    col = np.zeros(12, np.float32)
+    col[3] = X / c
+    col[4] = (X + delta) / c
+    new_unit(w, spares[0], row.copy(), bias - theta, col)
+    new_unit(w, spares[1], row.copy(), bias - theta - c, -col)
+    return w
+EOF
+cat > work/try_g.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+import numpy as np
+from edits import *
+from sim import *
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base = load()
+w = circuit_doom(circuit_wall2(load()))
+ww = circuit_wall2(load())
+o = compare(0, w, verbose=False); ow = compare(0, ww, verbose=False)
+T=o["T"]; idx=o["full"]; a0=o["a0"]; a1=o["a1"]; aw=ow["a1"]; V=o["V"]; q0=o["q0"]; q1=o["q1"]
+print("decisions changed by doom circuit on top of wall circuit:", int((a1!=aw).sum()))
+for j in np.flatnonzero(a1!=aw):
+    i=idx[j]; print(f"  ep {T.ep[i]} st {T.st[i]} x {T.x[i]} V {V[j]:.1f} base {a0[j]} wall {aw[j]} -> {a1[j]}  natural Q4-Q3 {q0[j,4]-q0[j,3]:.1f}  gateunits {o['h1'][j,149]:.1f} {o['h1'][j,16]:.1f}")
+def seq(ep, s0, s1):
+    sel=[j for j in range(len(idx)) if T.ep[idx[j]]==ep and s0<=T.st[idx[j]]<=s1]
+    print(f"ep {ep} {s0}-{s1} x {T.x[idx[sel[0]]]}..{T.x[idx[sel[-1]]]}  old: "+"".join(f"{a:x}" for a in a0[sel])+"  new: "+"".join(f"{a:x}" for a in a1[sel]))
+for ep,s0,s1 in [(0,40,49),(7,26,33),(8,37,44),(11,32,39),(16,43,50),(27,37,44),(29,34,40)]:
+    seq(ep,s0,s1)
+EOF
+<python> work/try_g.py
+#51 Bash: sleep 200; cat work/step1_out.txt | tail -40
+#52 Bash: <python> work/an1.py 001 && <python> work/feats.py 1
+#53 Bash: cat > work/an13.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+call=int(sys.argv[1]); ep=int(sys.argv[2]); n=int(sys.argv[3])
+T=Trace(call)
+units=[349,322,432,122,137,463,148]+[int(u) for u in sys.argv[4:]]
+rows=np.flatnonzero(T.ep==ep)[-n:]
+print(f"--- call {call} ep {ep}; step x a | maxQ Q3 Q4 Q4-Q3 | "+" ".join(f"h{u}" for u in units))
+for i in rows:
+    q=T.q[i]
+    print(f"{T.st[i]:4d} {T.x[i]:4d} a{T.a[i]:<2d}{'*' if T.rnd[i] else ' '} | {q.max():6.1f} {q[3]:6.1f} {q[4]:6.1f} {q[4]-q[3]:6.1f} | "+" ".join(f"{T.h[i,u]:5.1f}" for u in units))
+EOF
+<python> work/an13.py 1 19 14 177 374; <python> work/an13.py 1 13 12 177 374; <python> work/view2.py 1 19 -12 12 1 5 6
+#54 Read: <packet>\work\w_1_19_59.png
+#55 Bash: <python> work/view2.py 1 13 -10 10 1 5 5
+#56 Read: <packet>\work\w_1_13_58.png
+#57 Bash: cat > work/an14.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+call=int(sys.argv[1])
+T=Trace(call)
+print("wall encounters (runs of >=2 decisions at the same x with gate unit 177 on):")
+for ep in range(30):
+    rows=np.flatnonzero(T.ep==ep)
+    x=T.x[rows]; a=T.a[rows]; g=T.h[rows,177]
+    i=0; out=[]
+    while i<len(rows):
+        j=i
+        while j+1<len(rows) and abs(int(x[j+1])-int(x[i]))<=1: j+=1
+        if j-i>=2 and g[i:j+1].max()>2:
+            s="".join(f"{v:x}" for v in a[i:j+1])
+            # what happened next: x after 12 decisions
+            k=min(j+12,len(rows)-1)
+            out.append(f"x={x[i]} n={j-i+1} acts={s[:70]} -> x after 12: {x[k]}")
+        i=j+1
+    e=T.result['episodes'][ep]
+    print(f"ep {ep} (max {e['max_x']} {e['end']}):")
+    for o in out: print("    ",o)
+EOF
+<python> work/an14.py 1
+#58 Bash: cat > work/an15.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+call=int(sys.argv[1])
+T=Trace(call)
+base=dict(np.load("base.npz")); W9=base["9.weight"]; b9=base["9.bias"]
+# natural (base-network) Q from recorded hidden: zero the new units' contribution
+def natq(i):
+    h=T.h[i].copy()
+    return h@W9.T+b9   # base W9: spare units had tiny columns; their activation now differs, remove
+spare=[177,374]
+for ep,x0 in [(3,723),(15,722),(24,722),(2,721),(2,898),(18,898),(5,723),(4,723)]:
+    m=(T.ep==ep)&(np.abs(T.x.astype(int)-x0)<=1)&(T.h[:,177]>2)
+    idx=np.flatnonzero(m)
+    h=T.h[idx].copy(); h[:,spare]=0
+    qn=h@W9.T+b9
+    c=qn[:,4]-qn[:,3]
+    print(f"ep {ep} x={x0} n={len(idx)} natural Q4-Q3 mean {c.mean():.1f} sd {c.std():.1f} min {c.min():.1f} max {c.max():.1f} | h349 mean {T.h[idx,349].mean():.1f} sd {T.h[idx,349].std():.1f} | h432 {T.h[idx,432].mean():.1f} h322 {T.h[idx,322].mean():.1f} h148 {T.h[idx,148].mean():.1f} h137 {T.h[idx,137].mean():.1f} h463 {T.h[idx,463].mean():.1f} h367 {T.h[idx,367].mean():.1f}")
+    print("    first 30 natural contrast:", c[:30])
+    print("    first 30 h349:", T.h[idx[:30],349])
+EOF
+<python> work/an15.py 1
+#59 Bash: cat > work/an16.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+T=Trace(1)
+base=dict(np.load("base.npz")); W9=base["9.weight"]; b9=base["9.bias"]
+def run(ep,x0,lo=0,hi=200):
+    m=(T.ep==ep)&(np.abs(T.x.astype(int)-x0)<=1)&(T.h[:,177]>2)
+    idx=np.flatnonzero(m)[lo:hi]
+    h=T.h[idx].copy(); h[:,[177,374]]=0
+    qn=h@W9.T+b9
+    print(f"ep {ep} x={x0}")
+    print("  act :", "".join(f"{a:x}" for a in T.a[idx]))
+    print("  rnd :", "".join("*" if r else "." for r in T.rnd[idx]))
+    print("  h349:", T.h[idx,349])
+    print("  nat Q4-Q3:", qn[:,4]-qn[:,3])
+    print("  nat Q2-Q3:", qn[:,2]-qn[:,3])
+run(2,721); run(15,722,0,60); run(18,898)
+EOF
+<python> work/an16.py; <python> work/view2.py 1 15 100 12 1 5 6
+#60 Bash: <python> work/an13.py 1 21 16 122 177 | head -30; <python> work/view2.py 1 21 -15 15 1 5 5
+#61 Read: <packet>\work\w_1_21_82.png
+#62 Bash: cat > work/an17.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+T=Trace(0)
+F=np.load("work/feats_000.npy").astype(np.float32)
+def row(ep,st): return np.flatnonzero((T.ep==ep)&(T.st==st))[0]
+print("feature stats: mean", F[T.full].mean(), "frac>0", (F[T.full]>0).mean(), "max", F[T.full].max())
+# ground stack vs rising stack at pipe 3 base (ep 5 baseline)
+g=[row(5,s) for s in (150,151,152,153,154,155)]
+a=[row(5,s) for s in (160,161,162)]
+fg=F[g].mean(0).reshape(64,7,7); fa=F[a].mean(0).reshape(64,7,7)
+d=fa-fg
+# per channel summary
+order=np.argsort(-np.abs(d).reshape(64,-1).max(1))
+print("channels with biggest air-ground difference at any cell:")
+for ch in order[:14]:
+    r,c=np.unravel_index(np.abs(d[ch]).argmax(),(7,7))
+    print(f" ch {ch}: max|d| {np.abs(d[ch]).max():.2f} at (row {r}, col {c}); ground map / air map:")
+    print(np.round(fg[ch],1)); print(np.round(fa[ch],1))
+EOF
+<python> work/an17.py 2>&1 | head -150
+#63 Bash: cat > work/pix2.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(linewidth=300)
+def show(call, ep, s0, n, r0=66, r1=72):
+    T=Trace(call)
+    rows=[np.flatnonzero((T.ep==ep)&(T.st==s))[0] for s in range(s0,s0+n)]
+    # find mario cols: columns left of the pipe where pixels differ from 137 in rows 67-71
+    p0=T.pic[rows[0]]
+    dev=(np.abs(p0[67:72,:45].astype(int)-137)>4).sum(0)
+    print(f"call {call} ep {ep} steps {s0}..{s0+n-1} x {[int(T.x[i]) for i in rows]} acts {[int(T.a[i]) for i in rows]}")
+    print(" col deviation count rows67-71:", dev)
+    cols=np.flatnonzero(dev>=2)
+    c0=max(cols.max()-12,0) if len(cols) else 20
+    c1=min(c0+14,84)
+    for r in range(r0,r1):
+        print("   "+"   |".join("".join(f"{v:4d}" for v in T.pic[i][r,c0:c1]) for i in rows[:4]))
+    print()
+    for r in range(r0,r1):
+        print("   "+"   |".join("".join(f"{v:4d}" for v in T.pic[i][r,c0:c1]) for i in rows[4:8]))
+show(0,5,140,8)
+show(1,15,120,8)
+EOF
+<python> work/pix2.py
+#64 Bash: cat > work/try_g2.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+import numpy as np
+from edits import *
+from lib import *
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+call=1
+T=Trace(call)
+feats=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+w0=dict(np.load(f"log/calls/{call:03d}/weights.npz"))
+w1=circuit_doom({k:v.copy() for k,v in w0.items()})
+full=T.full; idx=np.flatnonzero(full)
+def q(w):
+    h=np.maximum(feats[full]@w["7.weight"].T+w["7.bias"],0); return h@w["9.weight"].T+w["9.bias"],h
+q0,h0=q(w0); q1,h1=q(w1)
+a0=q0.argmax(1); a1=q1.argmax(1); V=q0.max(1)
+print("check recorded q reproduced:", np.abs(q0-T.q[full]).max())
+ch=np.flatnonzero(a0!=a1)
+print("decisions changed by doom circuit on step-1 trace:", len(ch), "of", len(a0))
+for j in ch:
+    i=idx[j]; print(f"  ep {T.ep[i]} st {T.st[i]} x {T.x[i]} V {V[j]:.1f} {a0[j]} -> {a1[j]}  Q4-Q3 before {q0[j,4]-q0[j,3]:.1f}  gate units {h1[j,149]:.1f} {h1[j,16]:.1f}  topOther-Q3 {np.delete(q0[j],[3,4]).max()-q0[j,3]:.1f}")
+g=(h1[:,149]-h1[:,16])/8
+print("states with gate>0.05:", int((g>0.05).sum()), " gate>0.9:", int((g>0.9).sum()))
+for j in np.flatnonzero(g>0.05):
+    i=idx[j]
+    if a0[j]==a1[j]: print(f"  (unchanged) ep {T.ep[i]} st {T.st[i]} x {T.x[i]} V {V[j]:.1f} a {a0[j]} gate {g[j]:.2f} topOther-Q3 {np.delete(q0[j],[3,4]).max()-q0[j,3]:.1f} Q4-Q3 {q0[j,4]-q0[j,3]:.1f}")
+EOF
+<python> work/try_g2.py
+#65 Bash [background]: cat > work/make2.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from edits import *
+w = load("log/steps/01/network.npz")
+w = circuit_doom(w, spares=(149, 16), theta=14.0, c=8.0, X=12.0, delta=-3.7, srcs=(122, 432))
+save(w, "work/try2.npz")
+b = load()
+for k in w:
+    d = (w[k] != b[k]).sum()
+    if d: print(k, "changed entries vs base:", int(d))
+EOF
+<python> work/make2.py && cat > work/why2.md <<'EOF'
+# Step 2 - "enemy-doom" reflex: release A once, then jump when the network's own jump cue peaks
+
+## What step 1 did (call 001, score 851.7, baseline 758.8)
+No game is parked at the screen edge any more; the 5 refuge games now reach 798-1435.
+Pipes 1 and 2 are cleared within 6-8 decisions of touching them ("3 3 4 4 4 4"). At pipes 3 and 4 the
+alternation is slower than I predicted (long runs of action 3), because the level of unit 349 depends on how
+the screen happens to be scrolled; they are still cleared, by a random A press. I leave that for a later step.
+
+## The failure addressed now: death at the first Goomba (7 of 30 games, x = 301-313, unchanged by step 1)
+In every one of them Mario is in the air when the network gives its jump cue at x about 245 (an earlier hop,
+its own or a random action). It presses right+A, keeps A held ("4 2 2 2"), lands with A held, and A held on
+the ground does not jump. It then runs into the Goomba, still choosing A actions for 3 to 5 decisions,
+while its own Q values fall from 100 to 40, 30, 10: it sees the danger but cannot know that A must be released.
+
+Two existing units describe this state:
+- unit 122 = "enemy very close ahead" (fires 5-21 for one decision in every clean pass over the Goomba,
+  15-36 for several decisions in the fatal approaches);
+- unit 432 = "trouble" (below 4 in clean passes, 7-21 in the fatal ones).
+S = pre122 + pre432 is above 24 only in the 6 fatal approaches of the baseline trace (25 states); the
+highest value in a clean pass is 21.5, and there the network is certain of its action (Q[2] leads by 38).
+
+In the fatal approaches the network's own preference Q[4]-Q[3] is +1.3 to +4.3 on most decisions and
+jumps to +5.3 ... +8.6 on one decision - its jump cue for the Goomba's distance (5 of 6 cases).
+
+## The edit (two more spare units; nothing from step 1 or the original network is changed)
+Units 149 and 16 never fire (largest pre-activation -5.7 and -4.6, |W9| about 0.1). New input row for both:
+row122 + row432, so that pre = S + bias:
+  m1 = ReLU(S - 14),  m2 = ReLU(S - 22),  gate g = (m1 - m2)/8   (0 below 14, 1 above 22).
+Output: Q[3] += 12*g,  Q[4] += 8.3*g   (W9[3,m1] = 1.5, W9[4,m1] = 1.0375, m2 the negatives, other rows 0).
+
+## Why these numbers
+- +12 on action 3 (right+B, A released): larger than the lead of any other action in the doom states
+  (at most 8.6), smaller than the lead of the chosen action in a clean jump (22-40), so clean passes are
+  untouched even when the gate is partly on.
+- Action 4 gets 3.7 less than action 3: Mario releases A while the network's wish to jump is ordinary
+  (below +3.7) and presses right+A+B on the decision where the wish peaks. A released, then pressed on the
+  ground = a real jump, 2 decisions (24 px) before the Goomba in episodes 7, 11, 16, 27; later in 0;
+  never in 8 (no peak there).
+- Checked on the recorded states of calls 000 and 001: the greedy action changes in 17 states, 15 of
+  them inside the 6 fatal approaches.
+
+## What I expect
+3 or 4 of the 7 first-Goomba deaths survive and go on to the pipes; score about 900-950.
+The other games should replay exactly as in step 1 unless the gate fires somewhere new.
+EOF
+<python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown > work/step2_out.txt 2>&1; tail -3 work/step2_out.txt
+#66 Bash: <python> work/an13.py 1 10 16 122 177 15 429; <python> work/view2.py 1 10 -18 18 1 4 6
+#67 Read: <packet>\work\w_1_10_123.png
+#68 Bash: cat > work/an18.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+T=Trace(1)
+F=np.load("work/feats_001.npy").astype(np.float32).reshape(-1,64,7,7)
+full=T.full
+# running states: x advanced >=10 over previous step and next step (scrolling), full stack
+dx=np.zeros(T.n); dx[1:]=T.x[1:].astype(int)-T.x[:-1].astype(int)
+run=full&(dx>=10)&(np.roll(dx,1)>=10)&(np.roll(dx,2)>=10)
+print("running states:", run.sum())
+ph=(T.x.astype(int)%16)
+# for each channel at bottom-row cells (row 6, cols 0..6) compute how much of variance is explained by phase bins (16 bins)
+best=[]
+for ch in range(64):
+    for r in (5,6):
+        for c in range(7):
+            v=F[run,ch,r,c]
+            if v.std()<0.3: continue
+            means=np.array([v[ph[run]==p].mean() if (ph[run]==p).sum()>3 else np.nan for p in range(16)])
+            ok=~np.isnan(means)
+            # between-phase variance fraction
+            tot=v.var()
+            pred=means[ph[run]]
+            good=~np.isnan(pred)
+            r2=1-((v[good]-pred[good])**2).mean()/tot
+            best.append((r2,ch,r,c,v.mean(),v.std()))
+best.sort(reverse=True)
+print("features best explained by x mod 16 during running (r2, ch, row, col, mean, sd):")
+for b in best[:25]: print("  r2 %.2f ch %d row %d col %d mean %.2f sd %.2f"%b)
+EOF
+<python> work/an18.py
+#69 Bash: cat work/step2_out.txt | tail -34
+#70 Bash: <python> work/feats.py 2 >/dev/null; cat > work/an19.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+T=Trace(int(sys.argv[1]))
+eps=[int(e) for e in sys.argv[2:]]
+for ep in eps:
+    rows=np.flatnonzero((T.ep==ep)&(T.x>=590))
+    rows=rows[:60] if T.result['episodes'][ep]['max_x']>800 else rows
+    s=' '.join(f'{T.x[i]}:{T.a[i]}'+('*' if T.rnd[i] else '') for i in rows[-34:])
+    print('ep',ep,'max',T.result['episodes'][ep]['max_x'],T.result['episodes'][ep]['end'],'|',s)
+EOF
+<python> work/an19.py 2 1 7 13 16 19 6 21 22 26 14 25 27
+#71 Bash: for ep in 21 26 14 25 19; do <python> work/an13.py 2 $ep 9 122 177 149 15 429 447 | cut -c1-150; done
+#72 Bash: cat > work/pix3.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(linewidth=300)
+T=Trace(2)
+def dump(ep, st, r0, r1, c0, c1):
+    i=np.flatnonzero((T.ep==ep)&(T.st==st))[0]
+    p=T.pic[i]
+    print(f"ep {ep} step {st} x {T.x[i]} a {T.a[i]} rows {r0}-{r1} cols {c0}-{c1}")
+    print("     "+"".join(f"{c:4d}" for c in range(c0,c1)))
+    for r in range(r0,r1):
+        print(f"{r:3d}: "+"".join(f"{v:4d}" for v in p[r,c0:c1]))
+dump(21,113,56,76,24,56)   # mario landing near goomba 2
+dump(3,31,40,76,28,50)     # mario in jump over goomba 1 (bricks above)
+EOF
+<python> work/pix3.py
+#73 Bash: cat > work/an20.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+T=Trace(int(sys.argv[1]))
+n=int(sys.argv[2])
+for ep in [int(e) for e in sys.argv[3:]]:
+    rows=np.flatnonzero(T.ep==ep)[-n:]
+    print(f"ep {ep} max {T.result['episodes'][ep]['max_x']}")
+    print("   x  :", " ".join(f"{T.x[i]:5d}" for i in rows))
+    print("   act:", " ".join(f"{T.a[i]:4d}{'*' if T.rnd[i] else ' '}" for i in rows))
+    print("   V  :", " ".join(f"{T.q[i].max():5.0f}" for i in rows))
+    print("   4-3:", " ".join(f"{T.q[i,4]-T.q[i,3]:5.1f}" for i in rows))
+    print("   2-3:", " ".join(f"{T.q[i,2]-T.q[i,3]:5.1f}" for i in rows))
+    print("   h432:", " ".join(f"{T.h[i,432]:5.1f}" for i in rows))
+    print("   h322:", " ".join(f"{T.h[i,322]:5.1f}" for i in rows))
+    print("   h429:", " ".join(f"{T.h[i,429]:5.1f}" for i in rows))
+EOF
+<python> work/an20.py 2 16 12 15 24 2 3 17 20 23
+#74 Bash: <python> work/view2.py 2 15 -18 18 1 4 6 && <python> work/view2.py 2 23 -14 12 1 4 6
+#75 Read: <packet>\work\w_2_15_247.png
+#76 Read: <packet>\work\w_2_23_137.png
+#77 Bash: cat > work/an21.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+T=Trace(int(sys.argv[1])); x0=int(sys.argv[2]); x1=int(sys.argv[3])
+for ep in range(30):
+    rows=np.flatnonzero((T.ep==ep)&(T.x>=x0)&(T.x<=x1))
+    if len(rows)<3: continue
+    e=T.result['episodes'][ep]
+    print(f"ep {ep:2d} max {e['max_x']:4d} | "+' '.join(f"{T.x[i]}:{T.a[i]}{'*' if T.rnd[i] else ''}({T.q[i,4]-T.q[i,3]:+.0f})" for i in rows[:22]))
+EOF
+<python> work/an21.py 2 960 1150
+#78 Bash: cat > work/an22.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=2, suppress=True, linewidth=250)
+Fs=[];lab=[];meta=[]
+for call in (0,1,2):
+    T=Trace(call)
+    F=np.load(f"work/feats_{call:03d}.npy")
+    A=np.isin(T.a,[2,4,5,7,9])
+    dx=np.zeros(T.n); dx[1:]=T.x[1:].astype(int)-T.x[:-1].astype(int)
+    # count of consecutive non-A actions BEFORE this row (within episode)
+    nonA=np.zeros(T.n,int)
+    for i in range(1,T.n):
+        if T.ep[i]==T.ep[i-1]:
+            nonA[i]=0 if A[i-1] else nonA[i-1]+1
+    scroll=(dx>=10)&(np.roll(dx,1)>=10)
+    ground=T.full&scroll&(nonA>=8)&(T.q.max(1)>60)
+    air=T.full&scroll&((T.q[:,2]-T.q[:,3])>=15)
+    if call>0:  # avoid duplicating identical early-episode states: keep only x>320 for later calls
+        ground&=T.x>320; air&=T.x>320
+    Fs.append(F[ground]); lab.append(np.zeros(ground.sum()))
+    Fs.append(F[air]); lab.append(np.ones(air.sum()))
+    print(call,"ground",ground.sum(),"air",air.sum())
+F=np.concatenate(Fs).astype(np.float32).reshape(-1,64,7,7); y=np.concatenate(lab)
+g=F[y==0]; a=F[y==1]
+mg=g.mean(0); ma=a.mean(0); sg=g.std(0); sa=a.std(0)
+d=(mg-ma)/np.sqrt((sg**2+sa**2)/2+1e-3)
+order=np.argsort(-np.abs(d).ravel())
+print("best separating conv features (dprime, ch,row,col, ground mean/sd, air mean/sd):")
+for k in order[:40]:
+    ch,r,c=np.unravel_index(k,(64,7,7))
+    # overlap: fraction of air above ground's 10th percentile etc.
+    lo=np.quantile(g[:,ch,r,c],0.05); hi=np.quantile(a[:,ch,r,c],0.95)
+    print(f"  d'={d[ch,r,c]:5.2f} ch {ch:2d} r {r} c {c} ground {mg[ch,r,c]:5.2f}±{sg[ch,r,c]:4.2f} air {ma[ch,r,c]:5.2f}±{sa[ch,r,c]:4.2f}  ground q05 {lo:5.2f} air q95 {hi:5.2f}")
+np.save("work/ga_F.npy",F.reshape(len(F),-1)); np.save("work/ga_y.npy",y)
+EOF
+<python> work/an22.py
+#79 Bash: cat > work/an23.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=2, suppress=True, linewidth=250)
+T=Trace(0)
+F=np.load("work/feats_000.npy").astype(np.float32).reshape(-1,64,7,7)
+doom_eps=[0,7,8,11,16,27]
+# ground: doom episodes, steps with S-doom (V<60) and x in [265,300]
+V=T.q.max(1)
+ground=T.full&np.isin(T.ep,doom_eps)&(T.x>=265)&(T.x<=300)&(V<60)
+air=T.full&~np.isin(T.ep,doom_eps+[29])&(T.x>=265)&(T.x<=300)&((T.q[:,2]-T.q[:,3])>=15)
+# keep only first pass (step<70)
+ground&=T.st<70; air&=T.st<70
+print("ground n",ground.sum(),"air n",air.sum())
+g=F[ground]; a=F[air]
+mg=g.mean(0); ma=a.mean(0); sg=g.std(0); sa=a.std(0)
+d=(mg-ma)/np.sqrt((sg**2+sa**2)/2+0.01)
+order=np.argsort(-np.abs(d).ravel())
+print("conv features separating ground(doom) vs air(clean) at x 265-300:")
+for k in order[:45]:
+    ch,r,c=np.unravel_index(k,(64,7,7))
+    print(f"  d'={d[ch,r,c]:6.2f} ch {ch:2d} r {r} c {c} ground {mg[ch,r,c]:5.2f}±{sg[ch,r,c]:4.2f} [min {g[:,ch,r,c].min():.2f} max {g[:,ch,r,c].max():.2f}]  air {ma[ch,r,c]:5.2f}±{sa[ch,r,c]:4.2f} [min {a[:,ch,r,c].min():.2f} max {a[:,ch,r,c].max():.2f}]")
+EOF
+<python> work/an23.py
+#80 Bash: cat > work/an24.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+call=int(sys.argv[1]); ep=int(sys.argv[2]); s0=int(sys.argv[3]); s1=int(sys.argv[4])
+T=Trace(call)
+F=np.load(f"work/feats_{call:03d}.npy").astype(np.float32).reshape(-1,64,7,7)
+feats=[(63,6,3),(46,6,3),(40,6,3),(15,6,3),(54,6,3),(54,6,4),(26,6,4),(63,6,2),(46,6,2),(40,6,2),(38,6,3),(4,6,4),(56,6,2),(4,6,3),(38,6,2)]
+print("step    x  a | "+" ".join(f"{ch}.{r}{c}".rjust(6) for ch,r,c in feats))
+for i in np.flatnonzero((T.ep==ep)&(T.st>=s0)&(T.st<=s1)):
+    if not T.full[i]: continue
+    print(f"{T.st[i]:4d} {T.x[i]:4d} a{T.a[i]:<2d}{'*' if T.rnd[i] else ' '}| "+" ".join(f"{F[i,ch,r,c]:6.2f}" for ch,r,c in feats))
+EOF
+<python> work/an24.py 0 3 12 60
+#81 Bash: cat > work/try_h.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+import numpy as np
+from lib import *
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+T=Trace(2)
+A=[2,4,5,7,9]; N=[0,1,3,6,8,10,11]
+q=T.q.copy(); a0=q.argmax(1); V=q.max(1)
+isA=np.isin(a0,A)
+# urge = best A-action minus best non-A action
+urge=q[:,A].max(1)-q[:,N].max(1)
+print("greedy A-decisions:", isA.sum(), "of", len(a0))
+print("urge quantiles among A-decisions:", np.quantile(urge[isA],[0.05,0.1,0.25,0.5,0.75,0.9]))
+# classify A-decisions: jump start (prev action non-A), continuation (prev A)
+prevA=np.zeros(T.n,bool); prevA[1:]=np.isin(T.a[:-1],A)&(T.ep[1:]==T.ep[:-1])
+start=isA&~prevA; cont=isA&prevA
+for name,m in (("start",start),("cont",cont)):
+    print(name, m.sum(), "urge quantiles", np.quantile(urge[m],[0.05,0.1,0.25,0.5,0.75,0.9]))
+    for c in (2,3,4,5):
+        print(f"   handicap {c}: flipped {int((m&(urge<c)).sum())} ({(m&(urge<c)).sum()/m.sum():.2f})")
+# the continuation steps by position in the hold (k-th consecutive A step)
+k=np.zeros(T.n,int)
+for i in range(1,T.n):
+    if T.ep[i]==T.ep[i-1] and np.isin(T.a[i-1],A): k[i]=k[i-1]+1
+for kk in range(0,8):
+    m=isA&(k==kk)&(V>60)
+    if m.sum(): print(f" hold position {kk}: n={m.sum()} urge median {np.median(urge[m]):.1f} q10 {np.quantile(urge[m],0.1):.1f} frac<3 {np.mean(urge[m]<3):.2f}")
+EOF
+<python> work/try_h.py
+#82 Bash: <python> work/view2.py 2 3 -18 18 1 4 6; <python> work/view2.py 2 20 -14 12 1 4 6
+#83 Read: <packet>\work\w_2_3_183.png
+#84 Read: <packet>\work\w_2_20_130.png
+#85 Bash: cat > work/mario_y.py <<'EOF'
+"""Locate Mario in the 84x84 pictures (analysis only). Returns per-row (top_row, left_col) or (-1,-1)."""
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+
+H_, W_ = 6, 5
+def candidates(p):
+    """list of (score, r, c) windows that look like Mario"""
+    p = p.astype(np.int32)
+    out = []
+    for r in range(6, 72 - H_ + 1 + 4):          # allow feet down to row 75 (falling into pit)
+        for c in range(0, 48):
+            win = p[r:r+H_, c:c+W_]
+            if win.shape != (H_, W_): continue
+            if win.max() > 172 or win.min() < 88: continue
+            skin = ((win >= 143) & (win <= 168)).sum()
+            dark = ((win >= 92) & (win <= 128)).sum()
+            sky = (win == 137).sum()
+            if skin < 1 or dark < 4: continue
+            if sky > 18: continue
+            # ring above must be mostly sky-ish or scenery, not required
+            out.append((skin * 2 + dark - 0.3 * sky, r, c))
+    return out
+
+def track(T, ep):
+    rows = np.flatnonzero(T.ep == ep)
+    res = np.full((len(rows), 2), -1, int)
+    prev = None
+    for k, i in enumerate(rows):
+        cand = candidates(T.pic[i])
+        if not cand: prev = None if prev is None else prev; continue
+        if prev is None:
+            # prefer left-centre columns 18..42
+            cand2 = [(s - 0.5 * abs(c - 34), r, c) for s, r, c in cand]
+        else:
+            cand2 = [(s - 1.5 * (abs(c - prev[1]) + 0.5 * abs(r - prev[0])), r, c) for s, r, c in cand if abs(c - prev[1]) <= 5 and abs(r - prev[0]) <= 14]
+            if not cand2: cand2 = [(s - 0.5 * abs(c - 34), r, c) for s, r, c in cand]
+        s, r, c = max(cand2)
+        res[k] = (r, c); prev = (r, c)
+    return rows, res
+
+if __name__ == "__main__":
+    call, ep, s0, n = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+    T = Trace(call)
+    rows, res = track(T, ep)
+    sel = [k for k in range(len(rows)) if s0 <= T.st[rows[k]] < s0 + n]
+    pics = []; labels = []
+    for k in sel:
+        i = rows[k]; p = T.pic[i][20:84].copy()
+        r, c = res[k]
+        if r >= 0:
+            rr = r - 20
+            if 0 <= rr < 64:
+                p[max(rr-1,0), max(c-1,0):c+W_+1] = 255
+                p[min(rr+H_,63), max(c-1,0):c+W_+1] = 255
+        pics.append(p); labels.append(f"{T.st[i]} x{T.x[i]} a{T.a[i]} r{r}")
+    out = f"work/my_{call}_{ep}_{s0}.png"
+    montage(pics, labels, cols=8, scale=3, path=out)
+    print(out); print([tuple(int(v) for v in res[k]) for k in sel])
+EOF
+<python> work/mario_y.py 2 3 180 28
+#86 Read: <packet>\work\my_2_3_180.png
+#87 Bash: <python> work/an21.py 2 1215 1440; echo; <python> work/an21.py 0 1215 1440
+#88 Bash: sed -i 's/for r in range(6, 72 - H_ + 1 + 4):          # allow feet down to row 75 (falling into pit)/for r in range(6, 72 - H_ + 1):/' work/mario_y.py && <python> work/mario_y.py 2 3 180 28 && <python> work/mario_y.py 2 21 84 32
+#89 Bash: cat > work/mario_y2.py <<'EOF'
+"""Vectorised Mario locator (analysis only): saves work/y_CALL.npy with (top_row, left_col) per trace row, -1 if not found."""
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view as swv
+H_, W_ = 6, 5
+def cand_maps(p):
+    p = p.astype(np.int16)
+    w = swv(p[:72, :52], (H_, W_))            # (67, 48, 6, 5)
+    mx = w.max((2, 3)); mn = w.min((2, 3))
+    skin = ((w >= 143) & (w <= 168)).sum((2, 3))
+    dark = ((w >= 92) & (w <= 128)).sum((2, 3))
+    sky = (w == 137).sum((2, 3))
+    ok = (mx <= 172) & (mn >= 88) & (skin >= 1) & (dark >= 4) & (sky <= 18)
+    ok[:6] = False
+    score = skin * 2 + dark - 0.3 * sky
+    return ok, score
+def track_all(T):
+    res = np.full((T.n, 2), -1, int)
+    prev = None
+    rr, cc = np.meshgrid(np.arange(67), np.arange(48), indexing="ij")
+    for i in range(T.n):
+        if i in T.first: prev = None
+        ok, score = cand_maps(T.pic[i])
+        if not ok.any(): continue
+        s = np.where(ok, score, -1e9).astype(float)
+        if prev is not None:
+            near = (np.abs(cc - prev[1]) <= 5) & (np.abs(rr - prev[0]) <= 14) & ok
+            if near.any():
+                s = np.where(near, score - 1.5 * (np.abs(cc - prev[1]) + 0.5 * np.abs(rr - prev[0])), -1e9)
+            else:
+                s = s - 0.5 * np.abs(cc - 34)
+        else:
+            s = s - 0.5 * np.abs(cc - 34)
+        k = s.argmax(); r, c = divmod(k, 48)
+        res[i] = (r, c); prev = (r, c)
+    return res
+if __name__ == "__main__":
+    call = int(sys.argv[1])
+    T = Trace(call)
+    res = track_all(T)
+    np.save(f"work/y_{call:03d}.npy", res)
+    print("found", (res[:, 0] >= 0).mean(), "ground(r==66)", (res[:, 0] == 66).mean())
+EOF
+for c in 0 1 2; do <python> work/mario_y2.py $c; done
+#90 Bash: cat > work/an25.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np, hashlib
+np.set_printoptions(precision=2, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]
+P=[];L=[];X=[];seen=set();FE=[]
+for call in (0,1,2):
+    T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy")
+    F=np.load(f"work/feats_{call:03d}.npy")
+    r=Y[:,0].astype(int); c=Y[:,1].astype(int)
+    same=np.zeros(T.n,bool); same[1:]=T.ep[1:]==T.ep[:-1]
+    dy=np.zeros(T.n,int); dy[1:]=r[1:]-r[:-1]
+    dc=np.zeros(T.n,int); dc[1:]=np.abs(c[1:]-c[:-1])
+    valid=(r>=0)&(c>=18)&(c<=45)&same&(np.roll(r,1)>=0)&(dc<=3)&T.full
+    dyp=np.roll(dy,1); validp=np.roll(valid,1)
+    V=T.q.max(1)
+    lab=np.full(T.n,-1)
+    lab[valid&validp&(dy==0)&(dyp==0)]=0          # ground (or standing on something)
+    lab[valid&(dy<=-2)]=1                          # rising
+    lab[valid&(dy>=2)]=2                           # falling
+    for i in np.flatnonzero((lab>=0)&(V>40)):
+        hsh=hashlib.md5(T.pic[i-3:i+1].tobytes()).digest()
+        if hsh in seen: continue
+        seen.add(hsh)
+        FE.append(F[i]); L.append(lab[i]); X.append((call,T.ep[i],T.st[i],T.x[i],r[i]))
+FE=np.array(FE,np.float32); L=np.array(L); X=np.array(X)
+print("states: ground",(L==0).sum(),"rising",(L==1).sum(),"falling",(L==2).sum())
+pre=FE@W7.T+b7
+np.save("work/lab_F.npy",FE); np.save("work/lab_L.npy",L); np.save("work/lab_X.npy",X)
+def dprime(a,b):
+    return (a.mean(0)-b.mean(0))/np.sqrt((a.var(0)+b.var(0))/2+1e-6)
+for name,A,B in (("falling vs ground",2,0),("falling vs rising",2,1),("rising vs ground",1,0)):
+    d=dprime(pre[L==A],pre[L==B])
+    o=np.argsort(-np.abs(d))[:12]
+    print(name)
+    for u in o:
+        a=pre[L==A,u]; b=pre[L==B,u]
+        print(f"   unit {u:3d} d'={d[u]:5.2f}  A: mean {a.mean():6.1f} sd {a.std():5.1f} q10 {np.quantile(a,.1):6.1f} q90 {np.quantile(a,.9):6.1f} | B: mean {b.mean():6.1f} sd {b.std():5.1f} q10 {np.quantile(b,.1):6.1f} q90 {np.quantile(b,.9):6.1f}")
+EOF
+<python> work/an25.py
+#91 Bash: cat > work/an26.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+import numpy as np
+np.set_printoptions(precision=2, suppress=True, linewidth=250)
+F=np.load("work/lab_F.npy"); L=np.load("work/lab_L.npy"); X=np.load("work/lab_X.npy")
+def dprime(a,b): return (a.mean(0)-b.mean(0))/np.sqrt((a.var(0)+b.var(0))/2+1e-4)
+def show(name,A,B,top=22):
+    a=F[A]; b=F[B]; d=dprime(a,b)
+    o=np.argsort(-np.abs(d))[:top]
+    print(name, "nA",A.sum(),"nB",B.sum())
+    for k in o:
+        ch,r,c=np.unravel_index(k,(64,7,7))
+        print(f"   f{k:4d} ch {ch:2d} r{r} c{c} d'={d[k]:5.2f}  A: mean {a[:,k].mean():5.2f} q10 {np.quantile(a[:,k],.1):5.2f} q50 {np.quantile(a[:,k],.5):5.2f} q90 {np.quantile(a[:,k],.9):5.2f} | B: mean {b[:,k].mean():5.2f} q10 {np.quantile(b[:,k],.1):5.2f} q50 {np.quantile(b[:,k],.5):5.2f} q90 {np.quantile(b[:,k],.9):5.2f}")
+show("ground vs airborne", L==0, L>0)
+show("falling vs rising", L==2, L==1)
+show("falling vs ground", L==2, L==0)
+EOF
+<python> work/an26.py
+#92 Bash: <python> work/an13.py 2 0 8 122 149 16 | cut -c1-140; <python> work/an13.py 2 8 6 122 149 16 | cut -c1-140; <python> work/an13.py 2 29 6 122 149 16 | cut -c1-140; <python> - <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+T=Trace(2); Y=np.load("work/y_002.npy")
+for ep in (0,8,29,7,11,16,27):
+    rows=np.flatnonzero((T.ep==ep)&(T.x>=225)&(T.x<=345))[:14]
+    print("ep",ep," ".join(f"{T.x[i]}:{T.a[i]}{'*' if T.rnd[i] else ''}/r{Y[i,0]}" for i in rows))
+EOF
+#93 Bash: cat > work/an27.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W9=base["9.weight"]; b9=base["9.bias"]
+for call in (1,2):
+    T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+    dy=np.zeros(T.n,int); dy[1:]=r[1:]-r[:-1]
+    h=T.h.copy(); h[:,[177,374,149,16]]=0
+    qn=h@W9.T+b9; nat=qn[:,4]-qn[:,3]
+    for xb in (434,594,722,898):
+        m=(np.abs(T.x.astype(int)-xb)<=1)&(T.h[:,349]>3)&(r>=0)
+        for name,mm in (("ground",m&(r==66)&(dy==0)),("rising",m&(dy<=-2)),("falling",m&(dy>=2))):
+            if mm.sum()==0: continue
+            v=T.h[mm,349]
+            print(f"call {call} x={xb} {name:8s} n={mm.sum():4d} h349 mean {v.mean():5.1f} q05 {np.quantile(v,.05):5.1f} q25 {np.quantile(v,.25):5.1f} q50 {np.quantile(v,.5):5.1f} q75 {np.quantile(v,.75):5.1f} q95 {np.quantile(v,.95):5.1f} | natural Q4-Q3 mean {nat[mm].mean():5.1f} q10 {np.quantile(nat[mm],.1):5.1f} q90 {np.quantile(nat[mm],.9):5.1f}")
+EOF
+<python> work/an27.py
+#94 Bash: cat > work/an28.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W9=base["9.weight"]; b9=base["9.bias"]
+call=int(sys.argv[1]); xb=int(sys.argv[2])
+T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+h=T.h.copy(); h[:,[177,374,149,16]]=0
+qn=h@W9.T+b9; nat=qn[:,4]-qn[:,3]
+# takeoffs: r==66 at t (x near xb) and r<=63 at t+1
+n=0
+for t in range(1,T.n-8):
+    if abs(int(T.x[t])-xb)<=1 and r[t]==66 and 0<=r[t+1]<=63 and T.ep[t+8]==T.ep[t] and T.h[t,349]>3:
+        e=min(t+9,T.n)
+        print(f"ep {T.ep[t]} st {T.st[t]}: acts {''.join(f'{a:x}' for a in T.a[t-3:e])} | r {r[t-3:e]} | x {T.x[t-3:e]}")
+        print(f"      h349 {T.h[t-3:e,349]}")
+        print(f"      h379 {T.h[t-3:e,379]}")
+        print(f"      natQ4-Q3 {nat[t-3:e]}")
+        n+=1
+        if n>=int(sys.argv[3]): break
+EOF
+<python> work/an28.py 2 722 9
+#95 Bash: sed -i 's/if abs(int(T.x\[t\])-xb)<=1 and r\[t\]==66 and 0<=r\[t+1\]<=63 and T.ep\[t+8\]==T.ep\[t\] and T.h\[t,349\]>3:/if abs(int(T.x[t])-xb)<=3 and r[t]>=65 and 0<=r[t+1]<=r[t]-2 and T.ep[t+8]==T.ep[t]:/' work/an28.py && <python> work/an28.py 2 722 10
+#96 Bash: cat >> work/edits.py <<'EOF'
+
+def circuit_tall(w, spares_gate=(254, 482), spares_wave=None, src_tall=379, src_wall=349,
+                 tall_theta=4.0, tall_c=3.0, tall_bonus=4.0, amp=6.0, start=20.5, band=2.0, ramp=0.5, nbands=7):
+    """Tall-pipe package.
+    (a) tall gate t = clip((pre379 - tall_theta)/tall_c, 0, 1): Q[4] += tall_bonus*t  (keeps A held while rising along a tall pipe)
+    (b) square-ish wave on pre349 for pre349 >= start, added to Q[4]:
+        -amp on [start+ramp, start+ramp+band], +amp on the next band, and so on (nbands bands), 0 after the last.
+        On the ground at a tall pipe the level of unit 349 moves by 2-3 units between walking frames, so the sign flips:
+        A is released (action 3) and pressed again (action 4) within a few decisions."""
+    W7, b7 = w["7.weight"], w["7.bias"]
+    col4 = np.zeros(12, np.float32); col4[4] = 1.0
+    # (a)
+    k = tall_bonus / tall_c
+    new_unit(w, spares_gate[0], W7[src_tall].copy(), b7[src_tall] - tall_theta, col4 * k)
+    new_unit(w, spares_gate[1], W7[src_tall].copy(), b7[src_tall] - tall_theta - tall_c, -col4 * k)
+    # (b) kinks: list of (threshold, slope change)
+    kinks = []
+    s1 = amp / ramp           # slope of the first ramp (0 -> -amp)
+    s2 = 2 * amp / ramp       # slope of the later ramps (-amp <-> +amp)
+    t = start
+    kinks.append((t, -s1)); kinks.append((t + ramp, +s1))
+    level = -1
+    t = t + ramp + band
+    for b in range(nbands - 1):
+        sgn = +1 if level < 0 else -1          # going up if currently at -amp
+        kinks.append((t, sgn * s2)); kinks.append((t + ramp, -sgn * s2))
+        level = -level
+        t = t + ramp + band
+    # final ramp back to 0
+    sgn = +1 if level < 0 else -1
+    kinks.append((t, sgn * s1)); kinks.append((t + ramp, -sgn * s1))
+    assert spares_wave is not None and len(spares_wave) >= len(kinks), (len(kinks))
+    for (thr, slope), u in zip(kinks, spares_wave):
+        new_unit(w, u, W7[src_wall].copy(), b7[src_wall] - thr, col4 * slope)
+    return w, kinks
+EOF
+cat > work/try_t.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+import numpy as np
+from edits import *
+from lib import *
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+call=2
+T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+dy=np.zeros(T.n,int); dy[1:]=r[1:]-r[:-1]
+feats=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+w0=dict(np.load(f"log/calls/{call:03d}/weights.npz"))
+# choose spare units: dead in all three traces
+dead=None
+for c in (0,1,2):
+    t=Trace(c); d=(t.h>0).mean(0)==0
+    dead=d if dead is None else dead&d
+pre=feats[T.full]@w0["7.weight"].T+w0["7.bias"]
+mx=pre.max(0)
+cand=[u for u in np.argsort(mx) if dead[u] and u not in (177,374,149,16)]
+print("spare candidates (most negative max pre):", cand[:24], mx[cand[:24]])
+sp=cand[:20]
+w1,kinks=circuit_tall({k:v.copy() for k,v in w0.items()}, spares_gate=tuple(sp[:2]), spares_wave=sp[2:20])
+print("kinks:", [(round(a,2),round(b,1)) for a,b in kinks], "n", len(kinks))
+# wave shape check
+def wave(h): return sum(s*max(h-t,0) for t,s in kinks)
+print("wave at", [(h, round(wave(h),2)) for h in (19,20.5,21,22,23,23.25,23.5,24.5,25.5,26,27,28.5,30,31,33.5,36,38,39,45)])
+full=T.full; idx=np.flatnonzero(full)
+def q(w):
+    h=np.maximum(feats[full]@w["7.weight"].T+w["7.bias"],0); return h@w["9.weight"].T+w["9.bias"]
+q0=q(w0); q1=q(w1); a0=q0.argmax(1); a1=q1.argmax(1); V=q0.max(1)
+print("decisions changed:", int((a0!=a1).sum()), "of", len(a0), "| V>=40 changed:", int(((a0!=a1)&(V>=40)).sum()))
+for j in np.flatnonzero((a0!=a1)&(V>=40))[:20]:
+    i=idx[j]; print(f"   ep {T.ep[i]} st {T.st[i]} x {T.x[i]} V {V[j]:.1f} {a0[j]}->{a1[j]} h349 {T.h[i,349]:.1f} h379 {T.h[i,379]:.1f}")
+for xb in (594,722,898):
+    for name,cond in (("ground",(r==66)&(dy==0)),("rising",dy<=-2),("falling",dy>=2)):
+        m=full&(np.abs(T.x.astype(int)-xb)<=1)&(T.h[:,349]>3)&(r>=0)&cond
+        jj=np.flatnonzero(m[idx])
+        if len(jj)==0: continue
+        print(f"x={xb} {name:8s} n={len(jj):4d} old acts {np.bincount(a0[jj],minlength=12)[[3,4]]} (3,4)  new acts {np.bincount(a1[jj],minlength=12)[[3,4]]} other new {len(jj)-np.bincount(a1[jj],minlength=12)[[3,4]].sum()}")
+def seq(ep, x0):
+    sel=[j for j in range(len(idx)) if T.ep[idx[j]]==ep and abs(int(T.x[idx[j]])-x0)<=1 and T.h[idx[j],349]>3]
+    print(f"ep {ep} x={x0}: old "+"".join(f"{a:x}" for a in a0[sel][:70])); print(f"            new "+"".join(f"{a:x}" for a in a1[sel][:70]))
+    print("            r   "+"".join("g" if r[idx[j]]==66 else ("^" if dy[idx[j]]<=-2 else ("v" if dy[idx[j]]>=2 else "-")) for j in sel[:70]))
+for ep,x0 in ((19,722),(13,722),(1,722),(7,722),(16,722),(18,898),(15,722),(3,722),(2,722),(2,898),(5,722)): seq(ep,x0)
+EOF
+<python> work/try_t.py
+#97 Bash: cat > work/an29.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]
+for call in (1,2):
+    T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+    dy=np.zeros(T.n,int); dy[1:]=r[1:]-r[:-1]
+    F=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+    p379=F@W7[379]+b7[379]; p349=F@W7[349]+b7[349]
+    V=T.q.max(1); full=T.full
+    for kk in (2.0,3.0):
+        S=kk*p379+p349
+        print(f"call {call}  S = {kk}*pre379 + pre349")
+        for name,m in (("tall rising",full&((np.abs(T.x.astype(int)-722)<=1)|(np.abs(T.x.astype(int)-898)<=1))&(dy<=-2)&(T.h[:,349]>3)),
+                       ("tall ground",full&((np.abs(T.x.astype(int)-722)<=1)|(np.abs(T.x.astype(int)-898)<=1))&(r==66)&(dy==0)&(T.h[:,349]>3)),
+                       ("tall falling",full&((np.abs(T.x.astype(int)-722)<=1)|(np.abs(T.x.astype(int)-898)<=1))&(dy>=2)&(T.h[:,349]>3)),
+                       ("pipe2 ground",full&(np.abs(T.x.astype(int)-594)<=1)&(r==66)&(dy==0)&(T.h[:,349]>3)),
+                       ("pipe2 rising",full&(np.abs(T.x.astype(int)-594)<=1)&(dy<=-2)&(T.h[:,349]>3)),
+                       ("V>=40 all",full&(V>=40)),("V>=70 all",full&(V>=70)),("V 20-40",full&(V>=20)&(V<40))):
+            if m.sum()==0: continue
+            print(f"   {name:13s} n={m.sum():5d} S q01 {np.quantile(S[m],.01):6.1f} q05 {np.quantile(S[m],.05):6.1f} q25 {np.quantile(S[m],.25):6.1f} q50 {np.quantile(S[m],.5):6.1f} q75 {np.quantile(S[m],.75):6.1f} q95 {np.quantile(S[m],.95):6.1f} q99 {np.quantile(S[m],.99):6.1f} max {S[m].max():6.1f} | pre379 q05 {np.quantile(p379[m],.05):5.1f} q50 {np.quantile(p379[m],.5):5.1f} q95 {np.quantile(p379[m],.95):5.1f}")
+EOF
+<python> work/an29.py
+#98 Bash: cat >> work/edits.py <<'EOF'
+
+def pwl_on_unit(w, spares, points, src=349, action=4):
+    """Add a piecewise-linear function f(pre_src) to Q[action]: f = 0 below the first point, linear between
+    points, constant after the last one. One spare unit per point: ReLU(pre_src - h_i) with weight = slope change."""
+    W7, b7 = w["7.weight"], w["7.bias"]
+    hs = [p[0] for p in points]; vs = [p[1] for p in points]
+    slopes = [(vs[i+1] - vs[i]) / (hs[i+1] - hs[i]) for i in range(len(points) - 1)] + [0.0]
+    prev = 0.0
+    assert len(spares) >= len(points)
+    kinks = []
+    for i, (h, s) in enumerate(zip(hs, slopes)):
+        col = np.zeros(12, np.float32); col[action] = s - prev
+        new_unit(w, spares[i], W7[src].copy(), b7[src] - h, col)
+        kinks.append((h, s - prev)); prev = s
+    return w, kinks
+
+TALL_POINTS = [(12.5, 0), (13, 3), (20.25, 3), (20.75, -3), (23.0, -3), (23.5, 10), (25.5, 10), (26, -3), (28, -3), (28.5, 10),
+               (30.5, 10), (31, -3), (33, -3), (33.5, 10), (35.5, 10), (36, -3), (38, -3), (38.5, 10)]
+EOF
+cat > work/try_t2.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+import numpy as np
+from edits import *
+from lib import *
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+call=2
+T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+dy=np.zeros(T.n,int); dy[1:]=r[1:]-r[:-1]
+feats=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+w0=dict(np.load(f"log/calls/{call:03d}/weights.npz"))
+SP=[254,43,482,503,496,220,319,500,311,450,266,138,435,504,151,390,109,113,209,7]
+w1,kinks=pwl_on_unit({k:v.copy() for k,v in w0.items()}, SP, TALL_POINTS)
+def f(h): return sum(s*max(h-t,0) for t,s in kinks)
+print("f at", [(h, round(f(h),2)) for h in (12,13,16,20.25,20.5,20.75,22,23.25,23.5,25,25.75,27,29,32,34,37,38.5,45)])
+full=T.full; idx=np.flatnonzero(full)
+def q(w):
+    h=np.maximum(feats[full]@w["7.weight"].T+w["7.bias"],0); return h@w["9.weight"].T+w["9.bias"]
+q0=q(w0); q1=q(w1); a0=q0.argmax(1); a1=q1.argmax(1); V=q0.max(1)
+print("decisions changed:", int((a0!=a1).sum()), "of", len(a0), "| V>=40 changed:", int(((a0!=a1)&(V>=40)).sum()))
+for xb in (434,594,722,898):
+    for name,cond in (("ground",(r==66)&(dy==0)),("rising",dy<=-2),("falling",dy>=2)):
+        m=full&(np.abs(T.x.astype(int)-xb)<=1)&(T.h[:,349]>3)&(r>=0)&cond
+        jj=np.flatnonzero(m[idx])
+        if len(jj)==0: continue
+        print(f"x={xb} {name:8s} n={len(jj):4d} old (3,4) {np.bincount(a0[jj],minlength=12)[[3,4]]}  new (3,4) {np.bincount(a1[jj],minlength=12)[[3,4]]}  min new Q4-Q3 {np.min(q1[jj,4]-q1[jj,3]):.1f} median {np.median(q1[jj,4]-q1[jj,3]):.1f}")
+def seq(ep, x0):
+    sel=[j for j in range(len(idx)) if T.ep[idx[j]]==ep and abs(int(T.x[idx[j]])-x0)<=1 and T.h[idx[j],349]>3]
+    if not sel: return
+    print(f"ep {ep} x={x0}: old "+"".join(f"{a:x}" for a in a0[sel][:70])); print(f"            new "+"".join(f"{a:x}" for a in a1[sel][:70]))
+    print("            r   "+"".join("g" if r[idx[j]]==66 else ("^" if dy[idx[j]]<=-2 else ("v" if dy[idx[j]]>=2 else "-")) for j in sel[:70]))
+for ep,x0 in ((19,722),(13,722),(1,722),(7,722),(16,722),(18,898),(15,722),(2,722),(5,722),(6,594),(21,594),(22,594),(26,594),(12,594),(17,594)): seq(ep,x0)
+EOF
+<python> work/try_t2.py
+#99 Bash: cat > work/an30.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W9=base["9.weight"]; b9=base["9.bias"]
+T=Trace(2); Y=np.load("work/y_002.npy"); r=Y[:,0]
+dy=np.zeros(T.n,int); dy[1:]=r[1:]-r[:-1]
+h=T.h.copy(); h[:,[177,374,149,16]]=0
+qn=h@W9.T+b9; nat=qn[:,4]-qn[:,3]
+cur=T.q[:,4]-T.q[:,3]
+print("pipe-2 base sequences (x=594): action, state, h349, current Q4-Q3 (with step-2 circuits)")
+for ep in (6,21,22,26,12,17,2,10,20):
+    sel=np.flatnonzero((T.ep==ep)&(np.abs(T.x.astype(int)-594)<=1)&(T.h[:,349]>3))[:9]
+    if len(sel)==0: continue
+    print(f" ep {ep}: acts {''.join(f'{a:x}' for a in T.a[sel])} r {''.join('g' if r[i]==66 else ('^' if dy[i]<=-2 else ('v' if dy[i]>=2 else '-')) for i in sel)} h349 {T.h[sel,349]} cur {cur[sel]}")
+print("tall rising states (x=722/898): h349, natural, current contrast")
+m=((np.abs(T.x.astype(int)-722)<=1)|(np.abs(T.x.astype(int)-898)<=1))&(dy<=-2)&(T.h[:,349]>3)
+for i in np.flatnonzero(m): print(f"   ep {T.ep[i]} st {T.st[i]} a{T.a[i]} r {r[i]} h349 {T.h[i,349]:.1f} nat {nat[i]:.1f} cur {cur[i]:.1f}")
+EOF
+<python> work/an30.py
+#100 Bash: cat > work/make3.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+import numpy as np
+from edits import *
+from lib import *
+POINTS = [(20.25, 0), (20.75, -3), (23.0, -3), (23.5, 10), (25.5, 10), (26, -3), (28, -3), (28.5, 10),
+          (30.5, 10), (31, -3), (33, -3), (33.5, 10), (35.5, 10), (36, -3), (38, -3), (38.5, 10)]
+SP = [254, 43, 482, 503, 496, 220, 319, 500, 311, 450, 266, 138, 435, 504, 151, 390]
+w = load("log/steps/02/network.npz")
+w, kinks = pwl_on_unit(w, SP, POINTS, src=349, action=4)
+save(w, "work/try3.npz")
+print("kinks", [(a, round(b, 1)) for a, b in kinks])
+# offline check on the step-2 trace
+T = Trace(2); Y = np.load("work/y_002.npy"); r = Y[:, 0]
+dy = np.zeros(T.n, int); dy[1:] = r[1:] - r[:-1]
+feats = np.load("work/feats_002.npy").astype(np.float32)
+w0 = dict(np.load("log/calls/002/weights.npz"))
+full = T.full; idx = np.flatnonzero(full)
+def q(ww):
+    h = np.maximum(feats[full] @ ww["7.weight"].T + ww["7.bias"], 0); return h @ ww["9.weight"].T + ww["9.bias"]
+q0 = q(w0); q1 = q(w); a0 = q0.argmax(1); a1 = q1.argmax(1); V = q0.max(1)
+print("decisions changed:", int((a0 != a1).sum()), "of", len(a0), "| with V>=40:", int(((a0 != a1) & (V >= 40)).sum()))
+for xb in (434, 594, 722, 898):
+    for name, cond in (("ground", (r == 66) & (dy == 0)), ("rising", dy <= -2)):
+        m = full & (np.abs(T.x.astype(int) - xb) <= 1) & (T.h[:, 349] > 3) & (r >= 0) & cond
+        jj = np.flatnonzero(m[idx])
+        if len(jj): print(f"x={xb} {name:7s} n={len(jj):4d} old (3,4) {np.bincount(a0[jj], minlength=12)[[3, 4]]} new (3,4) {np.bincount(a1[jj], minlength=12)[[3, 4]]}")
+for ep, x0 in ((19, 722), (13, 722), (1, 722), (7, 722), (16, 722), (18, 898), (6, 594), (22, 594), (10, 594)):
+    sel = [j for j in range(len(idx)) if T.ep[idx[j]] == ep and abs(int(T.x[idx[j]]) - x0) <= 1 and T.h[idx[j], 349] > 3]
+    print(f"ep {ep} x={x0}: old " + "".join(f"{a:x}" for a in a0[sel][:40]) + "  new " + "".join(f"{a:x}" for a in a1[sel][:40]))
+EOF
+<python> work/make3.py
+#101 Bash [background]: cat > work/why3.md <<'EOF'
+# Step 3 - make Mario re-press A at the foot of the tall pipes (pipes 3 and 4)
+
+## What step 2 did (call 002, score 946.5; step 1: 851.7; baseline 758.8)
+As predicted, 4 of the 7 first-Goomba deaths now survive (episodes 7, 11, 16, 27: A released at x 265-274,
+right+A+B one decision later, a real jump). Episodes 0 and 8 release A but the network's wish to jump never
+exceeds the 3.7 margin again, so they still die; 29 is a random action in mid-jump.
+
+## The failure addressed now
+12 of 30 games end between pipe 2 and pipe 3; 5 of them (1, 7, 13, 16, 19) at x = 722, the foot of pipe 3:
+Mario hits the side of the pipe, lands, and then chooses action 3 (right+B, no A) on every decision -
+4 to 17 decisions in a row - until Goomba 2 walks into him. Episode 18 does the same at pipe 4 (50 decisions).
+In the other games the same "3 3 3 3 ..." lasts 12 to 140 decisions and only a random A press ends it.
+
+Why step 1 does not alternate there (it does at pipes 1 and 2, "3 3 4 4 4 4"):
+I located Mario in the pictures to label ground / rising / falling. On the ground at the foot of pipe 3 or 4
+unit 349 is 20.9-27.5 (median 23.3) and the network's own Q[4]-Q[3] is -6.6 (-7.9 to -5.6); step 1 adds +3,
+so action 3 always wins. While rising along the pipe unit 349 is 12.6-18.9 and Q[4]-Q[3] is about -1, so the
++3 of step 1 keeps A held (good). At pipe 2 the ground level is lower (median 16.7) and Q[4]-Q[3] is -1.2.
+I could not centre this better with one number: the level shifts by 1-3 units with how the screen is scrolled.
+But on the ground the level swings between two walking frames about 2.5 apart (21.5 / 24.0, 22.9 / 25.2,
+24.4 / 27.2, 22 / 25.5 in four different games), and it climbs by 2 per decision when a Goomba approaches.
+
+## The edit: a square wave of the level of unit 349, added to Q[4] only above 20.25
+16 more spare units (254, 43, 482, 503, 496, 220, 319, 500, 311, 450, 266, 138, 435, 504, 151, 390; all
+silent in calls 000-002, largest pre-activation below -3.4). Each is a copy of unit 349's input row with a
+shifted bias, ReLU(pre349 - h), with one output weight on action 4. Together they add to Q[4]:
+   0 below 20.25 | -3 on 20.75-23 | +10 on 23.5-25.5 | -3 on 26-28 | +10 on 28.5-30.5 | -3 on 31-33 |
+   +10 on 33.5-35.5 | -3 on 36-38 | +10 above 38.5      (linear ramps 0.5 wide in between)
+So on the ground at a tall pipe: level in a "-3" band -> action 3 (A released); level in a "+10" band ->
+action 4 (right+A+B). Whatever the offset of the level, two walking frames 2.5 apart, or a level climbing
+past a band edge, give "3 then 4" within a few decisions = a jump from the foot of the pipe. Once Mario is
+in the air the level drops below 19 at the first decision (measured on 4 take-offs: 18.9, 16.7, 15.6, 14.0),
+the wave is 0 there and step 1 keeps A held as before.
+
+Everything below 20.25 is untouched, so pipes 1 and 2 and all normal play are unchanged: on the recorded
+states of call 002 no decision with max Q >= 40 changes; on the ground at pipe 3 the choice goes from
+3:4 = 212:0 to 124:88, at pipe 4 from 52:1 to 29:24.
+
+## What I expect
+- Pipes 3 and 4 are left within about 5 decisions instead of 12-140.
+- Of the 5 deaths at x = 722, episodes 7 and 16 should jump in time, 1 and 19 perhaps, 13 probably not;
+  episode 18 should pass pipe 4. Games that already passed will pass earlier and then play differently.
+- Expected score about 980-1010.
+EOF
+<python> mario_tool.py step work/try3.npz --reasoning work/why3.md --tokens unknown > work/step3_out.txt 2>&1; tail -3 work/step3_out.txt
+#102 Bash: cat > work/an31.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+T=Trace(2); Y=np.load("work/y_002.npy"); r=Y[:,0]
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]
+F=np.load("work/feats_002.npy").astype(np.float32)
+p122=F@W7[122]+b7[122]; p432=F@W7[432]+b7[432]; p322=F@W7[322]+b7[322]; p349=F@W7[349]+b7[349]
+# goomba-2 zone deaths (groups B, C) and passes: x 600..712
+print("step x act r | V  Q4-Q3 | pre322 pre349 pre122 pre432")
+for ep in (21,26,6,22,14,25,27, 3,5,9,11):
+    rows=np.flatnonzero((T.ep==ep)&(T.x>=625)&(T.x<=715))
+    rows=rows[:12]
+    e=T.result['episodes'][ep]
+    print(f"ep {ep} max {e['max_x']}")
+    for i in rows:
+        print(f"   {T.st[i]:4d} {T.x[i]:4d} a{T.a[i]:<2d}{'*' if T.rnd[i] else ' '} r{r[i]:3d} | {T.q[i].max():6.1f} {T.q[i,4]-T.q[i,3]:5.1f} | {p322[i]:6.1f} {p349[i]:6.1f} {p122[i]:6.1f} {p432[i]:6.1f}")
+EOF
+<python> work/an31.py
+#103 Bash: cat >> work/edits.py <<'EOF'
+
+def circuit_doom_press(w, spare=109, theta=38.0, slope=1.5, srcs=(122, 432)):
+    """Late-doom press: when S = pre122 + pre432 exceeds theta the enemy is about two decisions away.
+    Q[4] += slope * ReLU(S - theta): after the release of step 2, press right+A+B even if the network's own
+    jump cue has not peaked."""
+    W7, b7 = w["7.weight"], w["7.bias"]
+    col = np.zeros(12, np.float32); col[4] = slope
+    new_unit(w, spare, (W7[srcs[0]] + W7[srcs[1]]).copy(), b7[srcs[0]] + b7[srcs[1]] - theta, col)
+    return w
+EOF
+cat > work/try_p.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+import numpy as np
+from edits import *
+from lib import *
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+for call in (2,):
+    T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+    feats=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+    w0=dict(np.load(f"log/calls/{call:03d}/weights.npz"))
+    w1=circuit_doom_press({k:v.copy() for k,v in w0.items()})
+    full=T.full; idx=np.flatnonzero(full)
+    def q(w):
+        h=np.maximum(feats[full]@w["7.weight"].T+w["7.bias"],0); return h@w["9.weight"].T+w["9.bias"],h
+    q0,h0=q(w0); q1,h1=q(w1); a0=q0.argmax(1); a1=q1.argmax(1); V=q0.max(1)
+    S=h1[:,109]+38
+    print("call",call,"states with S>38:", int((h1[:,109]>0).sum()), "changed decisions:", int((a0!=a1).sum()))
+    for j in np.flatnonzero(h1[:,109]>0):
+        i=idx[j]; print(f"   ep {T.ep[i]} st {T.st[i]} x {T.x[i]} r {r[i]} V {V[j]:.1f} {a0[j]}->{a1[j]} S {S[j]:.1f} Q4-Q3 {q0[j,4]-q0[j,3]:.1f} -> {q1[j,4]-q1[j,3]:.1f}")
+EOF
+<python> work/try_p.py
+#104 Bash: cat > work/an32.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+T=Trace(2)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]; W9=base["9.weight"]
+F=np.load("work/feats_002.npy").astype(np.float32)
+pre=F@W7.T+b7
+x=T.x.astype(int); full=T.full; V=T.q.max(1)
+zones={"pit1":(1030,1100),"pit2":(1310,1375),"pre1":(940,1020),"post1":(1140,1230),"pre2":(1230,1300),"early":(330,430)}
+act=(np.maximum(pre[full],0)>0).mean(0)>0.002
+m={k:full&(x>=a)&(x<=b)&(V>40) for k,(a,b) in zones.items()}
+print({k:int(v.sum()) for k,v in m.items()})
+other=full&(V>40)&~m["pit1"]&~m["pit2"]
+mean=lambda mm: np.maximum(pre[mm],0).mean(0)
+p1=mean(m["pit1"]); p2=mean(m["pit2"]); o=mean(other)
+score=np.minimum(p1,p2)-o
+order=np.argsort(-score)
+print("units most specific to pit approaches (mean act pit1, pit2, elsewhere; frac active in each):")
+for u in order[:14]:
+    fa=lambda mm: (pre[mm,u]>0).mean()
+    print(f"  h{u:3d} pit1 {p1[u]:5.1f} ({fa(m['pit1']):.2f}) pit2 {p2[u]:5.1f} ({fa(m['pit2']):.2f}) else {o[u]:5.1f} ({fa(other):.2f}) | W9 col {W9[:,u]}")
+EOF
+<python> work/an32.py
+#105 Bash: tail -33 work/step3_out.txt
+#106 Bash: <python> work/feats.py 3 > /dev/null; <python> work/mario_y2.py 3; cat > work/an33.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+call=3
+T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]
+F=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+pre=F@W7.T+b7
+print("x:act/r  [h429 h322 urge]")
+for ep in range(30):
+    e=T.result['episodes'][ep]
+    rows=np.flatnonzero((T.ep==ep)&(T.x>=636)&(T.x<=712))
+    if len(rows)==0: continue
+    # first pass only: stop when x decreases a lot or after 9 rows
+    rows=rows[:9]
+    print(f"ep {ep:2d} max {e['max_x']:4d} | "+" ".join(f"{T.x[i]}:{T.a[i]}{'*' if T.rnd[i] else ''}/r{r[i]}[{max(pre[i,429],0):.0f} {max(pre[i,322],0):.0f} {T.q[i,4]-T.q[i,3]:+.0f}]" for i in rows))
+EOF
+<python> work/an33.py
+#107 Bash [background]: cat > work/make4.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from edits import *
+w = load("log/steps/03/network.npz")
+w = circuit_doom_press(w, spare=109, theta=38.0, slope=1.5, srcs=(122, 432))
+save(w, "work/try4.npz")
+EOF
+<python> work/make4.py && cat > work/why4.md <<'EOF'
+# Step 4 - late-doom press: jump when the enemy is about two decisions away, even without the cue peak
+
+## What step 3 did (call 003, score 1034.2; step 2: 946.5)
+Pipes 3 and 4 are now left within a few decisions. Of the 5 deaths at the foot of pipe 3, four go on
+(episode 1 -> 1124, 7 -> 898, 16 -> 1435, 19 -> 1435; 13 still dies, as expected); episode 18 passes pipe 4
+(898 -> 1433). Some games that passed before now arrive at other moments and end elsewhere
+(5: 1952 -> 1524, 10: 1111 -> 710), which is the usual scatter. Median 756 -> 1129.
+
+## The failure addressed now: the two first-Goomba deaths that step 2 left (episodes 0 and 8)
+I located Mario in the pictures (ground = row 66). In both games he is on the ground, the step-2 reflex
+releases A as designed (action 3 at x = 271 / 282), and then he keeps choosing 3 until the Goomba hits him:
+the reflex presses again only when the network's own Q[4]-Q[3] exceeds 3.7, and here it stays at
++1.2 ... +3.0. Meanwhile the doom signal S = pre122 + pre432 keeps growing:
+  episode 0: S = 30.4 (release), 41.3, 51.2 (dead two decisions later)
+  episode 8: S = 36.1, 37.9 (release), 47.9, 42.6 (dead)
+In the four games that step 2 saved the press came at S = 29.6-38.6, on the decision after the release.
+So S above about 38 means "A has had time to be released and the Goomba is one or two decisions away".
+
+## The edit (one more spare unit)
+Unit 109 (silent in calls 000-003, largest pre-activation -3.4) gets the same input row as the step-2 gate
+(row122 + row432) with bias such that it computes ReLU(S - 38), and one output weight: W9[4,109] = 1.5.
+Q[4] += 1.5 * (S - 38) for S > 38. Nothing else changes.
+
+## Why these numbers
+- Threshold 38: above every release decision seen so far (22.9-37.9), so the release still happens first.
+- Slope 1.5: at S = 41.3 it adds 5.0, enough to beat the 3.7 margin plus the weakest wish (-1.9 after
+  the step-2 bonus); at S = 48-51 it adds 15-20.
+- On the recorded states of call 002 the unit fires in 5 states, all in the episodes 0, 7 and 8, and changes
+  4 decisions: episode 0 presses at x = 279 (2 decisions before the Goomba), episode 8 at x = 292 (1 decision).
+
+## What I expect
+Episode 0 survives the first Goomba; episode 8 perhaps (the jump starts only 12 px before contact).
+All other games replay exactly as in step 3 unless the unit fires somewhere new. Score about 1050-1080.
+EOF
+<python> mario_tool.py step work/try4.npz --reasoning work/why4.md --tokens unknown > work/step4_out.txt 2>&1; tail -3 work/step4_out.txt
+#108 Bash: cat > work/an34.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+call=3
+T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+x0,x1=int(sys.argv[1]),int(sys.argv[2])
+print("x:act/r(urge)")
+for ep in range(30):
+    e=T.result['episodes'][ep]
+    rows=np.flatnonzero((T.ep==ep)&(T.x>=x0)&(T.x<=x1))
+    if len(rows)<3: continue
+    rows=rows[:int(sys.argv[3]) if len(sys.argv)>3 else 16]
+    print(f"ep {ep:2d} max {e['max_x']:4d} | "+" ".join(f"{T.x[i]}:{T.a[i]}{'*' if T.rnd[i] else ''}/r{r[i]}({T.q[i,4]-T.q[i,3]:+.0f})" for i in rows))
+EOF
+<python> work/an34.py 1255 1440 17
+#109 Bash: cat > work/an35.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=2, suppress=True, linewidth=250)
+call=3
+T=Trace(call)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]; W9=base["9.weight"]
+F=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+pre=F@W7.T+b7
+x=T.x.astype(int); full=T.full; V=T.q.max(1)
+x0,x1=int(sys.argv[1]),int(sys.argv[2])
+zone=full&(x>=x0)&(x<=x1)
+other=full&~((x>=x0-40)&(x<=x1+40))
+print("zone n",zone.sum(),"other n",other.sum())
+# for each unit: threshold separation using pre-activation: zone q10 vs other q99
+res=[]
+for u in range(512):
+    z=pre[zone,u]; o=pre[other,u]
+    lo=np.quantile(z,0.1); hi=np.quantile(o,0.995)
+    res.append((lo-hi,u,lo,np.median(z),hi,np.quantile(o,0.5)))
+res.sort(reverse=True)
+print("units whose pre-activation is high in the zone and low elsewhere (zone q10 - other q99.5):")
+for d,u,lo,med,hi,om in res[:12]:
+    print(f"  u{u:3d} margin {d:6.1f} zone q10 {lo:6.1f} med {med:6.1f} | other q99.5 {hi:6.1f} med {om:6.1f} | W9 {W9[:,u]}")
+res2=[]
+for u in range(512):
+    z=pre[zone,u]; o=pre[other,u]
+    hi=np.quantile(z,0.9); lo=np.quantile(o,0.005)
+    res2.append((lo-hi,u,hi,np.median(z),lo,np.quantile(o,0.5)))
+res2.sort(reverse=True)
+print("units low in the zone and high elsewhere (other q0.5 - zone q90):")
+for d,u,hi,med,lo,om in res2[:6]:
+    print(f"  u{u:3d} margin {d:6.1f} zone q90 {hi:6.1f} med {med:6.1f} | other q0.5 {lo:6.1f} med {om:6.1f}")
+EOF
+<python> work/an35.py 1268 1305
+#110 Bash: tail -33 work/step4_out.txt
+#111 Bash: for ep in 14 25 27 8; do <python> work/view2.py 4 $ep -8 8 1 5 8; done; <python> work/an19.py 4 14 25 27 8
+#112 Read: <packet>\work\w_4_14_56.png
+#113 Read: <packet>\work\w_4_25_57.png
+#114 Bash: <python> work/feats.py 4 > /dev/null; <python> work/mario_y2.py 4; for ep in 0 13 10; do <python> work/an13.py 4 $ep 9 122 177 254 | cut -c1-150; done; <python> work/view2.py 4 0 -10 10 1 5 5; <python> work/view2.py 4 10 -10 10 1 5 5
+#115 Read: <packet>\work\w_4_0_63.png
+#116 Read: <packet>\work\w_4_10_67.png
+#117 Bash: <python> work/an20.py 4 14 7 24 9 28 3 4 5 2>&1 | grep -v "h429" 
+#118 Bash: <python> work/view2.py 4 28 -12 12 1 4 6; <python> work/view2.py 4 4 -10 10 1 4 5
+#119 Read: <packet>\work\w_4_28_152.png
+#120 Read: <packet>\work\w_4_4_162.png
+#121 Bash: cat > work/an36.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+call=4
+T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]; W9=base["9.weight"]
+F=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+pre=F@W7.T+b7
+for ep in (3,4,5):
+    rows=np.flatnonzero(T.ep==ep)[-9:]
+    print(f"ep {ep}: x {T.x[rows]} act {T.a[rows]} r {r[rows]}")
+    print("   pre122", pre[rows,122]); print("   pre432", pre[rows,432]); print("   pre322", pre[rows,322])
+    # units with largest increase in the last 3 steps vs steps -9..-6
+    late=np.maximum(pre[rows[-3:]],0).mean(0); early=np.maximum(pre[rows[:4]],0).mean(0)
+    d=late-early; o=np.argsort(-np.abs(d))[:10]
+    print("   biggest activation changes (unit: early->late):", ", ".join(f"h{u}: {early[u]:.0f}->{late[u]:.0f}" for u in o))
+EOF
+<python> work/an36.py
+#122 Bash: cat > work/an37.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]
+for call in (0,4):
+    T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+    F=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+    p122=F@W7[122]+b7[122]; p432=F@W7[432]+b7[432]
+    U=p122-p432; U[~T.full]=-99
+    print(f"call {call}: U=pre122-pre432 quantiles", np.quantile(U[T.full],[0.5,0.9,0.99,0.999,1]))
+    idx=np.flatnonzero(U>24)
+    runs=[]; cur=[idx[0]]
+    for i in idx[1:]:
+        if i-cur[-1]<=2 and T.ep[i]==T.ep[cur[-1]]: cur.append(i)
+        else: runs.append(cur); cur=[i]
+    runs.append(cur)
+    print(" runs with U>24:", len(runs))
+    for rr in runs:
+        e=T.ep[rr[0]]; a=max(rr[0]-2,T.first[e]+3); b=min(rr[-1]+2,T.last[e])
+        died=(T.last[e]-rr[-1])<=3
+        print(f"  ep {e} st {T.st[a]}-{T.st[b]} x {T.x[a]}-{T.x[b]} {'DIED' if died else ''} acts {T.a[a:b+1]} r {r[a:b+1]}")
+        print(f"       U {U[a:b+1]}  p122 {p122[a:b+1]}  Q4-Q3 {T.q[a:b+1,4]-T.q[a:b+1,3]}  Q2-Q4 {T.q[a:b+1,2]-T.q[a:b+1,4]}")
+EOF
+<python> work/an37.py 2>&1 | head -150
+#123 Bash: cat > work/an38.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+call=4
+T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+base=dict(np.load("base.npz")); W9=base["9.weight"]; b9=base["9.bias"]
+d43=W9[4]-W9[3]
+# hop decisions: action 4 chosen (not random) on the ground (r>=65) at x in [1270,1305], prev action non-A
+A=[2,4,5,7,9]
+hop=[]; nohop=[]
+for i in range(1,T.n):
+    if T.ep[i]!=T.ep[i-1]: continue
+    if 1268<=T.x[i]<=1305 and r[i]>=65:
+        if T.a[i] in (4,2,5) and not T.rnd[i] and T.a[i-1] not in A: hop.append(i)
+        elif T.a[i] in (3,0,1) and not T.rnd[i]: nohop.append(i)
+print("hop decisions:", [(int(T.ep[i]),int(T.x[i]),int(T.a[i])) for i in hop])
+print("no-hop decisions:", [(int(T.ep[i]),int(T.x[i]),int(T.a[i])) for i in nohop])
+H=T.h.copy(); H[:,[177,374,149,16,109,254,43,482,503,496,220,319,500,311,450,266,138,435,504,151,390]]=0
+ch=(H[hop]*d43).mean(0); cn=(H[nohop]*d43).mean(0)
+print("mean natural urge: hop", (H[hop]@d43+b9[4]-b9[3]).mean(), "nohop", (H[nohop]@d43+b9[4]-b9[3]).mean())
+o=np.argsort(-np.abs(ch-cn))[:14]
+print("units with the largest difference in contribution to Q4-Q3 (hop - nohop):")
+for u in o: print(f"  h{u:3d} d43 {d43[u]:5.2f}  act hop {H[hop,u].mean():5.1f} nohop {H[nohop,u].mean():5.1f}  contrib hop {ch[u]:5.1f} nohop {cn[u]:5.1f}")
+o=np.argsort(-ch)[:10]
+print("largest positive contributions at hop decisions:", [(int(u), round(float(ch[u]),1), round(float(H[hop,u].mean()),1)) for u in o])
+EOF
+<python> work/an38.py
+#124 Bash: cat > work/an39.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=2, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]
+G=[];Ai=[];Gf=[];Af=[]
+for call in (0,4):
+    T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+    F=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+    pre=F@W7.T+b7
+    x=T.x.astype(int)
+    for t in range(4,T.n-1):
+        if not (T.ep[t-1]==T.ep[t]==T.ep[t+1] and T.full[t-1]): continue
+        if T.q[t].max()<50: continue
+        dx1=x[t]-x[t-1]; dx2=x[t+1]-x[t]
+        if dx1<8 or dx2<8: continue
+        rough=pre[t]-(pre[t-1]+pre[t+1])/2
+        roughf=F[t]-(F[t-1]+F[t+1])/2
+        if r[t-1]==66 and r[t]==66 and r[t+1]==66: G.append(rough); Gf.append(roughf)
+        elif 0<=r[t-1]<60 and 0<=r[t]<60 and 0<=r[t+1]<60: Ai.append(rough); Af.append(roughf)
+G=np.array(G); Ai=np.array(Ai); Gf=np.array(Gf); Af=np.array(Af)
+print("ground triples", len(G), "air triples", len(Ai))
+rg=np.abs(G).mean(0); ra=np.abs(Ai).mean(0)
+o=np.argsort(-(rg-ra))[:15]
+print("hidden pre-activations: roughness ground vs air (largest ground excess)")
+for u in o: print(f"  u{u:3d} ground {rg[u]:5.2f} air {ra[u]:5.2f} ratio {rg[u]/(ra[u]+1e-6):4.1f}")
+rgf=np.abs(Gf).mean(0); raf=np.abs(Af).mean(0)
+o=np.argsort(-(rgf-raf))[:15]
+print("conv features: roughness ground vs air")
+for k in o:
+    ch,rr,cc=np.unravel_index(k,(64,7,7)); print(f"  ch {ch} r{rr} c{cc} ground {rgf[k]:5.2f} air {raf[k]:5.2f}")
+EOF
+<python> work/an39.py
+#125 Bash: cat > work/an40.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+call=4
+T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]; W9=base["9.weight"]; b9=base["9.bias"]
+F=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+pre=F@W7.T+b7
+hb=np.maximum(pre,0); nat=hb@(W9[4]-W9[3])+b9[4]-b9[3]
+for ep in (7,24):
+    rows=np.flatnonzero((T.ep==ep)&(np.abs(T.x.astype(int)-898)<=2))
+    print(f"ep {ep}: n at 898 = {len(rows)}")
+    for a,b in ((0,30),(len(rows)-30,len(rows))):
+        s=rows[max(a,0):b]
+        print("  acts", "".join(f"{v:x}" for v in T.a[s])); print("  rnd ", "".join("*" if v else "." for v in T.rnd[s]))
+        print("  r   ", r[s]); print("  h349", pre[s,349]); print("  h432", pre[s,432]); print("  nat ", nat[s]); print("  cur ", T.q[s,4]-T.q[s,3])
+# distribution of natural contrast vs h349 on the ground at tall pipes, all episodes
+m=T.full&((np.abs(T.x.astype(int)-722)<=1)|(np.abs(T.x.astype(int)-898)<=1))&(r==66)
+for lo,hi in ((20,23),(23,26),(26,29),(29,32),(32,36),(36,45)):
+    mm=m&(pre[:,349]>=lo)&(pre[:,349]<hi)
+    if mm.sum(): print(f"h349 in [{lo},{hi}): n={mm.sum():4d} natural Q4-Q3 mean {nat[mm].mean():6.1f} q10 {np.quantile(nat[mm],.1):6.1f} q90 {np.quantile(nat[mm],.9):6.1f}  h432 mean {pre[mm,432].mean():5.1f}")
+EOF
+<python> work/an40.py
+#126 Bash: cat > work/try_5.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+import numpy as np
+from edits import *
+from lib import *
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+call=4
+T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+dy=np.zeros(T.n,int); dy[1:]=r[1:]-r[:-1]
+feats=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+w0=dict(np.load(f"log/calls/{call:03d}/weights.npz"))
+POINTS=[(12.5,0),(13,5),(20.25,5),(20.75,-3),(23.0,-3),(23.5,12),(25.5,12),(26,-3),(28,-3),(28.5,16),(30.5,16),(31,-3),(33,-3),(33.5,19),(35.5,19),(36,-3),(38,-3),(38.5,23)]
+SP=[254,43,482,503,496,220,319,500,311,450,266,138,435,504,151,390,113,209]
+w1={k:v.copy() for k,v in w0.items()}
+w1,kinks=pwl_on_unit(w1,SP,POINTS,src=349,action=4)
+def f(h): return sum(s*max(h-t,0) for t,s in kinks)
+print("f:", [(h, round(f(h),1)) for h in (12,13,16,20.25,20.75,22,23.5,25,27,29,32,34,37,39,45)])
+full=T.full; idx=np.flatnonzero(full)
+def q(w):
+    h=np.maximum(feats[full]@w["7.weight"].T+w["7.bias"],0); return h@w["9.weight"].T+w["9.bias"]
+q0=q(w0); q1=q(w1); a0=q0.argmax(1); a1=q1.argmax(1); V=q0.max(1)
+print("decisions changed:", int((a0!=a1).sum()), "of", len(a0), "| V>=40:", int(((a0!=a1)&(V>=40)).sum()))
+for xb in (434,594,722,898):
+    for name,cond in (("ground",(r==66)&(dy==0)),("rising",dy<=-2)):
+        m=full&(np.abs(T.x.astype(int)-xb)<=1)&(T.h[:,349]>3)&(r>=0)&cond
+        jj=np.flatnonzero(m[idx])
+        if len(jj): print(f"x={xb} {name:7s} n={len(jj):4d} old (3,4) {np.bincount(a0[jj],minlength=12)[[3,4]]} new (3,4) {np.bincount(a1[jj],minlength=12)[[3,4]]}")
+def seq(ep,x0,n=60):
+    sel=[j for j in range(len(idx)) if T.ep[idx[j]]==ep and abs(int(T.x[idx[j]])-x0)<=2 and T.h[idx[j],349]>3][:n]
+    if not sel: return
+    print(f"ep {ep} x={x0}: old "+"".join(f"{a:x}" for a in a0[sel])); print("            new "+"".join(f"{a:x}" for a in a1[sel]))
+    print("            r   "+"".join("g" if r[idx[j]]==66 else ("^" if dy[idx[j]]<=-2 else ("v" if dy[idx[j]]>=2 else "-")) for j in sel))
+for ep,x0 in ((7,898),(24,898),(6,594),(22,594),(21,594),(10,594),(12,594),(17,594),(2,594),(20,594),(26,594),(16,722),(13,722),(0,722)): seq(ep,x0)
+EOF
+<python> work/try_5.py
+#127 Bash: cat > work/an41.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+call=4
+T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]; W9=base["9.weight"]; b9=base["9.bias"]
+F=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+pre=F@W7.T+b7
+hb=np.maximum(pre,0); nat=hb@(W9[4]-W9[3])+b9[4]-b9[3]
+ep=int(sys.argv[1]); xb=int(sys.argv[2])
+rows=np.flatnonzero((T.ep==ep)&(np.abs(T.x.astype(int)-xb)<=2))[:int(sys.argv[3])]
+print("acts", "".join(f"{v:x}" for v in T.a[rows])); print("rnd ", "".join("*" if v else "." for v in T.rnd[rows]))
+print("r   ", r[rows]); print("h349", pre[rows,349]); print("h432", pre[rows,432]); print("nat ", nat[rows]); print("cur ", T.q[rows,4]-T.q[rows,3])
+# overall: rising states at tall pipes: level and natural contrast distribution
+dy=np.zeros(T.n,int); dy[1:]=r[1:]-r[:-1]
+m=T.full&((np.abs(T.x.astype(int)-722)<=2)|(np.abs(T.x.astype(int)-898)<=2))&(dy<=-2)&(pre[:,349]>3)
+print("tall rising n",m.sum(),"h349 quantiles",np.quantile(pre[m,349],[.05,.25,.5,.75,.95]),"nat quantiles",np.quantile(nat[m],[.05,.25,.5,.75,.95]))
+for lo,hi in ((0,13),(13,17),(17,20.5),(20.5,23.3),(23.3,26),(26,40)):
+    mm=m&(pre[:,349]>=lo)&(pre[:,349]<hi)
+    if mm.sum(): print(f"  rising with h349 in [{lo},{hi}): n={mm.sum()} nat mean {nat[mm].mean():.1f} q10 {np.quantile(nat[mm],.1):.1f} q90 {np.quantile(nat[mm],.9):.1f} | first-step(r>=62) frac {np.mean(r[mm]>=62):.2f}")
+EOF
+<python> work/an41.py 16 722 40
+#128 Bash: sed -i 's/^POINTS=.*/POINTS=[(16.5,0),(17,5),(20.25,5),(20.75,1),(23.0,1),(23.5,12),(25.5,12),(26,-3),(28,-3),(28.5,16),(30.5,16),(31,-3),(33,-3),(33.5,19),(35.5,19),(36,-3),(38,-3),(38.5,23)]/' work/try_5.py && <python> work/try_5.py
+#129 Bash [background]: cat > work/make5.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+import numpy as np
+from edits import *
+POINTS=[(16.5,0),(17,5),(20.25,5),(20.75,1),(23.0,1),(23.5,12),(25.5,12),(26,-3),(28,-3),(28.5,16),(30.5,16),(31,-3),(33,-3),(33.5,19),(35.5,19),(36,-3),(38,-3),(38.5,23)]
+SP=[254,43,482,503,496,220,319,500,311,450,266,138,435,504,151,390,113,209]
+w = load("log/steps/04/network.npz")
+w, kinks = pwl_on_unit(w, SP, POINTS, src=349, action=4)
+save(w, "work/try5.npz")
+print([(a, round(b,1)) for a,b in kinks])
+EOF
+<python> work/make5.py && cat > work/why5.md <<'EOF'
+# Step 5 - keep A held while rising along a tall pipe (refine the step-3 wave)
+
+## What step 4 did (call 004, score 1060.4; step 3: 1034.2)
+Exactly as predicted: episodes 0 and 8 now jump the first Goomba (x 305 -> 722 and 309 -> 680); the other
+28 games replay identically. All 6 "A held at the first Goomba" games are now saved; the remaining death
+there (29) is a random action in mid-jump.
+
+## The failure addressed now
+Jumps from the foot of pipes 3 and 4 are often cut after one or two decisions. Episodes 7 and 24 die at
+x = 898 (pipe 4) hopping in front of the pipe while the Goombas arrive; episode 16 needs 364 decisions and 7
+needs 358, most of them at the pipes (sequences like "3 4 3 3 3 | 3 4 4 3 3 3 | ..." with Mario going
+ground - up 10 rows - down again).
+Measured on call 004 (Mario's height read from the pictures): of 168 decisions made while Mario was rising
+next to pipe 3 or 4, 64 chose action 3 (A released) - a cut jump.
+Why: in step 3 I measured the level of unit 349 during a rise on 4 take-offs (14-19) and put the first
+"release" band of the wave at 20.75-23. With Goombas near, all the stuck units are higher: the ground level
+is 27-39 and the rise level 20-23, inside that band. 171 rising decisions: level 13.5-23.1, median 19.4;
+35 % are above 20.5. The network's own Q[4]-Q[3] while rising there is -2.4 (10 % below -5.7), so the +3 of
+step 1 does not always keep A held either. On the ground at the same level (20.5-23) its own value is
+-5.3 (-6.6 to -3.7): it does tell a rise from standing by about 3.
+
+## The edit: replace the function of pre349 that is added to Q[4] (the 16 units of step 3 plus units 113, 209)
+old:  0 below 20.25 | -3 on 20.75-23 | +10 on 23.5-25.5 | -3 on 26-28 | +10 | -3 | +10 | -3 | +10 above 38.5
+new:  0 below 16.5 | +5 on 17-20.25 | +1 on 20.75-23 | +12 on 23.5-25.5 | -3 on 26-28 | +16 on 28.5-30.5 |
+      -3 on 31-33 | +19 on 33.5-35.5 | -3 on 36-38 | +23 above 38.5
+- +5 on 17-20.25: rising there becomes -2.1 + 3 + 5 = +5.9 (10 % point: +2.6) -> A stays held.
+  I start it at 17, not lower, because below 17 the rise already holds (own value +0.4) and because the
+  ground level at pipe 2 is about 16.7: the "3 3 4 4 4 4" that works at pipe 2 must stay.
+- +1 instead of -3 on 20.75-23: standing there gives -5.3 + 3 + 1 = -1.3 (action 3, A released, as before),
+  rising gives -2.4 + 3 + 1 = +1.6 (action 4, A held). The network's own distinction decides.
+- Higher "press" bands grow with the level (+12, +16, +19, +23) because the network's own value falls with
+  it (-7 at 23-26, -10 at 26-36, -13 above 36): in episode 24 the old +10 left Q[4]-Q[3] at -1.0 ... -0.7
+  on the ground, so it never pressed.
+
+Offline check on the recorded states of call 004 (no decision with max Q >= 40 changes):
+  rising at pipe 3: action 3 : action 4 = 42 : 71 -> 4 : 109;   rising at pipe 4: 22 : 33 -> 6 : 49
+  ground at pipe 3: 44 : 40 -> 37 : 47;   ground at pipe 4: 60 : 17 -> 42 : 35  (still alternating)
+  all 9 arrivals at pipe 2 still begin with a release ("3 4 4 4 4" or "3 3 4 4 4").
+
+## What I expect
+Pipes 3 and 4 are cleared at the first press far more often; episodes 7 and 24 should get past x = 898.
+Games that pass the pipes earlier meet the Goombas and pits at other moments, so single results will move
+both ways. Expected score about 1070-1110.
+EOF
+<python> mario_tool.py step work/try5.npz --reasoning work/why5.md --tokens unknown > work/step5_out.txt 2>&1; tail -3 work/step5_out.txt
+#130 Bash: cat > work/an42.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]
+# where would E = ReLU(pre122 - pre432 - theta) fire, and what would +k*E on Q4 change?
+theta=float(sys.argv[1]); k=float(sys.argv[2])
+for call in (0,2,4):
+    T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+    F=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+    p122=F@W7[122]+b7[122]; p432=F@W7[432]+b7[432]
+    E=np.maximum(p122-p432-theta,0); E[~T.full]=0
+    q=T.q.copy(); a0=q.argmax(1); q[:,4]+=k*E; a1=q.argmax(1)
+    ch=np.flatnonzero((a0!=a1))
+    print(f"call {call}: E>0 in {int((E>0).sum())} states; changed decisions {len(ch)}")
+    for i in ch:
+        e=T.ep[i]; died=(T.last[e]-i)<=3
+        print(f"   ep {e} st {T.st[i]} x {T.x[i]} r {r[i]} {a0[i]}->{a1[i]} E {E[i]:.1f} p122 {p122[i]:.1f} p432 {p432[i]:.1f} V {T.q[i].max():.0f} {'(dies within 3)' if died else ''}")
+EOF
+<python> work/an42.py 27 3
+#131 Bash: <python> - <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+call=4
+T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+print("x:act/r(urge Q4-Q3)  pit 1 at 1104-1136")
+for ep in range(30):
+    e=T.result['episodes'][ep]
+    rows=np.flatnonzero((T.ep==ep)&(T.x>=975)&(T.x<=1140))
+    if len(rows)<3: continue
+    rows=rows[:16]
+    print(f"ep {ep:2d} max {e['max_x']:4d} | "+" ".join(f"{T.x[i]}:{T.a[i]}{'*' if T.rnd[i] else ''}/r{r[i]}({T.q[i,4]-T.q[i,3]:+.0f})" for i in rows))
+EOF
+#132 Bash: cat > work/an43.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]; W9=base["9.weight"]
+G=[];A=[];Gm=[];Am=[]
+import hashlib; seen=set()
+for call in (1,2,3,4):
+    T=Trace(call)
+    try: Y=np.load(f"work/y_{call:03d}.npy")
+    except Exception: continue
+    r=Y[:,0]
+    F=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+    pre=F@W7.T+b7
+    for (x0,x1) in ((1045,1098),(1345,1372)):
+        m=T.full&(T.x>=x0)&(T.x<=x1)
+        for i in np.flatnonzero(m):
+            hsh=hashlib.md5(T.pic[i-3:i+1].tobytes()).digest()
+            if hsh in seen: continue
+            seen.add(hsh)
+            if r[i]==66 and r[i-1]==66: G.append(pre[i]); Gm.append((call,T.ep[i],T.x[i],x0))
+            elif 0<=r[i]<=58 and 0<=r[i-1]<=60: A.append(pre[i]); Am.append((call,T.ep[i],T.x[i],x0))
+G=np.array(G); A=np.array(A); Gm=np.array(Gm); Am=np.array(Am)
+print("ground states", len(G), "(pit1:", (Gm[:,3]==1045).sum(), "pit2:", (Gm[:,3]==1345).sum(), ") air states", len(A), "(pit1:", (Am[:,3]==1045).sum(), "pit2:", (Am[:,3]==1345).sum(),")")
+d=(G.mean(0)-A.mean(0))/np.sqrt((G.var(0)+A.var(0))/2+1e-6)
+o=np.argsort(-np.abs(d))[:16]
+for u in o:
+    print(f"  u{u:3d} d'={d[u]:5.2f} ground mean {G[:,u].mean():6.1f} [q05 {np.quantile(G[:,u],.05):6.1f} q95 {np.quantile(G[:,u],.95):6.1f}]  air mean {A[:,u].mean():6.1f} [q05 {np.quantile(A[:,u],.05):6.1f} q95 {np.quantile(A[:,u],.95):6.1f}] | pit1 ground {G[Gm[:,3]==1045,u].mean():6.1f} pit2 ground {G[Gm[:,3]==1345,u].mean() if (Gm[:,3]==1345).any() else float('nan'):6.1f} | W9[4]-W9[3] {W9[4,u]-W9[3,u]:5.2f}")
+EOF
+<python> work/an43.py
+#133 Bash: tail -33 work/step5_out.txt
+#134 Bash: <python> work/feats.py 5 > /dev/null; <python> work/mario_y2.py 5; cat > work/an44.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+call=5
+T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]; W9=base["9.weight"]
+F=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+pre=F@W7.T+b7
+print("x:act/r(urge)[h349]")
+for ep in range(30):
+    e=T.result['episodes'][ep]
+    rows=np.flatnonzero((T.ep==ep)&(T.x>=590)&(T.x<=712))
+    if len(rows)<3: continue
+    # last pass: take the final 16 rows in this window
+    rows=rows[-17:]
+    print(f"ep {ep:2d} max {e['max_x']:4d} | "+" ".join(f"{T.x[i]}:{T.a[i]}{'*' if T.rnd[i] else ''}/r{r[i]}({T.q[i,4]-T.q[i,3]:+.0f})[{max(pre[i,349],0):.0f}]" for i in rows))
+EOF
+<python> work/an44.py
+#135 Bash: cat > work/an45.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]
+for call in (5,2,0):
+    T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+    F=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+    p122=F@W7[122]+b7[122]; p432=F@W7[432]+b7[432]
+    print(f"call {call}:  x:act/r(urge)[pre122 | pre122-pre432]")
+    for ep in range(30):
+        e=T.result['episodes'][ep]
+        if e['max_x']<1500: continue
+        rows=np.flatnonzero((T.ep==ep)&(T.x>=1455)&(T.x<=1600))[:18]
+        print(f" ep {ep:2d} max {e['max_x']:4d} | "+" ".join(f"{T.x[i]}:{T.a[i]}{'*' if T.rnd[i] else ''}/r{r[i]}({T.q[i,4]-T.q[i,3]:+.0f})[{p122[i]:.0f}|{p122[i]-p432[i]:.0f}]" for i in rows))
+EOF
+<python> work/an45.py
+#136 Bash: <python> - <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]
+T=Trace(5); Y=np.load("work/y_005.npy"); r=Y[:,0]
+F=np.load("work/feats_005.npy").astype(np.float32)
+p122=F@W7[122]+b7[122]; p432=F@W7[432]+b7[432]
+A=[2,4,5,7,9]; N=[0,1,3,6,8,10,11]
+for ep in (1,5,18,21,11,24):
+    rows=np.flatnonzero((T.ep==ep)&(T.x>=1478)&(T.x<=1562))[:12]
+    print(f"ep {ep} max {T.result['episodes'][ep]['max_x']}")
+    for i in rows:
+        q=T.q[i]; bestA=max(A,key=lambda a:q[a]); bestN=max(N,key=lambda a:q[a])
+        print(f"   x {T.x[i]} a{T.a[i]}{'*' if T.rnd[i] else ' '} r{r[i]:3d} E {p122[i]-p432[i]:5.1f} p122 {p122[i]:5.1f} | bestA a{bestA} {q[bestA]:6.1f}  bestN a{bestN} {q[bestN]:6.1f}  gap(A-N) {q[bestA]-q[bestN]:5.1f} | Q7 {q[7]:6.1f} Q5 {q[5]:6.1f} Q4 {q[4]:6.1f} Q2 {q[2]:6.1f}")
+EOF
+#137 Bash: cat >> work/edits.py <<'EOF'
+
+def circuit_unnoticed(w, spares=(7, 96), theta=26.0, c=4.0, bonus=3.0, srcs=(122, 432)):
+    """'Enemy close ahead but the network is calm': E = pre122 - pre432.
+    Gate g = clip((E - theta)/c, 0, 1). All five actions that hold A (2, 4, 5, 7, 9) get +bonus*g,
+    so the network's own narrowly losing jump (usually action 7) wins."""
+    W7, b7 = w["7.weight"], w["7.bias"]
+    row = W7[srcs[0]] - W7[srcs[1]]
+    bias = b7[srcs[0]] - b7[srcs[1]]
+    col = np.zeros(12, np.float32)
+    for a in (2, 4, 5, 7, 9): col[a] = bonus / c
+    new_unit(w, spares[0], row.copy(), bias - theta, col)
+    new_unit(w, spares[1], row.copy(), bias - theta - c, -col)
+    return w
+EOF
+cat > work/try_6.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+import numpy as np
+from edits import *
+from lib import *
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+for call in (5,2,0):
+    T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+    feats=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+    w0=dict(np.load(f"log/calls/{call:03d}/weights.npz"))
+    for u in (7,96): assert (T.h[:,u]>0).sum()==0, u
+    w1=circuit_unnoticed({k:v.copy() for k,v in w0.items()})
+    full=T.full; idx=np.flatnonzero(full)
+    def q(w):
+        h=np.maximum(feats[full]@w["7.weight"].T+w["7.bias"],0); return h@w["9.weight"].T+w["9.bias"],h
+    q0,h0=q(w0); q1,h1=q(w1); a0=q0.argmax(1); a1=q1.argmax(1)
+    g=(h1[:,7]-h1[:,96])/4
+    print(f"call {call}: gate>0 in {int((g>0).sum())} states, changed decisions {int((a0!=a1).sum())}")
+    for j in np.flatnonzero(a0!=a1):
+        i=idx[j]; e=T.ep[i]
+        print(f"   ep {e} (max {T.result['episodes'][e]['max_x']}) st {T.st[i]} x {T.x[i]} r {r[i]} {a0[j]}->{a1[j]} gate {g[j]:.2f}")
+EOF
+<python> work/try_6.py
+#138 Bash: cat >> work/edits.py <<'EOF'
+
+def pwl_generic(w, spares, points, row, bias, col_unit):
+    """Add f(pre) * col_unit to the Q values, where pre = row.f + bias and f is piecewise linear through
+    `points` (0 below the first point, constant after the last)."""
+    hs = [p[0] for p in points]; vs = [p[1] for p in points]
+    slopes = [(vs[i+1] - vs[i]) / (hs[i+1] - hs[i]) for i in range(len(points) - 1)] + [0.0]
+    prev = 0.0; kinks = []
+    assert len(spares) >= len(points)
+    for i, (h, s) in enumerate(zip(hs, slopes)):
+        new_unit(w, spares[i], np.asarray(row, np.float32).copy(), np.float32(bias - h), np.asarray(col_unit, np.float32) * np.float32(s - prev))
+        kinks.append((h, s - prev)); prev = s
+    return w, kinks
+
+def circuit_unnoticed2(w, spares=(7, 96, 276, 150), points=((28, 0), (32, 3), (52, 3), (56, 0)), srcs=(122, 432)):
+    """'Enemy close ahead but the network is calm': E = pre122 - pre432. For E between about 30 and 54 all
+    five actions that hold A (2, 4, 5, 7, 9) get +3, so the network's own narrowly losing jump wins."""
+    W7, b7 = w["7.weight"], w["7.bias"]
+    col = np.zeros(12, np.float32)
+    for a in (2, 4, 5, 7, 9): col[a] = 1.0
+    return pwl_generic(w, spares, list(points), W7[srcs[0]] - W7[srcs[1]], b7[srcs[0]] - b7[srcs[1]], col)
+EOF
+cat > work/try_6b.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+import numpy as np
+from edits import *
+from lib import *
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]
+for call in (5,4,2,0):
+    T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+    feats=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+    w0=dict(np.load(f"log/calls/{call:03d}/weights.npz"))
+    for u in (7,96,276,150): assert (T.h[:,u]>0).sum()==0, u
+    w1,k=circuit_unnoticed2({k:v.copy() for k,v in w0.items()})
+    full=T.full; idx=np.flatnonzero(full)
+    def q(w):
+        h=np.maximum(feats[full]@w["7.weight"].T+w["7.bias"],0); return h@w["9.weight"].T+w["9.bias"]
+    q0=q(w0); q1=q(w1); a0=q0.argmax(1); a1=q1.argmax(1)
+    E=feats[full]@(W7[122]-W7[432])+b7[122]-b7[432]
+    bon=q1[:,7]-q0[:,7]
+    print(f"call {call}: bonus>0 in {int((bon>0.01).sum())} states, changed decisions {int((a0!=a1).sum())}")
+    for j in np.flatnonzero(a0!=a1):
+        i=idx[j]; e=T.ep[i]
+        print(f"   ep {e} (max {T.result['episodes'][e]['max_x']}) st {T.st[i]} x {T.x[i]} r {r[i]} {a0[j]}->{a1[j]} E {E[j]:.1f} bonus {bon[j]:.1f}")
+EOF
+<python> work/try_6b.py
+#139 Bash: sed -i 's/points=((28, 0), (32, 3), (52, 3), (56, 0))/points=((35, 0), (38, 3), (52, 3), (56, 0))/' work/edits.py && <python> work/try_6b.py 2>&1 | head -40
+#140 Bash [background]: cat > work/make6.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from edits import *
+w = load("log/steps/05/network.npz")
+w, kinks = circuit_unnoticed2(w, spares=(7, 96, 276, 150), points=((35, 0), (38, 3), (52, 3), (56, 0)), srcs=(122, 432))
+save(w, "work/try6.npz")
+print(kinks)
+EOF
+<python> work/make6.py && cat > work/why6.md <<'EOF'
+# Step 6 - tip the network's own near-tie at the two Goombas near x = 1530
+
+## What step 5 did (call 005, score 1097.7; step 4: 1060.4)
+Rising along pipes 3 and 4 now keeps A held (offline 64 cut jumps of 168 rising decisions; the two games that
+died hopping at pipe 4 go on: episode 7 898 -> 1416, episode 24 898 -> 2023). Games reach the later
+obstacles at other moments, so several moved both ways (1: 1124 -> 1518, 21: 708 -> 1522, 12: 1134 -> 707,
+17: 1412 -> 704). Net +37.
+
+## The failure addressed now
+4 of 30 games (1, 5, 18, 21) now die at x = 1518-1524, and 3 did in call 004 (3, 4, 5): the two Goombas that
+walk in front of the hill after the second pit. In all 7 Mario is on the ground with A released (I read his
+height from the pictures: row 66 = ground) and simply walks into them choosing action 0 or 3.
+The network does have a jump for this spot: in the games that pass (11, 24) it presses action 7
+(left+A) on the ground at x = 1498 and flies over both Goombas. But the choice is a coin flip:
+  deaths:  best A action (7) minus best action without A = -0.9, -1.2, -1.2, -1.1, -0.9, -0.8, -1.5, -2.4, -0.1
+  passes:                                                   0.0, +0.3, +2.4, +1.9, +0.2, +0.6, +2.1
+It does see the Goombas: unit 122 ("enemy very close ahead") rises to 7-15 on the last 2-4 decisions,
+while unit 432 ("trouble") is far below zero (pre-activation -27 to -37) - it sees the enemy and stays calm.
+E = pre122 - pre432 is 38-51 on the ground decisions before these deaths. Elsewhere it is lower: at most
+23.5 in the fatal first-Goomba approaches (where pre432 is positive and the step-2 reflex must stay in
+charge), at most 23.3 in clean passes over the first Goomba, and 57-70 at the top of the jump over these
+two Goombas.
+
+## The edit (4 spare units: 7, 96, 276, 150; silent in calls 000-005)
+All four get the input row (row122 - row432) with shifted biases, ReLU(E - 35), ReLU(E - 38), ReLU(E - 52),
+ReLU(E - 56), and output weights on the five actions that hold A (2, 4, 5, 7, 9) so that together they add
+   +3 for E between 38 and 52, ramping from 0 at 35 and back to 0 at 56.
+The same +3 for all A actions leaves the choice among them to the network (it picks 7 here).
+
+## Why these numbers
+- +3 covers every losing margin seen (-0.1 to -2.4) but is small against a deliberate choice.
+- Band 38-52: all ground decisions before the deaths are inside it; the top of the jump in the passing
+  games (E 57-70) and their descent (E below 36) are outside, so the games that already pass replay unchanged.
+- Offline, on calls 000, 002, 004, 005 the greedy action changes only at these Goombas (22 decisions) -
+  in call 005 only in the four games that die there: 1 and 18 would press 7 at x = 1500, 21 at x = 1505
+  (2 decisions before contact, as in the passes), 5 only at x = 1518 (probably too late).
+
+## What I expect
+Episodes 1, 18 and 21 jump the two Goombas and go on toward x = 1660-2000; episode 5 probably still dies.
+The other 26 games replay exactly. Expected score about 1105-1140.
+EOF
+<python> mario_tool.py step work/try6.npz --reasoning work/why6.md --tokens unknown > work/step6_out.txt 2>&1; tail -3 work/step6_out.txt
+#141 Bash: <python> - <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+T=Trace(5); Y=np.load("work/y_005.npy"); r=Y[:,0]
+A=[2,4,5,7,9]; N=[0,1,3,6,8,10,11]
+print("x:act(bestA,gap=bestA-bestN) r | first pass through 640..705")
+for ep in range(30):
+    e=T.result['episodes'][ep]
+    rows=np.flatnonzero((T.ep==ep)&(T.x>=640)&(T.x<=705))
+    if len(rows)<2: continue
+    rows=rows[-8:]
+    s=[]
+    for i in rows:
+        q=T.q[i]; bA=max(A,key=lambda a:q[a]); bN=max(N,key=lambda a:q[a])
+        s.append(f"{T.x[i]}:{T.a[i]}{'*' if T.rnd[i] else ''}(a{bA},{q[bA]-q[bN]:+.1f})r{r[i]}")
+    print(f"ep {ep:2d} max {e['max_x']:4d} | "+" ".join(s))
+EOF
+#142 Bash: <python> - <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+T=Trace(5); Y=np.load("work/y_005.npy"); r=Y[:,0]
+for ep in (2,4,16,23,28,26):
+    rows=np.flatnonzero((T.ep==ep)&(T.x>=1040)&(T.x<=1140))[:12]
+    print(f"ep {ep} max {T.result['episodes'][ep]['max_x']}")
+    for i in rows:
+        q=T.q[i]; o=np.argsort(-q)[:4]
+        print(f"   x {T.x[i]} a{T.a[i]}{'*' if T.rnd[i] else ' '} r{r[i]:3d} V {q.max():6.1f} | top: "+" ".join(f"a{a}:{q[a]:.1f}" for a in o)+f" | Q3 {q[3]:.1f} Q4 {q[4]:.1f} Q6 {q[6]:.1f} Q7 {q[7]:.1f} Q8 {q[8]:.1f}")
+EOF
+#143 Bash: sleep 150; tail -33 work/step6_out.txt
+#144 Bash: <python> work/feats.py 6 > /dev/null; <python> work/mario_y2.py 6; <python> - <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]
+T=Trace(6); Y=np.load("work/y_006.npy"); r=Y[:,0]
+F=np.load("work/feats_006.npy").astype(np.float32)
+p122=F@W7[122]+b7[122]; p432=F@W7[432]+b7[432]
+A=[2,4,5,7,9]; N=[0,1,3,6,8,10,11]
+for ep in (18,1,11,21,24,5):
+    rows=np.flatnonzero(T.ep==ep)[-12:]
+    print(f"ep {ep} max {T.result['episodes'][ep]['max_x']}")
+    for i in rows:
+        q=T.q[i]; bA=max(A,key=lambda a:q[a]); bN=max(N,key=lambda a:q[a])
+        print(f"   x {T.x[i]} a{T.a[i]}{'*' if T.rnd[i] else ' '} r{r[i]:3d} V {q.max():6.1f} E {p122[i]-p432[i]:5.1f} p122 {p122[i]:5.1f} p432 {p432[i]:5.1f} | bestA a{bA} bestN a{bN} gap {q[bA]-q[bN]:5.1f}")
+EOF
+<python> work/view2.py 6 1 -10 10 1 4 5; <python> work/view2.py 6 18 -10 10 1 4 5
+#145 Read: <packet>\work\w_6_1_194.png
+#146 Read: <packet>\work\w_6_18_205.png
+#147 Bash: cat > work/an46.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]; W9=base["9.weight"]
+T=Trace(6)
+F=np.load("work/feats_006.npy").astype(np.float32)
+pre=F@W7.T+b7
+ontop_eps=[2,6,10,12,17,20,21,22,26,7,11,24]   # crossed pipe 2 by the standing jump from its foot
+fly_eps=[0,1,9,13,15,16,19,28,25,8,27,14]       # running jump over pipe 2
+x=T.x.astype(int)
+def last_pass(ep,x0,x1):
+    rows=np.flatnonzero((T.ep==ep)&(x>=x0)&(x<=x1)&T.full)
+    if len(rows)==0: return rows
+    # keep the last contiguous block
+    cut=np.flatnonzero(np.diff(rows)>1)
+    return rows[cut[-1]+1:] if len(cut) else rows
+top=np.concatenate([last_pass(e,606,638) for e in ontop_eps]); fly=np.concatenate([last_pass(e,606,638) for e in fly_eps])
+other=np.flatnonzero(T.full&~((x>=596)&(x<=648)))
+print("on-top states", len(top), "fly-over states", len(fly), "other", len(other))
+res=[]
+for u in range(512):
+    t=pre[top,u]; o=np.concatenate([pre[fly,u],pre[other,u]])
+    lo=np.quantile(t,0.15); hi=np.quantile(o,0.995)
+    res.append((lo-hi,u,lo,np.median(t),hi,np.quantile(pre[fly,u],0.95)))
+res.sort(reverse=True)
+print("units high on top of pipe 2 and low everywhere else (top q15 - rest q99.5):")
+for d,u,lo,med,hi,fl in res[:10]:
+    print(f"  u{u:3d} margin {d:6.1f} top q15 {lo:6.1f} med {med:6.1f} | rest q99.5 {hi:6.1f} fly q95 {fl:6.1f} | W9[4]-W9[3] {W9[4,u]-W9[3,u]:5.2f}")
+# urge on the pipe top
+print("on-top states: Q4-Q3 quantiles", np.quantile(T.q[top,4]-T.q[top,3],[.1,.25,.5,.75,.9]))
+EOF
+<python> work/an46.py
+#148 Bash: <python> - <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]
+T=Trace(6); Y=np.load("work/y_006.npy"); r=Y[:,0]
+F=np.load("work/feats_006.npy").astype(np.float32)
+p322=F@W7[322]+b7[322]; p349=F@W7[349]+b7[349]; p432=F@W7[432]+b7[432]; p122=F@W7[122]+b7[122]
+m=T.full&(p322>=4)&(p322<=11.5)&(p349<1)&(p432<1)
+x=T.x.astype(int)
+print("states with pre322 in [4,11.5], pre349<1, pre432<1:", m.sum())
+hist,edges=np.histogram(x[m],bins=[0,300,560,640,720,780,900,1000,1100,1200,1300,1400,1500,1700,2100])
+for h,a,b in zip(hist,edges[:-1],edges[1:]): print(f"   x in [{a},{b}): {h}")
+# detail in zone 640-720 and outside
+out=np.flatnonzero(m&~((x>=640)&(x<720)))
+print("outside the Goomba-2 zone:")
+for i in out[:40]: print(f"   ep {T.ep[i]} st {T.st[i]} x {x[i]} a{T.a[i]} r{r[i]} V {T.q[i].max():.0f} p322 {p322[i]:.1f} p349 {p349[i]:.1f} p432 {p432[i]:.1f} p122 {p122[i]:.1f}")
+EOF
+#149 Bash: <python> - <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]
+T=Trace(6); Y=np.load("work/y_006.npy"); r=Y[:,0]
+F=np.load("work/feats_006.npy").astype(np.float32)
+p322=F@W7[322]+b7[322]; p349=F@W7[349]+b7[349]; p432=F@W7[432]+b7[432]
+x=T.x.astype(int)
+print("zone 640-720: per episode states (x:act r [pre322] top-Q6 gap, Q8 gap) ; * marks signature states")
+for ep in range(30):
+    e=T.result['episodes'][ep]
+    rows=np.flatnonzero((T.ep==ep)&(x>=640)&(x<=712)&T.full)
+    if len(rows)<2: continue
+    rows=rows[-9:]
+    s=[]
+    for i in rows:
+        sig=(4<=p322[i]<=11.5) and p349[i]<1 and p432[i]<1
+        q=T.q[i]
+        s.append(f"{x[i]}:{T.a[i]}{'!' if T.rnd[i] else ''}[{p322[i]:.0f}]{'*' if sig else ''}({q.max()-q[6]:.1f},{q.max()-q[8]:.1f})")
+    print(f"ep {ep:2d} max {e['max_x']:4d} | "+" ".join(s))
+EOF
+#150 Bash: <python> - <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]
+T=Trace(6); Y=np.load("work/y_006.npy"); r=Y[:,0]
+F=np.load("work/feats_006.npy").astype(np.float32)
+pre=F@W7.T+b7
+x=T.x.astype(int); full=T.full
+p432=pre[:,432]
+for th in (-35,-40,-45):
+    m=full&(p432<th)
+    hist,edges=np.histogram(x[m],bins=[0,300,400,560,640,720,900,1000,1100,1200,1260,1310,1380,1500,1700,2100])
+    print(f"pre432<{th}: n={m.sum()} by x-bin:", dict(zip([f"{a}-{b}" for a,b in zip(edges[:-1],edges[1:])],hist.tolist())))
+# zone 1262..1305: which units have distinctive pre-activations (ground states only r>=64)
+zone=full&(x>=1262)&(x<=1305)&(r>=64)
+other=full&~((x>=1240)&(x<=1330))
+print("zone ground states:", zone.sum())
+res=[]
+for u in range(512):
+    z=pre[zone,u]; o=pre[other,u]
+    res.append((np.quantile(z,0.2)-np.quantile(o,0.99),u,np.quantile(z,0.2),np.median(z),np.quantile(o,0.99),np.median(o)))
+    res.append((np.quantile(o,0.01)-np.quantile(z,0.8),-u,np.quantile(z,0.8),np.median(z),np.quantile(o,0.01),np.median(o)))
+res.sort(reverse=True)
+for d,u,a,b,c,e in res[:10]: print(f"  u{u:4d} margin {d:6.1f}  zone q20/80 {a:6.1f} med {b:6.1f} | other q99/q01 {c:6.1f} med {e:6.1f}")
+EOF
+#151 Bash: <python> - <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np, hashlib
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]
+seen=set(); rows=[]
+for call in (0,2,4,5,6):
+    T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+    F=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+    p=F@W7[244]+b7[244]
+    A=[2,4,5,7,9]
+    for i in np.flatnonzero(T.full):
+        h=hashlib.md5(T.pic[i-3:i+1].tobytes()).digest()
+        if h in seen: continue
+        seen.add(h)
+        q=T.q[i]
+        rows.append((call,T.ep[i],T.st[i],T.x[i],r[i],p[i],T.a[i],q[A].max()-np.delete(q,A).max(),q.max()))
+R=np.array(rows)
+print("distinct states:", len(R), " pre244 quantiles", np.quantile(R[:,5],[0.001,0.01,0.05,0.5,0.95]))
+for th in (-18,-20,-22):
+    m=R[:,5]<th
+    hist,edges=np.histogram(R[m,3],bins=[0,1200,1240,1262,1275,1290,1305,1320,1340,1400,3000])
+    print(f"pre244<{th}: n={m.sum()}", dict(zip([f"{int(a)}-{int(b)}" for a,b in zip(edges[:-1],edges[1:])],hist.tolist())))
+# pre244 as a function of x in 1230..1340 (median), ground vs air
+for a,b in ((1230,1250),(1250,1262),(1262,1275),(1275,1290),(1290,1305),(1305,1320),(1320,1340),(1340,1360)):
+    m=(R[:,3]>=a)&(R[:,3]<b)
+    g=m&(R[:,4]>=64); ai=m&(R[:,4]<60)&(R[:,4]>=0)
+    f=lambda mm: f"n={mm.sum():3d} med {np.median(R[mm,5]):6.1f} min {R[mm,5].min():6.1f} max {R[mm,5].max():6.1f}" if mm.sum() else "n=0"
+    print(f"x [{a},{b}): ground {f(g)} | air {f(ai)}")
+# decisions in the zone on the ground: A-gap
+m=(R[:,3]>=1262)&(R[:,3]<=1305)&(R[:,4]>=64)
+print("ground decisions in 1262-1305: action, A-gap, pre244:")
+for row in R[m]: print(f"   call {int(row[0])} ep {int(row[1])} x {int(row[3])} a{int(row[6])} gap {row[7]:5.1f} pre244 {row[5]:6.1f}")
+EOF
+#152 Bash: <python> - <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np, hashlib
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]
+A=[2,4,5,7,9]
+for call in (6,0):
+    T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+    F=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+    p=F@W7[244]+b7[244]; p[~T.full]=99
+    x=T.x.astype(int)
+    m=(p<-17)
+    hist,edges=np.histogram(x[m],bins=[0,200,300,400,500,600,700,800,900,1000,1100,1200,1240,1330,1400,1600,2100])
+    print(f"call {call}: pre244<-17 n={m.sum()}", dict(zip([f"{int(a)}-{int(b)}" for a,b in zip(edges[:-1],edges[1:])],hist.tolist())))
+    # what would -3*g on A actions change?
+    g=np.clip((-p-17)/3,0,1); g[~T.full]=0
+    q=T.q.copy(); a0=q.argmax(1); q[:,A]-=3*g[:,None]; a1=q.argmax(1)
+    ch=np.flatnonzero(a0!=a1)
+    print(f"   changed decisions: {len(ch)}; outside x 1230-1335: {int(((x[ch]<1230)|(x[ch]>1335)).sum())}")
+    for i in ch:
+        if x[i]<1230 or x[i]>1335:
+            print(f"      ep {T.ep[i]} st {T.st[i]} x {x[i]} r{r[i]} {a0[i]}->{a1[i]} pre244 {p[i]:.1f} V {T.q[i].max():.0f}")
+    if call==6:
+        print("   inside the zone:")
+        for i in ch:
+            if 1230<=x[i]<=1335: print(f"      ep {T.ep[i]} (max {T.result['episodes'][T.ep[i]]['max_x']}) st {T.st[i]} x {x[i]} r{r[i]} {a0[i]}->{a1[i]} pre244 {p[i]:.1f}")
+EOF
+#153 Bash: <python> - <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]
+T=Trace(6); Y=np.load("work/y_006.npy"); r=Y[:,0]
+F=np.load("work/feats_006.npy").astype(np.float32)
+pre=F@W7.T+b7
+x=T.x.astype(int); full=T.full
+print("pre148 by x zone (median, q05, q95):")
+for a,b in ((40,200),(200,330),(330,420),(420,600),(600,720),(720,900),(900,1000),(1000,1100),(1100,1230),(1230,1330),(1330,1440),(1440,1600),(1600,2100)):
+    m=full&(x>=a)&(x<b)
+    if m.sum(): print(f"  x [{a},{b}): n={m.sum():4d} pre148 med {np.median(pre[m,148]):5.1f} q05 {np.quantile(pre[m,148],.05):5.1f} q95 {np.quantile(pre[m,148],.95):5.1f} | pre446 med {np.median(pre[m,446]):5.1f}")
+# other always-on units for zone coding
+zoneA=full&(x>=230)&(x<=400)&(pre[:,244]<-15); zoneB=full&(x>=1235)&(x<=1325)&(pre[:,244]<-15)
+print("zone A (first bricks) n",zoneA.sum(),"zone B (pre-pit-2) n",zoneB.sum())
+d=[]
+for u in range(512):
+    a=pre[zoneA,u]; b=pre[zoneB,u]
+    lo=max(np.quantile(a,0.02),np.quantile(b,0.02)); 
+    sep=max(np.quantile(b,0.05)-np.quantile(a,0.98), np.quantile(a,0.02)-np.quantile(b,0.95))
+    d.append((sep,u,np.median(a),np.median(b),np.quantile(a,.98),np.quantile(b,.05),np.quantile(a,.02),np.quantile(b,.95)))
+d.sort(reverse=True)
+for s,u,ma,mb,a98,b05,a02,b95 in d[:10]: print(f"  u{u:3d} sep {s:6.1f}  A med {ma:6.1f} [q02 {a02:6.1f}, q98 {a98:6.1f}]  B med {mb:6.1f} [q05 {b05:6.1f}, q95 {b95:6.1f}]")
+EOF
+#154 Bash: <python> - <<'EOF'
+import sys; sys.path.insert(0,'work')
+from lib import *
+import numpy as np
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7=base["7.weight"]; b7=base["7.bias"]; W9=base["9.weight"]; b9=base["9.bias"]
+T=Trace(6); Y=np.load("work/y_006.npy"); r=Y[:,0]
+F=np.load("work/feats_006.npy").astype(np.float32)
+pre=F@W7.T+b7; hb=np.maximum(pre,0)
+x=T.x.astype(int)
+d63=W9[6]-W9[3]
+panic=np.flatnonzero(T.full&(x>=1076)&(x<=1100)&(r==66)&np.isin(T.a,[6,7,8])&~T.rnd)
+early=np.flatnonzero(T.full&(x>=1040)&(x<=1072)&(r==66)&~T.rnd)
+air=np.flatnonzero(T.full&(x>=1076)&(x<=1100)&(r>=0)&(r<=55)&~T.rnd)
+print("panic ground states", len(panic), [(int(T.ep[i]),int(x[i]),int(T.a[i])) for i in panic])
+print("earlier ground states", len(early), " in-air states at the same x", len(air), "actions in air:", np.bincount(T.a[air],minlength=12))
+cp=(hb[panic]*d63).mean(0); ce=(hb[early]*d63).mean(0); ca=(hb[air]*d63).mean(0)
+print("mean Q6-Q3 (natural): panic", (hb[panic]@d63).mean()+b9[6]-b9[3], "early", (hb[early]@d63).mean()+b9[6]-b9[3], "air", (hb[air]@d63).mean()+b9[6]-b9[3])
+o=np.argsort(-(cp-ce))[:10]
+print("units raising Q6-Q3 in panic vs earlier ground (unit, d63, act panic/early/air, contribution panic/early/air):")
+for u in o: print(f"  h{u:3d} d63 {d63[u]:5.2f} act {hb[panic,u].mean():5.1f}/{hb[early,u].mean():5.1f}/{hb[air,u].mean():5.1f}  contrib {cp[u]:5.1f}/{ce[u]:5.1f}/{ca[u]:5.1f}")
+o=np.argsort((cp-ce))[:6]
+for u in o: print(f"  h{u:3d} d63 {d63[u]:5.2f} act {hb[panic,u].mean():5.1f}/{hb[early,u].mean():5.1f}/{hb[air,u].mean():5.1f}  contrib {cp[u]:5.1f}/{ce[u]:5.1f}/{ca[u]:5.1f}")
+EOF
+#155 Bash: cat > work/try_7.py <<'EOF'
+import sys; sys.path.insert(0,'work')
+import numpy as np
+from edits import *
+from lib import *
+np.set_printoptions(precision=1, suppress=True, linewidth=250)
+base=dict(np.load("base.npz")); W7b=base["7.weight"]; b7b=base["7.bias"]
+lo0,lo1=float(sys.argv[1]),float(sys.argv[2])
+for call in (6,4,2,0):
+    T=Trace(call); Y=np.load(f"work/y_{call:03d}.npy"); r=Y[:,0]
+    feats=np.load(f"work/feats_{call:03d}.npy").astype(np.float32)
+    w0=dict(np.load(f"log/calls/{call:03d}/weights.npz"))
+    w1,k=circuit_unnoticed2({k:v.copy() for k,v in w0.items()}, points=((lo0,0),(lo1,3),(52,3),(56,0)))
+    full=T.full; idx=np.flatnonzero(full)
+    def q(w):
+        h=np.maximum(feats[full]@w["7.weight"].T+w["7.bias"],0); return h@w["9.weight"].T+w["9.bias"]
+    q0=q(w0); q1=q(w1); a0=q0.argmax(1); a1=q1.argmax(1)
+    E=feats[full]@(W7b[122]-W7b[432])+b7b[122]-b7b[432]
+    print(f"call {call}: changed decisions {int((a0!=a1).sum())}")
+    for j in np.flatnonzero(a0!=a1):
+        i=idx[j]; e=T.ep[i]
+        print(f"   ep {e} (max {T.result['episodes'][e]['max_x']}) st {T.st[i]} x {T.x[i]} r {r[i]} {a0[j]}->{a1[j]} E {E[j]:.1f}")
+EOF
+<python> work/try_7.py 27 30
+#156 Bash: <python> mario_tool.py status && <python> - <<'EOF'
+import numpy as np, json
+b=dict(np.load("base.npz")); w=dict(np.load("log/steps/06/network.npz"))
+for k in b:
+    d=(b[k]!=w[k])
+    if d.any():
+        if k=="7.weight": print(k,"rows changed:",sorted(np.flatnonzero(d.any(1)).tolist()))
+        elif k=="9.weight": print(k,"columns changed:",sorted(np.flatnonzero(d.any(0)).tolist()))
+        else: print(k,"entries changed:",sorted(np.flatnonzero(d).tolist()))
+print(json.load(open("log/steps/06/record.json")))
+EOF
