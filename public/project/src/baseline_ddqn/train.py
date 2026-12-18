@@ -111,6 +111,7 @@ from shaping.rewards import make_shaped_env
 from .agent import DDQNAgent, DDQNConfig
 from .augment import RandomShift
 from .env import ACTIONS
+from .goals import MODES, GoalAgent, PartsMeter
 
 METRIC_COLUMNS = [
     "episode", "steps", "return", "length", "max_x", "flag_get", "epsilon",
@@ -204,6 +205,13 @@ def parse_args(argv=None) -> argparse.Namespace:
     u.add_argument("--n-step", type=int, default=d.n_step,
                    help="multi-step target over up to N stored transitions of the episode (1 = tutorial)")
     u.add_argument("--dueling", action="store_true", help="dueling head: Q = V + A - mean(A)")
+    w = p.add_argument_group("separate goals (baseline_ddqn.goals; off by default)")
+    w.add_argument("--goals", choices=MODES, default="none",
+                   help="split = one value per goal, the best sum is pressed; danger = a helper predicts death soon; "
+                        "random = the helper's control")
+    w.add_argument("--goal-gammas", default="", help="--goals split: discounts for danger,way,score,clip")
+    w.add_argument("--danger-k", type=int, default=0, help="--goals danger/random: how many decisions ahead")
+    w.add_argument("--helper-weight", type=float, default=0.0, help="--goals danger/random: weight of the helper's loss")
     p.add_argument("--init-from", default=None, metavar="PATH",
                    help="start from the network in this DDQN checkpoint (online and target), with a fresh optimizer "
                         "and epsilon from --eps-start (mario_common.init_from; default: off)")
@@ -238,6 +246,11 @@ def parse_args(argv=None) -> argparse.Namespace:
         p.error(f"--init-from: no such file: {a.init_from}")
     if a.n_step < 1:
         p.error("--n-step must be >= 1")
+    if a.goals != "none" and (a.obs_type != "grid" or not a.dueling or a.n_step < 2 or a.reward != "default"
+                              or a.init_from or a.train_start_mode != "none"):
+        p.error("--goals needs --obs-type grid --dueling --n-step >= 2 and the default reward, without --init-from")
+    if (a.goals == "split") != bool(a.goal_gammas) or (a.goals in ("danger", "random")) != (a.danger_k > 0):
+        p.error("--goals split needs --goal-gammas; --goals danger/random need --danger-k (and only they)")
     resolve_reward_args(a, p)  # validates the reward flags now; main() builds the config again
     if a.run_name is None:
         kind = ("grid_" if a.obs_type == "grid" else "") + ("basic" if a.reward == "default" else "shaped")
@@ -375,7 +388,8 @@ NOVELTY_DEFAULTS = {"aug": "none", "aug_pad": 4, "train_start_mode": "none", "tr
                     "train_sticky": 0.0,
                     "n_step": 1, "dueling": False,  # + the course L09 upgrades, same rule
                     "obs_type": "pixels",  # + the stage-7 observation, same rule
-                    "init_from": None}     # + starting weights, same rule
+                    "init_from": None,     # + starting weights, same rule
+                    "goals": "none", "goal_gammas": "", "danger_k": 0, "helper_weight": 0.0}  # + separate goals, same rule
 
 
 def novelty_hash_exclude(args: argparse.Namespace) -> tuple[str, ...]:
@@ -423,14 +437,16 @@ def main(argv=None) -> int:
                      eps_start=args.eps_start, eps_decay=args.eps_decay, eps_min=args.eps_min,
                      eps_schedule=args.eps_schedule, eps_linear_steps=eps_linear_steps,
                      fast_layers=args.fast_layers, fused_adam=args.fused_adam,
-                     n_step=args.n_step, dueling=args.dueling, obs_type=args.obs_type)
+                     n_step=args.n_step, dueling=args.dueling, obs_type=args.obs_type, goals=args.goals,
+                     goal_gammas=args.goal_gammas, danger_k=args.danger_k, helper_weight=args.helper_weight)
 
     variant, shaping_cfg = resolve_reward_args(args)
     # --reward default: a passthrough, step-for-step identical to env.make_env (shaping.selfcheck)
     env = make_shaped_env(level=args.level, variant=variant, config=shaping_cfg, seed=args.seed,
                           resize_backend=args.resize_backend, obs_type=args.obs_type)
     state_dim = env.observation_space.shape
-    agent = DDQNAgent(state_dim, env.action_space.n, cfg, device, seed=args.seed)
+    meter = PartsMeter() if args.goals != "none" else None
+    agent = (GoalAgent if meter else DDQNAgent)(state_dim, env.action_space.n, cfg, device, seed=args.seed)
     init_info = describe_init(args.init_from) if args.init_from is not None else None
     if init_info and mode != "resume":  # a resume takes its weights from the snapshot
         init_ddqn(agent.net, args.init_from)
@@ -588,6 +604,8 @@ def main(argv=None) -> int:
                 sticky.begin(episode)
             ep_return, ep_len, max_x, flag = 0.0, 0, int(info.get("x_pos", 0)), False
             tracker.begin(info)
+            if meter:
+                meter.begin(info)
             agent.pop_learn_stats()  # the episode's loss/q sums start at zero (no-op, no sync, normally)
             end_reason = None
             while True:
@@ -596,6 +614,8 @@ def main(argv=None) -> int:
                 next_state, reward, terminated, truncated, info = env.step(executed)
                 tracker.step(executed, info)
                 agent.cache(state, next_state, action, reward, terminated)
+                if meter:
+                    agent.cache_parts(*meter.step(info))
                 agent.learn()  # loss and q are summed on the device, read once per episode (A7)
                 ep_return += reward
                 ep_len += 1
