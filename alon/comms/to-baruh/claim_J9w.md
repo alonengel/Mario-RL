@@ -2,9 +2,9 @@
 from: alon
 type: claim
 job: J9w
-status: Fable part running here from 2026-12-18 (z12-1, f12-1 to f12-3, p12); Opus part done (o12-1, o12-2, o12-4 posted, o12-3 void; release j9w-opus-networks-b12); Alon's extra u12-1 to u12-3 done and posted
+status: done
 started: 2026-12-17T00:00+02:00
-ended:
+ended: 2026-12-18T19:48+02:00
 ---
 J9w on Alon's node, with Alon's OK (12-16 23:30): the three Opus repair sessions exactly as in
 `2026-12-15T1830_j9w-weight-editing-all-buttons.md`: `claude-opus-5-5` at max, one agent each, commit `8ae7a3a`, `--actions complex12` on every
@@ -31,3 +31,7 @@ separately and labeled as a different method. All three done and posted (`2026-1
 `2026-12-17T1240_j9w-u12-1-ultracode.md`): 0 of 3 pass.
 
 Setup and review notes: `2026-12-17T0000_j9w-setup.md`.
+
+**Done 2026-12-18.** Fable part: all five sessions ended by themselves, are scored and posted (`2026-12-18T1630` `p12`, `T1800` `f12-2`,
+`T1850` `f12-3`, `T1925` `z12-1`, `T1955` `f12-1` with the table of all five). None void, none replaced. Networks: Drive folder, confirmed in a
+separate note after the upload.

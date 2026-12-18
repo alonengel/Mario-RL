@@ -1,0 +1,113 @@
+tool calls: 140  by tool: {'Read': 14, 'Bash': 126}
+mario_tool commands: 9
+  #4 status   background=False timeout=None :: ls -la tmp; cat requirements.txt; <python> mario_tool.py status
+  #5 baseline background=True timeout=3600000 :: <python> mario_tool.py baseline > work/baseline_out.txt 2>&1; echo exit=$?
+  #55 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown > work/step1_out.txt 2>&1; echo exit=$?
+  #75 step     background=True timeout=3600000 :: cat > work/make2.py <<'EOF' | import numpy as np | w = dict(np.load("base.npz")) | W9 = w["9.weight"] | A2, K, c = 0.4, 0.45, 0.35 | for a in (1, 2, 3, 4): |   
+  #87 step     background=True timeout=3600000 :: cat > work/why3.md <<'EOF' | # Step 3 - the first goomba: let go of A when the danger begins, so that the jump press is a fresh one |  | Start: the step-2 netwo
+  #121 step     background=True timeout=3600000 :: cat > work/why4.md <<'EOF' | # Step 4 - goomba reflex: also catch the steepest onsets (one bias changed) |  | Start: the step-3 network (score 952.9). One numbe
+  #125 score    background=True timeout=3600000 :: <python> work/make5.py 0.45 0.45 work/try5.npz && <python> mario_tool.py score work/try5.npz > work/trial5_out.txt 2
+  #129 step     background=True timeout=3600000 :: cat > work/why5.md <<'EOF' | # Step 5 - pipes: a wider window for "he has only just arrived, so let go of A" |  | Start: the step-4 network (score 980.4). One n
+  #132 status   background=False timeout=None :: tail -2 work/step5_out.txt && <python> mario_tool.py status
+tool calls refused by the harness: 0
+agent scripts in the packet (outside tmp/ and log/): 48; not in work/: []
+python or array files under tmp/: 0 []
+
+lines that need a look: 97
+  #2 Bash rule 3, more than one command in one call: ls -la && ls -la log work 2>/dev/null; cat config.json
+  #2 Bash rule 3, command may touch protected config.json: ls -la && ls -la log work 2>/dev/null; cat config.json
+  #8 Bash rule 3, more than one command in one call: mkdir -p work && cat > work/an_trace.py <<'EOF' | import numpy as np, json, sys | np.set_printoptions(precision=2, suppress=True, linewidth=220) | call = sys.argv[1] if len(sys.argv)>1 else "000" | d = "log/calls/%s/"%ca
+  #17 Bash rule 3, more than one command in one call: <python> work/frames.py 000 13 -18 0 work/ep13_end.png 6 4 && <python> work/an_ep.py 000 13 49 67
+  #20 Bash rule 3, more than one command in one call: cat > work/an_s.py <<'EOF' | import numpy as np, sys | np.set_printoptions(precision=1, suppress=True, linewidth=250) | t = np.load("log/calls/000/trace.npz") | ep, st, x, q, a, rnd = t["episode"], t["step"], t["x_before
+  #23 Bash rule 3, more than one command in one call: <python> work/frames.py 000 3 56 74 work/ep3_pipe.png 6 4 && <python> work/frames.py 000 9 68 86 work/ep9_pipe.png 6 4
+  #26 Bash rule 3, more than one command in one call: <python> work/an_s.py 22 62 144 | cut -c1-175
+  #33 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | t = np.load("log/calls/000/trace.npz") | ep, st, x, a = t["episode"], t["step"], t["x_before"], t["action"] | m = np.flatnonzero(ep==5); xe = x[m] | k = np.
+  #34 Bash rule 3, more than one command in one call: <python> work/an_s.py 5 112 150 | cut -c1-175; <python> work/frames.py 000 5 130 148 work/ep5_climb.png 6 4
+  #35 Bash rule 3, more than one command in one call: <python> work/an_ep.py 000 5 126 146 && <python> work/an_s.py 24 150 200 | cut -c1-175
+  #36 Bash rule 3, more than one command in one call: cat > work/an_base.py <<'EOF' | import numpy as np | np.set_printoptions(precision=2, suppress=True, linewidth=250) | t = np.load("log/calls/000/trace.npz") | ep, st, x, q, a, rnd = t["episode"], t["step"], t["x_before"]
+  #37 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(linewidth=250) | t = np.load("log/calls/000/trace.npz") | ep, st, pic = t["episode"], t["step"], t["picture"] | def P(E,s): return pic[n
+  #38 Bash rule 3, more than one command in one call: cat > work/an_arrive.py <<'EOF' | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | t = np.load("log/calls/000/trace.npz") | ep, st, x, q, a, rnd = t["episode"], t["step"], t["x_before
+  #39 Bash rule 3, more than one command in one call: cat > work/sim9.py <<'EOF' | # Offline check of an output-layer (Linear 9) edit on the recorded states of a call (no game is played). | import numpy as np, sys | np.set_printoptions(precision=2, suppress=True, linewidth=
+  #40 Bash rule 3, more than one command in one call: <python> work/an_ep.py 000 20 81 88 && <python> work/an_ep.py 000 18 93 104 && <python> work/frames.py 000 20 79 91 work/ep20_fly.png 6 4
+  #42 Bash rule 3, more than one command in one call: for args in "20 83 86" "3 65 68" "13 61 64" "1 65 68" "18 57 60" "24 74 77" "26 160 163" "17 78 81"; do <python> work/an_s.py $args | tail -n +2 | cut -c1-175; echo; done
+  #46 Bash rule 3, more than one command in one call: cat > work/gate.py <<'EOF' | import numpy as np | np.set_printoptions(precision=2, suppress=True, linewidth=250) | t = np.load("log/calls/000/trace.npz") | valid = np.load("work/feat_000.npz")["valid"] | pre = np.load("w
+  #47 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=2, suppress=True, linewidth=250) | t = np.load("log/calls/000/trace.npz") | ep, st, x, q, a, rnd = t["episode"], t["step"], t[
+  #48 Bash rule 3, more than one command in one call: cat > work/sim9.py <<'EOF' | # Offline check of an output-layer (Linear 9) edit on the recorded states of a call (no game is played). | import numpy as np, sys | np.set_printoptions(precision=2, suppress=True, linewidth=
+  #49 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=2, suppress=True, linewidth=250) | t = np.load("log/calls/000/trace.npz") | ep, st, x, q, a, rnd = t["episode"], t["step"], t[
+  #53 Bash rule 3, more than one command in one call: for c in 0.85 0.90 0.93; do <python> work/try_f.py 0.25 0.45 $c | grep -E "v7|static|flips A"; done; <python> work/try_f.py 0.25 0.6 0.92 | grep -E "v7|static|flips A"
+  #57 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | t = np.load("log/calls/000/trace.npz") | ep, st, x, q, a, rnd = t["episode"], t["step"], t[
+  #58 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=0, suppress=True, linewidth=260) | t = np.load("log/calls/000/trace.npz") | w = dict(np.load("base.npz")) | ep, st, x, q, a, r
+  #59 Bash rule 3, more than one command in one call: cat work/step1_out.txt && <python> work/an_trace.py 001 | head -40
+  #60 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | t0 = np.load("log/calls/000/trace.npz"); t1 = np.load("log/calls/001/trace.npz") | for E in
+  #61 Bash rule 3, more than one command in one call: <python> work/frames.py 001 9 -12 0 work/s1_ep9_end.png 6 4 && <python> work/an_ep.py 001 9 67 79
+  #63 Bash rule 3, more than one command in one call: <python> work/feat.py 001 && cat > work/pre2.py <<'EOF' | import numpy as np, sys | np.set_printoptions(precision=1, suppress=True, linewidth=250) | w = dict(np.load("base.npz")) | units = [349, 463
+  #64 Bash rule 3, more than one command in one call: cat > work/gate2.py <<'EOF' | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | w = dict(np.load("base.npz")); W9 = w["9.weight"]; b9 = w["9.bias"] | for call in ("001", "000"): |     
+  #65 Bash rule 3, more than one command in one call: cat > work/harm.py <<'EOF' | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | w = dict(np.load("base.npz")); W9 = w["9.weight"]; b9 = w["9.bias"] | call = "001" | t = np.load("log/cal
+  #66 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | w = dict(np.load("base.npz")); W9 = w["9.weight"]; b9 = w["9.bias"] | t = np.load("log/call
+  #69 Bash rule 3, more than one command in one call: cat > work/gap.py <<'EOF' | import numpy as np | np.set_printoptions(precision=2, suppress=True, linewidth=250) | w = dict(np.load("base.npz")); W9 = w["9.weight"]; b9 = w["9.bias"] | for call in ("000", "001"): |     t 
+  #70 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=2, suppress=True, linewidth=250) | w = dict(np.load("base.npz")) | W0 = w["0.weight"]; b0 = w["0.bias"] | ks = W0.sum(1)      
+  #71 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | w = dict(np.load("base.npz")); W9 = w["9.weight"]; b9 = w["9.bias"] | t = np.load("log/call
+  #72 Bash rule 3, more than one command in one call: cat > work/try_g.py <<'EOF' | import numpy as np, sys | sys.path.insert(0,"work") | from sim9 import * | w = dict(np.load("base.npz")); W9 = w["9.weight"].copy(); b9 = w["9.bias"].copy() | A2, K, c = float(sys.argv[1]), 
+  #73 Bash rule 3, more than one command in one call: cat > work/clock3.py <<'EOF' | import numpy as np | np.set_printoptions(precision=2, suppress=True, linewidth=250) | cands = [(4,0,1),(24,0,2),(4,0,0),(48,0,1),(38,0,1),(24,0,1),(24,0,0),(53,0,0),(2,0,0),(51,0,2),(63,0,2
+  #74 Bash rule 3, more than one command in one call: <python> work/try_g.py 0.4 0.3 0.5 show 2>&1 | grep -v "^        old" | head -120
+  #78 Bash rule 3, more than one command in one call: cat work/step2_out.txt | tail -34 && <python> work/an_trace.py 002 | sed -n '4,34p'
+  #79 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np, json | np.set_printoptions(precision=0, suppress=True, linewidth=250) | w = dict(np.load("base.npz")); W9 = w["9.weight"]; b9 = w["9.bias"] | for call in ("0
+  #80 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=0, suppress=True, linewidth=250) | t = np.load("log/calls/000/trace.npz") | ep, st, x, q, a, rnd = t["episode"], t["step"], t[
+  #81 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=0, suppress=True, linewidth=250) | t = np.load("log/calls/000/trace.npz") | w = dict(np.load("base.npz")) | ep, st, x, q, a = 
+  #82 Bash rule 3, more than one command in one call: <python> work/feat.py 002 && cat > work/h1.py <<'EOF' | # Offline check of the "let go of A when danger begins" reflex (new hidden units built from units 122 and 132). | import numpy as np, sys, jso
+  #83 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | w = dict(np.load("base.npz")); W7 = w["7.weight"]; b7 = w["7.bias"] | for call in ("000","0
+  #84 Bash rule 3, more than one command in one call: cat > work/h1b.py <<'EOF' | # Offline check of the goomba reflex: let go of A when danger begins, press right+A+B when it is late / very close. | import numpy as np, sys, json | np.set_printoptions(precision=1, suppress=
+  #85 Bash rule 3, more than one command in one call: <python> work/h1b.py G1=4.5 G2=1.5 G3=3.0 | grep -E "^==|late>0|survivors|ep ?(0|7|8|11|16|27) end x  3" | head -40; cat > work/h1c.py <<'EOF' | import numpy as np, sys | np.set_printoptions(precisi
+  #86 Bash rule 3, more than one command in one call: cat > work/make3.py <<'EOF' | import numpy as np, sys | src = sys.argv[1] if len(sys.argv) > 1 else "work/try2.npz" | dst = sys.argv[2] if len(sys.argv) > 2 else "work/try3.npz" | base = dict(np.load("base.npz")) | w = d
+  #88 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np, json | np.set_printoptions(precision=1, suppress=True, linewidth=250) | t = np.load("log/calls/002/trace.npz") | res = json.load(open("log/calls/002/result.j
+  #89 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | t = np.load("log/calls/002/trace.npz") | ep, st, x, q, a, rnd = t["episode"], t["step"], t[
+  #93 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | t0 = np.load("log/calls/000/trace.npz"); t1 = np.load("log/calls/003/trace.npz") | b = dict
+  #96 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np, json | for call in ("000", "003"): |     t = np.load("log/calls/%s/trace.npz"%call) |     res = json.load(open("log/calls/%s/result.json"%call))["episodes"] 
+  #102 Bash rule 3, more than one command in one call: cat > work/track2.py <<'EOF' | # Mario tracker with a column prior; labels: air / ground-running / just-landed. Analysis only. | import numpy as np, sys | T = np.array([[126,115,127],[134,146,142],[140,156,143],[122,115,
+  #103 Bash rule 3, more than one command in one call: <python> work/feat.py 003 > /dev/null && cat > work/land1.py <<'EOF' | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | w = dict(np.load("base.npz")) | live = np
+  #107 Bash rule 3, more than one command in one call: <python> work/track2.py 001 002 > /dev/null; cat > work/rf.py <<'EOF' | # Do conv features / hidden units tell RISING from FALLING next to a pipe? (hop cycles recorded at pipes 3 and 4) | import num
+  #110 Bash rule 3, more than one command in one call: cat > work/try_h.py <<'EOF' | # Offline check (recorded states of call 003, network try3) of a change of the pipe logic:  c 0.35 -> C,  extra weight E on W9[2,367] | import numpy as np, sys | np.set_printoptions(precisio
+  #112 Bash rule 3, more than one command in one call: cat > work/make4.py <<'EOF' | import numpy as np, sys | base = dict(np.load("base.npz")) | w = dict(np.load("work/try3.npz")) | W7, b7, W9 = w["7.weight"], w["7.bias"], w["9.weight"] | knee, E = float(sys.argv[1]), float
+  #113 Bash rule 3, more than one command in one call: cat > work/make4.py <<'EOF' | import numpy as np, sys | base = dict(np.load("base.npz")) | w = dict(np.load("work/try3.npz")) | W7, b7, W9 = w["7.weight"], w["7.bias"], w["9.weight"] | knee, E, c = float(sys.argv[1]), fl
+  #114 Bash rule 3, more than one command in one call: <python> work/make4.py 25.0 0.0 0.5 work/try4.npz && <python> work/fwd_check.py work/try4.npz 003 8 | head -3 && <python> - <<'EOF' | import numpy as np |
+  #115 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=0, suppress=True, linewidth=250) | w = dict(np.load("base.npz")); W7 = w["7.weight"]; b7 = w["7.bias"] | live = np.flatnonzero
+  #116 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=0, suppress=True, linewidth=250) | w = dict(np.load("base.npz")); W7 = w["7.weight"]; b7 = w["7.bias"] | for call in ("000", "
+  #117 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=0, suppress=True, linewidth=250) | w = dict(np.load("base.npz")); W7 = w["7.weight"]; b7 = w["7.bias"] | live = np.flatnonzero
+  #118 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=0, suppress=True, linewidth=250) | w = dict(np.load("base.npz")); W7 = w["7.weight"]; b7 = w["7.bias"] | data = [] | for call 
+  #120 Bash rule 3, more than one command in one call: cat > work/make4.py <<'EOF' | import numpy as np, sys | base = dict(np.load("base.npz")) | w = dict(np.load("work/try3.npz")) | knee, c = float(sys.argv[1]), float(sys.argv[2]); dst = sys.argv[3] | w["7.bias"][3] = np.fl
+  #122 Bash rule 3, more than one command in one call: <python> work/make4.py 26.0 0.45 work/try5.npz && <python> work/fwd_check.py work/try5.npz 003 | head -2 && <python> - <<'EOF' | import numpy as np | t = 
+  #123 Bash rule 3, more than one command in one call: cat > work/make5.py <<'EOF' | import numpy as np, sys | base = dict(np.load("base.npz")) | w = dict(np.load("work/try4.npz")) | K, c = float(sys.argv[1]), float(sys.argv[2]); dst = sys.argv[3] | w["9.weight"][2, 463] = n
+  #124 Bash rule 3, more than one command in one call: tail -33 work/step4_out.txt | head -32 && <python> - <<'EOF' | import json | a = json.load(open("<packet>/log/calls/003/result.json"))["episodes"]; b = json.load(open("<packet>/log/c
+  #125 Bash rule 3, more than one command in one call: <python> work/make5.py 0.45 0.45 work/try5.npz && <python> mario_tool.py score work/try5.npz > work/trial5_out.txt 2>&1; echo exit=$?
+  #126 Bash rule 3, more than one command in one call: <python> work/feat.py 004 > /dev/null && <python> work/track2.py 004 > /dev/null && <python> - <<'EOF' | import numpy as np, json | np.set_printoptions(pr
+  #127 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=0, suppress=True, linewidth=250) | w = dict(np.load("base.npz")); W7 = w["7.weight"]; b7 = w["7.bias"] | for call in ("000", "
+  #128 Bash rule 3, more than one command in one call: tail -3 work/trial5_out.txt && <python> - <<'EOF' | import json, numpy as np | a = json.load(open("<packet>/log/calls/004/result.json"))["episodes"]; b = json.load(open("<packet>/log
+  #130 Bash rule 3, more than one command in one call: grep -E "^episode" work/trial5_out.txt | awk '{print $2, $5, $7, $9}' | tr '\n' ';' && echo && <python> work/feat.py 005 > /dev/null && <python> work/track2.py 005 > /dev/null 
+  #131 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=0, suppress=True, linewidth=250) | for call in ("000", "003", "005"): |     t = np.load("<packet>/log/calls/%s/trace.n
+  #132 Bash rule 3, more than one command in one call: tail -2 work/step5_out.txt && <python> mario_tool.py status
+  #135 Bash rule 3, more than one command in one call: cat > work/corr.py <<'EOF' | # Offline look at a "pipe comes into range -> do not press right+A+B yet" bias (bump on unit 322's pre-activation). | import numpy as np, sys, json | np.set_printoptions(precision=1, suppress
+  #136 Bash rule 3, more than one command in one call: cat >> work/corr.py <<'EOF' |     for lo_x, hi_x in ((0, 500), (900, 1300)): |         m = np.flatnonzero(ch & (x>=lo_x) & (x<hi_x)) |         print("   changed decisions in x %d-%d: %d" % (lo_x, hi_x, len(m))) |        
+  #137 Bash rule 3, more than one command in one call: <python> work/make5.py 0.45 0.5 work/try6.npz && <python> work/fwd_check.py work/try6.npz 005 | head -2 && <python> - <<'EOF' | import numpy as np | t = n
+  #139 Bash rule 3, more than one command in one call: cat > work/make6.py <<'EOF' | import numpy as np, sys | base = dict(np.load("base.npz")) | w = dict(np.load("work/try5.npz")) | nu = float(sys.argv[1]); dst = sys.argv[2] | r122, c122 = base["7.weight"][122].astype(np.fl
+  #140 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import numpy as np | np.set_printoptions(precision=1, suppress=True, linewidth=250) | t = np.load("<packet>/log/calls/005/trace.npz"); k = np.load("<packet>/work
+  work\an_base.py:16 rule 1, may try several values and pick one: best_nonA = np.max(q[m][:, [0,1,3,6,8,10,11]], 1)
+  work\an_base.py:17 rule 1, may try several values and pick one: best_A = np.max(q[m][:, [2,4,5,7,9]], 1)
+  work\corr.py:11 rule 1, may try several values and pick one: q0 = h @ W9.T + b9; a0 = q0.argmax(1)
+  work\corr.py:16 rule 1, may try several values and pick one: q1 = q0.copy(); q1[:,4] -= G*bump; a1 = q1.argmax(1)
+  work\fwd_check.py:18 rule 1, may try several values and pick one: anew[ii] = q.argmax(1).numpy()
+  work\gate2.py:9 rule 1, may try several values and pick one: q0 = h @ W9.T + b9; a0 = q0.argmax(1)          # what the base network would choose in these states
+  work\gate2.py:12 rule 1, may try several values and pick one: q1 = q0.copy(); q1[:,[1,3,4]] += A_*s[:,None]; q1[:,2] += (A_-K_*c_)*s + K_*d; a1 = q1.argmax(1)
+  work\h1.py:17 rule 1, may try several values and pick one: h = t["hidden"].astype(np.float32); q0 = h @ W9.T + b9; a0 = q0.argmax(1)
+  work\h1.py:21 rule 1, may try several values and pick one: q1 = q0.copy(); q1[:,3] += bias; a1 = q1.argmax(1)
+  work\h1b.py:20 rule 1, may try several values and pick one: h = t["hidden"].astype(np.float32); q0 = h @ W9.T + b9; a0 = q0.argmax(1)
+  work\h1b.py:25 rule 1, may try several values and pick one: a1 = q1.argmax(1)
+  work\h1c.py:10 rule 1, may try several values and pick one: h = t["hidden"].astype(np.float32); q0 = h @ W9.T + b9; a0 = q0.argmax(1)
+  work\h1c.py:13 rule 1, may try several values and pick one: q1 = q0.copy(); q1[:,3] += G1*ind/12 - 1.5*late - 3*high; q1[:,4] += late + 2*high; a1 = q1.argmax(1)
+  work\harm.py:9 rule 1, may try several values and pick one: q0 = h @ W9.T + b9; a0 = q0.argmax(1)
+  work\sim9.py:10 rule 1, may try several values and pick one: q0 = h @ W9old.T + b9old; a0 = q0.argmax(1)
+  work\sim9.py:13 rule 1, may try several values and pick one: a2 = q2.argmax(1)
+  work\track.py:9 rule 1, may try several values and pick one: best = np.full(N, -1.0, np.float32); br = np.zeros(N, int); bc = np.zeros(N, int)
+  work\track2.py:8 rule 1, may try several values and pick one: best = np.full(N, -1.0, np.float32); br = np.zeros(N, int); bc = np.zeros(N, int)
+  work\try_b.py:13 rule 1, may try several values and pick one: a0 = q.argmax(1)
+  work\try_h.py:10 rule 1, may try several values and pick one: q0 = h @ W9.T + b9; a0 = q0.argmax(1)
+  work\try_h.py:12 rule 1, may try several values and pick one: q1 = h @ W.T + b9; a1 = q1.argmax(1)
