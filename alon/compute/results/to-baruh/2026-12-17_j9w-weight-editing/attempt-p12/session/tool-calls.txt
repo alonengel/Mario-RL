@@ -1,0 +1,916 @@
+segment 1: program 2.1.351, permission mode auto, MCP servers 0, model ['claude-fable-5-2'], 58 tool calls
+#1 Read: <packet>\README.md
+#2 Bash: ls -la && ls -la log work 2>/dev/null; cat config.json
+#3 Read: <packet>\mario_tool.py
+#4 Bash: ls -la tmp && cat requirements.txt && <python> mario_tool.py status
+#5 Bash [background]: <python> mario_tool.py baseline > work/baseline_out.txt 2>&1; cat work/baseline_out.txt
+#6 Bash: cat > work/inspect0.py <<'EOF'
+import numpy as np
+w = dict(np.load("base.npz"))
+for k,v in w.items():
+    print(k, v.shape, v.dtype, float(np.abs(v).mean()))
+W9 = w["9.weight"]; b9 = w["9.bias"]
+np.set_printoptions(precision=3, suppress=True, linewidth=200)
+print("9.bias", b9)
+print("W9 row norms", np.linalg.norm(W9, axis=1))
+print("W9 row means", W9.mean(axis=1))
+# correlation among action rows
+Wc = W9 - W9.mean(axis=0, keepdims=True)
+print("centered row norms", np.linalg.norm(Wc, axis=1))
+C = np.corrcoef(W9)
+print(C)
+EOF
+<python> work/inspect0.py
+#7 Bash: sleep 240; cat work/baseline_out.txt; ls log 2>/dev/null; ls log/calls/000 2>/dev/null
+#8 Bash: cat > work/an1.py <<'EOF'
+import numpy as np, json
+t = np.load("log/calls/000/trace.npz")
+for k in t.files: print(k, t[k].shape, t[k].dtype)
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; q = t["q"]; a = t["action"]; r = t["random"]
+np.set_printoptions(precision=2, suppress=True, linewidth=220)
+print("action histogram (non-random):", np.bincount(a[~r], minlength=12))
+print("action histogram (random):", np.bincount(a[r], minlength=12))
+res = json.load(open("log/calls/000/result.json"))
+for e in range(30):
+    m = ep == e
+    aa = a[m]; xx = x[m]; rr = r[m]
+    row = res["episodes"][e]
+    print(f"ep {e:2d} start_steps {row['start_steps']:2d} len {row['length']:4d} max_x {row['max_x']:4d} {row['end']:10s} last x {xx[-12:]} last a {aa[-12:]} rnd {rr[-12:].astype(int)}")
+EOF
+<python> work/an1.py
+#9 Bash: cat > work/an2.py <<'EOF'
+import numpy as np, json, sys
+t = np.load("log/calls/000/trace.npz")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; q = t["q"]; a = t["action"]; r = t["random"]
+np.set_printoptions(precision=2, suppress=True, linewidth=220)
+eps = [int(s) for s in sys.argv[1].split(",")]
+n = int(sys.argv[2])
+for e in eps:
+    m = np.flatnonzero(ep == e)[-n:]
+    print("=== ep", e)
+    for i in m:
+        print(f"{st[i]:4d} x{x[i]:5d} a{a[i]:2d}{'*' if r[i] else ' '} max{q[i].max():6.2f} | ", " ".join(f"{v-q[i].max():6.2f}" for v in q[i]))
+EOF
+<python> work/an2.py 0,8,27,29 22
+#10 Bash: cat > work/viz.py <<'EOF'
+import numpy as np, zlib, struct, sys
+def write_png(path, img):
+    img = np.asarray(img, dtype=np.uint8)
+    h, w = img.shape
+    raw = b"".join(b"\x00" + img[i].tobytes() for i in range(h))
+    def chunk(tag, data):
+        c = struct.pack(">I", len(data)) + tag + data
+        return c + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
+    open(path, "wb").write(png)
+
+def strip(pics, scale=3, cols=8):
+    n = len(pics); rows = (n + cols - 1) // cols
+    H = 84 * scale + 4; W = 84 * scale + 4
+    out = np.full((rows * H, cols * W), 128, np.uint8)
+    for i, p in enumerate(pics):
+        r, c = divmod(i, cols)
+        big = np.kron(p, np.ones((scale, scale), np.uint8))
+        out[r * H + 2:r * H + 2 + 84 * scale, c * W + 2:c * W + 2 + 84 * scale] = big
+    return out
+
+if __name__ == "__main__":
+    call, e, s0, s1 = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+    stepby = int(sys.argv[5]) if len(sys.argv) > 5 else 1
+    t = np.load(f"log/calls/{call}/trace.npz")
+    m = (t["episode"] == e) & (t["step"] >= s0) & (t["step"] <= s1)
+    idx = np.flatnonzero(m)[::stepby]
+    pics = t["picture"][idx]
+    print("steps", t["step"][idx], "x", t["x_before"][idx], "a", t["action"][idx])
+    write_png(f"work/v_{call}_{e}_{s0}_{s1}.png", strip(pics))
+EOF
+<python> work/viz.py 000 8 37 44
+#11 Read: <packet>\work\v_000_8_37_44.png
+#12 Bash: cat > work/viz2.py <<'EOF'
+import numpy as np, sys
+sys.path.insert(0, "work")
+from viz import write_png, strip
+call, e, s0, s1 = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+stepby = int(sys.argv[5]) if len(sys.argv) > 5 else 1
+cols = int(sys.argv[6]) if len(sys.argv) > 6 else 4
+scale = int(sys.argv[7]) if len(sys.argv) > 7 else 5
+t = np.load(f"log/calls/{call}/trace.npz")
+m = (t["episode"] == e) & (t["step"] >= s0) & (t["step"] <= s1)
+idx = np.flatnonzero(m)[::stepby]
+pics = t["picture"][idx]
+print("steps", t["step"][idx], "x", t["x_before"][idx], "a", t["action"][idx])
+write_png(f"work/v_{call}_{e}_{s0}_{s1}.png", strip(pics, scale=scale, cols=cols))
+EOF
+<python> work/viz2.py 000 8 37 44 1 4 5
+#13 Read: <packet>\work\v_000_8_37_44.png
+#14 Bash: <python> work/viz2.py 000 19 71 82 1 4 5 && <python> work/an2.py 19 16
+#15 Read: <packet>\work\v_000_19_71_82.png
+#16 Bash: cat > work/an3.py <<'EOF'
+import numpy as np, json, sys
+t = np.load("log/calls/000/trace.npz")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; q = t["q"]; a = t["action"]; r = t["random"]
+e = int(sys.argv[1]); s0 = int(sys.argv[2]); s1 = int(sys.argv[3])
+m = np.flatnonzero((ep == e) & (st >= s0) & (st <= s1))
+line = []
+for i in m:
+    line.append(f"{st[i]}:{x[i]}:{a[i]}{'*' if r[i] else ''}")
+print(" ".join(line))
+EOF
+<python> work/an3.py 3 60 260
+#17 Bash: <python> work/viz2.py 000 3 72 116 4 4 5 && <python> work/an2.py 3 1880 | head -30
+#18 Read: <packet>\work\v_000_3_72_116.png
+#19 Bash: <python> work/an3.py 22 60 156 && <python> work/an2.py 22 40
+#20 Bash: cat > work/an4.py <<'EOF'
+import numpy as np, json, sys
+t = np.load("log/calls/000/trace.npz")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; q = t["q"]; a = t["action"]; r = t["random"]
+x0 = int(sys.argv[1]); x1 = int(sys.argv[2])
+eps = [int(s) for s in sys.argv[3].split(",")] if len(sys.argv) > 3 else range(30)
+for e in eps:
+    m = np.flatnonzero((ep == e))
+    xx = x[m]
+    # first index where x>=x0, first index where x>=x1
+    i0 = np.argmax(xx >= x0) if (xx >= x0).any() else None
+    if i0 is None: continue
+    i1 = np.argmax(xx >= x1) if (xx >= x1).any() else len(m) - 1
+    i1 = min(i1, i0 + 60)
+    print(f"ep{e:2d}:", " ".join(f"{x[i]}:{a[i]}{'*' if r[i] else ''}" for i in m[i0:i1 + 1]))
+EOF
+<python> work/an4.py 540 800
+#21 Bash: <python> work/an4.py 190 345
+#22 Bash: cat > work/an5.py <<'EOF'
+import numpy as np, sys
+t = np.load("log/calls/000/trace.npz")
+ep = t["episode"]; st = t["step"]; pic = t["picture"]
+np.set_printoptions(linewidth=250)
+def show(e, s, r0, r1, c0, c1):
+    i = np.flatnonzero((ep == e) & (st == s))[0]
+    print(f"ep {e} step {s} x {t['x_before'][i]} rows {r0}-{r1} cols {c0}-{c1}")
+    print(pic[i, r0:r1, c0:c1])
+show(8, 37, 42, 60, 30, 52)
+show(8, 40, 56, 76, 30, 60)
+# histogram of pixel values overall
+i = np.flatnonzero((ep == 8) & (st == 40))[0]
+v, c = np.unique(pic[i], return_counts=True)
+print(dict(zip(v.tolist(), c.tolist())))
+EOF
+<python> work/an5.py
+#23 Bash: cat > work/an6.py <<'EOF'
+import numpy as np, sys
+t = np.load("log/calls/000/trace.npz")
+ep = t["episode"]; st = t["step"]; pic = t["picture"]
+np.set_printoptions(linewidth=250)
+m = np.flatnonzero((ep == 3) & (st >= 300) & (st < 372))
+P = pic[m].astype(int)
+# which pixels vary over this static stretch?
+sd = P.std(axis=0)
+rr, cc = np.nonzero(sd > 1.0)
+print("varying pixels rows", sorted(set(rr.tolist())), "cols", sorted(set(cc.tolist())))
+print("top-left HUD crop rows 4-14, cols 22-40 at step 300:")
+print(P[0, 4:14, 22:40])
+# time series for the most variable pixels
+order = np.argsort(-sd.ravel())[:12]
+for o in order:
+    r, c = divmod(int(o), 84)
+    print(f"pix ({r},{c}) sd {sd[r,c]:.1f}:", " ".join(str(v) for v in P[:, r, c]))
+print("actions:", " ".join(str(v) for v in t["action"][m]))
+EOF
+<python> work/an6.py
+#24 Bash: cat > work/loc.py <<'EOF'
+"""Locate Mario in the 84x84 pictures of a trace by template matching (analysis only)."""
+import numpy as np
+TPL = np.array([[137,125,113,124,152,140],
+                [136,137,150,145,137,136],
+                [134,138,153,142,137,137],
+                [139,120,112,111,128,136],
+                [137,102, 97,103,122,136],
+                [132,116,121,131,136,137]], float)
+def locate(pic, x, maxx, tpls=(TPL,)):
+    """pic (84,84) uint8; returns (row_top, col_left, score). Search near the predicted column."""
+    sx = min(x, x - maxx + 112) if maxx > 112 else x
+    cp = int(round(sx * 84 / 256))
+    best = (-9, 0, 0)
+    P = pic.astype(float)
+    for tpl in tpls:
+        th, tw = tpl.shape
+        tz = tpl - 137.0
+        tn = np.sqrt((tz ** 2).sum())
+        for c in range(max(0, cp - 5), min(84 - tw, cp + 5) + 1):
+            for r in range(4, 73 - th + 1):
+                w = P[r:r + th, c:c + tw] - 137.0
+                # similarity: negative SSD normalised by template energy
+                s = 1.0 - ((w - tz) ** 2).sum() / (tn ** 2)
+                if s > best[0]:
+                    best = (s, r, c)
+    return best[1], best[2], best[0]
+if __name__ == "__main__":
+    import sys
+    sys.path.insert(0, "work")
+    from viz import write_png, strip
+    t = np.load("log/calls/000/trace.npz")
+    ep = t["episode"]; st = t["step"]; pic = t["picture"]; x = t["x_before"]
+    e, s0, s1 = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
+    m = np.flatnonzero(ep == e)
+    maxx = np.maximum.accumulate(x[m])
+    out = []
+    for j, i in enumerate(m):
+        if s0 <= st[i] <= s1:
+            r, c, s = locate(pic[i], x[i], maxx[j])
+            print(st[i], x[i], "row", r, "col", c, "score %.2f" % s)
+            p = pic[i].copy()
+            p[r:r + 6, max(c - 2, 0)] = 255; p[r:r + 6, min(c + 7, 83)] = 0   # markers left/right of the box
+            out.append(p)
+    write_png(f"work/loc_{e}_{s0}_{s1}.png", strip(np.array(out), scale=5, cols=4))
+EOF
+<python> work/loc.py 8 33 44
+#25 Bash: cat > work/an7.py <<'EOF'
+import numpy as np, sys
+t = np.load("log/calls/000/trace.npz")
+ep = t["episode"]; st = t["step"]; pic = t["picture"]; x = t["x_before"]; a = t["action"]
+np.set_printoptions(linewidth=250)
+e = int(sys.argv[1])
+for s in [int(v) for v in sys.argv[2].split(",")]:
+    i = np.flatnonzero((ep == e) & (st == s))[0]
+    r0, r1, c0, c1 = [int(v) for v in sys.argv[3].split(",")]
+    print(f"ep {e} step {s} x {x[i]} a {a[i]} rows {r0}-{r1} cols {c0}-{c1}")
+    print(pic[i, r0:r1, c0:c1])
+EOF
+<python> work/an7.py 8 29,30,31,32,33 61,73,33,46
+#26 Bash: cat > work/loc_all.py <<'EOF'
+"""Locate jump-pose Mario for every row of a trace; save work/loc_<call>.npz (analysis only)."""
+import numpy as np, sys
+from numpy.lib.stride_tricks import sliding_window_view
+sys.path.insert(0, "work")
+from loc import TPL
+call = sys.argv[1]
+t = np.load(f"log/calls/{call}/trace.npz")
+ep = t["episode"]; st = t["step"]; pic = t["picture"]; x = t["x_before"]
+N = len(ep)
+tpls = [TPL, TPL[:, ::-1]]
+score = np.zeros(N); row = np.zeros(N, int); col = np.zeros(N, int); face = np.zeros(N, int)
+for e in np.unique(ep):
+    m = np.flatnonzero(ep == e)
+    maxx = np.maximum.accumulate(x[m])
+    for j, i in enumerate(m):
+        sx = min(x[i], x[i] - maxx[j] + 112) if maxx[j] > 112 else x[i]
+        cp = int(round(sx * 84 / 256))
+        c0, c1 = max(0, cp - 6), min(84 - 6, cp + 6)
+        P = pic[i, 4:73, c0:c1 + 6].astype(float) - 137.0
+        W = sliding_window_view(P, (6, 6))            # (rows, cols, 6, 6)
+        best = -9
+        for k, tpl in enumerate(tpls):
+            tz = tpl - 137.0
+            s = 1.0 - ((W - tz) ** 2).sum(axis=(2, 3)) / (tz ** 2).sum()
+            r, c = np.unravel_index(np.argmax(s), s.shape)
+            if s[r, c] > best:
+                best = s[r, c]; score[i] = best; row[i] = r + 4; col[i] = c + c0; face[i] = k
+np.savez(f"work/loc_{call}.npz", score=score, row=row, col=col, face=face)
+h, edges = np.histogram(score, bins=np.linspace(-1, 1, 21))
+for a, b in zip(edges[:-1], h): print(f"{a:5.1f} {b}")
+EOF
+<python> work/loc_all.py 000
+#27 Bash: cat > work/an8.py <<'EOF'
+import numpy as np, sys
+t = np.load("log/calls/000/trace.npz"); L = np.load("work/loc_000.npz")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; a = t["action"]; r = t["random"]
+e, s0, s1 = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
+m = np.flatnonzero((ep == e) & (st >= s0) & (st <= s1))
+for i in m:
+    print(f"{st[i]:4d} x{x[i]:5d} a{a[i]:2d}{'*' if r[i] else ' '} row {L['row'][i]:2d} col {L['col'][i]:2d} f{L['face'][i]} s {L['score'][i]:.2f} " + "#" * int(max(0, 72 - L['row'][i])))
+EOF
+<python> work/an8.py 2 17 80
+#28 Bash: <python> work/an7.py 2 43,44,45 65,73,10,30 && <python> work/an7.py 2 46,47,48,49,50 65,73,20,38
+#29 Bash: cat > work/loc_all.py <<'EOF'
+"""Locate Mario (jump pose or walk pose) for every row of a trace; save work/loc_<call>.npz (analysis only)."""
+import numpy as np, sys
+from numpy.lib.stride_tricks import sliding_window_view
+J = np.array([[137,125,113,124,152,140],
+              [136,137,150,145,137,136],
+              [134,138,153,142,137,137],
+              [139,120,112,111,128,136],
+              [137,102, 97,103,122,136],
+              [132,116,121,131,136,137]], float)
+WA = np.array([[137,136,130,132,136,137],[137,129,119,124,132,137],[137,137,157,155,149,138],[137,124,138,145,146,137],[137,120,105,118,140,137]], float)
+WB = np.array([[137,132,119,124,134,137],[137,132,135,139,141,137],[137,139,157,151,144,137],[137,130,119,126,137,137],[137,125,131,109,131,137]], float)
+WC = np.array([[137,135,121,121,131,137],[137,135,131,140,141,138],[137,136,151,155,146,139],[146,139,118,117,140,146],[142,124, 99, 97,116,137]], float)
+TPLS = [("J", J), ("J", J[:, ::-1]), ("W", WA), ("W", WA[:, ::-1]), ("W", WB), ("W", WB[:, ::-1]), ("W", WC), ("W", WC[:, ::-1])]
+def locate_all(pic, ep, x):
+    N = len(ep)
+    out = {k: np.zeros(N) for k in ("js", "ws")}
+    out.update({k: np.zeros(N, int) for k in ("jrow", "jcol", "wrow", "wcol", "jface", "wface")})
+    for e in np.unique(ep):
+        m = np.flatnonzero(ep == e)
+        maxx = np.maximum.accumulate(x[m])
+        for j, i in enumerate(m):
+            sx = min(x[i], x[i] - maxx[j] + 112) if maxx[j] > 112 else x[i]
+            cp = int(round(sx * 84 / 256))
+            c0, c1 = max(0, cp - 6), min(84 - 6, cp + 6)
+            P = pic[i, 4:73, c0:c1 + 6].astype(float) - 137.0
+            bj = bw = -9
+            for k, (kind, tpl) in enumerate(TPLS):
+                W = sliding_window_view(P, tpl.shape)
+                tz = tpl - 137.0
+                s = 1.0 - ((W - tz) ** 2).sum(axis=(2, 3)) / (tz ** 2).sum()
+                r, c = np.unravel_index(np.argmax(s), s.shape)
+                if kind == "J" and s[r, c] > bj:
+                    bj = s[r, c]; out["js"][i] = bj; out["jrow"][i] = r + 4; out["jcol"][i] = c + c0; out["jface"][i] = k % 2
+                if kind == "W" and s[r, c] > bw:
+                    bw = s[r, c]; out["ws"][i] = bw; out["wrow"][i] = r + 4; out["wcol"][i] = c + c0; out["wface"][i] = k % 2
+    return out
+if __name__ == "__main__":
+    call = sys.argv[1]
+    t = np.load(f"log/calls/{call}/trace.npz")
+    out = locate_all(t["picture"], t["episode"], t["x_before"])
+    np.savez(f"work/loc_{call}.npz", **out)
+    best = np.maximum(out["js"], out["ws"])
+    h, edges = np.histogram(best, bins=np.linspace(-1, 1, 21))
+    for a, b in zip(edges[:-1], h): print(f"{a:5.1f} {b}")
+    print("jump better:", (out["js"] > out["ws"]).sum(), "walk better:", (out["js"] <= out["ws"]).sum())
+EOF
+<python> work/loc_all.py 000
+cat > work/an8.py <<'EOF'
+import numpy as np, sys
+call = sys.argv[4] if len(sys.argv) > 4 else "000"
+t = np.load(f"log/calls/{call}/trace.npz"); L = np.load(f"work/loc_{call}.npz")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; a = t["action"]; r = t["random"]; q = t["q"]
+e, s0, s1 = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
+m = np.flatnonzero((ep == e) & (st >= s0) & (st <= s1))
+for i in m:
+    kind = "J" if L["js"][i] > L["ws"][i] else "W"
+    row = L["jrow"][i] if kind == "J" else L["wrow"][i]
+    sc = max(L["js"][i], L["ws"][i])
+    print(f"{st[i]:4d} x{x[i]:5d} a{a[i]:2d}{'*' if r[i] else ' '} {kind} row {row:2d} s {sc:.2f} (j {L['js'][i]:.2f} r{L['jrow'][i]:2d} | w {L['ws'][i]:.2f} r{L['wrow'][i]:2d}) maxQ {q[i].max():6.1f} " + "#" * int(max(0, 72 - row)))
+EOF
+<python> work/an8.py 2 40 80
+#30 Bash: cat > work/an9.py <<'EOF'
+import numpy as np, sys
+t = np.load("log/calls/000/trace.npz"); L = np.load("work/loc_000.npz")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; a = t["action"]; r = t["random"]; q = t["q"].astype(float)
+A = [2, 4, 5, 7, 9]; NA = [0, 1, 3, 6, 8, 10, 11]
+gapA = q[:, A].max(1) - q[:, NA].max(1)          # >0: the net prefers pressing A
+js, jrow = L["js"], L["jrow"]
+ok = js >= 0.75
+same = (ep[1:] == ep[:-1]) & (st[1:] == st[:-1] + 1)
+dv = np.full(len(ep), np.nan)
+idx = np.flatnonzero(same & ok[1:] & ok[:-1]) + 1
+dv[idx] = jrow[idx] - jrow[idx - 1]
+maxq = q.max(1)
+def rep(name, m):
+    g = gapA[m]
+    print(f"{name:28s} n={m.sum():5d}  net prefers A: {np.mean(g > 0):.2f}  gap pctiles 10/25/50/75/90: " + " ".join(f"{v:6.2f}" for v in np.percentile(g, [10, 25, 50, 75, 90])))
+rep("all", np.ones(len(ep), bool))
+rep("rising (dv<=-2)", dv <= -2)
+rep("near apex (|dv|<=1)", np.abs(dv) <= 1)
+rep("falling (dv>=2)", dv >= 2)
+healthy = maxq > 30
+rep("healthy rising", (dv <= -2) & healthy)
+rep("healthy apex", (np.abs(dv) <= 1) & healthy)
+rep("healthy falling", (dv >= 2) & healthy)
+rep("hopeless (maxq<10)", maxq < 10)
+rep("healthy all", healthy)
+# among rising healthy frames where the net prefers A, how big is the margin
+m = (dv <= -2) & healthy & (gapA > 0)
+print("rising healthy & prefers A: margin pctiles 10/25/50:", np.percentile(gapA[m], [10, 25, 50]))
+EOF
+<python> work/an9.py
+#31 Bash: cat > work/an10.py <<'EOF'
+import numpy as np, sys
+t = np.load("log/calls/000/trace.npz"); L = np.load("work/loc_000.npz")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; a = t["action"]; q = t["q"].astype(float); H = t["hidden"].astype(np.float32)
+js, jrow, ws, wrow = L["js"], L["jrow"], L["ws"], L["wrow"]
+ok = js >= 0.75
+same = (ep[1:] == ep[:-1]) & (st[1:] == st[:-1] + 1)
+dv = np.full(len(ep), np.nan)
+idx = np.flatnonzero(same & ok[1:] & ok[:-1]) + 1
+dv[idx] = jrow[idx] - jrow[idx - 1]
+fall = dv >= 2; rise = dv <= -2
+ground = (ws >= 0.8) & (ws > js + 0.1)
+print("n fall", fall.sum(), "rise", rise.sum(), "ground", ground.sum(), "| hidden active frac", (H > 0).mean())
+print("units never active:", np.flatnonzero((H > 0).mean(0) == 0))
+print("units active <0.5%:", np.flatnonzero((H > 0).mean(0) < 0.005))
+def auc(pos, neg):
+    # rank-based AUC per unit
+    Xp, Xn = H[pos], H[neg]
+    allv = np.concatenate([Xp, Xn]); ranks = allv.argsort(0).argsort(0).astype(float)
+    return (ranks[:len(Xp)].sum(0) - len(Xp) * (len(Xp) - 1) / 2) / (len(Xp) * len(Xn))
+A1 = auc(fall, rise); A2 = auc(fall, ground | rise)
+o = np.argsort(-A1)[:12]
+print("best units fall vs rise (AUC, mean fall, mean rise, mean ground):")
+for u in o: print(f"  u{u:3d} auc {A1[u]:.3f} auc_vs_rest {A2[u]:.3f} fall {H[fall, u].mean():.2f} rise {H[rise, u].mean():.2f} ground {H[ground, u].mean():.2f}")
+o = np.argsort(A1)[:8]
+print("best units rise vs fall:")
+for u in o: print(f"  u{u:3d} auc {A1[u]:.3f} fall {H[fall, u].mean():.2f} rise {H[rise, u].mean():.2f} ground {H[ground, u].mean():.2f}")
+EOF
+<python> work/an10.py
+#32 Bash: cat > work/an11.py <<'EOF'
+import numpy as np
+t = np.load("log/calls/000/trace.npz")
+w = dict(np.load("base.npz"))
+H = t["hidden"].astype(np.float32); q = t["q"].astype(float)
+W9, b9, W7, b7 = w["9.weight"], w["9.bias"], w["7.weight"], w["7.bias"]
+act = (H > 0).mean(0)
+live = np.flatnonzero(act > 0)
+print("live units:", len(live))
+maxq = q.max(1); healthy = maxq > 30; hopeless = maxq < 10
+np.set_printoptions(precision=2, suppress=True, linewidth=220)
+print(" unit  act%  meanH(healthy) meanH(hopeless)  b7     W9 column (12 actions), centered on the mean of the column")
+for u in live:
+    col = W9[:, u]
+    print(f"u{u:3d} {100*act[u]:5.1f} {H[healthy, u].mean():8.2f} {H[hopeless, u].mean():8.2f}   {b7[u]:6.2f} mean {col.mean():6.3f} | " + " ".join(f"{v:6.3f}" for v in col - col.mean()))
+dead = np.flatnonzero(act == 0)
+print("dead units:", len(dead), " b7 of dead: min/mean/max", b7[dead].min(), b7[dead].mean(), b7[dead].max())
+print("W9 col norm dead mean", np.linalg.norm(W9[:, dead], axis=0).mean(), "live mean", np.linalg.norm(W9[:, live], axis=0).mean())
+print("W7 row norm dead mean", np.linalg.norm(W7[dead], axis=1).mean(), "live mean", np.linalg.norm(W7[live], axis=1).mean())
+EOF
+<python> work/an11.py
+#33 Bash: cat > work/feat.py <<'EOF'
+"""Recompute conv features / hidden pre-activations for the states of a trace (analysis only, no game)."""
+import numpy as np, torch, torch.nn.functional as F
+def stacks(t):
+    """(N,4,84,84) uint8 frame stacks rebuilt from the newest pictures; valid[i]=False where older frames are unknown."""
+    ep, pic = t["episode"], t["picture"]
+    N = len(ep)
+    idx = np.arange(N)[:, None] + np.arange(-3, 1)[None, :]
+    first = np.zeros(N, int)
+    for e in np.unique(ep):
+        m = np.flatnonzero(ep == e); first[m] = m[0]
+    valid = idx[:, 0] >= first
+    idx = np.maximum(idx, first[:, None])
+    return pic[idx], valid
+def conv_feats(w, S, bs=1024):
+    out = []
+    tw = {k: torch.from_numpy(v) for k, v in w.items()}
+    with torch.no_grad():
+        for i in range(0, len(S), bs):
+            x = torch.from_numpy(S[i:i + bs]).float().div_(255.0)
+            x = F.relu(F.conv2d(x, tw["0.weight"], tw["0.bias"], stride=4))
+            x = F.relu(F.conv2d(x, tw["2.weight"], tw["2.bias"], stride=2))
+            x = F.relu(F.conv2d(x, tw["4.weight"], tw["4.bias"])).flatten(1)
+            out.append(x.numpy())
+    return np.concatenate(out)
+def head(w, X):
+    pre = X @ w["7.weight"].T + w["7.bias"]
+    h = np.maximum(pre, 0)
+    return h @ w["9.weight"].T + w["9.bias"], h, pre
+if __name__ == "__main__":
+    import sys
+    call = sys.argv[1]
+    t = np.load(f"log/calls/{call}/trace.npz")
+    w = dict(np.load(f"log/calls/{call}/weights.npz"))
+    S, valid = stacks(t)
+    X = conv_feats(w, S)
+    q, h, pre = head(w, X)
+    err = np.abs(q - t["q"])[valid].max()
+    print("rows", len(X), "valid", valid.sum(), "max |q - trace q| on valid rows:", err)
+    print("argmax agreement on valid:", (q.argmax(1) == t["q"].argmax(1))[valid].mean())
+    np.save(f"work/X_{call}.npy", X.astype(np.float32)); np.save(f"work/valid_{call}.npy", valid)
+    print("conv feature stats: mean", X.mean(), "frac>0", (X > 0).mean(), "max", X.max())
+EOF
+<python> work/feat.py 000
+#34 Bash: cat > work/an12.py <<'EOF'
+import numpy as np, sys
+sys.path.insert(0, "work")
+from feat import head
+t = np.load("log/calls/000/trace.npz"); w = dict(np.load("base.npz"))
+X = np.load("work/X_000.npy"); valid = np.load("work/valid_000.npy")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; a = t["action"]
+q, h, pre = head(w, X)
+# x speed over the frame stack: x[t] - x[t-3] (movement visible in the stack)
+dx3 = np.zeros(len(x)); dx1 = np.zeros(len(x))
+for e in np.unique(ep):
+    m = np.flatnonzero(ep == e)
+    dx3[m[3:]] = x[m[3:]] - x[m[:-3]]; dx1[m[1:]] = x[m[1:]] - x[m[:-1]]
+maxq = q.max(1)
+HOP = [137, 322, 349, 367, 379, 432, 463, 244, 335, 129]
+HEA = [79, 92, 102, 132, 166, 170, 179, 234, 248, 267, 280, 310, 313, 389, 471, 480]
+bins = [(-999, -9), (-9, -1), (-1, 1), (1, 6), (6, 12), (12, 20), (20, 30), (30, 999)]
+print("stack dx (x[t]-x[t-3]) bin | n | mean maxQ | mean pre of hopeless units ... | mean of healthy units")
+for lo, hi in bins:
+    m = valid & (dx3 >= lo) & (dx3 < hi)
+    if m.sum() == 0: continue
+    print(f"[{lo:5d},{hi:5d}) n={m.sum():5d} maxQ {maxq[m].mean():6.1f} | " + " ".join(f"{pre[m][:, u].mean():6.1f}" for u in HOP) + " | " + " ".join(f"{pre[m][:, u].mean():6.1f}" for u in HEA[:6]))
+# how cleanly does u349 separate "moving right" (dx3>=20) from "not moving" (|dx3|<=1)?
+for u in HOP:
+    mv = valid & (dx3 >= 20); sl = valid & (np.abs(dx3) <= 1)
+    print(f"u{u}: pre when moving: pct 1/50/99 = " + " ".join(f"{v:7.2f}" for v in np.percentile(pre[mv, u], [1, 50, 99])) + "   still: " + " ".join(f"{v:7.2f}" for v in np.percentile(pre[sl, u], [1, 50, 99])))
+EOF
+<python> work/an12.py
+#35 Bash: cat > work/an13.py <<'EOF'
+import numpy as np, sys
+t = np.load("log/calls/000/trace.npz")
+X = np.load("work/X_000.npy"); valid = np.load("work/valid_000.npy")
+ep = t["episode"]; st = t["step"]; pic = t["picture"]
+c = pic[:, 9, 29].astype(int)
+print("coin pixel value counts:", dict(zip(*np.unique(c, return_counts=True))))
+ph = np.where(c > 150, 0, np.where(c > 100, 1, 2))      # 0 bright, 1 mid, 2 dark (newest frame)
+# cycle position: number of decisions since the bright phase began, from the run structure
+pos = np.full(len(c), -1)
+for e in np.unique(ep):
+    m = np.flatnonzero(ep == e)
+    p = ph[m]
+    # find a bright->mid transition, then count
+    k0 = None
+    for j in range(1, len(m)):
+        if p[j - 1] == 0 and p[j] == 1: k0 = j; break
+    if k0 is None: continue
+    pos[m] = (np.arange(len(m)) - k0 + 6) % 12        # position 6 = first mid after bright
+# consistency check of the 12-cycle
+exp = np.array([0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 1, 1])
+okc = exp[pos] == ph
+print("cycle consistency:", okc.mean(), "by episode min:", min(okc[ep == e].mean() for e in np.unique(ep)))
+np.save("work/pos_000.npy", pos)
+# candidate conv3 features: all 3136; effect of dark-newest (pos 8,9) vs others
+v = valid & okc
+d = v & np.isin(pos, [8, 9]); o = v & ~np.isin(pos, [8, 9])
+md, mo = X[d].mean(0), X[o].mean(0); sd, so = X[d].std(0), X[o].std(0)
+dp = (md - mo) / (np.sqrt(0.5 * (sd ** 2 + so ** 2)) + 1e-6)
+order = np.argsort(-np.abs(dp))[:25]
+print("feature (ch,row,col)  d'   mean dark  mean other  sd dark  sd other   p1/p99 other | p1/p99 dark")
+for f in order:
+    ch, rc = divmod(int(f), 49); r, cc = divmod(rc, 7)
+    print(f"f{f:4d} ({ch:2d},{r},{cc}) {dp[f]:6.2f} {md[f]:8.3f} {mo[f]:8.3f} {sd[f]:7.3f} {so[f]:7.3f}   " + " ".join(f"{q:6.2f}" for q in np.percentile(X[o, f], [1, 99])) + " | " + " ".join(f"{q:6.2f}" for q in np.percentile(X[d, f], [1, 99])))
+EOF
+<python> work/an13.py
+#36 Bash: cat > work/an14.py <<'EOF'
+import numpy as np, sys
+t = np.load("log/calls/000/trace.npz"); L = np.load("work/loc_000.npz")
+X = np.load("work/X_000.npy"); valid = np.load("work/valid_000.npy")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; q = t["q"].astype(float)
+js, jrow, ws, wrow = L["js"], L["jrow"], L["ws"], L["wrow"]
+ok = js >= 0.75
+same = (ep[1:] == ep[:-1]) & (st[1:] == st[:-1] + 1)
+dv = np.full(len(ep), np.nan)
+idx = np.flatnonzero(same & ok[1:] & ok[:-1]) + 1
+dv[idx] = jrow[idx] - jrow[idx - 1]
+dx3 = np.zeros(len(x))
+for e in np.unique(ep):
+    m = np.flatnonzero(ep == e); dx3[m[3:]] = x[m[3:]] - x[m[:-3]]
+moving = valid & (dx3 >= 20)
+fall = moving & (dv >= 2); rise = moving & (dv <= -2)
+ground = moving & (ws >= 0.8) & (ws > js + 0.1)
+print("moving:", moving.sum(), "fall", fall.sum(), "rise", rise.sum(), "ground", ground.sum())
+def dprime(p, n):
+    return (X[p].mean(0) - X[n].mean(0)) / (np.sqrt(0.5 * (X[p].var(0) + X[n].var(0))) + 1e-6)
+def auc1(f, p, n):
+    a, b = X[p, f], X[n, f]
+    return (a[:, None] > b[None, :]).mean() + 0.5 * (a[:, None] == b[None, :]).mean()
+for name, p, n in (("fall vs rise", fall, rise), ("fall vs rise+ground", fall, rise | ground), ("air vs ground", fall | rise, ground)):
+    d = dprime(p, n); o = np.argsort(-np.abs(d))[:10]
+    print(name)
+    for f in o:
+        ch, rc = divmod(int(f), 49); r, c = divmod(rc, 7)
+        print(f"   f{f:4d} ({ch:2d},{r},{c}) d' {d[f]:6.2f} auc {auc1(f, p, n):.3f}  mean pos {X[p, f].mean():6.2f} neg {X[n, f].mean():6.2f}")
+EOF
+<python> work/an14.py
+#37 Bash: cat > work/an15.py <<'EOF'
+import numpy as np, sys
+sys.path.insert(0, "work")
+from feat import head
+t = np.load("log/calls/000/trace.npz"); w = dict(np.load("base.npz"))
+X = np.load("work/X_000.npy"); valid = np.load("work/valid_000.npy")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; a = t["action"]
+q, h, pre = head(w, X)
+dx3 = np.zeros(len(x)); maxx = np.zeros(len(x))
+for e in np.unique(ep):
+    m = np.flatnonzero(ep == e); dx3[m[3:]] = x[m[3:]] - x[m[:-3]]; maxx[m] = np.maximum.accumulate(x[m])
+still = valid & (np.abs(dx3) <= 2)
+cats = {
+ "start(x<60)": still & (x < 60) & (maxx < 120),
+ "wall434": still & (np.abs(x - 434) <= 1),
+ "wall594": still & (np.abs(x - 594) <= 1),
+ "wall722": still & (np.abs(x - 722) <= 1),
+ "wall898": still & (np.abs(x - 897) <= 2),
+ "leftedge": still & (maxx - x >= 100),
+ "moving": valid & (dx3 >= 30),
+}
+live = np.flatnonzero((h > 0).mean(0) > 0)
+print("category counts:", {k: int(v.sum()) for k, v in cats.items()})
+print("unit " + " ".join(f"{k:>12s}" for k in cats))
+for u in live:
+    row = [h[m][:, u].mean() if m.sum() else np.nan for m in cats.values()]
+    if max(row[:-1]) < 0.5: continue
+    print(f"u{u:3d} " + " ".join(f"{v:12.2f}" for v in row))
+print("action counts per category:")
+for k, m in cats.items():
+    print(f"  {k:12s}", np.bincount(a[m], minlength=12))
+print("mean Q - max per category:")
+np.set_printoptions(precision=2, suppress=True, linewidth=200)
+for k, m in cats.items():
+    if m.sum(): print(f"  {k:12s} maxQ {q[m].max(1).mean():7.2f}", (q[m] - q[m].max(1, keepdims=True)).mean(0))
+EOF
+<python> work/an15.py
+#38 Bash: <python> work/an2.py 11,16,7 9 && <python> work/an8.py 11 28 39 && <python> work/an8.py 16 38 50
+#39 Bash: cat > work/an16.py <<'EOF'
+import numpy as np, sys
+sys.path.insert(0, "work")
+from feat import head
+t = np.load("log/calls/000/trace.npz"); w = dict(np.load("base.npz"))
+X = np.load("work/X_000.npy")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; a = t["action"]
+q, h, pre = head(w, X)
+e, s0, s1 = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
+m = np.flatnonzero((ep == e) & (st >= s0) & (st <= s1))
+live = np.flatnonzero((h > 0).mean(0) > 0)
+# show units whose activation varies notably in this window
+var = h[m][:, live].max(0) - h[m][:, live].min(0)
+sel = live[var > 4.0]
+W9 = w["9.weight"]
+print("units:", " ".join(f"{u:5d}" for u in sel))
+print("W9mean", " ".join(f"{W9[:, u].mean():5.2f}" for u in sel))
+for i in m:
+    print(f"{st[i]:3d} x{x[i]:4d} a{a[i]:2d} Q{q[i].max():6.1f} | " + " ".join(f"{h[i, u]:5.1f}" for u in sel))
+EOF
+<python> work/an16.py 8 33 44
+#40 Bash: cat > work/an17.py <<'EOF'
+import numpy as np, sys
+sys.path.insert(0, "work")
+from feat import head
+t = np.load("log/calls/000/trace.npz"); w = dict(np.load("base.npz"))
+X = np.load("work/X_000.npy")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; a = t["action"]
+q, h, pre = head(w, X)
+u = int(sys.argv[1]); thr = float(sys.argv[2])
+last = {e: st[ep == e].max() for e in np.unique(ep)}
+on = h[:, u] > thr
+print(f"u{u} > {thr}: {on.sum()} states")
+# group into runs
+i = 0; idx = np.flatnonzero(on)
+runs = []
+for j in idx:
+    if runs and ep[j] == runs[-1][0] and st[j] <= runs[-1][2] + 2: runs[-1][2] = st[j]; runs[-1][3].append(j)
+    else: runs.append([ep[j], st[j], st[j], [j]])
+for e, s0, s1, js in runs:
+    print(f"ep{e:2d} steps {s0:4d}-{s1:4d} x {x[js[0]]:4d}-{x[js[-1]]:4d} h max {h[js, u].max():5.1f} maxQ {q[js].max(1).min():6.1f}..{q[js].max(1).max():6.1f} acts {''.join(str(v)+',' for v in a[js][:12])} steps to episode end {last[e] - s1}")
+EOF
+<python> work/an17.py 122 3.0
+#41 Bash: <python> work/an16.py 22 112 127 && <python> work/an8.py 22 112 127
+#42 Bash: cat > work/an18.py <<'EOF'
+import numpy as np, sys
+sys.path.insert(0, "work")
+from feat import head
+t = np.load("log/calls/000/trace.npz"); w = dict(np.load("base.npz"))
+X = np.load("work/X_000.npy"); L = np.load("work/loc_000.npz")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; a = t["action"]; r = t["random"]
+q, h, pre = head(w, X)
+e, s0, s1 = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
+U = [137, 322, 349, 367, 379, 432, 463, 244, 335, 129, 79, 102]
+m = np.flatnonzero((ep == e) & (st >= s0) & (st <= s1))
+print("step    x  a   maxQ |" + " ".join(f"u{u:3d} " for u in U) + "| jrow js   wrow ws")
+for i in m:
+    print(f"{st[i]:4d} {x[i]:4d} {a[i]:2d}{'*' if r[i] else ' '} {q[i].max():6.1f} |" + " ".join(f"{pre[i, u]:5.1f}" for u in U) + f"| {L['jrow'][i]:3d} {L['js'][i]:.2f} {L['wrow'][i]:3d} {L['ws'][i]:.2f}")
+EOF
+<python> work/an18.py 22 136 155; <python> work/an18.py 18 86 135
+#43 Bash: cat > work/an19.py <<'EOF'
+import numpy as np, sys
+t = np.load("log/calls/000/trace.npz")
+X = np.load("work/X_000.npy"); valid = np.load("work/valid_000.npy"); pos = np.load("work/pos_000.npy")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; pic = t["picture"]
+c = pic[:, 9, 29].astype(int)
+dx3 = np.zeros(len(x)); maxx = np.zeros(len(x))
+for e in np.unique(ep):
+    m = np.flatnonzero(ep == e); dx3[m[3:]] = x[m[3:]] - x[m[:-3]]; maxx[m] = np.maximum.accumulate(x[m])
+still = valid & (np.abs(dx3) <= 2)
+# phase of each of the 4 stacked frames from the coin pixel itself (robust, no cycle model)
+ph = np.where(c > 150, 0, np.where(c > 100, 1, 2))
+phs = np.stack([np.roll(ph, k) for k in (3, 2, 1, 0)], 1)     # oldest..newest (valid rows only)
+key = phs[:, 0] * 27 + phs[:, 1] * 9 + phs[:, 2] * 3 + phs[:, 3]
+names = {0: "BBBB", 1: "BBBM", 4: "BBMM", 14: "BMMD", 41: "MMDD", 43: "MDDM", 76: "DDMM", 66: "DMMB", 36: "MMBB", 27: "MBBB"}
+cats = {"wall594": still & (np.abs(x - 594) <= 1), "wall722": still & (np.abs(x - 722) <= 1), "wall898": still & (np.abs(x - 897) <= 2),
+        "edge611": still & (np.abs(x - 611) <= 1) & (maxx > 700), "edge812": still & (np.abs(x - 812) <= 1), "edge483": still & (np.abs(x - 483) <= 1)}
+feats = [197, 2597, 1178, 1863, 1177, 196]
+for f in feats:
+    print(f"feature f{f}: mean (sd) by stack phase pattern")
+    print("            " + " ".join(f"{names[k]:>11s}" for k in names))
+    for cn, m in cats.items():
+        row = []
+        for k in names:
+            mm = m & (key == k)
+            row.append(f"{X[mm, f].mean():5.2f}({X[mm, f].std():4.2f})" if mm.sum() > 2 else "     -     ")
+        print(f"  {cn:8s} n={m.sum():5d} " + " ".join(row))
+EOF
+<python> work/an19.py
+#44 Bash: cat > work/sim1.py <<'EOF'
+"""Offline check of an edited head on the recorded baseline states (no game is played)."""
+import numpy as np, sys
+sys.path.insert(0, "work")
+from feat import head
+t = np.load("log/calls/000/trace.npz"); base = dict(np.load("base.npz"))
+X = np.load("work/X_000.npy"); valid = np.load("work/valid_000.npy")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; a = t["action"]
+dx3 = np.zeros(len(x)); maxx = np.zeros(len(x))
+for e in np.unique(ep):
+    m = np.flatnonzero(ep == e); dx3[m[3:]] = x[m[3:]] - x[m[:-3]]; maxx[m] = np.maximum.accumulate(x[m])
+still = valid & (np.abs(dx3) <= 2)
+CATS = {
+ "start(x<60)": still & (x < 60) & (maxx < 120),
+ "wall434": still & (np.abs(x - 434) <= 1), "wall594": still & (np.abs(x - 594) <= 1),
+ "wall722": still & (np.abs(x - 722) <= 1), "wall898": still & (np.abs(x - 897) <= 2),
+ "leftedge": still & (maxx - x >= 100),
+ "slow(2<dx3<15)": valid & (dx3 > 2) & (dx3 < 15), "mid(15..30)": valid & (dx3 >= 15) & (dx3 < 30), "fast(>=30)": valid & (dx3 >= 30),
+ "backward(dx3<-2)": valid & (dx3 < -2),
+}
+def report(w, label):
+    q0, h0, _ = head(base, X); q1, h1, _ = head(w, X)
+    a0, a1 = q0.argmax(1), q1.argmax(1)
+    print(f"== {label}")
+    print(f"{'category':18s} {'n':>5s} {'changed':>8s}  new action histogram (0..11)                          margin of new best over 2nd (p10/p50)")
+    for k, m in CATS.items():
+        if m.sum() == 0: continue
+        s = np.sort(q1[m], 1); mar = s[:, -1] - s[:, -2]
+        print(f"{k:18s} {m.sum():5d} {np.mean(a0[m] != a1[m]):8.2f}  {np.bincount(a1[m], minlength=12)}   {np.percentile(mar, 10):5.2f} {np.percentile(mar, 50):5.2f}")
+    return q1
+if __name__ == "__main__":
+    w = dict(np.load(sys.argv[1]))
+    report(w, sys.argv[1])
+EOF
+cat > work/make1.py <<'EOF'
+import numpy as np
+w = dict(np.load("base.npz"))
+W9 = w["9.weight"].copy()
+S = [137, 322, 349, 367, 379, 432, 463]
+for u in S:
+    W9[:, u] = W9[:, u].mean()          # same weight to every action: the unit keeps its value, loses its action preference
+w["9.weight"] = W9.astype(np.float32)
+np.savez("work/try1a.npz", **w)
+EOF
+<python> work/make1.py && <python> work/sim1.py work/try1a.npz
+#45 Bash: cat > work/sim2.py <<'EOF'
+import numpy as np, sys
+sys.path.insert(0, "work")
+from feat import head
+from sim1 import CATS, X, base, t, valid, dx3
+w = dict(np.load(sys.argv[1]))
+q0, h0, _ = head(base, X); q1, h1, _ = head(w, X)
+a0, a1 = q0.argmax(1), q1.argmax(1)
+for k in ("fast(>=30)", "mid(15..30)", "slow(2<dx3<15)"):
+    m = CATS[k]
+    C = np.zeros((12, 12), int)
+    np.add.at(C, (a0[m], a1[m]), 1)
+    print(k, "rows = old action, cols = new action")
+    print(C)
+    ch = m & (a0 != a1)
+    # how strongly did the base net prefer its old action over the new one, in changed states
+    d = q0[ch, a0[ch]] - q0[ch, a1[ch]]
+    print("  base-net margin of old over new action in changed states: p25/p50/p75/p90", np.percentile(d, [25, 50, 75, 90]).round(2), " base maxQ p10/p50:", np.percentile(q0[ch].max(1), [10, 50]).round(1))
+EOF
+<python> work/sim2.py work/try1a.npz
+#46 Bash [background]: cat > work/why1.md <<'EOF'
+# Step 1: remove the action preferences of the "stalled" hidden units
+
+## What I found in the baseline (call 000, score 758.8)
+- Only 67 of the 512 hidden units ever fire. Two groups matter here:
+  - "value / moving" units (79, 92, 102, 132, 166, 170, 179, 234, 248, 267, 280, ...): on while Mario is moving, they carry Q of about 100.
+  - "stalled" units 137, 322, 349, 367, 379, 432, 463: pre-activation about +8 to +25 when the picture is static
+    (Mario standing against a pipe, or standing at the left edge of the screen), about 0 at medium speed and strongly
+    negative at running speed. They are off in the start scene of the level.
+- When Mario is stalled all 12 Q values are about 0 and within 1 of each other. The policy there is noise: mostly action 5 (A)
+  and 9 (left+A+B). 81% of all baseline decisions were of this kind: 5 games stood still until the 2000-decision limit
+  (4 of them after falling short of pipe 3 at x=722, 1 at pipe 4 at x=898), others wandered left for a long time.
+- Why it is noise: units 148 and 446 are always on and give action 4 (right+A+B) about +15 to +20. The stalled units were
+  trained to cancel exactly that (unit 349 has -1.05 on action 4, unit 367 -0.73, 322 -0.38, 432 -0.38) and to prefer
+  left+A (7, 9). The network learned "when stuck, nothing works", because a held A button does not jump again.
+- The game needs: push right and hold A. A jump starts as soon as A has been released once (the 5% random actions do that,
+  on average every 34 decisions), and a standing jump with A held does clear the 4-block pipes (episode 18 of the baseline
+  did exactly this after a random action). Walking left or pressing only A never helps.
+
+## The edit
+For the 7 stalled units (137, 322, 349, 367, 379, 432, 463) I set the whole column of `9.weight` to the mean of that column.
+Each unit keeps its effect on the value but no longer prefers any action. Nothing else is changed (84 weights).
+
+## What I expect
+- Checked on the recorded baseline states (no game played): in every stalled state the best action becomes 4 (right+A+B)
+  with a margin of 8 to 17; the start scene is unchanged (5% of decisions differ); at running speed 11% of decisions change,
+  almost all of them to action 4 in states where the network's value had already collapsed.
+- Mario no longer walks back to the left edge and no longer stands still for the rest of the game. At a pipe wall he keeps
+  pushing right with A held and jumps after the next random release. I expect the time-limit games to disappear and
+  the games that ended at x=722 / 898 by standing still to get further: score about 800 to 900.
+- Not fixed by this step: deaths at the first goomba (7 of 30 games, A pressed in the air and still held on landing), and
+  the quick deaths by the goomba between pipes 2 and 3.
+EOF
+<python> mario_tool.py step work/try1a.npz --reasoning work/why1.md --tokens unknown > work/step1_out.txt 2>&1; cat work/step1_out.txt
+#47 Bash: cat > work/an20.py <<'EOF'
+import numpy as np, sys, json
+sys.path.insert(0, "work")
+from feat import head
+t = np.load("log/calls/000/trace.npz"); w = dict(np.load("base.npz"))
+X = np.load("work/X_000.npy"); L = np.load("work/loc_000.npz")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; a = t["action"]
+q, h, pre = head(w, X)
+res = json.load(open("log/calls/000/result.json"))["episodes"]
+died1 = {r["episode"] for r in res if r["max_x"] < 330}
+live = np.flatnonzero((h > 0).mean(0) > 0)
+for x0 in (242, 254, 266):
+    rows = []
+    for e in range(30):
+        m = np.flatnonzero((ep == e) & (np.abs(x - x0) <= 6))
+        if len(m) == 0: continue
+        i = m[0]
+        rows.append((e in died1, e, i))
+    D = np.array([h[i] for d, e, i in rows if d]); S = np.array([h[i] for d, e, i in rows if not d])
+    print(f"x~{x0}: died n={len(D)} survived n={len(S)}; Mario row (jump tpl) died: {[int(L['jrow'][i]) for d, e, i in rows if d]} survived: {[int(L['jrow'][i]) for d, e, i in rows if not d][:12]}")
+    diff = D.mean(0) - S.mean(0)
+    sep = diff / (0.5 * (D.std(0) + S.std(0)) + 0.5)
+    o = np.argsort(-np.abs(sep))[:10]
+    for u in o:
+        print(f"   u{u:3d} died mean {D[:, u].mean():6.1f} [{D[:, u].min():5.1f},{D[:, u].max():5.1f}]  survived mean {S[:, u].mean():6.1f} [{S[:, u].min():5.1f},{S[:, u].max():5.1f}]")
+EOF
+<python> work/an20.py
+#48 Bash: sleep 200; cat work/step1_out.txt | tail -5; <python> mario_tool.py status
+#49 Bash: cat work/step1_out.txt && <python> work/feat.py 001 && <python> work/loc_all.py 001 | tail -1
+#50 Bash: sed -i 's#np.load("log/calls/000/trace.npz")#np.load(f"log/calls/{CALL}/trace.npz")#; s#^import numpy as np, json, sys#import numpy as np, json, sys, os\nCALL = os.environ.get("CALL", "000")#' work/an4.py work/an2.py work/an3.py && CALL=001 <python> work/an4.py 1010 1140
+#51 Bash: <python> work/an8.py 15 170 197 001 && <python> work/an8.py 24 104 122 001
+#52 Bash: cat > work/an21.py <<'EOF'
+import numpy as np, sys, os
+call = sys.argv[1]
+t = np.load(f"log/calls/{call}/trace.npz"); L = np.load(f"work/loc_{call}.npz")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; q = t["q"].astype(float); a = t["action"]; r = t["random"]
+A = [2, 4, 5, 7, 9]; NA = [0, 1, 3, 6, 8, 10, 11]
+e, s0, s1 = int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+for i in np.flatnonzero((ep == e) & (st >= s0) & (st <= s1)):
+    bA = max(A, key=lambda k: q[i, k]); bN = max(NA, key=lambda k: q[i, k])
+    kind = "J" if L["js"][i] > L["ws"][i] else "W"; row = L["jrow"][i] if kind == "J" else L["wrow"][i]; sc = max(L["js"][i], L["ws"][i])
+    print(f"{st[i]:4d} x{x[i]:5d} a{a[i]:2d}{'*' if r[i] else ' '} maxQ {q[i].max():6.1f}  bestA {bA}  bestNonA {bN}  A-minus-nonA {q[i, bA] - q[i, bN]:6.2f}   Q3-Q4 {q[i,3]-q[i,4]:6.2f}  {kind} row {row:2d} ({sc:.2f})")
+EOF
+<python> work/an21.py 001 15 182 196; <python> work/an21.py 001 26 208 226; <python> work/an21.py 001 22 132 149
+#53 Bash: cat > work/an22.py <<'EOF'
+import numpy as np, sys, json
+call = sys.argv[1]
+t = np.load(f"log/calls/{call}/trace.npz"); L = np.load(f"work/loc_{call}.npz")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; q = t["q"].astype(float); a = t["action"]; r = t["random"]
+A = [2, 4, 5, 7, 9]; NA = [0, 1, 3, 6, 8, 10, 11]
+gap = q[:, A].max(1) - q[:, NA].max(1)
+js, jrow = L["js"], L["jrow"]
+ok = js >= 0.75
+same = (ep[1:] == ep[:-1]) & (st[1:] == st[:-1] + 1)
+dv = np.full(len(ep), np.nan); idx = np.flatnonzero(same & ok[1:] & ok[:-1]) + 1; dv[idx] = jrow[idx] - jrow[idx - 1]
+dx1 = np.zeros(len(x)); dx1[1:] = np.where(same, x[1:] - x[:-1], 0)
+maxq = q.max(1)
+healthy = (maxq > 30) & (dx1 >= 6)
+state = np.where(dv <= -2, "rise", np.where(dv >= 2, "fall", np.where(np.abs(dv) <= 1, "apex", "unk")))
+print("healthy moving states:", healthy.sum(), " A preferred:", (healthy & (gap > 0)).sum())
+for d in (0.5, 1.0, 1.5, 2.0, 3.0):
+    m = healthy & (gap > 0) & (gap < d)
+    c = {s: int((m & (state == s)).sum()) for s in ("rise", "apex", "fall", "unk")}
+    tot = {s: int((healthy & (gap > 0) & (state == s)).sum()) for s in ("rise", "apex", "fall", "unk")}
+    print(f"delta {d}: flips A->nonA in {m.sum()} states: " + ", ".join(f"{s} {c[s]}/{tot[s]}" for s in c))
+# x-histogram of weak A presses (gap<1) vs all A presses in healthy states
+bins = np.arange(0, 1900, 100)
+h1, _ = np.histogram(x[healthy & (gap > 0) & (gap < 1.0)], bins); h2, _ = np.histogram(x[healthy & (gap > 0)], bins)
+print("x bin: weak(<1)/all A-preferred")
+print(" ".join(f"{b}:{u}/{v}" for b, u, v in zip(bins[:-1], h1, h2)))
+EOF
+<python> work/an22.py 001
+#54 Bash: <python> work/an21.py 001 24 30 181 | awk '{print $1, $2, $3, $5, "gap", $11, $15 $16 $17 $18}' | paste - - - | head -60
+#55 Bash: for e in 14 18 22; do echo "== ep $e"; s=$(<python> -c "
+import numpy as np
+t=np.load('log/calls/001/trace.npz'); m=(t['episode']==$e)&(t['x_before']>=930); print(int(t['step'][m].min()))"); <python> work/an21.py 001 $e $s $((s+14)) | cut -c1-110; done
+#56 Bash: cat > work/an23.py <<'EOF'
+import numpy as np, sys
+call = sys.argv[1]; delta = float(sys.argv[2]); eps = [int(v) for v in sys.argv[3].split(",")]
+t = np.load(f"log/calls/{call}/trace.npz"); L = np.load(f"work/loc_{call}.npz")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; q = t["q"].astype(float); a = t["action"]; r = t["random"]
+A = [2, 4, 5, 7, 9]; NA = [0, 1, 3, 6, 8, 10, 11]
+gap = q[:, A].max(1) - q[:, NA].max(1)
+for e in eps:
+    m = np.flatnonzero(ep == e)
+    out = []
+    for i in m:
+        if r[i]: s = "*"
+        elif gap[i] > delta: s = "A"          # stays A
+        elif gap[i] > 0: s = "a"              # A now, would flip to non-A
+        else: s = "."
+        out.append(s)
+    # print as rows of x ranges
+    print(f"ep {e}: 'A' strong A, 'a' weak A (flips with delta={delta}), '.' non-A, '*' random")
+    for k in range(0, len(m), 60):
+        print(f"  x{x[m[k]]:5d}  " + "".join(out[k:k + 60]))
+EOF
+<python> work/an23.py 001 1.0 24,5,3,1,16
+#57 Bash: cat > work/an24.py <<'EOF'
+import numpy as np, sys
+call = sys.argv[1]; delta = float(sys.argv[2])
+t = np.load(f"log/calls/{call}/trace.npz"); L = np.load(f"work/loc_{call}.npz")
+ep = t["episode"]; st = t["step"]; x = t["x_before"]; q = t["q"].astype(float); a = t["action"]; r = t["random"]
+same = (ep[1:] == ep[:-1]) & (st[1:] == st[:-1] + 1)
+dx1 = np.zeros(len(x)); dx1[1:] = np.where(same, x[1:] - x[:-1], 0)
+healthy = (q.max(1) > 30) & (dx1 >= 6)
+best = q.argmax(1)
+s = np.sort(q, 1); margin = s[:, -1] - s[:, -2]
+second = np.argsort(q, 1)[:, -2]
+m = healthy & (best == 4)
+print("healthy states where 4 is best:", m.sum(), " with margin <", delta, ":", (m & (margin < delta)).sum())
+print("second-best action among those weak 4s:", np.bincount(second[m & (margin < delta)], minlength=12))
+bins = np.arange(0, 1900, 50)
+h1, _ = np.histogram(x[m & (margin < delta)], bins); h2, _ = np.histogram(x[m], bins)
+print("x bin: weak4/all4 ->", " ".join(f"{b}:{u}/{v}" for b, u, v in zip(bins[:-1], h1, h2) if v))
+# per-episode strings around takeoffs: show for each episode the sequence of (x, margin) where 4 is best and prev best was non-A (takeoff candidates)
+A = [2, 4, 5, 7, 9]
+tk = m.copy(); tk[1:] &= ~np.isin(best[:-1], A)
+print("takeoff-like 4s (previous choice non-A): n", tk.sum(), " weak:", (tk & (margin < delta)).sum())
+h1, _ = np.histogram(x[tk & (margin < delta)], bins); h2, _ = np.histogram(x[tk], bins)
+print("x bin: weak/all takeoff-like ->", " ".join(f"{b}:{u}/{v}" for b, u, v in zip(bins[:-1], h1, h2) if v))
+EOF
+<python> work/an24.py 001 1.0
+#58 Bash: for e in 1 16 20 3; do echo "== ep $e"; s=$(<python> -c "
+import numpy as np
+t=np.load('log/calls/001/trace.npz'); m=(t['episode']==$e)&(t['x_before']>=1240); print(int(t['step'][m].min()))"); <python> work/an21.py 001 $e $s $((s+22)) | cut -c1-112; done

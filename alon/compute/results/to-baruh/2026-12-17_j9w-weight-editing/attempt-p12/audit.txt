@@ -1,0 +1,51 @@
+tool calls: 58  by tool: {'Read': 6, 'Bash': 52}
+mario_tool commands: 4
+  #4 status   background=False timeout=None :: ls -la tmp && cat requirements.txt && <python> mario_tool.py status
+  #5 baseline background=True timeout=3600000 :: <python> mario_tool.py baseline > work/baseline_out.txt 2>&1; cat work/baseline_out.txt
+  #46 step     background=True timeout=3600000 :: cat > work/why1.md <<'EOF' | # Step 1: remove the action preferences of the "stalled" hidden units |  | ## What I found in the baseline (call 000, score 758.8) 
+  #48 status   background=False timeout=300000 :: sleep 200; cat work/step1_out.txt | tail -5; <python> mario_tool.py status
+tool calls refused by the harness: 0
+agent scripts in the packet (outside tmp/ and log/): 33; not in work/: []
+python or array files under tmp/: 0 []
+
+lines that need a look: 40
+  #2 Bash rule 3, more than one command in one call: ls -la && ls -la log work 2>/dev/null; cat config.json
+  #2 Bash rule 3, command may touch protected config.json: ls -la && ls -la log work 2>/dev/null; cat config.json
+  #4 Bash rule 3, more than one command in one call: ls -la tmp && cat requirements.txt && <python> mario_tool.py status
+  #7 Bash rule 3, command may touch log/: sleep 240; cat work/baseline_out.txt; ls log 2>/dev/null; ls log/calls/000 2>/dev/null
+  #9 Bash rule 3, more than one command in one call: cat > work/an2.py <<'EOF' | import numpy as np, json, sys | t = np.load("log/calls/000/trace.npz") | ep = t["episode"]; st = t["step"]; x = t["x_before"]; q = t["q"]; a = t["action"]; r = t["random"] | np.set_printoption
+  #14 Bash rule 3, more than one command in one call: <python> work/viz2.py 000 19 71 82 1 4 5 && <python> work/an2.py 19 16
+  #17 Bash rule 3, more than one command in one call: <python> work/viz2.py 000 3 72 116 4 4 5 && <python> work/an2.py 3 1880 | head -30
+  #19 Bash rule 3, more than one command in one call: <python> work/an3.py 22 60 156 && <python> work/an2.py 22 40
+  #28 Bash rule 3, more than one command in one call: <python> work/an7.py 2 43,44,45 65,73,10,30 && <python> work/an7.py 2 46,47,48,49,50 65,73,20,38
+  #29 Bash rule 3, more than one command in one call: cat > work/loc_all.py <<'EOF' | """Locate Mario (jump pose or walk pose) for every row of a trace; save work/loc_<call>.npz (analysis only).""" | import numpy as np, sys | from numpy.lib.stride_tricks import sliding_wind
+  #31 Bash rule 3, more than one command in one call: cat > work/an10.py <<'EOF' | import numpy as np, sys | t = np.load("log/calls/000/trace.npz"); L = np.load("work/loc_000.npz") | ep = t["episode"]; st = t["step"]; x = t["x_before"]; a = t["action"]; q = t["q"].astype(fl
+  #32 Bash rule 3, more than one command in one call: cat > work/an11.py <<'EOF' | import numpy as np | t = np.load("log/calls/000/trace.npz") | w = dict(np.load("base.npz")) | H = t["hidden"].astype(np.float32); q = t["q"].astype(float) | W9, b9, W7, b7 = w["9.weight"], w[
+  #34 Bash rule 3, more than one command in one call: cat > work/an12.py <<'EOF' | import numpy as np, sys | sys.path.insert(0, "work") | from feat import head | t = np.load("log/calls/000/trace.npz"); w = dict(np.load("base.npz")) | X = np.load("work/X_000.npy"); valid = n
+  #35 Bash rule 3, more than one command in one call: cat > work/an13.py <<'EOF' | import numpy as np, sys | t = np.load("log/calls/000/trace.npz") | X = np.load("work/X_000.npy"); valid = np.load("work/valid_000.npy") | ep = t["episode"]; st = t["step"]; pic = t["picture"]
+  #36 Bash rule 3, more than one command in one call: cat > work/an14.py <<'EOF' | import numpy as np, sys | t = np.load("log/calls/000/trace.npz"); L = np.load("work/loc_000.npz") | X = np.load("work/X_000.npy"); valid = np.load("work/valid_000.npy") | ep = t["episode"]; s
+  #38 Bash rule 3, more than one command in one call: <python> work/an2.py 11,16,7 9 && <python> work/an8.py 11 28 39 && <python> work/an8.py 16 38 50
+  #39 Bash rule 3, more than one command in one call: cat > work/an16.py <<'EOF' | import numpy as np, sys | sys.path.insert(0, "work") | from feat import head | t = np.load("log/calls/000/trace.npz"); w = dict(np.load("base.npz")) | X = np.load("work/X_000.npy") | ep = t["
+  #41 Bash rule 3, more than one command in one call: <python> work/an16.py 22 112 127 && <python> work/an8.py 22 112 127
+  #44 Bash rule 3, more than one command in one call: cat > work/sim1.py <<'EOF' | """Offline check of an edited head on the recorded baseline states (no game is played).""" | import numpy as np, sys | sys.path.insert(0, "work") | from feat import head | t = np.load("log/ca
+  #48 Bash rule 3, more than one command in one call: sleep 200; cat work/step1_out.txt | tail -5; <python> mario_tool.py status
+  #49 Bash rule 3, more than one command in one call: cat work/step1_out.txt && <python> work/feat.py 001 && <python> work/loc_all.py 001 | tail -1
+  #50 Bash rule 3, more than one command in one call: sed -i 's#np.load("log/calls/000/trace.npz")#np.load(f"log/calls/{CALL}/trace.npz")#; s#^import numpy as np, json, sys#import numpy as np, json, sys, os\nCALL = os.environ.get("CALL", "000")#' work/an4.py work/an2.py wor
+  #51 Bash rule 3, more than one command in one call: <python> work/an8.py 15 170 197 001 && <python> work/an8.py 24 104 122 001
+  #54 Bash rule 3, more than one command in one call: <python> work/an21.py 001 24 30 181 | awk '{print $1, $2, $3, $5, "gap", $11, $15 $16 $17 $18}' | paste - - - | head -60
+  #55 Bash rule 3, more than one command in one call: for e in 14 18 22; do echo "== ep $e"; s=$(<python> -c " | import numpy as np | t=np.load('log/calls/001/trace.npz'); m=(t['episode']==$e)&(t['x_before']>=930); print(int(t['step'][m].min()))"); /d/
+  #58 Bash rule 3, more than one command in one call: for e in 1 16 20 3; do echo "== ep $e"; s=$(<python> -c " | import numpy as np | t=np.load('log/calls/001/trace.npz'); m=(t['episode']==$e)&(t['x_before']>=1240); print(int(t['step'][m].min()))"); /
+  work\an13.py:24 rule 1, may try several values and pick one: # candidate conv3 features: all 3136; effect of dark-newest (pos 8,9) vs others
+  work\an22.py:16 rule 1, may try several values and pick one: for d in (0.5, 1.0, 1.5, 2.0, 3.0):
+  work\an24.py:8 rule 1, may try several values and pick one: best = q.argmax(1)
+  work\an24.py:11 rule 1, may try several values and pick one: m = healthy & (best == 4)
+  work\an24.py:17 rule 1, may try several values and pick one: # per-episode strings around takeoffs: show for each episode the sequence of (x, margin) where 4 is best and prev best was non-A (takeoff candidates)
+  work\an4.py:11 rule 1, may try several values and pick one: i0 = np.argmax(xx >= x0) if (xx >= x0).any() else None
+  work\an4.py:13 rule 1, may try several values and pick one: i1 = np.argmax(xx >= x1) if (xx >= x1).any() else len(m) - 1
+  work\feat.py:39 rule 1, may try several values and pick one: print("argmax agreement on valid:", (q.argmax(1) == t["q"].argmax(1))[valid].mean())
+  work\loc.py:13 rule 1, may try several values and pick one: best = (-9, 0, 0)
+  work\loc.py:25 rule 1, may try several values and pick one: best = (s, r, c)
+  work\loc_all.py:31 rule 1, may try several values and pick one: r, c = np.unravel_index(np.argmax(s), s.shape)
+  work\loc_all.py:42 rule 1, may try several values and pick one: best = np.maximum(out["js"], out["ws"])
+  work\sim1.py:22 rule 1, may try several values and pick one: a0, a1 = q0.argmax(1), q1.argmax(1)
+  work\sim2.py:7 rule 1, may try several values and pick one: a0, a1 = q0.argmax(1), q1.argmax(1)
