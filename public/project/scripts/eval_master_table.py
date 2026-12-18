@@ -74,6 +74,13 @@ B12_AI = PROJECT / "node-networks" / "b12-ai"       # J9w: the final networks of
 B12_OPUS = {"o12-1": "16e693b3e579057aca6b15dba9999151234d026329a8a924d2863a036bf8c31a",   # release j9w-opus-networks-b12
             "o12-2": "dc955c23ad9e80627559ba882f2fdb0b5e8b3879ffb8935032806831f21b4038",   # (o12-3 is void: no edit)
             "o12-4": "3066f0fb698678b103dbd6d6b4b1ea861e3f9eb531ecc1e1b3c6decc7eed1039"}
+B12_FABLE = {   # J9w, Fable part (Drive, 2026-12-18): attempt -> (group, SHA-256 in its SHA256SUMS.txt and final summary)
+    "p12": ("wsp-pilot-b12", "e754b595ae09b2fa45ec2a50ae2dfd2dc5728cd9b93d5c410b4edb936a8d3ced"),
+    "f12-1": ("wsp-fable-b12", "b77b927cd72fb0882f4dc70f471f1faf6a81101caef360cd08279051af2fc23b"),
+    "f12-2": ("wsp-fable-b12", "0d38cd191a25a4c798b406b3434c2b75a4c250bd73e54cc9f554534811fb6c15"),
+    "f12-3": ("wsp-fable-b12", "48de81dc5ca8735a194d1da91b4181d71e96e7965c273b4851d9c78ec5858bb7"),
+    "z12-1": ("wsp-zero-b12", "1c1530240ed9fea910b87f4073dde48bdc1a490b11907abfab35302f55f5a80b"),
+}
 B12_FILES = {"ppo": "checkpoint_final.zip", "ddqn": "checkpoint_final.pt", "cells": "table_final.npz"}
 B4 = PROJECT / "runs" / "stage-7-innovation" / "b4"
 C1 = NETWORKS / "2026-12-11_j3-c1-opus"   # J3 C1: three weight-editing attempts; hashes = its SHA256SUMS.txt
@@ -175,13 +182,14 @@ def b12_networks() -> list[dict]:
             continue
         nets.append({"family": "goals" if d.parent == GOAL_RUNS else "b12", "group": d.name.rsplit("_s", 1)[0], "network": d.name, "kind": kind,
                      "actions": "complex12", **plain_file(d / B12_FILES[kind])})
-    for a, want in B12_OPUS.items():                  # J9w, Opus repair: each attempt's final network
-        net = plain_file(B12_AI / "opus" / f"j9w-{a}_final-agent_checkpoint_final.pt")
+    ai = [(a, "opus", "wsp-opus-b12", want) for a, want in B12_OPUS.items()] + [(a, "fable", g, want) for a, (g, want) in B12_FABLE.items()]
+    for a, folder, group, want in ai:                 # J9w, the AI sessions: each attempt's final network
+        net = plain_file(B12_AI / folder / f"j9w-{a}_final-agent_checkpoint_final.pt")
         if net["path"] and net["sha256"] != want:
             raise ValueError(f"{net['path']}: sha256 {net['sha256']} != {want}")
         if net["path"]:
-            nets.append({"family": "b12", "group": "wsp-opus-b12", "network": f"wsp-{a}-b12", "kind": "ddqn",
-                         "actions": "complex12", **net, "info": "verified (release notes)"})
+            nets.append({"family": "b12", "group": group, "network": f"wsp-{a}-b12", "kind": "ddqn",
+                         "actions": "complex12", **net, "info": "verified (pinned sha256)"})
     if B12_HYBRID.is_file():      # the DDQN + PPO pairs, with the beta and scales eval_hybrid.py chose on seed 2000
         chosen = json.loads(B12_HYBRID.read_text(encoding="utf-8"))
         for s in range(3):
