@@ -3,7 +3,7 @@ from: alon
 type: claim
 job: J3z2
 status: running
-started: 2026-12-18T19:15+02:00
+started: 2026-12-18T18:46+02:00
 ---
 J3z2 (two more write-from-zero attempts, `z2` and `z3`) on Alon's node, with Alon's OK from 12-18, as in
 `2026-12-14T1450_j3z2-two-more-write-from-zero.md`: commit `2764692`, `build --from-zero ... --max-steps 10 --max-calls 20`,
