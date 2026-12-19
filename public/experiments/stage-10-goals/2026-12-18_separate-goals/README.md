@@ -101,7 +101,8 @@ The same kind of heads explain about half of the distance (51%) and score (52%) 
   rule out a moderate gain from C2 (+10, about -70 to +90).
 - The C2 gammas were set once and not tuned. The weights of the goals are equal; larger weights for danger are a different reward and were not tested.
 - One agent family (map DDQN) and training on 1-1 only.
-- The small danger values are partly a result of our loss. Splitting with a loss that learns rare deaths properly was not tested.
+- The small danger values are partly a result of our loss. Splitting with a loss that learns rare deaths properly was not tested. (Added 2026-12-19: tested in
+  `2026-12-19_separate-goals-squared-loss`.)
 - The vote table counts what the networks learned; a small effect on presses is not proof that a goal can't matter.
 
 ## Files
