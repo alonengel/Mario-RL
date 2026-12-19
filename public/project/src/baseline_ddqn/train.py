@@ -212,6 +212,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     w.add_argument("--goal-gammas", default="", help="--goals split: discounts for danger,way,score,clip")
     w.add_argument("--danger-k", type=int, default=0, help="--goals danger/random: how many decisions ahead")
     w.add_argument("--helper-weight", type=float, default=0.0, help="--goals danger/random: weight of the helper's loss")
+    p.add_argument("--td-loss", choices=("smooth_l1", "mse"), default="smooth_l1", help="the DDQN loss; with --goals split, of every goal")
     p.add_argument("--init-from", default=None, metavar="PATH",
                    help="start from the network in this DDQN checkpoint (online and target), with a fresh optimizer "
                         "and epsilon from --eps-start (mario_common.init_from; default: off)")
@@ -389,7 +390,8 @@ NOVELTY_DEFAULTS = {"aug": "none", "aug_pad": 4, "train_start_mode": "none", "tr
                     "n_step": 1, "dueling": False,  # + the course L09 upgrades, same rule
                     "obs_type": "pixels",  # + the stage-7 observation, same rule
                     "init_from": None,     # + starting weights, same rule
-                    "goals": "none", "goal_gammas": "", "danger_k": 0, "helper_weight": 0.0}  # + separate goals, same rule
+                    "goals": "none", "goal_gammas": "", "danger_k": 0, "helper_weight": 0.0,
+                    "td_loss": "smooth_l1"}  # + separate goals, same rule
 
 
 def novelty_hash_exclude(args: argparse.Namespace) -> tuple[str, ...]:
@@ -438,7 +440,7 @@ def main(argv=None) -> int:
                      eps_schedule=args.eps_schedule, eps_linear_steps=eps_linear_steps,
                      fast_layers=args.fast_layers, fused_adam=args.fused_adam,
                      n_step=args.n_step, dueling=args.dueling, obs_type=args.obs_type, goals=args.goals,
-                     goal_gammas=args.goal_gammas, danger_k=args.danger_k, helper_weight=args.helper_weight)
+                     goal_gammas=args.goal_gammas, danger_k=args.danger_k, helper_weight=args.helper_weight, td_loss=args.td_loss)
 
     variant, shaping_cfg = resolve_reward_args(args)
     # --reward default: a passthrough, step-for-step identical to env.make_env (shaping.selfcheck)

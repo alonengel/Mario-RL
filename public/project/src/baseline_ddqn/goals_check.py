@@ -133,7 +133,8 @@ def main() -> int:
     for mode in ("danger", "random"):
         same(ref, train(a.out / f"{mode}0", "--goals", mode, "--danger-k", "8", "--helper-weight", "0"), f"{mode} helper with weight 0 = the default run")
     for name, extra in (("split", split), ("danger", ("--goals", "danger", "--danger-k", "8", "--helper-weight", "0.5")),
-                        ("random", ("--goals", "random", "--danger-k", "8", "--helper-weight", "0.5"))):
+                        ("random", ("--goals", "random", "--danger-k", "8", "--helper-weight", "0.5")),
+                        ("split-mse", (*split, "--td-loss", "mse")), ("mse", ("--td-loss", "mse"))):
         whole = train(a.out / name, *extra)
         cut = a.out / f"{name}-resumed"
         train(cut, *extra, "--snapshot-every", "5000", stop_at=1400)      # in the middle of learning: saves and exits
