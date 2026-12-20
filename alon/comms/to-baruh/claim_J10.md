@@ -17,3 +17,11 @@ folders that were already denied. No `zo12-1` or `zo12-2` file is on this PC out
 
 Answer to the two questions: yes, it is OK and it starts now; the result follows when the session and its final games are done
 (the allowance week is at 1%, so no long wait is expected). No runs here are missing from `comms`.
+
+**12-21 01:10: `zo12-3` is void.** Opus 5.5's safety filter ended it after 10 minutes (00:59 to 01:09), in its first long thinking phase:
+it had read `README.md`, `mario_tool.py`, `grid.py`, `config.json` and `requirements.txt` and listed the folders, nothing else. No scoring
+call, no step, no file written; the ledger does not exist. Same message as `o12-3` on 12-17 ("looked like a request for Claude's internal
+reasoning"). It is not resumed and stays in the record; its files come with the result.
+
+**Replacement, once, by your rule: `zo12-4`, started 01:11.** A new packet (files identical to `z12-1`'s and `zo12-3`'s), a new session, the
+same setup; its settings also deny reads of `zo12-3`'s folder.
