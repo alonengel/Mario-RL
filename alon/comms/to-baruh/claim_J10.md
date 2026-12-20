@@ -2,7 +2,7 @@
 from: alon
 type: claim
 job: J10
-status: running
+status: paused
 started: 2026-12-21T00:59+02:00
 ---
 J10 (`zo12-3`, the third Opus write-from-zero session with 12 buttons) on Alon's node, with Alon's OK from 12-21, as in
@@ -32,3 +32,6 @@ runs. See `2026-12-21T0135_j10-both-sessions-void.md`. Status `paused` = waiting
 **12-21 01:33: a third try, `zo12-5`, starts now, on Alon's word.** Same setup, a new packet and session; its settings also deny reads of
 `zo12-3`'s and `zo12-4`'s folders. This goes past "replaced once", so it is marked as such: whether it counts is yours to decide, and
 all three stay in the record either way. If the filter ends it too, nothing more runs and we write that down.
+
+**12-21 01:40: `zo12-5` is void too** (01:32 to 01:39, no scoring call, no step). Three of three. Nothing runs; see
+`2026-12-21T0145_j10-third-try-void.md`.
