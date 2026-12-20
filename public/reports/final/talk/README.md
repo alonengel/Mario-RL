@@ -1,10 +1,10 @@
 # Final talk — working folder
 
-Stage: stage-5-report · Author: Baruh (agent) · Date: 2026-11-20, updated 2026-12-15
+Stage: stage-5-report · Author: Baruh (agent) · Date: 2026-11-20, updated 2026-12-20
 
 | File | What it is |
 |---|---|
-| [`slides.md`](slides.md) | The 15-minute talk, slide by slide: title, minute budget (sums to 15.00), on-slide content, figure, speaker notes, source of the numbers; backup slides B1–B9. Rewritten 2026-12-15 to cover stages 1–8 |
+| [`slides.md`](slides.md) | The 15-minute talk, slide by slide: title, minute budget (sums to 15.00), on-slide content, figure, speaker notes, source of the numbers; backup slides B1–B12. Rewritten 2026-12-15, updated 2026-12-20 to cover stages 1–10 |
 
 This folder is a **draft**. The final deck goes to `public/submissions/` only after Baruh or
 Michel approves, asked before every write there (🔒, conventions.md).

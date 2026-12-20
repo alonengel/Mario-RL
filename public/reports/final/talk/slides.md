@@ -1,7 +1,7 @@
 # Final talk: 15 minutes, slide by slide
 
-Stage: stage-5-report · Author: Baruh (agent) · Rewritten 2026-12-15 to match the report draft of the same day
-(stages 1–8). The earlier version (2026-11-24, stages 1–4 only) is in git at `b5dc051`. · Status: **draft** ·
+Stage: stage-5-report · Author: Baruh (agent) · Rewritten 2026-12-15, updated 2026-12-20 to match the report draft
+(stages 1–10). The earlier version (2026-11-24, stages 1–4 only) is in git at `b5dc051`. · Status: **draft** ·
 How to turn this into a deck: [`README.md`](README.md)
 
 Rules for this file:
@@ -26,7 +26,7 @@ with a new level; and a language model can repair, or even write, a network that
 | 5 | A fair test | B | 1.00 | 4.50 |
 | 6 | First answer: Double DQN is ahead | B | 1.00 | 5.50 |
 | 7 | Better answer: it depends on the settings | B | 1.25 | 6.75 |
-| 8 | On a new level, every agent we trained on 1-1 fails | C | 1.25 | 8.00 |
+| 8 | On a new level, every picture agent trained on 1-1 fails | C | 1.25 | 8.00 |
 | 9 | A black sky is enough to break an agent | C | 0.75 | 8.75 |
 | 10 | What helps on new levels: a map of objects | C | 1.50 | 10.25 |
 | 11 | A good state makes the future predictable | D | 1.00 | 11.25 |
@@ -34,7 +34,7 @@ with a new level; and a language model can repair, or even write, a network that
 | 13 | A language model writes a network from zero | D | 1.00 | 13.75 |
 | 14 | Conclusions and limits | D | 1.25 | 15.00 |
 | | **Total** | | **15.00** | |
-| B1–B9 | Backup slides (questions only, not timed) | | 0 | |
+| B1–B12 | Backup slides (questions only, not timed) | | 0 | |
 
 Four speakers, one block each (A 3.50, B 3.25, C 3.50, D 4.75 min): [[TBD: who takes which block]]. Rehearse to 14:00.
 If time runs short, cut slide 11 first (it becomes a backup slide).
@@ -182,7 +182,7 @@ rerun of the main DDQN gave 849, so 1,176 was a good draw.
 
 ---
 
-## Slide 8: On a new level, every agent we trained on 1-1 fails (1:15)
+## Slide 8: On a new level, every picture agent trained on 1-1 fails (1:15)
 **On the slide**
 
 | Agent | 1-1 (trained) | 1-2 (new) |
@@ -282,21 +282,26 @@ decisions change. Limits: one starting network, one level, the same 30 games. On
 ## Slide 13: A language model writes a network from zero (1:00)
 **On the slide**
 - All weights start at 0. The AI writes them by hand and the network reads the map.
-- Level 1-1: **24 of 30 games reach the flag**
+- Same two buttons as our agents: **65 of 90 games reach the flag** (3 attempts)
 
-| Reads the map | 1-1 | 7 new levels (random = 1.00) |
+| Reads the map, 2 buttons | 1-1 | 7 new levels, distance |
 |---|---|---|
-| Written by the AI | **2,908** | **2.10** |
-| Our three simple rules | 1,891 | 1.69 |
-| Trained DDQN | 2,264 | 1.23 |
+| Written by Fable 5.2 (mean of 3) | **2,765** | **783** |
+| Our three simple rules | 1,891 | 713 |
+| Trained DDQN | 2,264 | 517 |
+| Random play | 845 | 407 |
 
-**Figure:** clip `zero.mp4`.
+- With 12 buttons, Opus 5.5 (2 attempts) takes the **warp pipe**: 57 of 60 games reach the flag
 
-**Speaker notes:** Talk over the clip. Inside are readable rules, such as "edge of a pit ahead: press jump". Say the limits out loud: this is
-**one** attempt, the model was told the rules of the game and may know Mario already, and on 1-2 our three simple rules were slightly better
-(865 against 808).
+**Figure:** clip `zero.mp4`. Optional: a clip of the warp pipe (still to be recorded).
 
-**Source:** report table "Networks that read the object map". If the two extra attempts (job J3z2) are run, report all three here.
+**Speaker notes:** Talk over the clip. Inside are readable rules, such as "edge of a pit ahead: press jump". All attempts beat the bar we had fixed
+before: our three rules. Say the limits out loud: the model was told the rules of the game and knows Mario already. The warp pipe shows it best: one of the two
+Opus sessions wrote down where the pipe is and where it leads before it had seen a single game; the other planned it after its first 30 games. Fable's one attempt with
+12 buttons did not use it: 21 of 30. On new levels the order turns around: Fable 609, Opus 511, random 285.
+
+**Source:** report table "Networks that read the object map"; records `stage-8-levels/2026-12-20_write-from-zero-three-attempts`,
+`2026-12-18_fable-twelve-buttons`. [[TBD: third Opus attempt]]
 
 ---
 
@@ -304,14 +309,15 @@ decisions change. Limits: one starting network, one level, the same 30 games. On
 **On the slide**
 1. **Algorithm:** DDQN won with the fixed settings. With better settings they tie.
 2. **Reward:** our shaped reward made no detectable difference.
-3. **New levels:** agents trained on 1-1 fail on 1-2. What the agent sees matters most.
+3. **New levels:** agents that learn from the picture of 1-1 fail on 1-2. What the agent sees matters most.
+- A lead on 3 runs may not hold: one of ours vanished on 5 new runs
 - Limits: few seeds · the map and the planner read game memory · the AI edits start from one network
 - Next: learn the map from pixels
 
 **Figure:** none. Small print: repository and commit [[TBD: final commit hash]].
 
 **Speaker notes:** Close with the lesson: "How we tested mattered as much as what we trained. Without the right random baseline, PPO's 793
-would have looked like success." Outside games: test a robot or a car under changed looks before trusting it. Then questions.
+would have looked like success." The vanished lead is the separate-goals test (backup B11). Outside games: test a robot or a car under changed looks before trusting it. Then questions.
 
 **Source:** report "Conclusion", "Practical impact", "Limitations".
 
@@ -422,7 +428,38 @@ It does not transfer either (1-2: 276 top action, 379 sampled). **Source:** repo
 | 5 million steps | DDQN 1,708, PPO 1,905: the gap is inside PPO's seed spread |
 | Learning rate × batch (DDQN) | flat: the default is kept |
 
-**Source:** report "Novelty", "Later settings", "Combining PPO and DDQN".
+**Source:** record `stage-7-innovation/2026-12-07_b3-hybrid` (first row); report "Novelty", "Later settings", "Training on many levels" (colour), "Hyperparameter sensitivity and tuning".
+
+---
+
+### B10: The same agents with all 12 buttons
+Mean distance, 30 games per level. Compare distances: random play differs between button sets.
+
+| Agent | 1-1, before → 12 buttons | 7 new levels, before → 12 buttons |
+|---|---|---|
+| DDQN, 3-step + dueling | 1,471 → 2,349 (from 2) | 414 → 331 |
+| DDQN with the map | 2,264 → 2,651 (from 2) | 517 → 487 |
+| PPO, γ 0.9 | 1,912 → 1,894 (from 2) | 418 → 427 |
+| PPO, map, 22 levels | 2,576 → 2,447 (from 7) | 658 → **693** |
+| Box solver | 2,606 → 1,365 (from 2) | 354 → 364 |
+| Random play | 845 → 561 (from 2) | 407 → 285 |
+
+No general gain. **Source:** record `stage-8-levels/2026-12-17_all-twelve-buttons`.
+
+### B11: Separate goals: a lead that did not hold
+One value each for staying alive, getting ahead and points; the agent presses the button with the best sum. Score = mean of 8 levels.
+
+| Runs | Separate goals | One reward | Gap |
+|---|---|---|---|
+| First 3 each | 802 | 746 | +56 |
+| **5 new each (these decide)** | **776** | **794** | **−17** (SE 19) |
+
+"Reach the end" decides about 9 of 10 presses. The cost of dying was learned at the right size in only 1 of 8 networks, so this tests separate goals as we
+train them, not the idea in general. **Source:** records `stage-10-goals/2026-12-19_*` and `2026-12-20_*`.
+
+### B12: How good is a person?
+A team member played 1-1 with a keyboard and 12 buttons: 1,159 on average over 40 games, 1 finish; 839 in the first ten games, 1,466 in the last ten. No random start and no
+random presses, so it is a yardstick, not a race. **Source:** record `stage-8-levels/2026-12-19_human-baseline`.
 
 ---
 

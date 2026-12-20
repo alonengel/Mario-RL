@@ -15,18 +15,17 @@ reports/stage-3-reward-shaping/tuning-2026-11-27.md findings -->
 run-to-run noise), and no reward hacking flagged.
 <!-- src: S3m summary; S3p = reports/stage-3-reward-shaping/ppo-node-2026-11-24.md summary; S3 -->
 
-**RQ3, generalization.** No agent trained on 1-1 or on six levels beats random play on 1-2. On seven other unseen levels, PPO trained on
+**RQ3, generalization.** With the original actions, no agent trained on 1-1 or on six levels beats random play on 1-2. On seven other unseen levels, PPO trained on
 1-1 only gets 1.07 times random play, on 22 levels 1.21 times, and 1.75 times when it reads an object map.
 <!-- src: S4 summary; reports/stage-6-novelty/main-node-2026-11-27.md sections 1 and 2 -->
 
 **Our innovation.** What the agent sees mattered a lot. A black sky alone brings four of five agent groups to about
 random play or below, while an object map clearly beats the picture on new levels. An exact plan over small game-memory cells
-finishes 1-1 in 57 of 90 episodes, and a network whose weights a language model wrote by hand in 24 of 30.
+finishes 1-1 in 57 of 90 episodes, and networks whose weights a language model wrote by hand in 65 of 90. Splitting the reward into goals did not help.
 <!-- src: experiments/stage-7-innovation/ -->
 
-**Main lesson.** Evaluation design mattered as much as the algorithm: a protocol-matched random reference decides whether an
-agent looks like it learned anything, and with three seeds, noise hides effects smaller than about 240–330.
+**Main lesson.** Evaluation design mattered as much as the algorithm: PPO's 793.2 looks like learning against plain
+random play (661.7), but not against random play under the same test conditions (844.6) [@machado2018]. With three seeds, noise hides effects smaller than about 240–330.
 
-**Future work.** Learning the object map from pixels, on many levels; more attempts at writing networks by hand. **Imitation
-learning** (@sec:bg-imitation), for example DAgger [@ross2011] on several levels, could show whether expert data
-is what transfer lacks.
+**Future work.** Learning the object map from pixels, on many levels; writing networks by hand for levels the language model cannot know. **Imitation
+learning** (@sec:bg-imitation), for example DAgger [@ross2011], could show whether transfer lacks expert data.

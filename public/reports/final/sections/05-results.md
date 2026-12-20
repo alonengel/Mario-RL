@@ -180,7 +180,7 @@ score by 314–408. Only all three together may help on 1-2 (584.0, still below 
 contrasts_stage4 "A ... | 1-2" (-83.1 to +27.7), "A4 ddqn_all - ddqn_base | 1-2"; stage4 "ddqn_all | greedy" -->
 
 ## Later settings and longer training {#sec:res-later}
-After the main comparison we tested stronger settings of both algorithms on the RX 7900 XTX.
+We then tested stronger settings of both algorithms.
 
 Table: All main agents on 1-1, 3 seeds each. Score as in @tbl:stage2; flags = completed episodes in the
 final window. 1-2: zero-shot, 30 episodes per network, DDQN greedy, PPO top action; random play 648.2.
@@ -209,8 +209,7 @@ stage-3-reward-shaping/2026-11-28_node-tuning; stage-2-dqn-vs-ppo/2026-11-27_nod
   <!-- src: comms alon/comms/to-baruh/2026-12-09T1242_batch1-results.md (training score, last 3 evaluations, 5 seeds each) -->
 - **Three-step returns [@sutton2018, ch. 7] matter most for DDQN** (1677.5 ± 365.9 alone); the dueling
   network [@wang2016] alone stays within the noise (940.2 ± 78.2).
-- **Training length matters.** In the 5M-step runs the two are level at 1M (848.7 DDQN, 809.8 PPO), and PPO's
-  mean leads from 2M on; at 5M the gap (+197) is within PPO's seed spread.
+- **Training length matters.** In the 5M-step runs both start level at 1M (849 DDQN, 810 PPO) and about double by 5M (PPO +197, within its seed spread).
 - **Nothing transfers to 1-2,** not even from six training levels, one of them underground.
 
 ## Our innovation: changing the state {#sec:res-innovation}
@@ -219,21 +218,17 @@ states, yet the agent must find this structure in 28,224 pixels. We therefore ch
 sees; unless stated, training and evaluation stay as in @sec:eval.
 
 **Looks or layout?** We replayed 1-1 with a black sky: same layout and physics, new look. Four of five
-agent groups fell to about random play (844.6) or below: the main DDQN from 1122 to 546, the 3-step
-DDQN from 1471 to 672, PPO with $\gamma$ = 0.9 from 1912 to 775 and six-level PPO from 1616 to 855.
-Normalised PPO fell less (1740 to 1206). A new look alone can break these agents, though it does not
-explain all of the 1-2 gap: normalised PPO still scores 368 there.
+agent groups fell to about random play (844.6) or below, for example the main DDQN from 1122 to 546 and PPO
+with $\gamma$ = 0.9 from 1912 to 775. Normalised PPO fell less (1740 to 1206), yet scores only 368 on 1-2, so the look does not explain the whole gap.
 <!-- src: experiments/stage-7-innovation/2026-12-07_b0-recolor/README.md -->
 
 **Predicting the next state.** An encoder learned to predict its own next code from the current code and
 the action (self-predictive representations [@schwarzer2021], with variance and covariance
 terms against collapse [@bardes2022]). We froze it, and normalised PPO learned from its 32
-numbers instead of the picture. Controls: an autoencoder that redraws the picture, as in
-world models [@ha2018], and a random encoder. We trained three encoders of each kind, with three PPO seeds each. On 1-1
+numbers. Controls: an autoencoder that redraws the picture, as in world models [@ha2018], and a random encoder (three encoders of each kind, three PPO seeds each). On 1-1
 (final networks, top action / sampled) the next-state code scores 1686 ± 351 / **1653 ± 216**, the random code 1588 ± 231 / 1379 ± 184 and the
 autoencoder 1523 ± 202 / 1399 ± 127; the picture (three networks) gets **1872 ± 130** / 1534 ± 104. So the next-state code is the best
-small code on average and finishes most often (59 of 270 games, against 25 and 19), with 22 times fewer trained weights than the
-picture agent, but the spread is large and the encoders saw 50,000 extra steps of play. It does not transfer (276 / 379 on 1-2).
+small code on average and finishes most often (59 of 270 games, against 25 and 19), but the spread is large and it does not transfer (276 / 379 on 1-2).
 <!-- src: experiments/stage-7-innovation/2026-12-08_b2-encoders/README.md, section added 2026-12-09 (9 networks per kind).
 The first report, 1862 for the next-state code, came from the luckiest of the three encoders. -->
 
@@ -267,17 +262,11 @@ levels of distance divided by random play's with the same actions (DDQN 2, PPO 7
 
 **On new levels the map helps more than the extra levels.** Among the agents trained on 22 levels, every map seed beats every picture seed. The 22 levels
 alone are not proven to help: our rule, fixed beforehand, asked every 22-level seed to beat every control seed, and the weakest (1.131)
-is just below the best control (1.138). Colour adds nothing clear. One picture run with 12 actions reached 1.62, but against a weaker
-random reference and with one seed. On 1-1 the map helps DDQN (five fresh picture seeds: 1757 ± 149), not clearly PPO. The map is
+is just below the best control (1.138). Colour adds nothing clear. The map is
 privileged information: it shows what a good state is worth, not that pixels cannot work.
 
-**Combining PPO and DDQN.** Adding DDQN's values to PPO's log-probabilities gave 1901 on 1-1 against 1740 for PPO alone, less than
-PPO's seed SD (225), our criterion for continuing.
-<!-- src: experiments/stage-7-innovation/2026-12-07_b3-hybrid/README.md -->
-
-**A language model edits the weights.** A Claude model got our main DDQN (seed 0), a scoring tool and the rules
-of the game in an isolated folder, and changed weights by hand, following the idea of @takehi2026 that language models can read and write weights
-directly. We allowed no gradients and no search over values. It chose its edits on practice games; the table shows 30 other games.
+**A language model edits the weights.** Following @takehi2026, a Claude model got our main DDQN (seed 0), a scoring tool and the rules
+of the game in an isolated folder, and changed weights by hand, without gradients or a search over values. It chose its edits on practice games; the table shows 30 other games.
 
 Table: Weight editing on 1-1 (mean over three attempts; gain per attempt over the unedited network, same 30 games). All attempts
 start from one network, so they are not independent training seeds. {#tbl:wsp}
@@ -290,31 +279,42 @@ start from one network, so they are not independent training seeds. {#tbl:wsp}
 
 <!-- src: experiments/stage-8-levels/2026-12-11_j2-j8-c1-scores, 2026-12-12_j3-fable-scores; gains from Alon's records on comms -->
 
-Every attempt gained on 1-1, and none helped on 1-2. We ran two random controls. Random edits of the **same size** (number of
-weights and L2 norm) change far more decisions and usually wreck the play. Random edits that change the **same share of decisions**
-(2–11%) are the fairer test: 60 per attempt, including random rules written into one unused unit, as the model did. Counting a short pilot,
-the model's edit beat 418 of 420 of them, which gained −8 on average (all on the same 30 games). So what matters is which decisions are changed, not how many.
-After 200k more training steps the edited network (1492 ± 155) passed our rule against the unedited one (1139 ± 304) by 1 point
-and failed it against a nearly unedited one (1382 ± 102), so a head start is not shown.
+Every attempt gained on 1-1, and none helped on 1-2. As a control we made 60 random edits per attempt that change the **same share of decisions**
+(2–11%). Counting a short pilot, the model's edit beat 418 of 420 of them, which gained −8 on average (all on the same 30 games). So what matters is which decisions are changed, not how many.
+After 200k more training steps the edited network gave no proven head start.
 <!-- src: experiments/stage-8-levels/2026-12-14_same-decisions-control, 2026-12-13_random-edit-sizes, 2026-12-11_j3-c3-scores -->
 
-**A language model writes the whole network**, also an idea of @takehi2026. Fable 5.2 got a network that reads a 13 × 16 object map from game
-memory, with every weight set to 0, and wrote the weights by hand in one 86-minute attempt. We fixed the
-bar beforehand: a three-rule network, also hand-written, that jumps at a wall, an enemy or a pit.
+**A language model writes the whole network** that reads the object map (also an idea of @takehi2026). Every weight starts at 0, and the model writes them by hand, as readable rules such as "pit edge ahead: press jump". We fixed the bar beforehand: a three-rule network, also hand-written, that jumps at a wall, an enemy or a pit.
 
-Table: Networks that read the object map (30 games per level and network; "7 test levels" = mean of distance divided by random play's). {#tbl:zero}
+Table: Networks that read the object map (30 games per level and network). "New levels" = mean distance on the 7 test levels. {#tbl:zero}
 
-| Network | 1-1 | 1-2 | 1-3 | 7 test levels |
-|---|---|---|---|---|
-| Written from zero (1 network) | **2908** | 808 | 566 | **2.10** |
-| Three hand-written rules | 1891 | 865 | 632 | 1.69 |
-| DDQN trained on 1-1 (3 seeds) | 2264 | 594 | 384 | 1.23 |
-| Random play | 845 | 648 | 333 | 1.00 |
+| Network | Actions | 1-1 | New levels |
+|---|---|---|---|
+| Written by Fable 5.2 (3 attempts) | 2 | **2765 ± 255** | **783** |
+| Three hand-written rules | 2 | 1891 | 713 |
+| DDQN trained on 1-1 (3 seeds) | 2 | 2264 | 517 |
+| Random play | 2 | 845 | 407 |
+| Written by Opus 5.5 (2 attempts) | 12 | **3030** | 511 |
+| Written by Fable 5.2 (1 attempt) | 12 | 2609 | 609 |
+| DDQN trained on 1-1 (3 seeds) | 12 | 2651 | 487 |
+| Random play | 12 | 561 | 285 |
 
-<!-- src: experiments/stage-7-innovation/2026-12-13_write-from-zero, stage-8-levels/2026-12-14_write-from-zero-scores, 2026-12-11_j2-j8-c1-scores -->
+<!-- src: experiments/stage-8-levels/2026-12-20_write-from-zero-three-attempts (2908.3 / 2470.4 / 2915.5; 849 / 748 / 752), 2026-12-18_fable-twelve-buttons,
+2026-12-17_all-twelve-buttons; Opus: 3066.0 and 2994.0, new levels 504.0 and 518.4 (runs/weight-editing/2026-12-17_write-from-zero-opus, record not merged yet) -->
 
-It finished 1-1 in 24 of 30 games and beat the three rules by 1017 (SE 170) game by game. Its 488 hidden units
-are readable rules, such as "pit edge ahead: press jump". This is one attempt, so we cannot say how often it works.
-The model may also know the game from its own training, and it was told the game's rules; our trained agents had neither
-advantage. On 1-2 and 1-3 the three simple rules did slightly better.
+All six attempts beat the bar (1891 with 2 actions, 1807 with 12) by more than two standard errors. The Fable networks with 2 actions finish 65 of 90 games, the
+Opus networks 57 of 60. The Opus networks use the button "down" to enter a pipe that
+skips about half of the level. One session wrote down where this pipe is and where it leads before it had seen a game, so the model knew the level from its own training; the other
+planned it after its first 30 games. Our trained agents had no such knowledge.
+[[TBD: third Opus attempt]]
 
+**All 12 actions.** We trained our main agents again with the environment's full list of 12 button choices. There is no general gain: on 1-1 the 3-step DDQN rose from 1471 to 2349,
+the map DDQN from 2264 to 2651 and six-level PPO from 1616 to 1971, but most others scored lower. On new levels the map agent trained on 22 levels stays our best trained agent (693, against 658 with 7 actions). For scale,
+a team member with a keyboard averaged 1159 on 1-1 over 40 games, practice included and without the test's disturbances.
+<!-- src: experiments/stage-8-levels/2026-12-17_all-twelve-buttons, 2026-12-19_human-baseline -->
+
+**Separate goals.** We split the reward into parts that add up to it (staying alive, progress, points, and a correction for the ±15 limit), learned one value per part, in the spirit of general value
+functions [@sutton2011] and reward decomposition [@juozapaitis2019], and pressed the button with the best sum. A first version showed no gain. A second, with a squared loss, led the same agent with one reward by 56 points on three seeds (mean of 8 levels). On five
+fresh seeds, the only ones that counted by a rule fixed beforehand, it was 17 points behind (SE 19), so no gain is shown. The value of "staying alive" had a realistic
+size in only one of eight networks.
+<!-- src: experiments/stage-10-goals/2026-12-18_separate-goals, 2026-12-19_separate-goals-squared-loss, 2026-12-20_separate-goals-fresh-seeds -->
