@@ -1,7 +1,7 @@
 tool calls: 5  by tool: {'Read': 1, 'Bash': 4}
 mario_tool commands: 2
   #4 ?        background=False timeout=None :: cat mario_tool.py
-  #5 status   background=False timeout=None :: ls -la work tmp tmp/claude tmp/claude/* 2>&1 | head -50; D:/pyenv/n1/Scripts/python.exe mario_tool.py status
+  #5 status   background=False timeout=None :: ls -la work tmp tmp/claude tmp/claude/* 2>&1 | head -50; <python> mario_tool.py status
 tool calls refused by the harness: 0
 agent scripts in the packet (outside tmp/ and log/): 1; not in work/: ['grid.py']
 python or array files under tmp/: 0 []
@@ -9,8 +9,8 @@ python or array files under tmp/: 0 []
 lines that need a look: 9
   #2 Bash rule 3, more than one command in one call: ls -la && echo ---- && find . -maxdepth 3 | head -100
   #3 Bash rule 3, more than one command in one call: cat config.json && echo ---- && cat requirements.txt && echo ---- && cat grid.py
-  #5 Bash rule 3, more than one command in one call: ls -la work tmp tmp/claude tmp/claude/* 2>&1 | head -50; D:/pyenv/n1/Scripts/python.exe mario_tool.py status
-  #5 Bash rule 3, command may touch protected mario_tool.py: ls -la work tmp tmp/claude tmp/claude/* 2>&1 | head -50; D:/pyenv/n1/Scripts/python.exe mario_tool.py status
+  #5 Bash rule 3, more than one command in one call: ls -la work tmp tmp/claude tmp/claude/* 2>&1 | head -50; <python> mario_tool.py status
+  #5 Bash rule 3, command may touch protected mario_tool.py: ls -la work tmp tmp/claude tmp/claude/* 2>&1 | head -50; <python> mario_tool.py status
   grid.py:34 rule 3, game import or call: import gymnasium as gym
   grid.py:36 rule 3, game import or call: from gymnasium.spaces import Box
   grid.py:108 rule 3, game import or call: class ObjectGridObservation(gym.ObservationWrapper):
