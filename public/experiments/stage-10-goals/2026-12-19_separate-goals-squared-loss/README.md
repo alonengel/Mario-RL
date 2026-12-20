@@ -8,6 +8,8 @@
 | Runs | 6 new, seeds 0-2, 1M steps, all other settings as in `2026-12-18_separate-goals` |
 | Protocol | 30 games per level, seed 1000, eps 0.05, mixed start 0-30, 2,000-step cap, final network, 12 button choices |
 
+**Added 2026-12-20:** on 5 fresh seeds per agent the lead below disappeared (-17, SE 19). See `../2026-12-20_separate-goals-fresh-seeds`.
+
 **Question.** In the first test the values of "stay alive" came out much too small, because Smooth-L1 nearly ignores a rare, large value. Do separate goals help when the
 loss is the squared error, which does not have this problem?
 
