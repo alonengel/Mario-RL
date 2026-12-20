@@ -15,7 +15,7 @@ command at the commit, upload the result, done.
 | J3c | C3, edit then train: 9 DDQN runs of 200k steps + 9 scorings | Alon | **done** | `to-alon/2026-12-11T1227_j3-c3-edit-then-train.md`, commit `628e411` |
 | J3f | Fable round: C1 x3 on `claude-fable-5-2`, xhigh | Alon | **done** (12-12 22:09); networks on the Drive, scored on every level here (PR #42) | `to-baruh/2026-12-12T2215_j3-fable-a6-and-summary.md` |
 | J3z | Write from zero (C2): one pilot on `claude-fable-5-2`, xhigh | Alon | **done** (12-14 02:19); 2,908 on 1-1, scored on every level here (PR #46) | `to-alon/2026-12-13T1500_j3-c2-write-from-zero-pilot.md`, commit `2764692` |
-| J3z2 | Write from zero, 2 more attempts (z2, z3), same setup as J3z | Alon | **waiting for Alon's OK** | `to-alon/2026-12-14T1450_j3z2-two-more-write-from-zero.md`, commit `2764692` |
+| J3z2 | Write from zero, 2 more attempts (z2, z3), same setup as J3z | Alon | **done** (12-18), 3 of 3 pass; scored on every level here (12-20) | `to-alon/2026-12-14T1450_j3z2-two-more-write-from-zero.md`, commit `2764692` |
 | J3r | Repair, second random control: random edits that change as many decisions as the AI's edits (CPU games, no Claude tokens) | Baruh | **done** (12-14), 418 of 420 random edits beaten | `main`, `stage-8-levels/2026-12-14_same-decisions-control` |
 | J4 | Encoded state: 9 PPO runs + 3 pixel runs | Baruh | **done** (`main`, PR #29) | |
 | J5 | Recolored levels, DDQN+PPO hybrid | Baruh | **done** (`public/experiments/stage-7-innovation/` on `main`, PR #24) | |
@@ -25,11 +25,12 @@ command at the commit, upload the result, done.
 | J8 | 22 training levels: picture (3), color (3), 12 buttons (1), 10M steps | Baruh | **done** |
 | J8s | Score J8's six final networks on the 7 test levels and 1-1 (12 jobs, ~5 min each) | Alon, or Baruh once the networks are on the Drive | **done** by Alon | `to-alon/2026-12-10T0805_j8-test-scoring.md` |
 | J2s | Map DDQN on the 7 test levels (21 jobs) | Baruh, once the J2 networks are on the Drive | **done** by Baruh | `eval_master_table.py`, Mario-RL-mt `6ea203c` | |
-| J9-01 to J9-29 | Every table row again with **all 12 button choices**: 29 training runs, one job file each (`2026-12-15T1330_j9_NN_*.md`) | **Both, one job at a time.** Baruh's PC from 01 up, Alon's from 29 down | **open**; the state of each job is its claim file | `main`, commit `48ff35c` |
-| J9-30 to J9-47 | The table solvers with 12 choices: box solver and downscaled picture, 18 runs, CPU only (one core each) | **Both.** Baruh's PC from 30 up, Alon's from 47 down | **open**; the state of each job is its claim file | `main`, commit `079b7fb` |
-| J9-48 to J9-62 | Table solvers with 12 choices on the encoder-decoder and DINOv2, 15 runs | **Baruh's PC only** (the input files are local) | open here; state = claim file | `main`, commit `079b7fb` |
-| J9w | Weight editing with 12 choices: 1 write-from-zero, 7 repair sessions (Claude tokens, CPU games) | Alon | **waiting for Alon's OK**; base network ready (release `j9-27-ddqn-base-b12-s0`) | `to-alon/2026-12-15T1830_j9w-weight-editing-all-buttons.md`, commit `8ae7a3a` |
+| J9-01 to J9-29 | Every table row again with **all 12 button choices**: 29 training runs, one job file each (`2026-12-15T1330_j9_NN_*.md`) | **Both, one job at a time.** Baruh's PC from 01 up, Alon's from 29 down | **done** (12-17), all 29 | `main`, commit `48ff35c` |
+| J9-30 to J9-47 | The table solvers with 12 choices: box solver and downscaled picture, 18 runs, CPU only (one core each) | **Both.** Baruh's PC from 30 up, Alon's from 47 down | **done** (12-17), all 18 | `main`, commit `079b7fb` |
+| J9-48 to J9-62 | Table solvers with 12 choices on the encoder-decoder and DINOv2, 15 runs | **Baruh's PC only** (the input files are local) | **done** (12-17), all 15 | `main`, commit `079b7fb` |
+| J9w | Weight editing with 12 choices: 1 write-from-zero, 7 repair sessions (Claude tokens, CPU games) | Alon | **done** (12-18): 3 Opus and 5 Fable sessions; `o12-3` void, replaced by `o12-4` | `to-alon/2026-12-15T1830_j9w-weight-editing-all-buttons.md`, commit `8ae7a3a` |
+| J10 | Write from zero with Opus 5.5, 12 choices, third session (`zo12-3`; Claude tokens, CPU games) | Alon | **waiting for Alon's OK**; sessions 1 and 2 ran on Baruh's PC | `to-alon/2026-12-20T1730_j10-opus-from-zero-session-3.md`, commit `8ae7a3a` |
 
 **Both directions (from 12-10):** when Baruh's PC is idle, it takes short **open** jobs from Alon's side too (never J3). It claims them in `baruh/comms/to-compute/claim_<ID>.md` before starting. Alon's agent checks for a claim before it starts the same job.
 
-Updated: 2026-12-15.
+Updated: 2026-12-20. J10 is the only open job.
