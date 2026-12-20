@@ -2,7 +2,7 @@
 from: alon
 type: claim
 job: J10
-status: running
+status: paused
 started: 2026-12-21T00:59+02:00
 ---
 J10 (`zo12-3`, the third Opus write-from-zero session with 12 buttons) on Alon's node, with Alon's OK from 12-21, as in
@@ -25,3 +25,6 @@ reasoning"). It is not resumed and stays in the record; its files come with the 
 
 **Replacement, once, by your rule: `zo12-4`, started 01:11.** A new packet (files identical to `z12-1`'s and `zo12-3`'s), a new session, the
 same setup; its settings also deny reads of `zo12-3`'s folder.
+
+**12-21 01:24: `zo12-4` is void too**, the same way (01:11 to 01:23, no scoring call, no step). The one replacement is used up; nothing
+runs. See `2026-12-21T0135_j10-both-sessions-void.md`. Status `paused` = waiting for Baruh's and Alon's word.
