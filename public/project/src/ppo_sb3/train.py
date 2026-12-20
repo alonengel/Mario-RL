@@ -145,6 +145,11 @@ def parse_args(argv=None) -> argparse.Namespace:
                    help="comma-separated world-stages for the TRAINING envs, env i gets entry i mod len "
                         "(e.g. 1-1,2-1,3-1,4-1); default: all train on --level. Evaluation stays on --level")
     p.add_argument("--n-envs", type=int, default=8)
+    p.add_argument("--env-backend", choices=["cpu", "nesle"], default="cpu",
+                   help="where the game runs in TRAINING: cpu = nes-py worker processes (default); nesle = all envs on the "
+                        "GPU (gpu_env.nesle_vec; pixels only). Evaluation always uses nes-py")
+    p.add_argument("--nesle-state-dir", default=None,
+                   help="folder for the per-level NeSLE reset states (default: <out>/../nesle-states)")
     p.add_argument("--vec-env", choices=["subproc", "dummy"], default="subproc",
                    help="subproc = one process per env (default); dummy = all in this process (debug)")
     p.add_argument("--worker-threads", type=int, default=1, help="torch threads per env worker")
@@ -234,8 +239,10 @@ def parse_args(argv=None) -> argparse.Namespace:
             p.error(f"--encoder: no such file: {a.encoder}")
         if a.fast_layers:
             p.error("--fast-layers does not apply with --encoder (the convs are frozen, plain layers)")
-        if a.obs_type == "grid":
-            p.error("--encoder takes pixels; it cannot be used with --obs-type grid")
+        if a.obs_type != "pixels":
+            p.error(f"--encoder takes pixels; it cannot be used with --obs-type {a.obs_type}")
+    if a.env_backend == "nesle" and (a.obs_type != "pixels" or a.encoder is not None or a.reward != "default"):
+        p.error("--env-backend nesle supports pixels, the default reward and no encoder only")
     if a.init_from is not None and not Path(a.init_from).is_file():
         p.error(f"--init-from: no such file: {a.init_from}")
     if a.init_from is not None and a.encoder is not None:
@@ -251,7 +258,7 @@ def parse_args(argv=None) -> argparse.Namespace:
         a.train_levels = ",".join(levels)
     resolve_reward_args(a, p)  # validates the reward flags now; main() builds the config again
     if a.run_name is None:
-        kind = ("grid_" if a.obs_type == "grid" else "") + ("basic" if a.reward == "default" else "shaped")
+        kind = ("" if a.obs_type == "pixels" else a.obs_type + "_") + ("basic" if a.reward == "default" else "shaped")
         a.run_name = f"ppo_{kind}_{a.level}_s{a.seed}"
     return a
 
@@ -369,6 +376,18 @@ def train_env_levels(args) -> list[str]:
 
 def build_vec_env(args, variant: str = "default", shaping_config=None, replayable: bool = False):
     """n_envs copies of make_env, env i seeded seed*100 + i (action space now, reset via .seed())."""
+    if getattr(args, "env_backend", "cpu") == "nesle":
+        from gpu_env.nesle_vec import NesleVecEnv
+
+        unique = list(dict.fromkeys(train_env_levels(args)))
+        state_dir = args.nesle_state_dir or str(Path(args.out).resolve().parent / "nesle-states")
+        venv = NesleVecEnv(unique, args.n_envs, ACTIONS, state_dir, device="cuda")
+        venv = VecMonitor(venv)
+        if args.reward_scale != 1.0:
+            venv = VecScaleReward(venv, args.reward_scale)
+        if getattr(args, "normalize_reward", False):
+            venv = VecNormalize(venv, training=True, norm_obs=False, norm_reward=True, gamma=args.gamma)
+        return venv
     base = args.seed * 100
     levels = train_env_levels(args)
     fns = [functools.partial(make_worker_env, levels[i], base + i, args.resize_backend, args.worker_threads,
@@ -680,11 +699,12 @@ def main(argv=None) -> int:
     # Image handling (see ppo_sb3.features): channel-first, no transpose, /255 once in the policy.
     assert not is_vecenv_wrapped(model.get_env(), VecTransposeImage), "SB3 transposed a channel-first obs"
     # Object grid: class ids, never divided.
-    assert model.observation_space.shape == ((4, 13, 16) if grid else (4, 84, 84)), model.observation_space
+    expected = {"grid": (4, 13, 16), "color": (12, 84, 84)}.get(args.obs_type, (4, 84, 84))
+    assert model.observation_space.shape == expected, model.observation_space
     assert model.policy.normalize_images is not grid and model.policy.action_net.in_features == \
         (512 if args.encoder is None else FrozenEncoderMLP.HIDDEN)
-    if grid:
-        model.obs_type = "grid"  # model.save() stores attributes: the loaders read it (missing = pixels)
+    if args.obs_type != "pixels":
+        model.obs_type = args.obs_type  # model.save() stores attributes: the loaders read it (missing = pixels)
     encoder_info = None
     if args.encoder is not None:  # after construction: SB3 has initialised the trained layers by now
         fe = model.policy.features_extractor
@@ -719,6 +739,8 @@ def main(argv=None) -> int:
                            **(describe_grid() if grid else
                               {"skip": 4, "grayscale": True, "resize": 84, "stack": 4,
                                "resize_backend": args.resize_backend}),
+                           **({"obs_type": "color", "grayscale": False, "resize_backend": "cv2 INTER_AREA"}
+                              if args.obs_type == "color" else {}),
                            "reward": "gym-super-mario-bros 9.1.0 default" if variant == "default"
                            else "shaped (shaping.rewards.ShapedReward)",
                            "env_seeds": [args.seed * 100 + i for i in range(args.n_envs)],

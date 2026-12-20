@@ -12,6 +12,8 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
+import action_set
+
 CODE_DIM = 32
 KINDS = ("autoencoder", "next", "random")
 FORMAT = "state_encoder/1"
@@ -50,7 +52,7 @@ class Decoder(nn.Module):
 class Predictor(nn.Module):
     """One action ahead: z' = z + MLP([z, one-hot action]). rollout() applies it once per action."""
 
-    def __init__(self, n_actions: int = 2, hidden: int = 256) -> None:
+    def __init__(self, n_actions: int = len(action_set.current()), hidden: int = 256) -> None:
         super().__init__()
         self.n_actions = n_actions
         self.net = nn.Sequential(nn.Linear(CODE_DIM + n_actions, hidden), nn.ReLU(), nn.Linear(hidden, hidden),

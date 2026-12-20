@@ -39,7 +39,7 @@ EMPTY, SOLID, ENEMY, MARIO = 0, 1, 2, 3
 N_CLASSES = 4
 ROWS, COLS = 13, 16
 GRID_SHAPE = (ROWS, COLS)
-OBS_TYPES = ("pixels", "grid")
+OBS_TYPES = ("pixels", "grid", "color")
 
 TILES, TILES_END = 0x500, 0x6A0
 ENEMY_SLOTS = range(5)

@@ -1,23 +1,44 @@
 """The learned cell model and its solution.
 
 Per (cell, action): visits, summed reward, terminal count, and the count of every next cell.
-A pair has the flat index sa = 2*cell + action. Next-cell counts sit in one dict keyed sa<<32 | next,
+A pair has the flat index sa = N_ACTIONS*cell + action (N_ACTIONS: the button set, action_set.py). Next-cell counts sit in one dict keyed sa<<32 | next,
 turned into sorted arrays for each solve, so a sweep is one np.bincount.
 """
 from __future__ import annotations
 
 import numpy as np
 
-N_ACTIONS = 2
+import action_set
+
+N_ACTIONS = len(action_set.current())
+DEFAULT_ACTION = action_set.default_action()    # right+A
+
+
+def best_action(q: np.ndarray, ok: np.ndarray) -> tuple[int | None, int]:
+    """(best action among the allowed ones or None, how many are allowed). Ties go to right+A, then to the lowest index."""
+    n = int(np.count_nonzero(ok))
+    if n == 0:
+        return None, 0
+    v = np.where(ok, q, -np.inf)
+    a = int(v.argmax())
+    return (DEFAULT_ACTION if v[DEFAULT_ACTION] == v[a] else a), n
+
+
+def untried_action(n: np.ndarray, rng: np.random.Generator) -> int | None:
+    """An action with no visits (a random one if there are several), or None."""
+    left = np.flatnonzero(n == 0)
+    if len(left) == 0:
+        return None
+    return int(left[0] if len(left) == 1 else left[rng.integers(len(left))])
 
 
 class CellTable:
     def __init__(self) -> None:
         self.index: dict[int, int] = {}             # cell key -> cell number
         self.next_counts: dict[int, int] = {}       # sa<<32 | next cell -> count (non-terminal steps)
-        self.n = np.zeros(1024, dtype=np.int64)     # visits of sa (capacity; only [:2*cells] is used)
-        self.reward = np.zeros(1024)                # summed reward of sa
-        self.terminal = np.zeros(1024, dtype=np.int64)
+        self.n = np.zeros(512 * N_ACTIONS, dtype=np.int64)     # visits of sa (capacity; only [:N_ACTIONS*cells] is used)
+        self.reward = np.zeros(512 * N_ACTIONS)                # summed reward of sa
+        self.terminal = np.zeros(512 * N_ACTIONS, dtype=np.int64)
         self.q = np.zeros(0)                        # last solution, one value per sa known at that time
         self.solved = np.zeros(0, dtype=bool)       # sa had data at the last solve
 
@@ -31,7 +52,7 @@ class CellTable:
         s = self.index.get(key)
         if s is None:
             s = self.index[key] = len(self.index)
-            if 2 * s + 1 >= len(self.n):
+            if N_ACTIONS * (s + 1) > len(self.n):
                 for name in ("n", "reward", "terminal"):
                     old = getattr(self, name)
                     setattr(self, name, np.concatenate([old, np.zeros_like(old)]))
@@ -39,7 +60,7 @@ class CellTable:
 
     def add(self, s: int, action: int, reward: float, next_s: int | None) -> None:
         """Record one step; next_s=None means the episode ended there (value 0 afterwards)."""
-        sa = 2 * s + action
+        sa = N_ACTIONS * s + action
         self.n[sa] += 1
         self.reward[sa] += reward
         if next_s is None:
@@ -85,31 +106,27 @@ class CellTable:
     # -- using it -------------------------------------------------------------------------------
     def greedy(self, s: int | None) -> tuple[int | None, int]:
         """(best solved action of cell s or None, number of solved actions). Ties go to right+A."""
-        if s is None or 2 * s >= len(self.q):
+        if s is None or N_ACTIONS * s >= len(self.q):
             return None, 0
-        ok0, ok1 = bool(self.solved[2 * s]), bool(self.solved[2 * s + 1])
-        if ok0 and ok1:
-            return int(self.q[2 * s + 1] >= self.q[2 * s]), 2
-        if ok0 or ok1:
-            return int(ok1), 1
-        return None, 0
+        i = N_ACTIONS * s
+        return best_action(self.q[i:i + N_ACTIONS], self.solved[i:i + N_ACTIONS])
 
     def value(self, s: int | None) -> float | None:
         a, _ = self.greedy(s)
-        return None if a is None else float(self.q[2 * s + a])
+        return None if a is None else float(self.q[N_ACTIONS * s + a])
 
     def explore_action(self, s: int, eps: float, rng: np.random.Generator) -> int:
-        """Training: eps-random; else an untried action; else greedy where both values are solved.
+        """Training: eps-random; else an untried action; else greedy where all values are solved.
 
-        Random when both actions are untried, or when one was first tried after the last solve.
+        Random among the untried ones if there are several; random when an action was first tried after the last solve.
         """
         if rng.random() < eps:
             return int(rng.integers(N_ACTIONS))
-        tried0, tried1 = self.n[2 * s] > 0, self.n[2 * s + 1] > 0
-        if tried0 != tried1:
-            return int(tried0)
+        new = untried_action(self.n[N_ACTIONS * s:N_ACTIONS * (s + 1)], rng)
+        if new is not None:
+            return new
         a, n_solved = self.greedy(s)
-        return a if n_solved == 2 else int(rng.integers(N_ACTIONS))
+        return a if n_solved == N_ACTIONS else int(rng.integers(N_ACTIONS))
 
     # -- how much the cells hide ----------------------------------------------------------------
     def stats(self, min_visits: int = 10) -> dict:

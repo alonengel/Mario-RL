@@ -132,7 +132,7 @@ def load_checkpoint(path: str | Path, device: torch.device | str = "cpu", ppo_mo
                     label=label)
 
 
-OBS_SHAPES = {"pixels": (4, 84, 84), "grid": (4, 13, 16)}
+OBS_SHAPES = {"pixels": (4, 84, 84), "grid": (4, 13, 16), "color": (12, 84, 84)}
 
 
 def check_obs_type(path, obs_type: str, shape) -> str:
