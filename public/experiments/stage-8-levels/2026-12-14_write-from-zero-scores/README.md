@@ -8,6 +8,8 @@
 | Protocol | 30 episodes, seed 1000, eps 0.05, mixed start 0-30, 2,000-step cap; scored once |
 | Check | 1-1 replays the recorded games episode by episode for all three (`repro.csv`) |
 
+**Added 2026-12-20:** two more attempts are scored. The mean of the three is 2,765 on 1-1 and 783 (1.91 x random) on the test levels: `../2026-12-20_write-from-zero-three-attempts`.
+
 ## Results
 
 | Network | 1-1 | 1-1 dark sky | 1-2 | 1-3 | 7 test levels (x random, 2 buttons) |

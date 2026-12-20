@@ -92,7 +92,8 @@ C3_RUNS = tuple(f"c3_{arm}_s{s}" for arm in ("agent", "base", "random") for s in
 CZ = NETWORKS / "2026-12-14_j3z-write-from-zero"   # J3z: a network written from zero; hash = its SHA256SUMS.txt
 CZ_REFS = PROJECT / "runs" / "weight-editing" / "2026-12-13_c2-references"   # our hand-written hop and hazard
 CZ_FILES = {"wsp_zero": CZ / "attempt-z1" / "final-agent", "ref_hop": CZ_REFS / "final-hop",
-            "ref_hazard": CZ_REFS / "final-hazard"}
+            "ref_hazard": CZ_REFS / "final-hazard",
+            "wsp_zero_z2": CZ / "attempt-z2" / "final-agent", "wsp_zero_z3": CZ / "attempt-z3" / "final-agent"}   # J3z2, 2026-12-18
 # pinned sha256 for files without a SHA256SUMS.txt (fill family)
 # B4 hashes: taken 2026-12-10 from runs/stage-7-innovation/b4; that these are the recorded networks is confirmed by
 # the FILL_REPRO check below (b4_fine_s0 dark sky 1-1 == its recorded plain 1-1 episodes, episode-identical)
@@ -115,6 +116,8 @@ PINNED = {
     C3 / "c3_random_s101" / "checkpoint_final.pt": "666981648d457c4321487c1f13d8e5a706fc6aebfa5733cb5f322467fe04e7eb",
     C3 / "c3_random_s102" / "checkpoint_final.pt": "c72c56d22ec33a8575f916bd38e411604a834ef90de888bfac562c027ed07657",
     CZ_FILES["wsp_zero"] / "checkpoint_final.pt": "a3b9f72a21b9385ef0e01b3ca4683db233e61ad26cbc2059eb0d001a572b2174",
+    CZ_FILES["wsp_zero_z2"] / "checkpoint_final.pt": "04d3ffbf2b634c1486b55783a6e0b666c3ab3cce28e88c1c2e3287256aa11ab1",
+    CZ_FILES["wsp_zero_z3"] / "checkpoint_final.pt": "5e30afd1dc26820cd5fa9f617fb0a59b56a64fc1738abd629a4cb0545337e24a",
     CZ_FILES["ref_hop"] / "checkpoint_final.pt": "3da8124512cd8955709cf322983f313830634117426c15be60f8360a1acf7ce8",
     CZ_FILES["ref_hazard"] / "checkpoint_final.pt": "0776323c888977a8b3c8804f40c7ce5c648a7a149c132b5b396b23e0a8c6bfe3",
     B4 / "b4_fine_s0" / "table_final.npz": "1cca19d5d0dcd4691523d51dfd767480ac3e48e07de422e6a7c8368ff7502922",
@@ -262,7 +265,7 @@ def find_networks() -> list[dict]:
         nets.append({"family": "fill", "group": f"wsp_c3_{r.split('_')[1]}", "network": f"wsp_{r}", "kind": "ddqn",
                      "actions": "right2", **pinned_file(C3 / r / "checkpoint_final.pt")})
     for name, folder in CZ_FILES.items():   # weights written by hand, no training (object grid, reads RAM)
-        nets.append({"family": "fill", "group": name, "network": name, "kind": "ddqn", "actions": "right2",
+        nets.append({"family": "fill", "group": "wsp_zero" if name.startswith("wsp_zero") else name, "network": name, "kind": "ddqn", "actions": "right2",
                      **pinned_file(folder / "checkpoint_final.pt")})
     for s in range(3):   # B4 box solver, fine cells (falls back to medium, coarse, then right+A)
         nets.append({"family": "fill", "group": "b4_fine", "network": f"b4_fine_s{s}", "kind": "cells",
@@ -315,6 +318,9 @@ FILL_REPRO = [
       for r in C3_RUNS),
     {"network": "wsp_zero", "mode": "greedy", "condition": "plain", "level": "1-1", "nominal": 2908.3,
      "ref": COMMS / "2026-12-14_j3z-write-from-zero/attempt-z1/step3/final-agent/episodes.csv", "where": {}},
+    *({"network": f"wsp_zero_{z}", "mode": "greedy", "condition": "plain", "level": "1-1", "nominal": nom,
+       "ref": COMMS / f"2026-12-14_j3z-write-from-zero/attempt-{z}/step3/final-agent/episodes.csv", "where": {}}
+      for z, nom in (("z2", 2470.4), ("z3", 2915.5))),
     *({"network": f"ref_{k}", "mode": "greedy", "condition": "plain", "level": "1-1", "nominal": nom,
        "ref": PUBLIC / f"experiments/stage-7-innovation/2026-12-13_write-from-zero/references/{k}.csv", "where": {}}
       for k, nom in (("hop", 1038.4), ("hazard", 1891.1))),
