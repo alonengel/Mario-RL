@@ -29,8 +29,8 @@ command at the commit, upload the result, done.
 | J9-30 to J9-47 | The table solvers with 12 choices: box solver and downscaled picture, 18 runs, CPU only (one core each) | **Both.** Baruh's PC from 30 up, Alon's from 47 down | **done** (12-17), all 18 | `main`, commit `079b7fb` |
 | J9-48 to J9-62 | Table solvers with 12 choices on the encoder-decoder and DINOv2, 15 runs | **Baruh's PC only** (the input files are local) | **done** (12-17), all 15 | `main`, commit `079b7fb` |
 | J9w | Weight editing with 12 choices: 1 write-from-zero, 7 repair sessions (Claude tokens, CPU games) | Alon | **done** (12-18): 3 Opus and 5 Fable sessions; `o12-3` void, replaced by `o12-4` | `to-alon/2026-12-15T1830_j9w-weight-editing-all-buttons.md`, commit `8ae7a3a` |
-| J10 | Write from zero with Opus 5.5, 12 choices, third session (`zo12-3`; Claude tokens, CPU games) | Alon | **waiting for Alon's OK**; sessions 1 and 2 ran on Baruh's PC | `to-alon/2026-12-20T1730_j10-opus-from-zero-session-3.md`, commit `8ae7a3a` |
+| J10 | Write from zero with Opus 5.5, 12 choices, third session (`zo12-3`; Claude tokens, CPU games) | Alon | **closed** (12-21): sessions 1 and 2 pass; `zo12-3` to `zo12-6` void (safety filter), nothing more runs | `to-alon/2026-12-20T1730_j10-opus-from-zero-session-3.md`, commit `8ae7a3a` |
 
 **Both directions (from 12-10):** when Baruh's PC is idle, it takes short **open** jobs from Alon's side too (never J3). It claims them in `baruh/comms/to-compute/claim_<ID>.md` before starting. Alon's agent checks for a claim before it starts the same job.
 
-Updated: 2026-12-20. J10 is the only open job.
+Updated: 2026-12-21. No open job.
