@@ -35,7 +35,7 @@ from mario_common.run_io import git_commit, should_stop, utc_now, versions, writ
 from mario_common.snapshot import (SnapshotWriter, check_config, clear_stale_logs, config_hash, decide_resume,
                                    fsync_path, remove_snapshots, trajectory_config, truncate_logs)
 
-from .frontends import make_frontend
+from .frontends import make_frontend, obs_type_of
 from .solvers import ALGOS, load_table, make_table
 
 LEVELS = ("fine", "medium", "coarse")
@@ -53,7 +53,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="embed_tabular.train", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--out", default=os.environ.get("MARIO_OUT"))
-    p.add_argument("--frontend", required=True, help="downscale:H,W,L | fsq:<file.pt> | dino:<file.npz>")
+    p.add_argument("--frontend", required=True, help="downscale:H,W,L | fsq:<file.pt> | dino:<file.npz> | grid | code:<file.pt>")
     p.add_argument("--algo", choices=ALGOS, required=True)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--total-steps", type=int, default=1_000_000)
@@ -132,7 +132,7 @@ class Trainer:
             self.load(snap_dir)
         self.snapshot_due = False
         self.t0 = time.perf_counter() - self.state["wall"]
-        self.env = make_env(level="1-1")
+        self.env = make_env(level="1-1", obs_type=obs_type_of(self.frontend))
         self.logs = {name: MetricsWriter(out / name, cols) for name, cols in LOGS.items()}
 
     def save(self) -> None:
@@ -169,7 +169,7 @@ class Trainer:
         solved = [tb.before_eval() for tb in self.tables][0]
         solve_s = time.perf_counter() - t
         policy = EmbedPolicy(self.frontend, self.tables)
-        res = evaluate(policy, make_env_fn=lambda: make_env(level="1-1"), episodes=a.eval_episodes,
+        res = evaluate(policy, make_env_fn=lambda: make_env(level="1-1", obs_type=obs_type_of(self.frontend)), episodes=a.eval_episodes,
                        seed=a.eval_seed, eps=0.05, random_start_max=30, start_mode="mixed",
                        max_steps_per_episode=2000, on_episode_start=self.frontend.reset)
         agg = res["aggregate"]
@@ -268,7 +268,8 @@ class Trainer:
             "status": status, "stop_reason": stop_reason, "started_at": st["started_at"], "updated_at": utc_now(),
             "config": {"run": self.config, "config_hash": self.hash, "frontend": self.frontend.name,
                        "fallback": [*LEVELS, "right+A"],
-                       "env": {"id": "SuperMarioBros-1-1-v0", "actions": ACTIONS, "skip": 4, "obs": "grey 84x84 x4",
+                       "env": {"id": "SuperMarioBros-1-1-v0", "actions": ACTIONS, "skip": 4,
+                               "obs": "object map 13x16 x4" if obs_type_of(self.frontend) == "grid" else "grey 84x84 x4",
                                "reward": "gym-super-mario-bros 9.1.0 default"}},
             "git": git_commit(), "versions": versions(), "device": {"type": a.device}, "output_dir": str(self.out),
             "job": {k: os.environ[k] for k in ("MARIO_JOB", "MARIO_RUN_ID") if os.environ.get(k)},

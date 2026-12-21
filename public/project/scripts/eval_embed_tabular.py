@@ -52,13 +52,14 @@ def load(run: Path):
 
 
 def play(run: Path, cond: str, level: str, seed: int, episodes: int):
+    from embed_tabular.frontends import obs_type_of
     from embed_tabular.train import EmbedPolicy
     from innovation_eval.master_table import recolored_env
     from mario_common import evaluate
 
     fe, tables = load(run)
     pol = EmbedPolicy(fe, tables)
-    res = evaluate(pol, make_env_fn=lambda: recolored_env(cond, level, "pixels"), episodes=episodes, seed=seed,
+    res = evaluate(pol, make_env_fn=lambda: recolored_env(cond, level, obs_type_of(fe)), episodes=episodes, seed=seed,
                    eps=0.05, random_start_max=30, start_mode="mixed", max_steps_per_episode=2000,
                    on_episode_start=fe.reset)
     c = max(pol.calls, 1)

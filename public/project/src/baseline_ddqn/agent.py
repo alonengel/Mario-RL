@@ -72,6 +72,7 @@ class DDQNConfig:
     goal_gammas: str = ""     # split: one discount per goal
     danger_k: int = 0         # danger / random: look this many decisions ahead
     helper_weight: float = 0.0
+    encoder: str = ""         # SHA256 of the frozen encoder file (train.py --encoder); "" = the normal network
     td_loss: str = "smooth_l1"   # "smooth_l1" | "mse": the mean of a rare, large value is only learned with mse
 
     def to_dict(self) -> dict:
@@ -81,7 +82,7 @@ class DDQNConfig:
 
 
 UPGRADE_DEFAULTS = {"n_step": 1, "dueling": False, "obs_type": "pixels", "goals": "none", "goal_gammas": "",
-                    "danger_k": 0, "helper_weight": 0.0, "td_loss": "smooth_l1"}
+                    "danger_k": 0, "helper_weight": 0.0, "td_loss": "smooth_l1", "encoder": ""}
 
 
 class ReplayBuffer:
@@ -192,7 +193,7 @@ class DDQNAgent:
         if int(config.n_step) < 1:
             raise ValueError(f"n_step must be >= 1, got {config.n_step}")
         self.net = MarioNet(self.state_dim, self.n_actions, fast_layers=config.fast_layers,
-                            dueling=config.dueling).float().to(device)
+                            dueling=config.dueling, code=bool(config.encoder)).float().to(device)
         adam_kwargs = {"fused": True} if (config.fused_adam and device.type == "cuda") else {}
         self.optimizer = torch.optim.Adam(self.net.online.parameters(), lr=config.lr, **adam_kwargs)
         self.loss_fn = {"smooth_l1": torch.nn.SmoothL1Loss, "mse": torch.nn.MSELoss}[config.td_loss]()

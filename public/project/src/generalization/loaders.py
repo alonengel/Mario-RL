@@ -186,6 +186,10 @@ def load_ddqn(path: str | Path, device: torch.device | str = "cpu", label: str |
     if bool(config.get("dueling", False)) != dueling_from_keys:
         raise ValueError(f"{path}: config dueling={config.get('dueling', False)} but the weights "
                          f"{'have' if dueling_from_keys else 'do not have'} a dueling head")
+    code_from_keys = "online.0.code_mean" in state  # train.py --encoder: the frozen code is inside the checkpoint
+    if bool(config.get("encoder")) != code_from_keys:
+        raise ValueError(f"{path}: config encoder={config.get('encoder')!r} but the weights "
+                         f"{'have' if code_from_keys else 'do not have'} a frozen state code")
     # the last weight is the Q head's (or, dueling, the advantage stream's) output layer: n_actions rows
     head = [k for k in state if k.startswith("online.") and k.endswith(".weight")][-1]
     n_from_weights = int(state[head].shape[0])
@@ -196,7 +200,8 @@ def load_ddqn(path: str | Path, device: torch.device | str = "cpu", label: str |
     if int(n_actions) != N_ACTIONS:
         raise ValueError(f"{path}: trained with {n_actions} actions, make_env has {N_ACTIONS}")
 
-    net = MarioNet(state_dim, int(n_actions), fast_layers=fast_from_keys, dueling=dueling_from_keys).float().to(device)
+    net = MarioNet(state_dim, int(n_actions), fast_layers=fast_from_keys, dueling=dueling_from_keys,
+                   code=code_from_keys).float().to(device)
     net.load_state_dict(state)
     net.eval()
 

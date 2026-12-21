@@ -97,6 +97,7 @@ from mario_common import EVAL_COLUMNS, START_MODES, MetricsWriter, aggregate, ev
 from mario_common.cpu import keep_on_fast_cores, set_torch_threads
 from mario_common.episode_stats import EPISODE_STAT_COLUMNS, EpisodeTracker
 from mario_common.hacking import flag_run
+from state_encoder.models import file_sha256, load_encoder_file
 from mario_common.init_from import describe as describe_init, init_ddqn
 from mario_common.run_io import git_commit, set_seeds, utc_now, versions, write_summary
 from mario_common.train_perturb import TRAIN_START_MODES, StickyActions, TrainStarts
@@ -213,6 +214,8 @@ def parse_args(argv=None) -> argparse.Namespace:
     w.add_argument("--danger-k", type=int, default=0, help="--goals danger/random: how many decisions ahead")
     w.add_argument("--helper-weight", type=float, default=0.0, help="--goals danger/random: weight of the helper's loss")
     p.add_argument("--td-loss", choices=("smooth_l1", "mse"), default="smooth_l1", help="the DDQN loss; with --goals split, of every goal")
+    p.add_argument("--encoder", default=None, metavar="PATH", help="encoder file (scripts/train_encoder.py): learn from "
+                   "its frozen 32-number code, as ppo_sb3.train --encoder does (default: off)")
     p.add_argument("--init-from", default=None, metavar="PATH",
                    help="start from the network in this DDQN checkpoint (online and target), with a fresh optimizer "
                         "and epsilon from --eps-start (mario_common.init_from; default: off)")
@@ -245,6 +248,10 @@ def parse_args(argv=None) -> argparse.Namespace:
         p.error("--aug shift is a pixel augmentation; it cannot be used with --obs-type grid")
     if a.init_from is not None and not Path(a.init_from).is_file():
         p.error(f"--init-from: no such file: {a.init_from}")
+    if a.encoder is not None and not Path(a.encoder).is_file():
+        p.error(f"--encoder: no such file: {a.encoder}")
+    if a.encoder is not None and (a.obs_type != "pixels" or a.fast_layers or a.init_from or a.goals != "none"):
+        p.error("--encoder takes pixels, and no --fast-layers, --init-from or --goals")
     if a.n_step < 1:
         p.error("--n-step must be >= 1")
     if a.goals != "none" and (a.obs_type != "grid" or not a.dueling or a.n_step < 2 or a.reward != "default"
@@ -382,7 +389,7 @@ def episode_reset_seed(seed: int, episode: int) -> int:
 
 # trajectory-irrelevant args: excluded from the resume config hash (mario_common.snapshot)
 # (init_from: the path does not matter, the file's SHA256 does; main() adds it to the hash when set)
-HASH_EXCLUDE = ("print_every", "stop_check_every", "save_every", "save_at_eval", "init_from")
+HASH_EXCLUDE = ("print_every", "stop_check_every", "save_every", "save_at_eval", "init_from", "encoder")
 # stage-6 args and their defaults: left out of the resume hash while at the default, so a default
 # run keeps the hash of the code before them (and can resume a snapshot written by it)
 NOVELTY_DEFAULTS = {"aug": "none", "aug_pad": 4, "train_start_mode": "none", "train_random_start_max": 30,
@@ -390,6 +397,7 @@ NOVELTY_DEFAULTS = {"aug": "none", "aug_pad": 4, "train_start_mode": "none", "tr
                     "n_step": 1, "dueling": False,  # + the course L09 upgrades, same rule
                     "obs_type": "pixels",  # + the stage-7 observation, same rule
                     "init_from": None,     # + starting weights, same rule
+                    "encoder": None,       # + the frozen code: its SHA256 is in the agent config, which is hashed
                     "goals": "none", "goal_gammas": "", "danger_k": 0, "helper_weight": 0.0,
                     "td_loss": "smooth_l1"}  # + separate goals, same rule
 
@@ -440,7 +448,8 @@ def main(argv=None) -> int:
                      eps_schedule=args.eps_schedule, eps_linear_steps=eps_linear_steps,
                      fast_layers=args.fast_layers, fused_adam=args.fused_adam,
                      n_step=args.n_step, dueling=args.dueling, obs_type=args.obs_type, goals=args.goals,
-                     goal_gammas=args.goal_gammas, danger_k=args.danger_k, helper_weight=args.helper_weight, td_loss=args.td_loss)
+                     goal_gammas=args.goal_gammas, danger_k=args.danger_k, helper_weight=args.helper_weight, td_loss=args.td_loss,
+                     encoder=file_sha256(args.encoder) if args.encoder else "")
 
     variant, shaping_cfg = resolve_reward_args(args)
     # --reward default: a passthrough, step-for-step identical to env.make_env (shaping.selfcheck)
@@ -450,6 +459,10 @@ def main(argv=None) -> int:
     meter = PartsMeter() if args.goals != "none" else None
     agent = (GoalAgent if meter else DDQNAgent)(state_dim, env.action_space.n, cfg, device, seed=args.seed)
     init_info = describe_init(args.init_from) if args.init_from is not None else None
+    if args.encoder:
+        blob = load_encoder_file(args.encoder)
+        agent.net.online[0].load(blob)
+        agent.net.sync_target()
     if init_info and mode != "resume":  # a resume takes its weights from the snapshot
         init_ddqn(agent.net, args.init_from)
     # stage 6 (all None by default: nothing is built, no RNG is touched)
