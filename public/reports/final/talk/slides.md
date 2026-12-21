@@ -50,6 +50,7 @@ PC in `A:\mario-rl\runs\talk\clips\`; copy them next to the deck and onto a USB 
 | `ppo12.mp4` | the same agent on 1-2, dies at 179 | 2 s | 8 |
 | `fable.mp4` | the DDQN repaired by a language model, reaches 1,531 | 15 s | 12 (optional) |
 | `zero.mp4` | the network written from zero, reaches the flag | 36 s | 13 |
+| `b12warp.mp4` | the first Opus network, takes the warp pipe, reaches the flag | 21 s | 13 (optional) |
 
 ---
 
@@ -293,15 +294,15 @@ decisions change. Limits: one starting network, one level, the same 30 games. On
 
 - With 12 buttons, Opus 5.5 (2 attempts) takes the **warp pipe**: 57 of 60 games reach the flag
 
-**Figure:** clip `zero.mp4`. Optional: a clip of the warp pipe (still to be recorded).
+**Figure:** clip `zero.mp4`. Optional: `b12warp.mp4`, the warp pipe (21 s; if both are too long, show only the pipe).
 
 **Speaker notes:** Talk over the clip. Inside are readable rules, such as "edge of a pit ahead: press jump". All attempts beat the bar we had fixed
 before: our three rules. Say the limits out loud: the model was told the rules of the game and knows Mario already. The warp pipe shows it best: one of the two
 Opus sessions wrote down where the pipe is and where it leads before it had seen a single game; the other planned it after its first 30 games. Fable's one attempt with
-12 buttons did not use it: 21 of 30. On new levels the order turns around: Fable 609, Opus 511, random 285.
+12 buttons did not use it: 21 of 30. If asked: a third Opus session was planned, but the model's own safety filter stopped it, and three more tries, before they wrote anything. On new levels the order turns around: Fable 609, Opus 511, random 285.
 
 **Source:** report table "Networks that read the object map"; records `stage-8-levels/2026-12-20_write-from-zero-three-attempts`,
-`2026-12-18_fable-twelve-buttons`. [[TBD: third Opus attempt]]
+`2026-12-18_fable-twelve-buttons`, `2026-12-21_opus-write-from-zero`.
 
 ---
 

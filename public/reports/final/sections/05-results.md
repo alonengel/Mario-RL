@@ -300,13 +300,13 @@ Table: Networks that read the object map (30 games per level and network). "New 
 | Random play | 12 | 561 | 285 |
 
 <!-- src: experiments/stage-8-levels/2026-12-20_write-from-zero-three-attempts (2908.3 / 2470.4 / 2915.5; 849 / 748 / 752), 2026-12-18_fable-twelve-buttons,
-2026-12-17_all-twelve-buttons; Opus: 3066.0 and 2994.0, new levels 504.0 and 518.4 (runs/weight-editing/2026-12-17_write-from-zero-opus, record not merged yet) -->
+2026-12-17_all-twelve-buttons; Opus: 3066.0 and 2994.0, new levels 504.0 and 518.4 (2026-12-21_opus-write-from-zero) -->
 
-All six attempts beat the bar (1891 with 2 actions, 1807 with 12) by more than two standard errors. The Fable networks with 2 actions finish 65 of 90 games, the
+All six finished attempts beat the bar (1891 with 2 actions, 1807 with 12) by more than two standard errors. The Fable networks with 2 actions finish 65 of 90 games, the
 Opus networks 57 of 60. The Opus networks use the button "down" to enter a pipe that
 skips about half of the level. One session wrote down where this pipe is and where it leads before it had seen a game, so the model knew the level from its own training; the other
 planned it after its first 30 games. Our trained agents had no such knowledge.
-[[TBD: third Opus attempt]]
+A planned third Opus session was stopped by the model's own safety filter before it wrote anything, and so were three more tries.
 
 **All 12 actions.** We trained our main agents again with the environment's full list of 12 button choices. There is no general gain: on 1-1 the 3-step DDQN rose from 1471 to 2349,
 the map DDQN from 2264 to 2651 and six-level PPO from 1616 to 1971, but most others scored lower. On new levels the map agent trained on 22 levels stays our best trained agent (693, against 658 with 7 actions). For scale,
