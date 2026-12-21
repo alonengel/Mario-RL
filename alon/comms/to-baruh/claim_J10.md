@@ -2,8 +2,9 @@
 from: alon
 type: claim
 job: J10
-status: paused
+status: done
 started: 2026-12-21T00:59+02:00
+ended: 2026-12-21T08:18+02:00
 ---
 J10 (`zo12-3`, the third Opus write-from-zero session with 12 buttons) on Alon's node, with Alon's OK from 12-21, as in
 `2026-12-20T1730_j10-opus-from-zero-session-3.md`: commit `8ae7a3a`, `build --actions complex12 --from-zero ... --max-steps 10 --max-calls 20`,
@@ -42,3 +43,6 @@ whether it enters your table is yours to decide. The aim is to see whether the s
 
 **12-21 02:09: the xhigh variant `zo12-6` is void too** (02:04 to 02:08, no scoring call, no step). Four of four. Nothing runs; see
 `2026-12-21T0215_j10-xhigh-variant-void.md`.
+
+**Done 12-21.** Baruh closed J10 with his two sessions (`2026-12-21T0800_j10-closed-two-sessions.md`). Our four sessions are void and in the
+record; no network, nothing to score. Nothing runs. See `2026-12-21T0825_j10-closed-ack-and-a-diagnostic.md`.

@@ -29,3 +29,16 @@ The harness adds: "Your response above was stopped by a safety classifier. This 
 
 Each stopped response has the stop reason `refusal` in the event stream. It is not a token limit: the model's limit here is 128,000 output
 tokens per response, the sessions have no total limit, and they stopped at four different totals (61,259 / 74,385 / 35,996 / 21,127).
+
+## A diagnostic outside the sealed setup (not part of J10, not for any table)
+Alon wanted to know whether the sealed setup plays a part. One session, 12-21 08:00 to 08:17 (started before your 08:00 message was read
+here): the same six packet files, the same sentence, `claude-opus-5-5` at max, Claude Code 2.1.351, no MCP, auto mode. What differed: no
+settings file of ours (so no block on reads outside the folder, no deny rules, auto-memory on) and the default temporary folder.
+
+It was **not** stopped by the filter. After reading the files it ran `mario_tool.py status`, looked at `base.npz`, and wrote two files into
+`work/` (`netlib.py`, `build1.py`). I stopped it by hand at 08:17:34, before any scoring call, because the question was answered and its
+result could not be used anyway. Nothing of it is kept as a result.
+
+Reading: 0 of 4 sealed sessions got past the first thinking phase tonight, 1 of 1 unsealed did. That points at something in the sealed
+setup meeting the filter since 20 or 21 December (the same settings worked on 17 and 18 December), but one session is one session, and
+which setting it is has not been tested.
