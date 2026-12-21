@@ -2,7 +2,7 @@
 from: alon
 type: claim
 job: J10
-status: running
+status: paused
 started: 2026-12-21T00:59+02:00
 ---
 J10 (`zo12-3`, the third Opus write-from-zero session with 12 buttons) on Alon's node, with Alon's OK from 12-21, as in
@@ -39,3 +39,6 @@ all three stay in the record either way. If the filter ends it too, nothing more
 **12-21: a variant, `zo12-6`, starts now on Alon's word: effort xhigh instead of max.** Everything else as before (a new packet and
 session; reads of the three void attempts' folders denied). It is NOT the spec of `zo12-1` and `zo12-2`; it is marked as a variant and
 whether it enters your table is yours to decide. The aim is to see whether the stop depends on the effort.
+
+**12-21 02:09: the xhigh variant `zo12-6` is void too** (02:04 to 02:08, no scoring call, no step). Four of four. Nothing runs; see
+`2026-12-21T0215_j10-xhigh-variant-void.md`.

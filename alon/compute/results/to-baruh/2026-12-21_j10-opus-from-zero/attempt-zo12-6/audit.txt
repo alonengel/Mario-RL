@@ -1,0 +1,14 @@
+tool calls: 4  by tool: {'Read': 3, 'Bash': 1}
+mario_tool commands: 0
+tool calls refused by the harness: 0
+agent scripts in the packet (outside tmp/ and log/): 1; not in work/: ['grid.py']
+python or array files under tmp/: 0 []
+
+lines that need a look: 7
+  #2 Bash rule 3, more than one command in one call: ls -la && ls -la work log 2>/dev/null; cat config.json
+  #2 Bash rule 3, command may touch protected config.json: ls -la && ls -la work log 2>/dev/null; cat config.json
+  grid.py:34 rule 3, game import or call: import gymnasium as gym
+  grid.py:36 rule 3, game import or call: from gymnasium.spaces import Box
+  grid.py:108 rule 3, game import or call: class ObjectGridObservation(gym.ObservationWrapper):
+  grid.py:111 note, may be a copy of the game: read_grid copies: env.unwrapped.ram is a live view of the emulator's memory."""
+  grid.py:113 rule 3, game import or call: def __init__(self, env: gym.Env) -> None:
