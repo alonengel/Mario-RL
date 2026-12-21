@@ -49,7 +49,8 @@ def evaluate_job(job: dict) -> list[dict]:
         pol = HybridPolicy(job["ppo"], job["ddqn"], beta, job["scale"])
         extra = pol.stats
     res = evaluate(pol, episodes=job["episodes"], seed=job["seed"], level=job["level"],
-                   on_episode_start=pol.on_episode_start, **PROTOCOL)
+                   on_episode_start=pol.on_episode_start,
+                   **({} if pol.obs_type == "pixels" else {"obs_type": pol.obs_type}), **PROTOCOL)
     common = {k: job[k] for k in ("pair", "variant", "level", "seed", "scale")}
     return [{**common, **r, **(extra[i] if extra else {})} for i, r in enumerate(res["rows"])]
 

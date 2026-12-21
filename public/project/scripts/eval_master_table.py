@@ -70,6 +70,10 @@ J3 = NETWORKS / "2026-12-09_j3-weight-editing-rebuilt"   # rebuilt from base + e
 B12 = PROJECT / "runs" / "j9-twelve-buttons"   # J9: one folder per run, <group>_s<seed>
 B12_HYBRID = PROJECT / "runs" / "j9-scores" / "hybrid" / "chosen_beta.json"   # eval_hybrid.py --actions complex12
 B12_PAIRS = PROJECT / "node-networks" / "b12-pairs"
+B12_HYBRID_GRID = PROJECT / "runs" / "j9-scores" / "hybrid-grid" / "chosen_beta.json"   # the same with the map: ppo-grid-nr + ddqn-grid-n3duel
+B12_PAIRS_GRID = PROJECT / "node-networks" / "b12-pairs-grid"
+B12_RULES = PROJECT / "runs/weight-editing/2026-12-15_c2-references-b12/final-hazard/checkpoint_final.pt"   # our own three rules, by hand
+B12_RULES_SHA = "4f42b1e381bce5a52b01409a689c6bb16dfaa17fc4a6e7ce5b1734a91df81b06"
 B12_AI = PROJECT / "node-networks" / "b12-ai"       # J9w: the final networks of the AI repair sessions, 12 buttons
 B12_OPUS = {"o12-1": "16e693b3e579057aca6b15dba9999151234d026329a8a924d2863a036bf8c31a",   # release j9w-opus-networks-b12
             "o12-2": "dc955c23ad9e80627559ba882f2fdb0b5e8b3879ffb8935032806831f21b4038",   # (o12-3 is void: no edit)
@@ -197,6 +201,21 @@ def b12_networks() -> list[dict]:
         if net["path"]:
             nets.append({"family": "b12", "group": group, "network": f"wsp-{a}-b12", "kind": "ddqn",
                          "actions": "complex12", **net, "info": "verified (pinned sha256)"})
+    rules = plain_file(B12_RULES)
+    if rules["path"]:
+        if rules["sha256"] != B12_RULES_SHA:
+            raise ValueError(f"{B12_RULES}: sha256 {rules['sha256']} != {B12_RULES_SHA}")
+        nets.append({"family": "b12", "group": "rules-grid-b12", "network": "rules-grid-b12", "kind": "ddqn", "actions": "complex12",
+                     **rules, "info": "verified (pinned sha256)"})
+    if B12_HYBRID_GRID.is_file():
+        chosen = json.loads(B12_HYBRID_GRID.read_text(encoding="utf-8"))
+        for s in range(3):
+            ppo, ppo_sha = find_network(B12_PAIRS_GRID, f"j9/ppo-grid-nr-b12_s{s}")
+            ddqn, ddqn_sha = find_network(B12_PAIRS_GRID, f"j9/ddqn-grid-n3duel-b12_s{s}")
+            if ppo and ddqn:
+                nets.append({"family": "b12", "group": "hybrid-grid-b12", "network": f"hybrid-grid-b12_s{s}", "kind": "hybrid",
+                             "actions": "complex12", "path": ppo, "ddqn": ddqn, "scale": chosen["scales"][f"b12s{s}"],
+                             "beta": chosen["beta"], "sha256": f"{ppo_sha}+{ddqn_sha}", "info": "verified (SHA256SUMS.txt)"})
     if B12_HYBRID.is_file():      # the DDQN + PPO pairs, with the beta and scales eval_hybrid.py chose on seed 2000
         chosen = json.loads(B12_HYBRID.read_text(encoding="utf-8"))
         for s in range(3):
@@ -479,7 +498,7 @@ def evaluate_job(job: dict) -> list[dict]:
             from innovation_eval.hybrid import HybridPolicy
 
             pol = HybridPolicy(job["path"], job["ddqn"], job["beta"], job["scale"])
-            obs_type, extra = "pixels", pol.stats
+            obs_type, extra = pol.obs_type, pol.stats
         else:
             from generalization.loaders import load_checkpoint
 
