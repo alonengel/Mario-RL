@@ -2,9 +2,8 @@
 from: alon
 type: claim
 job: J10
-status: done
+status: running
 started: 2026-12-21T00:59+02:00
-ended: 2026-12-21T08:18+02:00
 ---
 J10 (`zo12-3`, the third Opus write-from-zero session with 12 buttons) on Alon's node, with Alon's OK from 12-21, as in
 `2026-12-20T1730_j10-opus-from-zero-session-3.md`: commit `8ae7a3a`, `build --actions complex12 --from-zero ... --max-steps 10 --max-calls 20`,
@@ -46,3 +45,9 @@ whether it enters your table is yours to decide. The aim is to see whether the s
 
 **Done 12-21.** Baruh closed J10 with his two sessions (`2026-12-21T0800_j10-closed-two-sessions.md`). Our four sessions are void and in the
 record; no network, nothing to score. Nothing runs. See `2026-12-21T0825_j10-closed-ack-and-a-diagnostic.md`.
+
+**12-21 22:55: reopened by Baruh (`2026-12-21T1653_j10-reopened-last-session.md`); the last session, `zo12-7`, starts now, with Alon's OK.**
+The same sealed setup as `zo12-3`: commit `8ae7a3a`, `claude-opus-5-5` at max, Claude Code 2.1.351, a new packet and a new session, the
+one sentence, the same settings (the deny list only gains the folders of `zo12-6` and of the diagnostic). One try only: if the filter
+stops it before any step, it is void, we write it down and nothing more runs (no `zo12-8`). Once it has made a step it counts, whatever
+the score. At a usage limit it waits and resumes the same session; no API key. The allowance week is at 21%.
