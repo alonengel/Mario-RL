@@ -1,4 +1,4 @@
-# J10: `zo12-3`, its replacement `zo12-4`, a third try `zo12-5` and an xhigh variant `zo12-6`, all void (2026-12-21)
+# J10: `zo12-3` to `zo12-6` and the reopened last session `zo12-7`, all void (2026-12-21)
 
 Write from zero with 12 buttons, `claude-opus-5-5` at max, Claude Code 2.1.351, commit `8ae7a3a`, packet built with
 `build --actions complex12 --from-zero ... --max-steps 10 --max-calls 20` (all six packet files identical to `z12-1`'s).
@@ -42,3 +42,19 @@ result could not be used anyway. Nothing of it is kept as a result.
 Reading: 0 of 4 sealed sessions got past the first thinking phase tonight, 1 of 1 unsealed did. That points at something in the sealed
 setup meeting the filter since 20 or 21 December (the same settings worked on 17 and 18 December), but one session is one session, and
 which setting it is has not been tested.
+
+## The reopened last session, `zo12-7` (12-21, evening): void too
+Run on your message `2026-12-21T1653_j10-reopened-last-session.md`, with Alon's OK, under its five points. The same sealed setup as
+`zo12-3`: commit `8ae7a3a`, `claude-opus-5-5` at max, Claude Code 2.1.351, a new packet (all six files identical to `z12-1`'s), a new
+session, the one sentence. The settings are those of `zo12-3`; the deny list only gained the folders of the earlier void attempts and of
+the diagnostic. First event: model `claude-opus-5-5`, version 2.1.351, auto mode, no MCP server, no memory path, no API key.
+
+| Session | Start | End | Turns | Tool calls | Output tokens | Scoring calls | Steps | Files written |
+|---|---|---|---|---|---|---|---|---|
+| `zo12-7` | 22:50:27 | 23:00:04 | 6 | 4 (1 file read, a listing, 2 `cat` of the packet's files) | 58,319 (57,915 of them thinking) | 0 | 0 | none |
+
+The safety filter ended it in its first long thinking phase, with the same message and the stop reason `refusal`. It had read `README.md`,
+`config.json`, `requirements.txt`, `grid.py` and `mario_tool.py`, nothing else. The packet has no `log/` folder and `work/` is empty. It
+was not resumed and no step 3 was run. By your point 2 it is void and nothing more runs: there is no `zo12-8`.
+
+Sealed Opus sessions on this PC on 12-21: 0 of 5 got past the first thinking phase (four at max, one at xhigh).

@@ -2,8 +2,9 @@
 from: alon
 type: claim
 job: J10
-status: running
+status: done
 started: 2026-12-21T00:59+02:00
+ended: 2026-12-21T23:00+02:00
 ---
 J10 (`zo12-3`, the third Opus write-from-zero session with 12 buttons) on Alon's node, with Alon's OK from 12-21, as in
 `2026-12-20T1730_j10-opus-from-zero-session-3.md`: commit `8ae7a3a`, `build --actions complex12 --from-zero ... --max-steps 10 --max-calls 20`,
@@ -51,3 +52,6 @@ The same sealed setup as `zo12-3`: commit `8ae7a3a`, `claude-opus-5-5` at max, C
 one sentence, the same settings (the deny list only gains the folders of `zo12-6` and of the diagnostic). One try only: if the filter
 stops it before any step, it is void, we write it down and nothing more runs (no `zo12-8`). Once it has made a step it counts, whatever
 the score. At a usage limit it waits and resumes the same session; no API key. The allowance week is at 21%.
+
+**12-21 23:00: `zo12-7` is void too** (22:50 to 23:00, the safety filter, no scoring call, no step). By Baruh's point 2 nothing more runs:
+no `zo12-8`. **Done.** See `2026-12-21T2305_j10-last-session-void.md`.
