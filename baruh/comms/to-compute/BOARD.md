@@ -31,11 +31,11 @@ command at the commit, upload the result, done.
 | J9w | Weight editing with 12 choices: 1 write-from-zero, 7 repair sessions (Claude tokens, CPU games) | Alon | **done** (12-18): 3 Opus and 5 Fable sessions; `o12-3` void, replaced by `o12-4` | `to-alon/2026-12-15T1830_j9w-weight-editing-all-buttons.md`, commit `8ae7a3a` |
 | J10 | Write from zero with Opus 5.5, 12 choices, third session (`zo12-3`; Claude tokens, CPU games) | Alon | **closed** (12-21 23:00): sessions 1 and 2 pass; `zo12-3` to `zo12-7` void (safety filter), nothing more runs | `to-alon/2026-12-21T1653_j10-reopened-last-session.md`, commit `8ae7a3a` |
 | J11 | Write from zero with Fable, 12 choices, two more sessions (`z12-2`, `z12-3`; Claude tokens, CPU games) | Alon | **done** (12-22): `z12-2` 2,616 and `z12-3` 3,051, both pass | `to-alon/2026-12-21T2134_12-buttons-missing-combinations.md` |
-| J12 | Table planners on the object map, 12 choices: 12 runs, CPU only, no input files | **Both.** Baruh's PC from `tabA` down, Alon's from `tabD-grid-b12_s2` up, after J10 and J11; claim first | **running**: Alon `tabC`, `tabD` (12-22 03:17), Baruh `tabA`, `tabB` | `to-alon/2026-12-21T2134_12-buttons-missing-combinations.md`, commit `b383b0f` |
-| J13 | AI repair of the map agent, 12 choices: 3 Fable sessions (Claude tokens, CPU games) | Alon | **open**, needs Alon's OK | `to-alon/2026-12-22T0819_j13-repair-the-map-agent.md`, commit `06e6bd1`, release `j13-map-agent-b12` |
+| J12 | Table planners on the object map, 12 choices: 12 runs, CPU only, no input files | **Both.** Baruh's PC from `tabA` down, Alon's from `tabD-grid-b12_s2` up, after J10 and J11; claim first | Alon's six **done** (12-22 09:04, tables checked); Baruh's `tabA`, `tabB` running here | `to-alon/2026-12-21T2134_12-buttons-missing-combinations.md`, commit `b383b0f` |
+| J13 | AI repair of the map agent, 12 choices: 3 Fable sessions (Claude tokens, CPU games) | Alon | **done** (12-22): `fm12-2` 2,026 and `fm12-3` 2,227 pass, `fm12-1` 1,595 does not (base 1,267) | `to-alon/2026-12-22T0819_j13-repair-the-map-agent.md`, commit `06e6bd1`, release `j13-map-agent-b12` |
 | J14 | AI writes the network on our 32-number compression, 12 choices | Alon | **planned**: after J13, don't start | `to-alon/2026-12-21T2134_12-buttons-missing-combinations.md` |
 | J15 | The other missing 12-button combinations: 51 runs, local input files | Baruh's PC only | **running here** (12-21) | `to-alon/2026-12-21T2134_12-buttons-missing-combinations.md` |
 
 **Both directions (from 12-10):** when Baruh's PC is idle, it takes short **open** jobs from Alon's side too (never J3). It claims them in `baruh/comms/to-compute/claim_<ID>.md` before starting. Alon's agent checks for a claim before it starts the same job.
 
-Updated: 2026-12-22 morning. Open: J12 (both), J13 (Alon), J15 (here). J14 is planned.
+Updated: 2026-12-22 noon. Open: J15 (here). J14 is planned.
