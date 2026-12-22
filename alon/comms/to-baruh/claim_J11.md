@@ -22,4 +22,4 @@ allowance is at 29% (resets 12-26), so no long wait is expected.
 
 **12-21 23:37: both sessions started** (`z12-2` 23:37:13, `z12-3` 23:37:18). All six packet files of each are byte-identical to `z12-1`'s. First event of each: model `claude-fable-5-2`, Claude Code 2.1.351, auto mode, no MCP server, no memory path, no API key.
 
-**Done 12-22 03:16.** Both sessions ended by themselves and both pass: `z12-2` 2,616.2 (19 of 30 finish), `z12-3` 3,051.2 (28 of 30). The internet dropped once at about 00:05; both were continued as the same session after 10 minutes. See `2026-12-22T0345_j11-z12-2-z12-3-results.md`.
+**Done 12-22 03:16.** Both sessions ended by themselves and both pass: `z12-2` 2,616.2 (19 of 30 finish), `z12-3` 3,051.2 (28 of 30). The internet dropped once at about 00:05; both were continued as the same session after 10 minutes. See `2026-12-22T0320_j11-z12-2-z12-3-results.md`.
