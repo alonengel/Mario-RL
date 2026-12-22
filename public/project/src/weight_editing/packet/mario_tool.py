@@ -27,6 +27,7 @@ CONFIG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
 LEVEL, SEED, EPS, START_MAX, MAX_STEPS = "1-1", 3000, 0.05, 30, 2000
 EPISODES = CONFIG["episodes"]
 GRID = CONFIG.get("obs") == "grid"  # the input is a (4, 13, 16) map of the screen instead of pictures
+CODE = CONFIG.get("obs") == "code"  # pictures -> a fixed compression model -> 32 numbers -> the network
 NOOP = -1
 BUTTONS = CONFIG.get("buttons", [["right"], ["right", "A"]])  # one entry per action
 N_ACTIONS = len(BUTTONS)
@@ -138,6 +139,14 @@ def forward(w: dict, x):
     import torch
     import torch.nn.functional as F
 
+    if CODE:  # the fixed compression model (arrays "0.*"), then the network (1, 3, 5)
+        x = x.float().div_(255.0)
+        for i, stride in ((0, 4), (2, 2), (4, 1)):
+            x = F.relu(F.conv2d(x, w[f"0.enc_{i}_weight"], w[f"0.enc_{i}_bias"], stride=stride))
+        code = (F.linear(x.flatten(1), w["0.enc_7_weight"], w["0.enc_7_bias"]) - w["0.code_mean"]) / w["0.code_std"]
+        h1 = F.relu(F.linear(code, w["1.weight"], w["1.bias"]))
+        h3 = F.relu(F.linear(h1, w["3.weight"], w["3.bias"]))
+        return F.linear(h3, w["5.weight"], w["5.bias"]), torch.cat([code, h1, h3], dim=1)
     if GRID:
         x = (x.unsqueeze(2) == torch.arange(4, dtype=x.dtype).view(1, 1, -1, 1, 1)).float().flatten(1, 2)  # one-hot
         x = F.relu(F.conv2d(x, w["1.weight"], w["1.bias"], padding=1))
@@ -254,7 +263,7 @@ def play(w: dict, kind: str) -> dict:
                 action = int(rng.integers(N_ACTIONS)) if rand else int(q.argmax(dim=1).item())
                 for key, v in (("episode", ep), ("step", length), ("x_before", x), ("q", q[0].numpy()),
                                ("action", action), ("random", rand),
-                               ("hidden", hidden[0].numpy().astype(np.float32 if GRID else np.float16)), ("picture", obs[-1].copy())):
+                               ("hidden", hidden[0].numpy().astype(np.float32 if GRID or CODE else np.float16)), ("picture", obs[-1].copy())):
                     trace[key].append(v)
                 obs, _, term, trunc, info = env.step(action)
                 length, x = length + 1, int(info["x_pos"])

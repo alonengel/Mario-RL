@@ -24,7 +24,7 @@ import torch
 
 import action_set
 
-from .common import (DEV_SEED, evaluate_checkpoint, is_zero, load_tool, read_attempt, read_manifest, sha256, to_checkpoint,
+from .common import (DEV_SEED, evaluate_checkpoint, frozen, is_zero, load_tool, read_attempt, read_manifest, sha256, to_checkpoint,
                      write_json)
 
 
@@ -54,6 +54,10 @@ def random_edit(base: dict, diff: dict, rng: np.random.Generator) -> dict:
 def structured_edit(base: dict, agent: dict, rng: np.random.Generator) -> dict:
     """The agent's changes on randomly chosen units: one shuffle of the hidden units shared by the layers around
     them, one of the input features, the actions shuffled, and a random sign per hidden unit."""
+    if is_zero(base) and "0.code_mean" in base:  # write from zero on our code (J14): the network reads the wrong numbers
+        new = {k: v.copy() for k, v in agent.items()}
+        new["1.weight"] = np.ascontiguousarray(agent["1.weight"][:, rng.permutation(agent["1.weight"].shape[1])])
+        return new
     if is_zero(base):  # write from zero
         new, places, cells = {k: v.copy() for k, v in agent.items()}, rng.permutation(9), rng.permutation(56)
         for k, shape, p in (("1.weight", (32, 16, 9), places), ("6.weight", (512, 64, 56), cells)):

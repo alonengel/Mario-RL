@@ -34,7 +34,7 @@ def load_tool(folder):
 
 
 def load_source(path) -> dict:
-    """A pixel DDQN checkpoint, a trained single-head object-grid one (arm C1 on the map agent, J13), or the all-zero
+    """A pixel DDQN checkpoint (also on our frozen code, J14), a trained single-head object-grid one (arm C1 on the map agent, J13), or the all-zero
     object-grid one of build --from-zero; refuses anything else."""
     ckpt = torch.load(path, map_location="cpu", weights_only=True)
     if (not isinstance(ckpt, dict) or "model" not in ckpt or tuple(ckpt["state_dim"]) not in ((4, 84, 84), GRID_DIM)
@@ -49,17 +49,35 @@ def is_grid(ckpt: dict) -> bool:
     return tuple(ckpt["state_dim"]) == GRID_DIM
 
 
+def frozen(key: str) -> bool:
+    """The fixed compression model inside a code network (arm C2 on our compression, J14): never editable."""
+    return key.startswith(("0.enc_", "0.code_"))
+
+
 def is_zero(arrays: dict) -> bool:
-    """The all-zero network of write-from-zero (arm C2)."""
-    return not any(np.any(v) for v in arrays.values())
+    """The all-zero network of write-from-zero (arm C2); a fixed compression model inside it does not count."""
+    return not any(np.any(v) for k, v in arrays.items() if not frozen(k))
 
 
-def zero_checkpoint() -> dict:
-    """The object-grid DDQN network (baseline_ddqn, single head) with every weight 0: write-from-zero starts here."""
+def is_code(ckpt: dict) -> bool:
+    return "online.0.code_mean" in ckpt["model"]
+
+
+def zero_checkpoint(encoder=None) -> dict:
+    """The object-grid DDQN network (baseline_ddqn, single head) with every weight 0: write-from-zero starts here.
+    encoder (J14): instead, the network on our frozen 32-number code (train.py --encoder); the code is kept, the rest is 0."""
     from baseline_ddqn.agent import DDQNAgent, DDQNConfig
 
-    ckpt = DDQNAgent(GRID_DIM, len(action_set.current()), DDQNConfig(buffer_size=100, obs_type="grid"), torch.device("cpu")).checkpoint()
-    ckpt["model"] = {k: torch.zeros_like(v) for k, v in ckpt["model"].items()}
+    if encoder is None:
+        ckpt = DDQNAgent(GRID_DIM, len(action_set.current()), DDQNConfig(buffer_size=100, obs_type="grid"), torch.device("cpu")).checkpoint()
+    else:
+        from state_encoder.models import file_sha256, load_encoder_file
+
+        agent = DDQNAgent((4, 84, 84), len(action_set.current()), DDQNConfig(buffer_size=100, encoder=file_sha256(encoder)), torch.device("cpu"))
+        agent.net.online[0].load(load_encoder_file(encoder))
+        agent.net.sync_target()
+        ckpt = agent.checkpoint()
+    ckpt["model"] = {k: v if frozen(k.split(".", 1)[1]) else torch.zeros_like(v) for k, v in ckpt["model"].items()}
     return ckpt
 
 
