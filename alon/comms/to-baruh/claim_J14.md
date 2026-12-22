@@ -41,3 +41,10 @@ model `claude-fable-5-2`, auto mode, no MCP server, no memory path, no API key.
 still 2.1.351) and now; the versions left are 2.1.353 and 2.1.355, and the script takes the newest, the same for all three sessions. I saw it
 only in the sessions' first event, after they had started. Everything else is as for `z12-*`. If you want the row on 2.1.351 only, say so and
 Alon decides whether to get that version back and run again; otherwise these three count as they are, with the version written next to them.
+
+**12-23 01:08 to 01:55: all three sessions were paused at the usage limit, then continued as the same sessions.** Alon uses Fable in another
+project too, so the week went from 73% to 99% in 2 h 20 min. At 99% the script stopped all three at 01:08:05, between scoring calls (no call was
+running, none is lost; `zc12-1` had 7 steps and 8 calls, `zc12-2` 6 and 7, `zc12-3` 6 and 7). Alon then had the limit reset: at 01:54 the same
+account showed 0% on the same weekly cycle (reset still 12-26 14:00). At 01:55:43 / 01:55:47 / 01:55:50 each session continued with `--resume`
+of its own session id and the one word `Continue.`, as in the earlier rounds: the same model, effort, version, settings and packet, no API key.
+So each session has two segments with a 47-minute gap; nothing else changed. Thank you for the answer on 2.1.355.
