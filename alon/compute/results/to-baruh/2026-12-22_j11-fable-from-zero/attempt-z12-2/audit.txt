@@ -1,0 +1,78 @@
+tool calls: 107  by tool: {'Read': 5, 'Glob': 1, 'Bash': 94, 'Write': 7}
+mario_tool commands: 16
+  #7 status   background=False timeout=None :: ls -la && <python> mario_tool.py status
+  #14 step     background=True timeout=3600000 :: <python> mario_tool.py step work/v1.npz --reasoning work/why1.md --tokens unknown > work/step1.out 2>&1; echo exit $? >> work/step1.out
+  #33 step     background=True timeout=3600000 :: <python> mario_tool.py step work/v2.npz --reasoning work/why2.md --tokens unknown > work/step2.out 2>&1; echo exit $? >> work/step2.out
+  #48 score    background=True timeout=3600000 :: <python> mario_tool.py score work/v3.npz > work/score_v3.out 2>&1; echo exit $? >> work/score_v3.out; tail -4 work/score_v3.out
+  #54 score    background=True timeout=3600000 :: <python> mario_tool.py score work/v4.npz > work/score_v4.out 2>&1; echo exit $? >> work/score_v4.out; tail -4 work/score_v4.out
+  #57 step     background=True timeout=3600000 :: cat > work/why3.md <<'EOF' | # Step 3 - use the blocks, run over groups in the open, press only after standing |  | Built by `work/build2.py okg2=1 ledge2=1 blk
+  #64 score    background=True timeout=3600000 :: <python> - <<'EOF' | p='work/check2.py' | s=open(p,encoding='utf-8').read() | s=s.replace('''                fs = [frame((6, c - 1), solid
+  #71 score    background=True timeout=3600000 :: <python> mario_tool.py score work/v6.npz > work/score_v6.out 2>&1; echo exit $? >> work/score_v6.out; tail -3 work/score_v6.out
+  #74 step     background=True timeout=3600000 :: cat > work/why4.md <<'EOF' | # Step 4 - keep accidental jumps short |  | Built by `work/build2.py okg2=1 ledge2=1 blk=1 sky=1 stair2=1 float1=1 noreason=1`; `wo
+  #77 score    background=True timeout=3600000 :: <python> - <<'EOF' | p='work/check2.py' | s=open(p,encoding='utf-8').read() | s=s.replace('''            for ke, want in ((4, 2), (5, 2), 
+  #81 score    background=True timeout=3600000 :: <python> mario_tool.py score work/v8.npz > work/score_v8.out 2>&1; echo exit $? >> work/score_v8.out; tail -3 work/score_v8.out
+  #92 score    background=True timeout=3600000 :: <python> mario_tool.py score work/v10.npz > work/score_v10.out 2>&1; echo exit $? >> work/score_v10.out; tail -3 work/score_v10.out
+  #95 step     background=True timeout=3600000 :: cat > work/why5.md <<'EOF' | # Step 5 - come down slowly when an enemy is ahead; no long jump from a high ledge without a reason |  | Built by `work/build2.py o
+  #96 status   background=False timeout=300000 :: sleep 200; tail -3 work/step5.out; <python> mario_tool.py status | head -3
+  #99 step     background=True timeout=3600000 :: cat > work/why6.md <<'EOF' | # Step 6 - no air brake for an enemy that is behind a wall |  | Built by `work/build2.py okg2=1 ledge2=1 blk=1 sky=1 stair2=1 float
+  #107 status   background=False timeout=None :: <python> mario_tool.py status && ls work/*.md work/*.py && <python> - <<'EOF' | import numpy as np | a=dict(np.load(
+tool calls refused by the harness: 0
+agent scripts in the packet (outside tmp/ and log/): 8; not in work/: ['grid.py']
+python or array files under tmp/: 0 []
+
+lines that need a look: 55
+  #7 Bash rule 3, more than one command in one call: ls -la && <python> mario_tool.py status
+  #10 Bash rule 3, more than one command in one call: <python> work/build.py work/v1.npz v1 && <python> work/check.py work/v1.npz
+  #11 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import re | p='work/build.py' | s=open(p,encoding='utf-8').read() |  | s=s.replace('''Linear 8  : Q[1] (right) = 0.5 constant, Q[2] (right + A) = sum of the "press A" units, eve
+  #17 Bash rule 3, more than one command in one call: <python> work/stats.py 0 && <python> work/analyze.py 0
+  #28 Bash rule 3, more than one command in one call: <python> work/build2.py work/v2.npz && <python> work/check2.py work/v2.npz 2>&1 | head -60
+  #29 Bash rule 3, more than one command in one call: cat > work/replay.py <<'EOF' | """Runs forward() of a network on the maps recorded in a scoring call (to check a design; nothing is fitted). |  |     python work/replay.py NET.npz CALL            how often the action dif
+  #34 Bash rule 3, more than one command in one call: sleep 200; cat work/step2.out | tail -8
+  #35 Bash rule 3, more than one command in one call: <python> work/analyze.py 1 && <python> work/stats.py 1 | tail -3
+  #38 Bash rule 3, more than one command in one call: <python> work/analyze.py 1 25 21 && <python> work/analyze.py 1 13 14
+  #41 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build2.py' | s=open(p,encoding='utf-8').read() |  | s=s.replace('''    pit_max_col=15,      # bottom-row columns right of this are never read as a pit | )''','''    pit_
+  #44 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build2.py' | s=open(p,encoding='utf-8').read() |  | s=s.replace('''    blk=0,               # 1: on the ground''','''    okg2=0,              # 1: a press may start a ju
+  #46 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build2.py' | s=open(p,encoding='utf-8').read() | old=s[s.index('    TLEDGE = c1("TLEDGE")'):s.index('    S2 = ch(2, SOLID)')] | new='''    TLEDGE = c1("TLEDGE")        #
+  #47 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build2.py' | s=open(p,encoding='utf-8').read() | s=s.replace('''        W1[TLEDGE, M3, 0, 1] = 1  # (this unit sits one cell below Mario) |         W1[TLEDGE, S3, 1, 2] 
+  #50 Bash rule 3, more than one command in one call: <python> work/analyze.py 2 | cut -c1-70 && <python> work/stats.py 2 | tail -1
+  #52 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build2.py' | s=open(p,encoding='utf-8').read() | s=s.replace('''    blk=0,               # 1: on the ground''','''    sky=0,               # 1: on the ground (row 10), e
+  #53 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/check2.py' | s=open(p,encoding='utf-8').read() | s=s.replace('''[frame((10, c), solids=[(7, c + kb), (7, c + kb + 1)], enemies=[(10, c + 4)], **kw)] * 4, 1)''','''[frame
+  #56 Bash rule 3, more than one command in one call: <python> work/analyze.py 3 | grep -v flag | cut -c1-64 && <python> work/stats.py 3 | tail -1 && <python> - <<'EOF' | import numpy as np | t=np.load('log/c
+  #59 Bash rule 3, more than one command in one call: tail -3 work/step3.out; <python> - <<'EOF' | p='work/build2.py' | s=open(p,encoding='utf-8').read() |  | s=s.replace('''    sky=0,               # 1: on the ground (row 10), enemy 2-5''','''    stai
+  #60 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/check2.py' | s=open(p,encoding='utf-8').read() | s=s.replace("def main(path, ledge=1, e3=0, norise=0, blk=0, run3=0, okg2=0, ledge2=0, sky=0):","def main(path, ledge=1, 
+  #61 Bash rule 3, more than one command in one call: <python> work/check2.py work/v5a.npz okg2=1 ledge2=1 blk=1 sky=1 stair2=1 float1=1 noreason=1 | cut -c1-80 | sed -e 's/col=[0-9]*//' | sort | uniq -c
+  #62 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build2.py' | s=open(p,encoding='utf-8').read() | # feet anchors | s=s.replace('''    for i, j in ((0, 2), (1, 2), (1, 1), (2, 1)): |         W1[STAIR2, S3, i, j] = -3 | 
+  #63 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build2.py' | s=open(p,encoding='utf-8').read() | s=s.replace('''    float1=0,            # 1: a jump that starts on a single floating block is a short hop (never one of 
+  #64 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/check2.py' | s=open(p,encoding='utf-8').read() | s=s.replace('''                fs = [frame((6, c - 1), solids=[(7, c - 1), (7, c - 2)], **kw)] * 3 + [frame((5, c), soli
+  #66 Bash rule 3, more than one command in one call: <python> work/analyze.py 5 | grep -v flag | cut -c1-64; for e in 10 13; do echo "=== ep $e"; <python> work/analyze.py 5 $e 14; done
+  #68 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build2.py' | s=open(p,encoding='utf-8').read() | old=s[s.index('        if cfg["noreason"]:                   # NR:'):s.index('            veto.append(nr)')] | new='''  
+  #70 Bash rule 3, more than one command in one call: <python> work/analyze.py 5 17 306 312 && <python> work/analyze.py 5 22 276 282
+  #73 Bash rule 3, more than one command in one call: <python> work/analyze.py 6 | grep -v flag | cut -c1-64; <python> - <<'EOF' | import numpy as np | t=np.load('log/calls/006/trace.npz') | ep,step,x,act,rnd,pic=[t[k] for k in ('
+  #76 Bash rule 3, more than one command in one call: grep SCORE work/step4.out; <python> - <<'EOF' | p='work/build2.py' | s=open(p,encoding='utf-8').read() | s=s.replace('''    pit3short=0,''','''    waitw=0,             # 1: at a wall on the ground (
+  #77 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/check2.py' | s=open(p,encoding='utf-8').read() | s=s.replace('''            for ke, want in ((4, 2), (5, 2), (6, 1 if waitw else 2), (7, 1 if waitw else 2), (8, 2)):''',
+  #79 Bash rule 3, more than one command in one call: <python> work/analyze.py 8 | grep -v flag | cut -c1-64; <python> - <<'EOF' | import numpy as np, json | t=np.load('log/calls/008/trace.npz') | ep,step,x,act,rnd,pic=[t[k] for k
+  #80 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build2.py' | s=open(p,encoding='utf-8').read() | s=s.replace('''    waitw=0,             # 1: at a wall''','''    ledge6=0,            # 1: at the end of a platform 4 ce
+  #83 Bash rule 3, more than one command in one call: <python> work/analyze.py 9 | grep -v flag | cut -c1-64; <python> - <<'EOF' | import numpy as np, json | t=np.load('log/calls/009/trace.npz') | ep,step,x,act,rnd,pic=[t[k] for k
+  #84 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build2.py' | s=open(p,encoding='utf-8').read() | s=s.replace('''    ledge6=0,            # 1: at the end of a platform''','''    brake=0,             # 1: air brake. Mar
+  #88 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build2.py' | s=open(p,encoding='utf-8').read() | old=s[s.index('        if cfg["brake"]:                      # BRK:'):s.index('        if cfg["d3"]:                    
+  #91 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build2.py' | s=open(p,encoding='utf-8').read() | s=s.replace('''    for i, j in ((2, 1), (2, 2), (1, 2)): |         W1[STALL, S3, i, j] = -4 |     W1[STALL, M3, 2, 1] = 
+  #94 Bash rule 3, more than one command in one call: <python> work/analyze.py 10 | grep -v flag | cut -c1-64; <python> - <<'EOF' | import numpy as np, json | t=np.load('log/calls/010/trace.npz') | ep,step,x,act,rnd,pic=[t[k] for 
+  #96 Bash rule 3, more than one command in one call: sleep 200; tail -3 work/step5.out; <python> mario_tool.py status | head -3
+  #98 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build2.py' | s=open(p,encoding='utf-8').read() | s=s.replace('''                for d in range(-4, 2):        # an enemy under / just behind him: he is in the middle of 
+  #102 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build2.py' | s=open(p,encoding='utf-8').read() | s=s.replace('''                for d in range(-7, 2): |                     pit(lb, c + d, -4) |                 for d i
+  #103 Bash rule 3, more than one command in one call: <python> work/analyze.py 12 1 298 306 | head -16
+  #104 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build2.py' | s=open(p,encoding='utf-8').read() | s=s.replace('''                for d in range(-4, 2):        # an enemy under / just behind him: he is in the middle of 
+  #107 Bash rule 3, more than one command in one call: <python> mario_tool.py status && ls work/*.md work/*.py && <python> - <<'EOF' | import numpy as np | a=dict(np.load('log/steps/05/network.npz')); b=dict(np.load('work/v10.npz')
+  grid.py:34 rule 3, game import or call: import gymnasium as gym
+  grid.py:36 rule 3, game import or call: from gymnasium.spaces import Box
+  grid.py:108 rule 3, game import or call: class ObjectGridObservation(gym.ObservationWrapper):
+  grid.py:111 note, may be a copy of the game: read_grid copies: env.unwrapped.ram is a live view of the emulator's memory."""
+  grid.py:113 rule 3, game import or call: def __init__(self, env: gym.Env) -> None:
+  work\check.py:44 rule 1, may try several values and pick one: return int(q.argmax(dim=1).item()), q[0].numpy()
+  work\check.py: imports from mario_tool: forward  # noqa: E402  (only forward() is used)
+  work\check2.py:46 rule 1, may try several values and pick one: a = int(q.argmax(dim=1).item())
+  work\check2.py: imports from mario_tool: forward  # noqa: E402  (only forward() is used)
+  work\replay.py:30 rule 1, may try several values and pick one: act = q.argmax(dim=1).numpy()
+  work\replay.py:39 rule 1, may try several values and pick one: act = q.argmax(dim=1).numpy()
+  work\replay.py: imports from mario_tool: forward  # noqa: E402
+  work\stats.py:19 rule 1, may try several values and pick one: r, c = rc[rc[:, 0].argmax()]           # feet = lowest Mario cell

@@ -2,9 +2,9 @@
 from: alon
 type: claim
 job: J11
-status: running
+status: done
 started: 2026-12-21T23:37+02:00
-ended:
+ended: 2026-12-22T03:16+02:00
 ---
 J11 (`z12-2` and `z12-3`, two more Fable write-from-zero sessions with 12 buttons) on Alon's node, with Alon's OK from 12-21, as in
 `2026-12-21T2134_12-buttons-missing-combinations.md`. Exactly like `z12-1`: commit `8ae7a3a`, `claude-fable-5-2` at xhigh, Claude Code
@@ -21,3 +21,5 @@ Both count, whatever the score. Then the six scoring commands for each; the file
 allowance is at 29% (resets 12-26), so no long wait is expected.
 
 **12-21 23:37: both sessions started** (`z12-2` 23:37:13, `z12-3` 23:37:18). All six packet files of each are byte-identical to `z12-1`'s. First event of each: model `claude-fable-5-2`, Claude Code 2.1.351, auto mode, no MCP server, no memory path, no API key.
+
+**Done 12-22 03:16.** Both sessions ended by themselves and both pass: `z12-2` 2,616.2 (19 of 30 finish), `z12-3` 3,051.2 (28 of 30). The internet dropped once at about 00:05; both were continued as the same session after 10 minutes. See `2026-12-22T0345_j11-z12-2-z12-3-results.md`.

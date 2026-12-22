@@ -1,0 +1,25 @@
+attempt z12-2: packet built through the node's restricted start with build --actions complex12 --from-zero --max-steps 10 --max-calls 20 (all-zero base, grid observation; all six packet files identical to z12-1's)
+session start commands (one per segment):
+  segment 1: "<home>\.antigravity-ide\extensions\anthropic.claude-code-2.1.351-win32-x64\resources\native-binary\claude.exe" -p "Read README.md and do the job." --output-format stream-json --verbose --permission-mode auto --settings "<j9w scripts>\settings-j11-2.json" --strict-mcp-config --model claude-fable-5-2 --effort xhigh < NUL > "<session>\stream.jsonl" 2> "<session>\stderr.txt"
+    started.txt: 21/12/2026 23:37:14.00
+    exit.txt: 1
+  segment 2: "<home>\.antigravity-ide\extensions\anthropic.claude-code-2.1.351-win32-x64\resources\native-binary\claude.exe" -p "Continue." --output-format stream-json --verbose --permission-mode auto --settings "<j9w scripts>\settings-j11-2.json" --strict-mcp-config --model claude-fable-5-2 --effort xhigh --resume 0fb2febc-ed08-4100-a2df-9e43ffc525ee < NUL > "<session>\stream-2.jsonl" 2> "<session>\stderr-2.txt"
+    started-2.txt: 22/12/2026  0:18:25.63
+    exit-2.txt: 0
+  done.txt: 2026-12-22 02:18:06 segments 2 session 0fb2febc-ed08-4100-a2df-9e43ffc525ee
+main session: responses 104; input 210; cache creation 671,671; cache read 42,297,657; output 529,530
+chain log j9w-chain-2026-12-21-2337-z12-2.log (this attempt's lines):
+  === chain 2026-12-21 23:37:04: attempts z12-2, model 'claude-fable-5-2', effort 'xhigh', pause at 99% between scoring calls, week now 29%
+  === z12-2 start 2026-12-21 23:37:13 (week at 29%)
+  === z12-2 segment 1 ended 2026-12-22 00:08:17: exit 1, error result True, turns 18, ledger lines 3, session 0fb2febc-ed08-4100-a2df-9e43ffc525ee, week at 31%
+  === z12-2 last words: [success, end reason api_error, API error ] API Error: Can't reach the API server - check your internet or DNS (ENOTFOUND)
+  === waiting until 2026-12-22 00:18 (error 1 of at most 6 in a row)
+  === z12-2 segment 2 start 2026-12-22 00:18:21: continuing session 0fb2febc-ed08-4100-a2df-9e43ffc525ee (week at 31%)
+  === z12-2 segment 2 ended 2026-12-22 02:18:02: exit 0, error result False, turns 93, ledger lines 32, session 0fb2febc-ed08-4100-a2df-9e43ffc525ee, week at 42%
+  === z12-2 last words: [success, end reason completed, API error ] The hand-written network now reaches the flag in 26 of the 30 test games, with a mean furthest x of 2945.07 (the flag is at about 3160). That is step 5, the best-scoring step and so the network that counts: `log/steps/05/network.npz`, identical to `work/v10.npz`. | Step | Score | At the flag | Main
+  === z12-2 DONE 2026-12-22 02:18:06 after 2 segment(s)
+  === z12-2 step 3 start 2026-12-22 02:18:06
+  === another attempt's step 3 is running, waiting for it (02:18:06)
+  === step 3 of z12-2 done at 03:16:33
+  === z12-2 step 3 ended 2026-12-22 03:16:33 with exit 0
+  === chain done at 2026-12-22 03:16:33

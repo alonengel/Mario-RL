@@ -1,0 +1,1819 @@
+segment 1: program 2.1.351, permission mode auto, MCP servers 0, model ['claude-fable-5-2'], 27 tool calls
+#1 Read: <packet>\README.md
+#2 Glob: **/*
+#3 Read: <packet>\mario_tool.py
+#4 Read: <packet>\grid.py
+#5 Read: <packet>\config.json
+#6 Read: <packet>\requirements.txt
+#7 PowerShell: Get-ChildItem -Force | Select-Object Name, Length, LastWriteTime; & <python> mario_tool.py status
+#8 PowerShell: Get-ChildItem -Force -Recurse tmp, work | Select-Object FullName, Length
+#9 Write: <packet>\work\netlib.py
+#10 Write: <packet>\work\build1.py
+#11 Write: <packet>\work\ref1.py
+#12 Write: <packet>\work\test1.py
+#13 PowerShell: & <python> work/build1.py work/try1.npz; & <python> work/test1.py work/try1.npz
+#14 Write: <packet>\work\why1.md
+#15 PowerShell [background]: & <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown
+#16 Write: <packet>\work\analyze.py
+#17 Read: <packet>\tmp\claude\14e784bce73a21f8\ec30034f-c8ea-4043-b3e6-c378bc4e42c7\tasks\b7nrk26ql.output
+#18 ToolSearch: select:Monitor
+#19 Bash: until [ -f log/calls/000/result.json ]; do sleep 5; done; echo done
+#20 PowerShell: & <python> work/analyze.py 0 summary
+#21 PowerShell: & <python> work/analyze.py 0 show 1 24
+#22 PowerShell: & <python> work/analyze.py 0 show 0 18; & <python> work/analyze.py 0 show 11 12
+#23 PowerShell: & <python> work/analyze.py 0 show 17 18; & <python> work/analyze.py 0 show 23 12; & <python> work/analyze.py 0 show 7 12
+#24 PowerShell: & <python> work/analyze.py 0 show 8 18; & <python> work/analyze.py 0 show 25 12
+#25 PowerShell: & <python> work/analyze.py 0 show 10 12; & <python> work/analyze.py 0 show 13 12; & <python> work/analyze.py 0 show 22 18
+#26 Write: <packet>\work\jumpstats.py
+#27 PowerShell: & <python> work/jumpstats.py 0 | Select-Object -First 150
+segment 2: program 2.1.351, permission mode auto, MCP servers 0, model ['claude-fable-5-2'], 83 tool calls
+#28 Write: <packet>\work\seq.py
+#29 PowerShell: & <python> work/seq.py 0 2290 2480
+#30 Bash: cat > work/stats1.py <<'EOF'
+"""Statistics of a trace: where Mario's feet are on the map, speed per decision, enemy speeds."""
+import sys
+import numpy as np
+t = np.load(f"log/calls/{int(sys.argv[1]):03d}/trace.npz")
+pic, ep, x = t["picture"], t["episode"], t["x_before"]
+rows, cols = [], []
+for m in pic:
+    rr, cc = np.nonzero(m == 3)
+    if len(rr):
+        i = int(np.argmax(rr)); rows.append(int(rr[i])); cols.append(int(cc[i]))
+print("feet column counts:", dict(zip(*np.unique(cols, return_counts=True))))
+print("feet row counts:", dict(zip(*np.unique(rows, return_counts=True))))
+big = sum(int((m == 3).sum() > 1) for m in pic)
+print("decisions with big Mario:", big, "of", len(pic))
+dx = np.diff(x)[np.diff(ep) == 0]
+print("dx per decision counts:", dict(zip(*np.unique(dx, return_counts=True))))
+EOF
+<python> work/stats1.py 0
+#31 Bash: cat > work/enemies.py <<'EOF'
+"""List, per decision, Mario's feet cell and the enemy cells relative to him for a stretch of the level.
+    python work/enemies.py CALL X_FROM X_TO EPISODE
+"""
+import sys
+import numpy as np
+ACT = ["--", "R", "RA", "RB", "RAB", "A", "L", "LA", "LB", "LAB", "D", "U"]
+t = np.load(f"log/calls/{int(sys.argv[1]):03d}/trace.npz")
+x0, x1, e = int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+idx = np.flatnonzero((t["episode"] == e) & (t["x_before"] >= x0) & (t["x_before"] <= x1))
+for i in idx:
+    m = t["picture"][i]
+    rr, cc = np.nonzero(m == 3)
+    if len(rr) == 0:
+        print(int(t["step"][i]), int(t["x_before"][i]), "no mario"); continue
+    k = int(np.argmax(rr)); r, c = int(rr[k]), int(cc[k])
+    er, ec = np.nonzero(m == 2)
+    en = " ".join(f"({int(a) - r:+d},{int(b) - c:+d})" for a, b in zip(er, ec))
+    g = "G" if r < 12 and m[r + 1, c] == 1 else " "
+    wall = "".join("#" if (c + k2 < 16 and m[r, c + k2] == 1) else "." for k2 in range(1, 6))
+    print(f"s{int(t['step'][i]):4d} x{int(t['x_before'][i]):5d} feet({r:2d},{c:2d}){g} {ACT[int(t['action'][i])]:4s}{'*' if t['random'][i] else ' '} ahead {wall}  enemies(dr,dc): {en}")
+EOF
+<python> work/enemies.py 0 560 960 0
+#32 Bash: cat > work/build2.py <<'EOF'
+"""Step 2 network: jump length is controlled.  A is pressed on the ground by a trigger (family A, B) and is
+kept held while rising only as long as a reason to stay up exists (family R).
+    python work/build2.py work/try2.npz
+"""
+import json
+import sys
+
+sys.path.insert(0, "work")
+from netlib import Net, Expr, ROWS, COLS  # noqa: E402
+
+K = 128.0          # weight of a "must hold" condition; larger than any evidence sum
+MCOLS = range(0, 12)   # columns where Mario's feet can be (0..10 seen in the trace)
+
+
+def add_rising(n):
+    """conv1: RA, RB = feet of the newest frame at this cell AND Mario was lower shortly before (rising).
+       conv3: group PR = RA + RB at exact cells."""
+    n.new_c1("RA")      # frame 2 one row lower (column within +-1)
+    n.c1_tap("RA", 3, 3, 0, 0, 1.0)
+    n.c1_tap("RA", 3, 3, 1, 0, -1.0)
+    for dc in (-1, 0, 1):
+        n.c1_tap("RA", 2, 3, 1, dc, 1.0)
+    n.w["1.bias"][n.c1["RA"]] = -1.0
+    n.new_c1("RB")      # frame 2 in the same row, frame 1 one row lower
+    n.c1_tap("RB", 3, 3, 0, 0, 1.0)
+    n.c1_tap("RB", 3, 3, 1, 0, -1.0)
+    for dc in (-1, 0, 1):
+        n.c1_tap("RB", 2, 3, 0, dc, 1.0)
+        n.c1_tap("RB", 1, 3, 1, dc, 1.0)
+        n.c1_tap("RB", 2, 3, 1, dc, -1.0)
+    n.w["1.bias"][n.c1["RB"]] = -2.0
+    first = n.new_c3("PR", 4)
+    for a in range(2):
+        for b in range(2):
+            for src in ("RA", "RB"):
+                n.w["3.weight"][first + 2 * a + b, n.c1[src], a + 1, b + 1] = 1.0
+
+
+def build():
+    n = Net()
+    add_rising(n)
+
+    def stable(r):
+        """3 conditions (each 0/1): frame 2 feet in row r, frames 1 and 0 feet at or above row r."""
+        return n.feet_in_row(2, r) + n.feet_row_le(1, r) + n.feet_row_le(0, r)
+
+    def no_ground(c):
+        return (1.0 - n.cell("S3", 11, c)) if 0 <= c < COLS else Expr()
+
+    # ---- family A: Mario stands at (r, c): take off --------------------------------------------
+    for r in range(0, 11):
+        for c in MCOLS:
+            must = n.cell("P3", r, c) + n.cell("S3", r + 1, c) + stable(r)          # 5 conditions
+            ev = Expr()
+            for k in (1, 2, 3):
+                ev = ev + n.cell("S3", r, c + k)              # wall / step ahead in Mario's row
+            for k in (1, 2, 3, 4):
+                ev = ev + n.cell("E3", r, c + k)              # enemy ahead in Mario's row
+            for j in (1, 2, 3, 4):
+                for k in range(1, 7):
+                    ev = ev + n.cell("E3", r + j, c + k)      # enemy ahead on lower ground (Mario on a ledge)
+            ev = ev + no_ground(c + 1)                        # pit starts in the next column
+            n.add_unit(K * (must - 5.0) + ev, {4: 1.0}, {"fam": "A", "r": r, "c": c})
+
+    # ---- family B: last chance at the edge of a pit (centre already over the pit) ---------------
+    for r in range(0, 11):
+        for c in MCOLS:
+            if c == 0:
+                continue
+            must = n.cell("P3", r, c) + n.cell("S3", r + 1, c - 1) + stable(r)      # 5 conditions
+            neg = n.cell("S3", r + 1, c) + (n.cell("S3", 11, c) if r + 1 != 11 else Expr())
+            n.add_unit(K * (must - 5.0) - K * neg + 1.0, {4: 1.0}, {"fam": "B", "r": r, "c": c})
+
+    # ---- family R: rising with feet at (r, c): keep A held while there is a reason ---------------
+    for r in range(0, 10):
+        for c in MCOLS:
+            ev = Expr()
+            for k in (1, 2, 3):
+                ev = ev + n.cell("S3", r, c + k)              # obstacle still at feet level ahead
+            ev = ev + n.cell("S3", r + 1, c + 1)              # or its top is right next to the feet
+            ev = ev + no_ground(c + 1)                        # pit ahead / below-ahead
+            for rr in range(r, ROWS):
+                for k in (3, 4, 5, 6, 7):
+                    ev = ev + n.cell("E3", rr, c + k)         # enemy where a release now would land
+            n.add_unit(K * (n.cell("PR", r, c) - 1.0) + ev, {4: 1.0}, {"fam": "R", "r": r, "c": c})
+
+    n.w["8.bias"][3] = 0.5      # default action: right + B
+    return n
+
+
+if __name__ == "__main__":
+    net = build()
+    net.save(sys.argv[1])
+    json.dump(net.units, open(sys.argv[1].replace(".npz", "_units.json"), "w"))
+    print("conv1 channels", len(net.c1), "conv3 channels", sum(k for _, k in net.c3.values()),
+          "hidden units", len(net.units))
+EOF
+cat > work/ref2.py <<'EOF'
+"""The rules of the step-2 network as plain Python (to check the weights against; no game here)."""
+import numpy as np
+
+ROWS, COLS = 13, 16
+MCOLS = range(0, 12)
+
+
+def feet(m):
+    rr, cc = np.nonzero(m == 3)
+    best = None
+    for r, c in zip(rr, cc):
+        if r == ROWS - 1 or m[r + 1, c] != 3:
+            best = (int(r), int(c))
+    return best
+
+
+def at(m, r, c, v):
+    return int(0 <= r < ROWS and 0 <= c < COLS and m[r, c] == v)
+
+
+def solid(m, r, c):
+    return at(m, r, c, 1)
+
+
+def enemy(m, r, c):
+    return at(m, r, c, 2)
+
+
+def rising(maps, r, c):
+    m1, m2 = maps[1], maps[2]
+    low2 = sum(at(m2, r + 1, c + d, 3) for d in (-1, 0, 1))
+    same2 = sum(at(m2, r, c + d, 3) for d in (-1, 0, 1))
+    low1 = sum(at(m1, r + 1, c + d, 3) for d in (-1, 0, 1))
+    return max(low2, 0) + max(same2 + low1 - low2 - 1, 0)     # RA + RB (feet term = 1)
+
+
+def no_ground(m, c):
+    return int(0 <= c < COLS and m[11, c] != 1)
+
+
+def decide(maps):
+    ft = [feet(m) for m in maps]
+    rows = [f[0] if f else None for f in ft]
+    reasons = []
+    if ft[3] is None:
+        return 3, ""
+    r, c = ft[3]
+    m = maps[3]
+    if c not in MCOLS:
+        return 3, ""
+    stable = rows[2] == r and rows[1] is not None and rows[1] <= r and rows[0] is not None and rows[0] <= r
+    if r <= 10 and stable and solid(m, r + 1, c):
+        ev = sum(solid(m, r, c + k) for k in (1, 2, 3))
+        ev += sum(enemy(m, r, c + k) for k in (1, 2, 3, 4))
+        ev += sum(enemy(m, r + j, c + k) for j in (1, 2, 3, 4) for k in range(1, 7))
+        ev += no_ground(m, c + 1)
+        if ev >= 1:
+            reasons.append("ground")
+    if r <= 10 and c >= 1 and stable and solid(m, r + 1, c - 1) and not solid(m, r + 1, c) \
+            and not solid(m, 11, c):
+        reasons.append("edge")
+    if r <= 9 and rising(maps, r, c) >= 1:
+        ev = sum(solid(m, r, c + k) for k in (1, 2, 3)) + solid(m, r + 1, c + 1)
+        ev += no_ground(m, c + 1)
+        ev += sum(enemy(m, rr, c + k) for rr in range(r, ROWS) for k in (3, 4, 5, 6, 7))
+        if ev >= 1:
+            reasons.append("hold")
+    return (4 if reasons else 3), "+".join(reasons)
+EOF
+<python> work/build2.py work/try2.npz
+#33 Edit: <packet>\work\netlib.py
+#34 Bash: <python> work/build2.py work/try2.npz && <python> work/test1.py work/try2.npz log/calls/000/trace.npz ref2
+#35 Bash: cat > work/replay_ref.py <<'EOF'
+"""Show what a rule reference (refN.decide) would answer on the recorded maps of an episode stretch
+(an intent check of the rules on recorded maps; the game is not replayed).
+    python work/replay_ref.py CALL REF EPISODE STEP_FROM STEP_TO
+"""
+import importlib
+import sys
+import numpy as np
+sys.path.insert(0, "work")
+ACT = ["--", "R", "RA", "RB", "RAB", "A", "L", "LA", "LB", "LAB", "D", "U"]
+t = np.load(f"log/calls/{int(sys.argv[1]):03d}/trace.npz")
+ref = importlib.import_module(sys.argv[2])
+e, s0, s1 = int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5])
+idx = np.flatnonzero(t["episode"] == e)
+for n, i in enumerate(idx):
+    s = int(t["step"][i])
+    if s < s0 or s > s1 or n < 3:
+        continue
+    maps = t["picture"][idx[n - 3:n + 1]]
+    a, why = ref.decide(maps)
+    f = ref.feet(maps[3])
+    print(f"s{s:4d} x{int(t['x_before'][i]):5d} feet{f} recorded {ACT[int(t['action'][i])]:4s}{'*' if t['random'][i] else ' '} new rules: {ACT[a]:4s} {why}")
+EOF
+<python> work/replay_ref.py 0 ref2 0 138 150; <python> work/replay_ref.py 0 ref2 1 268 282; <python> work/replay_ref.py 0 ref2 0 66 92
+#36 Write: <packet>\work\why2.md
+#37 PowerShell [background]: & <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown
+#38 Bash: until [ -f log/calls/001/result.json ]; do sleep 5; done; <python> work/analyze.py 1 summary
+#39 Bash: P=<python>; for e in 25 28 10; do echo "== ep $e"; $P work/enemies.py 1 1300 1440 $e; done
+#40 Bash: P=<python>; echo "== ep 28 before"; $P work/enemies.py 1 1230 1310 28; echo "== ep 21 pit1"; $P work/enemies.py 1 1010 1130 21; echo "== ep 19 pit3"; $P work/enemies.py 1 2290 2470 19
+#41 Bash: P=<python>; for e in 11 13 16; do echo "== ep $e"; $P work/enemies.py 1 2630 2775 $e; done
+#42 Bash: P=<python>; for e in 17 20 4; do echo "== ep $e"; $P work/enemies.py 1 540 730 $e; done; echo "== ep 8"; $P work/enemies.py 1 690 805 8
+#43 Bash: P=<python>; for e in 0 1; do echo "== ep $e"; $P work/enemies.py 1 1350 1535 $e; done; echo "== ep 2"; $P work/enemies.py 1 1690 1795 2; echo "== ep 9"; $P work/enemies.py 1 1700 1825 9
+#44 Bash: cat > work/hopstats.py <<'EOF'
+"""Outcome of every take-off that had an enemy ahead in Mario's row: enemy columns, ceiling, peak, died?
+    python work/hopstats.py CALL
+Statistics of recorded games only."""
+import sys
+from collections import defaultdict
+import numpy as np
+A_ACTIONS = [2, 4, 5, 7, 9]
+t = np.load(f"log/calls/{int(sys.argv[1]):03d}/trace.npz")
+ep, pic, x, act, rnd = t["episode"], t["picture"], t["x_before"], t["action"], t["random"]
+def feet(m):
+    rr, cc = np.nonzero(m == 3)
+    if len(rr) == 0: return None
+    i = int(np.argmax(rr)); return int(rr[i]), int(cc[i])
+rows = []
+for e in np.unique(ep):
+    idx = np.flatnonzero(ep == e)
+    ft = [feet(pic[i]) for i in idx]
+    for k in range(1, len(idx) - 1):
+        f = ft[k]
+        if f is None or ft[k + 1] is None: continue
+        r, c = f
+        m = pic[idx[k]]
+        if r > 10 or m[r + 1, c] != 1: continue
+        a_now = act[idx[k]] in A_ACTIONS
+        if not a_now or ft[k + 1][0] >= r: continue           # not a take-off
+        if ft[k - 1] is not None and ft[k - 1][0] != r: continue
+        en = [d for d in range(1, 8) if c + d < 16 and m[r, c + d] == 2]
+        if not en: continue
+        ceil = [d for d in range(0, 4) if r >= 3 and c + d < 16 and m[r - 3, c + d] == 1]
+        j = k + 1; peak = 0
+        while j < len(idx) and ft[j] is not None and not (ft[j][0] == r and pic[idx[j]][r + 1, ft[j][1]] == 1 and j > k + 1):
+            peak = max(peak, r - ft[j][0]); j += 1
+        dur = j - k
+        left = len(idx) - 1 - k
+        died = left <= dur + 3 and e in DIED if (DIED := globals().get("DIED")) else left <= dur + 3
+        rows.append((int(e), int(t["step"][idx[k]]), int(x[idx[k]]), en, ceil, peak, dur, bool(rnd[idx[k]]), left <= dur + 3))
+print("ep step x enemy_dc ceiling_dc peak dur random died_soon")
+for r in rows: print(*r)
+EOF
+<python> work/hopstats.py 1 | awk 'NR==1 || $0 ~ /\[[0-9, ]+\] [1-9]/ || 1' | head -150
+#45 Bash: P=<python>; $P work/seq.py 1 880 925 26 | cut -c1-1500; echo; $P - <<'EOF'
+import numpy as np
+t = np.load("log/calls/001/trace.npz")
+idx = np.flatnonzero(t["episode"] == 26)
+x = t["x_before"][idx]; a = t["action"][idx]; s = t["step"][idx]
+k = int(np.argmax(x))
+print("max x at step", int(s[k]), int(x[k]))
+for j in range(k - 6, min(k + 40, len(idx))):
+    m = t["picture"][idx[j]]
+    rr, cc = np.nonzero(m == 3)
+    print(int(s[j]), int(x[j]), int(a[j]), bool(t["random"][idx[j]]), list(zip(rr.tolist(), cc.tolist())))
+print("action counts after:", dict(zip(*np.unique(a[k:], return_counts=True))))
+EOF
+$P work/analyze.py 1 show 26 6 2019
+#46 Bash: <python> work/analyze.py 1 show 26 12 136
+#47 Bash: cat >> work/netlib.py <<'EOF'
+
+
+def group_row(n, name, r):
+    """Expr: sum over the row r of a 2-channel row group (even / odd rows)."""
+    if not 0 <= r < ROWS:
+        return Expr()
+    first, k = n.c3[name]
+    assert k == 2
+    e = Expr()
+    for C in range(CC):
+        e = e + Expr({(first + r % 2) * CR * CC + (r // 2) * CC + C: 1.0})
+    return e
+EOF
+cat > work/build3.py <<'EOF'
+"""Step 3 network.  python work/build3.py work/try3.npz
+Families of hidden units (all written by rule, see why3.md):
+  A   take-off from the ground (wall / enemy / pit)          Q[4]
+  B   last chance at the edge of a pit                        Q[4]
+  LE  on a ledge with an enemy on lower ground ahead          Q[4]
+  R   rising: keep A while there is a reason                  Q[4]
+  RP  rising: keep A if a release would land in a pit         Q[4]
+  PIPE on top of a 4-high pipe: walk to its middle, press down when the middle is crossed
+  ROOM in the bonus room: come back from the top of the exit pipe
+"""
+import json
+import sys
+
+sys.path.insert(0, "work")
+from netlib import Net, Expr, ROWS, COLS, group_row  # noqa: E402
+
+K = 4096.0             # weight of a "must hold" condition; larger than any evidence sum
+BIG = 4096.0           # output weight of the pipe / room units (beats every jump evidence)
+MCOLS = range(0, 12)   # columns where Mario's feet can be in the level (0..11 seen)
+PCOLS = range(4, 12)   # columns used by the families that only matter while the screen scrolls
+
+
+def add_rising(n):
+    n.new_c1("RA")      # feet here now, Mario one row lower in frame 2 (column within +-1)
+    n.c1_tap("RA", 3, 3, 0, 0, 1.0)
+    n.c1_tap("RA", 3, 3, 1, 0, -1.0)
+    for dc in (-1, 0, 1):
+        n.c1_tap("RA", 2, 3, 1, dc, 1.0)
+    n.w["1.bias"][n.c1["RA"]] = -1.0
+    n.new_c1("RB")      # feet here now, same row in frame 2, one row lower in frame 1
+    n.c1_tap("RB", 3, 3, 0, 0, 1.0)
+    n.c1_tap("RB", 3, 3, 1, 0, -1.0)
+    for dc in (-1, 0, 1):
+        n.c1_tap("RB", 2, 3, 0, dc, 1.0)
+        n.c1_tap("RB", 1, 3, 1, dc, 1.0)
+        n.c1_tap("RB", 2, 3, 1, dc, -1.0)
+    n.w["1.bias"][n.c1["RB"]] = -2.0
+    first = n.new_c3("PR", 4)
+    for a in range(2):
+        for b in range(2):
+            for src in ("RA", "RB"):
+                n.w["3.weight"][first + 2 * a + b, n.c1[src], a + 1, b + 1] = 1.0
+
+
+def add_edge_tiles(n):
+    """conv1 L2 / R2: in frame 2 Mario's feet stood on a solid whose left / right neighbour is empty."""
+    for name, dc in (("L2", -1), ("R2", 1)):
+        n.new_c1(name)
+        n.c1_tap(name, 2, 3, 0, 0, 1.0)
+        n.c1_tap(name, 2, 3, 1, 0, -1.0)
+        n.c1_tap(name, 2, 1, 1, 0, 1.0)
+        n.c1_tap(name, 2, 1, 1, dc, -1.0)
+        n.w["1.bias"][n.c1[name]] = -1.0
+        n.row_group(name + "ROW", name)
+
+
+def build():
+    n = Net()
+    add_rising(n)
+    add_edge_tiles(n)
+    S = lambda r, c: n.cell("S3", r, c)   # noqa: E731
+    E = lambda r, c: n.cell("E3", r, c)   # noqa: E731
+    P = lambda r, c: n.cell("P3", r, c)   # noqa: E731
+
+    def stable(r):
+        return n.feet_in_row(2, r) + n.feet_row_le(1, r) + n.feet_row_le(0, r)
+
+    def no_ground(c):
+        return (1.0 - S(11, c)) if 0 <= c < COLS else Expr()
+
+    def unit(pos, neg, out, desc, extra=None):
+        """ReLU(K*(sum(pos) - sum(neg) - len(pos)) + extra); extra defaults to 1."""
+        z = Expr()
+        for p in pos:
+            z = z + p
+        for q in neg:
+            z = z - q
+        z = K * (z - float(len(pos))) + (extra if extra is not None else 1.0)
+        return n.add_unit(z, out, desc)
+
+    room = S(1, 0)        # the left wall of the bonus room; row 1 is never solid in the level
+
+    # ---- A: take-off -----------------------------------------------------------------------
+    for r in range(0, 11):
+        for c in MCOLS:
+            ev = Expr()
+            for k in (1, 2, 3):
+                ev = ev + 64.0 * E(r, c + k) + 4.0 * S(r, c + k)
+            ev = ev + 64.0 * no_ground(c + 1)
+            ev = ev + E(r, c + 4) - S(r - 3, c + 1) - S(r - 3, c + 2)   # early take-off unless a low ceiling
+            neg = [room] if (r, c) == (10, 11) else []                   # room: walk into the exit pipe
+            unit([P(r, c), S(r + 1, c), n.feet_in_row(2, r), n.feet_row_le(1, r), n.feet_row_le(0, r)],
+                 neg, {4: 1.0}, {"fam": "A", "r": r, "c": c}, extra=ev)
+
+    # ---- B: edge of a pit ------------------------------------------------------------------
+    for r in range(0, 11):
+        for c in PCOLS:
+            neg = [S(r + 1, c)] + ([S(11, c)] if r + 1 != 11 else [])
+            unit([P(r, c), S(r + 1, c - 1), n.feet_in_row(2, r), n.feet_row_le(1, r), n.feet_row_le(0, r)],
+                 neg, {4: 1.0}, {"fam": "B", "r": r, "c": c})
+
+    # ---- LE: on a ledge, enemy on lower ground ahead ------------------------------------------
+    for r in range(2, 10):
+        for c in PCOLS:
+            ev = Expr()
+            for j in (1, 2, 3, 4):
+                for k in range(1, 7):
+                    ev = ev + E(r + j, c + k)
+            unit([P(r, c), S(r + 1, c), n.feet_in_row(2, r), n.feet_row_le(1, r), n.feet_row_le(0, r)],
+                 [S(r + 1, c + 1)], {4: 1.0}, {"fam": "LE", "r": r, "c": c}, extra=ev)
+
+    # ---- R: rising, keep A while there is a reason ---------------------------------------------
+    for r in range(0, 10):
+        for c in MCOLS:
+            ev = Expr()
+            for k in (1, 2, 3):
+                ev = ev + S(r, c + k)
+            ev = ev + S(r + 1, c + 1) + no_ground(c + 1)
+            for rr in range(r, ROWS):
+                for k in (3, 4, 5, 6, 7):
+                    ev = ev + E(rr, c + k)
+            unit([n.cell("PR", r, c)], [], {4: 1.0}, {"fam": "R", "r": r, "c": c}, extra=ev)
+
+    # ---- RP: rising, a release now would land in a pit, and nothing to land on before it ------
+    for r in range(4, 10):
+        for c in PCOLS:
+            ev = Expr()
+            for k in (2, 3, 4, 5):
+                ev = ev + no_ground(c + k)
+            neg = [S(rr, c + k) for rr in range(r + 1, 11) for k in (1, 2)]
+            unit([n.cell("PR", r, c)], neg, {4: 1.0}, {"fam": "RP", "r": r, "c": c}, extra=ev)
+
+    # ---- PIPE: standing on a 4-high pipe (feet row 6) -------------------------------------------
+    l2 = group_row(n, "L2ROW", 6)
+    r2 = group_row(n, "R2ROW", 6)
+    for c in PCOLS:
+        left_pos = [P(6, c), S(7, c), S(8, c), S(7, c + 1)]
+        left_neg = [S(7, c - 1), S(10, c - 1)]
+        right_pos = [P(6, c), S(7, c), S(8, c), S(7, c - 1)]
+        right_neg = [S(7, c + 1), S(10, c + 1), S(10, c - 2)]
+        unit(left_pos, left_neg, {1: BIG}, {"fam": "PIPE", "kind": "left tile: walk right", "c": c})
+        unit(left_pos + [r2], left_neg, {10: 2 * BIG}, {"fam": "PIPE", "kind": "came from right tile: down", "c": c})
+        unit(right_pos + [l2], right_neg, {10: 2 * BIG}, {"fam": "PIPE", "kind": "came from left tile: down", "c": c})
+        if c >= 8:      # the pipe 8 columns to the left (the 3-high one) is visible: this is not the 4th pipe
+            unit(right_pos, right_neg + [S(10, c - 8)], {6: BIG},
+                 {"fam": "PIPE", "kind": "right tile of the 4th pipe: walk left", "c": c})
+
+    # ---- ROOM: bonus room, on or above the exit pipe: go back left -----------------------------
+    for r in range(4, 9):
+        for c in (12, 13, 14):
+            unit([P(r, c), room], [], {6: BIG}, {"fam": "ROOM", "r": r, "c": c})
+
+    n.w["8.bias"][3] = 0.5      # default action: right + B
+    return n
+
+
+if __name__ == "__main__":
+    net = build()
+    net.save(sys.argv[1])
+    json.dump(net.units, open(sys.argv[1].replace(".npz", "_units.json"), "w"))
+    fam = {}
+    for u in net.units:
+        fam[u["fam"]] = fam.get(u["fam"], 0) + 1
+    print("conv1 channels", len(net.c1), "conv3 channels", sum(k for _, k in net.c3.values()),
+          "hidden units", len(net.units), fam)
+EOF
+<python> work/build3.py work/try3.npz
+#48 Bash: cat > work/ref3.py <<'EOF'
+"""The rules of the step-3 network as plain Python (to check the weights against; no game here)."""
+import numpy as np
+
+ROWS, COLS = 13, 16
+MCOLS = range(0, 12)
+PCOLS = range(4, 12)
+
+
+def feet(m):
+    rr, cc = np.nonzero(m == 3)
+    best = None
+    for r, c in zip(rr, cc):
+        if r == ROWS - 1 or m[r + 1, c] != 3:
+            best = (int(r), int(c))
+    return best
+
+
+def at(m, r, c, v):
+    return int(0 <= r < ROWS and 0 <= c < COLS and m[r, c] == v)
+
+
+def solid(m, r, c):
+    return at(m, r, c, 1)
+
+
+def enemy(m, r, c):
+    return at(m, r, c, 2)
+
+
+def rising(maps, r, c):
+    m1, m2 = maps[1], maps[2]
+    low2 = sum(at(m2, r + 1, c + d, 3) for d in (-1, 0, 1))
+    same2 = sum(at(m2, r, c + d, 3) for d in (-1, 0, 1))
+    low1 = sum(at(m1, r + 1, c + d, 3) for d in (-1, 0, 1))
+    return max(low2, 0) + max(same2 + low1 - low2 - 1, 0)
+
+
+def no_ground(m, c):
+    return int(0 <= c < COLS and m[11, c] != 1)
+
+
+def edge_tile(m2, row, dc):
+    """frame 2: feet in `row`, standing on a solid whose neighbour (dc = -1 left, +1 right) is empty."""
+    f = feet(m2)
+    return int(f is not None and f[0] == row and solid(m2, row + 1, f[1]) and not solid(m2, row + 1, f[1] + dc))
+
+
+def decide(maps):
+    """-> (action, reasons)."""
+    ft = [feet(m) for m in maps]
+    rows = [f[0] if f else None for f in ft]
+    if ft[3] is None:
+        return 3, ""
+    r, c = ft[3]
+    m = maps[3]
+    room = solid(m, 1, 0)
+    why = []
+    # pipe / room units (they beat everything else)
+    if r == 6 and c in PCOLS and solid(m, 7, c) and solid(m, 8, c):
+        left = solid(m, 7, c + 1) and not solid(m, 7, c - 1) and not solid(m, 10, c - 1)
+        right = solid(m, 7, c - 1) and not solid(m, 7, c + 1) and not solid(m, 10, c + 1) and not solid(m, 10, c - 2)
+        if (left and edge_tile(maps[2], 6, +1)) or (right and edge_tile(maps[2], 6, -1)):
+            return 10, "pipe-down"
+        if right and c >= 8 and not solid(m, 10, c - 8):
+            return 6, "pipe-left"
+        if left:
+            return 1, "pipe-right"
+    if room and 4 <= r <= 8 and c in (12, 13, 14):
+        return 6, "room-left"
+    stable = rows[2] == r and rows[1] is not None and rows[1] <= r and rows[0] is not None and rows[0] <= r
+    ground = r <= 10 and stable and solid(m, r + 1, c)
+    if ground and c in MCOLS and not (room and (r, c) == (10, 11)):
+        ev = sum(64 * enemy(m, r, c + k) + 4 * solid(m, r, c + k) for k in (1, 2, 3))
+        ev += 64 * no_ground(m, c + 1)
+        ev += enemy(m, r, c + 4) - solid(m, r - 3, c + 1) - solid(m, r - 3, c + 2)
+        if ev >= 1:
+            why.append("ground")
+    if r <= 10 and c in PCOLS and stable and solid(m, r + 1, c - 1) and not solid(m, r + 1, c) and not solid(m, 11, c):
+        why.append("edge")
+    if ground and 2 <= r <= 9 and c in PCOLS and not solid(m, r + 1, c + 1):
+        if sum(enemy(m, r + j, c + k) for j in (1, 2, 3, 4) for k in range(1, 7)) >= 1:
+            why.append("ledge")
+    if r <= 9 and c in MCOLS and rising(maps, r, c) >= 1:
+        ev = sum(solid(m, r, c + k) for k in (1, 2, 3)) + solid(m, r + 1, c + 1) + no_ground(m, c + 1)
+        ev += sum(enemy(m, rr, c + k) for rr in range(r, ROWS) for k in (3, 4, 5, 6, 7))
+        if ev >= 1:
+            why.append("hold")
+    if 4 <= r <= 9 and c in PCOLS and rising(maps, r, c) >= 1:
+        if sum(no_ground(m, c + k) for k in (2, 3, 4, 5)) >= 1 and \
+                not any(solid(m, rr, c + k) for rr in range(r + 1, 11) for k in (1, 2)):
+            why.append("hold-pit")
+    return (4 if why else 3), "+".join(why)
+EOF
+cat > work/test3.py <<'EOF'
+"""Check a hand-written network against its plain-Python rules on made-up static maps (general scenes,
+pipe tops, the bonus room) and on the recorded maps of scoring calls.
+    python work/test3.py NET.npz REFMODULE [CALL ...]
+"""
+import importlib
+import sys
+
+import numpy as np
+import torch
+
+sys.path.insert(0, "work")
+sys.path.insert(0, ".")
+from mario_tool import forward  # noqa: E402
+from test1 import random_scene  # noqa: E402
+
+ref = importlib.import_module(sys.argv[2])
+ROWS, COLS = 13, 16
+
+
+def pipe_scene(rng):
+    """Mario on / near the top of a 4-high 2-wide pipe (or a stair top that looks similar)."""
+    base = np.zeros((ROWS, COLS), np.uint8)
+    base[11:] = 1
+    p = int(rng.integers(3, 12))
+    base[7:11, p:p + 2] = 1
+    kind = rng.integers(0, 4)
+    if kind == 1 and p >= 8:                      # the 3-high pipe 8 columns to the left
+        base[8:11, max(p - 8, 0):p - 6] = 1
+    if kind == 2:                                 # stairs up to the left
+        for k in range(1, 4):
+            if p - k >= 0:
+                base[7 + k:11, p - k] = 1
+    if kind == 3:                                 # pit to the right
+        base[7:, p + 2:p + 4] = 0
+    maps = []
+    c = p + int(rng.integers(-1, 3))
+    r = 6 if rng.random() < 0.8 else int(rng.integers(3, 7))
+    for f in range(4):
+        m = base.copy()
+        cc = int(np.clip(c + (rng.integers(-1, 2) if f < 3 else 0), 0, COLS - 1))
+        rr = r if rng.random() < 0.8 else max(r - 1, 0)
+        if f == 3:
+            cc, rr = int(np.clip(c, 0, COLS - 1)), r
+        if m[rr, cc] == 0:
+            m[rr, cc] = 3
+        else:
+            m[max(rr - 1, 0), cc] = 3
+        for _ in range(rng.integers(0, 3)):
+            er, ec = 10, int(rng.integers(0, COLS))
+            if m[er, ec] == 0:
+                m[er, ec] = 2
+        maps.append(m)
+    return np.stack(maps)
+
+
+def room_scene(rng):
+    base = np.zeros((ROWS, COLS), np.uint8)
+    base[11:] = 1
+    base[:11, 0] = 1
+    base[:11, 15] = 1
+    base[0, 4:11] = 1
+    base[8:11, 4:11] = 1
+    base[9:11, 13:15] = 1
+    maps = []
+    r, c = int(rng.integers(3, 11)), int(rng.integers(1, 15))
+    for f in range(4):
+        m = base.copy()
+        rr = int(np.clip(r + rng.integers(-1, 2), 1, 10))
+        cc = int(np.clip(c + rng.integers(-1, 2), 1, 14))
+        if f == 3:
+            rr, cc = r, c
+        while m[rr, cc] != 0 and rr > 1:
+            rr -= 1
+        m[rr, cc] = 3
+        maps.append(m)
+    return np.stack(maps)
+
+
+def check(w, maps, name):
+    tw = {k: torch.from_numpy(v) for k, v in w.items()}
+    with torch.no_grad():
+        q, hidden = forward(tw, torch.from_numpy(maps))
+    act = q.argmax(1).numpy()
+    want = np.array([ref.decide(m)[0] for m in maps])
+    bad = np.flatnonzero(act != want)
+    counts = {int(a): int((want == a).sum()) for a in np.unique(want)}
+    print(f"{name}: {len(maps)} maps, reference actions {counts}, mismatches {len(bad)}")
+    for i in bad[:3]:
+        print("  mismatch", i, "net", act[i], "ref", ref.decide(maps[i]), "q", q[i].numpy().round(2))
+        for f in range(4):
+            print("   frame", f)
+            for row in maps[i][f]:
+                print("    " + "".join(".#eM"[v] for v in row))
+    return len(bad)
+
+
+def recorded(call):
+    t = np.load(f"log/calls/{int(call):03d}/trace.npz")
+    pic, ep = t["picture"], t["episode"]
+    out = []
+    for i in range(len(pic)):
+        j = [k if (k >= 0 and ep[k] == ep[i]) else None for k in (i - 3, i - 2, i - 1, i)]
+        for a in range(2, -1, -1):
+            if j[a] is None:
+                j[a] = j[a + 1]
+        out.append(pic[j])
+    return np.stack(out)
+
+
+if __name__ == "__main__":
+    w = dict(np.load(sys.argv[1]))
+    rng = np.random.default_rng(1)
+    bad = check(w, np.stack([random_scene(rng) for _ in range(20000)]), "made-up general maps")
+    bad += check(w, np.stack([pipe_scene(rng) for _ in range(10000)]), "made-up pipe tops")
+    bad += check(w, np.stack([room_scene(rng) for _ in range(5000)]), "made-up bonus room")
+    for call in sys.argv[3:]:
+        bad += check(w, recorded(call), f"recorded maps of call {call}")
+    print("OK" if bad == 0 else "FAILED")
+EOF
+<python> work/test3.py work/try3.npz ref3 0 1
+#49 Bash: <python> - <<'EOF'
+import re
+p = "work/test1.py"
+s = open(p, encoding="utf-8").read()
+s = s.replace('ref = importlib.import_module(sys.argv[3] if len(sys.argv) > 3 else "ref1")',
+              'ref = importlib.import_module(sys.argv[3] if (__name__ == "__main__" and len(sys.argv) > 3) else "ref1")')
+open(p, "w", encoding="utf-8").write(s)
+EOF
+<python> work/test3.py work/try3.npz ref3 0 1
+#50 Bash: cat > work/where.py <<'EOF'
+"""Where (x, feet cell) would a rule reference choose special actions on recorded maps?  Intent check.
+    python work/where.py REF CALL [CALL ...]"""
+import importlib, sys
+from collections import Counter
+import numpy as np
+sys.path.insert(0, "work")
+ref = importlib.import_module(sys.argv[1])
+for call in sys.argv[2:]:
+    t = np.load(f"log/calls/{int(call):03d}/trace.npz")
+    pic, ep, x = t["picture"], t["episode"], t["x_before"]
+    cnt = Counter()
+    for i in range(3, len(pic)):
+        if ep[i - 3] != ep[i]:
+            continue
+        a, why = ref.decide(pic[i - 3:i + 1])
+        if a not in (3, 4):
+            f = ref.feet(pic[i])
+            cnt[(why, int(x[i]) // 16, f)] += 1
+    print("call", call)
+    for (why, col, f), k in sorted(cnt.items(), key=lambda z: (z[0][0], z[0][1])):
+        print(f"   {why:11s} level col {col:4d} feet {f}  x{k}")
+EOF
+<python> work/where.py ref3 0 1 | awk '{ if ($0 ~ /room-left/) r++; else print } END { print "   room-left lines:", r }'
+#51 Bash: P=<python>; $P work/replay_ref.py 1 ref3 3 95 125 | head -40; echo; $P work/replay_ref.py 1 ref3 26 119 150
+#52 Bash: <python> - <<'EOF'
+import numpy as np
+for call in (0, 1):
+    t = np.load(f"log/calls/{call:03d}/trace.npz")
+    pic, ep, x, act = t["picture"], t["episode"], t["x_before"], t["action"]
+    print("call", call)
+    for e in np.unique(ep):
+        idx = np.flatnonzero((ep == e) & (x >= 880) & (x <= 960))
+        seq = []
+        for i in idx:
+            m = pic[i]; rr, cc = np.nonzero(m == 3)
+            if len(rr) == 0: continue
+            r, c = int(rr.max()), int(cc[np.argmax(rr)])
+            g = "G" if r < 12 and m[r + 1, c] == 1 else ""
+            seq.append(f"{int(x[i])}:{r}{g}")
+        # keep only from the first time at row <= 6
+        print("  ep", int(e), " ".join(seq[-9:]))
+EOF
+#53 Bash: <python> - <<'EOF'
+p = "work/build3.py"
+s = open(p, encoding="utf-8").read()
+a = s.index("    # ---- LE: on a ledge")
+b = s.index("    # ---- R: rising, keep A")
+s = s[:a] + '''    # ---- LE: on a ledge, enemy on lower ground ahead ------------------------------------------
+    for r in range(4, 10):
+        for c in PCOLS:
+            ev = Expr()
+            for j in (1, 2, 3, 4):
+                for k in range(1, 7):
+                    ev = ev + E(r + j, c + k)
+            unit([P(r, c), S(r + 1, c), n.feet_in_row(2, r), n.feet_row_le(1, r), n.feet_row_le(0, r)],
+                 [S(r + 1, c + 1)], {4: 1.0}, {"fam": "LE", "r": r, "c": c}, extra=ev)
+
+''' + s[b:]
+a = s.index("    # ---- PIPE: standing on a 4-high pipe")
+b = s.index("    # ---- ROOM: bonus room")
+s = s[:a] + '''    # ---- PIPE: standing on a 4-high pipe (feet row 6) -------------------------------------------
+    # S(10, c-7) / S(10, c-8): the 3-high pipe that stands 8 columns left of the 3rd pipe -> not the 4th pipe
+    l2 = group_row(n, "L2ROW", 6)
+    r2 = group_row(n, "R2ROW", 6)
+    rows6 = [n.feet_in_row(f, 6) for f in (0, 1, 2)]
+    for c in PCOLS:
+        left_pos = [P(6, c), S(7, c), S(8, c), S(7, c + 1)]
+        left_neg = [S(7, c - 1), S(10, c - 1), S(10, c - 7)]
+        right_pos = [P(6, c), S(7, c), S(8, c), S(7, c - 1)]
+        right_neg = [S(7, c + 1), S(10, c + 1), S(10, c - 2), S(10, c - 8)]
+        fresh = 3.0 - rows6[0] - rows6[1] - rows6[2]        # >= 1 unless frames 0..2 all had the feet in row 6
+        unit(left_pos, left_neg, {10: 2 * BIG}, {"fam": "PIPE", "kind": "left tile, just arrived: down", "c": c},
+             extra=fresh)
+        unit(left_pos + rows6, left_neg, {1: BIG}, {"fam": "PIPE", "kind": "left tile, standing: walk right", "c": c})
+        unit(left_pos + [r2], left_neg, {10: 2 * BIG}, {"fam": "PIPE", "kind": "came from right tile: down", "c": c})
+        unit(right_pos + [l2], right_neg, {10: 2 * BIG}, {"fam": "PIPE", "kind": "came from left tile: down", "c": c})
+        if c >= 8:      # only where the 3-high pipe would be visible
+            unit(right_pos, right_neg, {6: BIG},
+                 {"fam": "PIPE", "kind": "right tile of the 4th pipe: walk left", "c": c})
+
+    # ---- INH: on the ground, a 4-high pipe 2 or 3 columns ahead that is the 4th pipe: do not jump early,
+    #      run into it and jump from a standstill (that lands on its left tile at walking speed) -------
+    for c in range(5, 12):
+        for k in (2, 3):
+            unit([P(10, c), S(7, c + k), S(10, c + k)], [S(10, c + 1), S(10, c + k - 7)], {4: -12.0},
+                 {"fam": "INH", "c": c, "k": k})
+
+'''.replace("\\n", "\n") + s[b:]
+open(p, "w", encoding="utf-8").write(s)
+
+p = "work/ref3.py"
+s = open(p, encoding="utf-8").read()
+a = s.index("    # pipe / room units")
+b = s.index("    if room and 4 <= r <= 8")
+s = s[:a] + '''    # pipe / room units (they beat everything else)
+    if r == 6 and c in PCOLS and solid(m, 7, c) and solid(m, 8, c):
+        left = solid(m, 7, c + 1) and not solid(m, 7, c - 1) and not solid(m, 10, c - 1) and not solid(m, 10, c - 7)
+        right = solid(m, 7, c - 1) and not solid(m, 7, c + 1) and not solid(m, 10, c + 1) \\
+            and not solid(m, 10, c - 2) and not solid(m, 10, c - 8)
+        stand = all(x == 6 for x in rows[:3])
+        if (left and (not stand or edge_tile(maps[2], 6, +1))) or (right and edge_tile(maps[2], 6, -1)):
+            return 10, "pipe-down"
+        if right and c >= 8:
+            return 6, "pipe-left"
+        if left and stand:
+            return 1, "pipe-right"
+''' + s[b:]
+s = s.replace('''    if ground and c in MCOLS and not (room and (r, c) == (10, 11)):
+        ev = sum(64 * enemy(m, r, c + k) + 4 * solid(m, r, c + k) for k in (1, 2, 3))
+        ev += 64 * no_ground(m, c + 1)
+        ev += enemy(m, r, c + 4) - solid(m, r - 3, c + 1) - solid(m, r - 3, c + 2)
+        if ev >= 1:
+            why.append("ground")''', '''    inh = 0
+    if r == 10 and 5 <= c <= 11:
+        for k in (2, 3):
+            if solid(m, 7, c + k) and solid(m, 10, c + k) and not solid(m, 10, c + 1) and not solid(m, 10, c + k - 7):
+                inh += 12
+    if ground and c in MCOLS and not (room and (r, c) == (10, 11)):
+        ev = sum(64 * enemy(m, r, c + k) + 4 * solid(m, r, c + k) for k in (1, 2, 3))
+        ev += 64 * no_ground(m, c + 1)
+        ev += enemy(m, r, c + 4) - solid(m, r - 3, c + 1) - solid(m, r - 3, c + 2)
+        if ev - inh >= 1:
+            why.append("ground")''')
+s = s.replace("    if ground and 2 <= r <= 9 and c in PCOLS and not solid(m, r + 1, c + 1):",
+              "    if ground and 4 <= r <= 9 and c in PCOLS and not solid(m, r + 1, c + 1):")
+open(p, "w", encoding="utf-8").write(s)
+EOF
+<python> work/build3.py work/try3.npz && <python> work/test3.py work/try3.npz ref3 0 1
+#54 Bash: P=<python>; $P work/where.py ref3 0 1 | awk '{ if ($0 ~ /room-left/) r++; else print } END { print "   room-left lines:", r }'; echo; $P - <<'EOF'
+import sys, numpy as np
+sys.path.insert(0, "work")
+import ref3
+ACT = ["--", "R", "RA", "RB", "RAB", "A", "L", "LA", "LB", "LAB", "D", "U"]
+t = np.load("log/calls/001/trace.npz")
+for e, x0, x1 in ((5, 640, 760), (5, 820, 960)):
+    idx = np.flatnonzero(t["episode"] == e)
+    for n, i in enumerate(idx):
+        x = int(t["x_before"][i])
+        if n < 3 or not (x0 <= x <= x1): continue
+        a, why = ref3.decide(t["picture"][idx[n-3:n+1]])
+        print(f"ep{e} s{int(t['step'][i])} x{x} feet{ref3.feet(t['picture'][i])} recorded {ACT[int(t['action'][i])]:4s} new: {ACT[a]:4s} {why}")
+    print()
+EOF
+#55 PowerShell [background]: & <python> mario_tool.py score work/try3.npz
+#56 Bash: until [ -f log/calls/002/result.json ]; do sleep 5; done; <python> work/analyze.py 2 summary
+#57 Bash: P=<python>; $P work/enemies.py 2 2560 2745 1 | tail -22; echo; $P work/analyze.py 2 show 1 12
+#58 Bash: P=<python>; for e in 0 3 5 6 10 12 19; do echo "== ep $e"; $P work/enemies.py 2 2610 2790 $e | cut -c1-110; done
+#59 Bash: <python> - <<'EOF'
+import numpy as np, json
+ACT = ["--", "R", "RA", "RB", "RAB", "A", "L", "LA", "LB", "LAB", "D", "U"]
+t = np.load("log/calls/002/trace.npz")
+res = json.load(open("log/calls/002/result.json"))
+pic, ep, x, act, rnd = t["picture"], t["episode"], t["x_before"], t["action"], t["random"]
+for r in res["episodes"]:
+    e = r["episode"]
+    idx = np.flatnonzero(ep == e)
+    xs = x[idx]
+    drop = np.flatnonzero(np.diff(xs) < -300)
+    took = len(drop) > 0
+    near = np.flatnonzero((xs >= 870) & (xs <= 960))
+    seq = []
+    for j in near:
+        i = idx[j]; m = pic[i]; rr, cc = np.nonzero(m == 3)
+        if len(rr) == 0: continue
+        rw, cl = int(rr.max()), int(cc[np.argmax(rr)])
+        g = "G" if rw < 12 and m[rw + 1, cl] == 1 else ""
+        seq.append(f"{int(xs[j])}:{rw}{g}{ACT[int(act[i])]}{'*' if rnd[i] else ''}")
+    print(f"ep{e:2d} {'PIPE ' if took else 'no   '} max_x {r['max_x']} {r['end']:5s} |", " ".join(seq[:26]))
+EOF
+#60 Bash: P=<python>; echo "== ep 28"; $P work/enemies.py 2 1290 1435 28 | cut -c1-100; echo "== ep 8"; $P work/enemies.py 2 1850 1980 8 | cut -c1-120; echo "== ep 25"; $P work/enemies.py 2 640 725 25 | cut -c1-110
+#61 Bash: <python> - <<'EOF'
+# build4.py / ref4.py are written from build3.py / ref3.py with the changes of step 3 (see why3.md)
+s = open("work/build3.py", encoding="utf-8").read()
+s = s.replace('"""Step 3 network.  python work/build3.py work/try3.npz', '"""Step 3 network (final form).  python work/build4.py work/try4.npz')
+# conv1: left-edge standing for frames 0, 1, 2; right-edge for frame 2
+s = s.replace('''    for name, dc in (("L2", -1), ("R2", 1)):
+        n.new_c1(name)
+        n.c1_tap(name, 2, 3, 0, 0, 1.0)
+        n.c1_tap(name, 2, 3, 1, 0, -1.0)
+        n.c1_tap(name, 2, 1, 1, 0, 1.0)
+        n.c1_tap(name, 2, 1, 1, dc, -1.0)''', '''    for name, f, dc in (("L2", 2, -1), ("L1", 1, -1), ("L0", 0, -1)):
+        n.new_c1(name)
+        n.c1_tap(name, f, 3, 0, 0, 1.0)
+        n.c1_tap(name, f, 3, 1, 0, -1.0)
+        n.c1_tap(name, f, 1, 1, 0, 1.0)
+        n.c1_tap(name, f, 1, 1, dc, -1.0)''')
+assert '("L1", 1, -1)' in s
+# R: wall window to c+4
+s = s.replace('''            ev = Expr()
+            for k in (1, 2, 3):
+                ev = ev + S(r, c + k)
+            ev = ev + S(r + 1, c + 1) + no_ground(c + 1)''', '''            ev = Expr()
+            for k in (1, 2, 3, 4):
+                ev = ev + S(r, c + k)
+            ev = ev + S(r + 1, c + 1) + no_ground(c + 1)''')
+assert "for k in (1, 2, 3, 4):\n                ev = ev + S(r, c + k)\n            ev = ev + S(r + 1, c + 1)" in s
+# LE: platform one row up, 3-4 columns ahead
+s = s.replace('''                for k in range(1, 7):
+                    ev = ev + E(r + j, c + k)
+            unit(''', '''                for k in range(1, 7):
+                    ev = ev + E(r + j, c + k)
+            ev = ev + S(r - 1, c + 3) + S(r - 1, c + 4)        # a platform to jump onto (block row after the exit pipe)
+            unit(''')
+assert "a platform to jump onto" in s
+s = s.replace("    for r in range(4, 10):\n        for c in PCOLS:\n            ev = Expr()\n            for k in (2, 3, 4, 5):",
+              "    for r in range(5, 10):\n        for c in PCOLS:\n            ev = Expr()\n            for k in (2, 3, 4, 5):")
+a = s.index("    # ---- PIPE: standing on a 4-high pipe")
+b = s.index("    # ---- INH:")
+s = s[:a] + '''    # ---- PIPE: standing on a 4-high pipe (feet row 6) -------------------------------------------
+    # S(10, c-7) / S(10, c-8): the 3-high pipe that stands 8 columns left of the 3rd pipe -> not the 4th pipe
+    l2 = group_row(n, "L2ROW", 6)
+    on_left = [group_row(n, "L0ROW", 6), group_row(n, "L1ROW", 6), l2]   # frames 0..2 stood on a left-edge tile
+    for c in PCOLS:
+        left_pos = [S(7, c), S(8, c), S(7, c + 1)]
+        left_neg = [S(7, c - 1), S(10, c - 1), S(10, c - 7)]
+        right_pos = [S(7, c), S(8, c), S(7, c - 1)]
+        right_neg = [S(7, c + 1), S(10, c + 1), S(10, c - 2), S(10, c - 8)]
+        fresh = 3.0 - on_left[0] - on_left[1] - on_left[2]      # >= 1 unless he stood on the left tile for 3 frames
+        unit([P(6, c)] + left_pos, left_neg, {10: 2 * BIG},
+             {"fam": "PIPE", "kind": "left tile, not standing yet: down", "c": c}, extra=fresh)
+        unit([P(6, c)] + left_pos + on_left, left_neg, {1: BIG},
+             {"fam": "PIPE", "kind": "left tile, standing: walk right", "c": c})
+        unit([P(6, c)] + right_pos + [l2], right_neg, {10: 2 * BIG},
+             {"fam": "PIPE", "kind": "came from left tile: down", "c": c})
+        if c >= 8:      # only where the 3-high pipe would be visible
+            unit([P(6, c)] + right_pos, right_neg, {6: BIG},
+                 {"fam": "PIPE", "kind": "right tile of the 4th pipe: walk left", "c": c})
+        # one row above the pipe top, in the air: brake, so that he lands on the left tile slowly
+        unit([P(5, c)] + left_pos, left_neg, {6: BIG}, {"fam": "PIPE", "kind": "above left tile: brake", "c": c})
+        unit([P(5, c)] + right_pos, right_neg, {6: BIG}, {"fam": "PIPE", "kind": "above right tile: brake", "c": c})
+
+''' + s[b:]
+s = s.replace("    for r in range(4, 9):\n        for c in (12, 13, 14):", "    for r in range(5, 9):\n        for c in (12, 13, 14):")
+open("work/build4.py", "w", encoding="utf-8").write(s)
+
+r = open("work/ref3.py", encoding="utf-8").read()
+r = r.replace('"""The rules of the step-3 network', '"""The rules of the step-3 network (final form, build4.py)')
+a = r.index("    # pipe / room units")
+b = r.index("    if room and 4 <= r <= 8")
+r = r[:a] + '''    # pipe / room units (they beat everything else)
+    if r in (5, 6) and c in PCOLS and solid(m, 7, c) and solid(m, 8, c):
+        left = solid(m, 7, c + 1) and not solid(m, 7, c - 1) and not solid(m, 10, c - 1) and not solid(m, 10, c - 7)
+        right = solid(m, 7, c - 1) and not solid(m, 7, c + 1) and not solid(m, 10, c + 1) \\
+            and not solid(m, 10, c - 2) and not solid(m, 10, c - 8)
+        if r == 5:
+            if left or right:
+                return 6, "pipe-brake"
+        else:
+            stand = all(edge_tile(maps[f], 6, -1) for f in (0, 1, 2))
+            if (left and not stand) or (right and edge_tile(maps[2], 6, -1)):
+                return 10, "pipe-down"
+            if right and c >= 8:
+                return 6, "pipe-left"
+            if left and stand:
+                return 1, "pipe-right"
+''' + r[b:]
+r = r.replace("    if room and 4 <= r <= 8 and c in (12, 13, 14):", "    if room and 5 <= r <= 8 and c in (12, 13, 14):")
+r = r.replace('''        if sum(enemy(m, r + j, c + k) for j in (1, 2, 3, 4) for k in range(1, 7)) >= 1:
+            why.append("ledge")''', '''        if sum(enemy(m, r + j, c + k) for j in (1, 2, 3, 4) for k in range(1, 7)) \\
+                + solid(m, r - 1, c + 3) + solid(m, r - 1, c + 4) >= 1:
+            why.append("ledge")''')
+r = r.replace("        ev = sum(solid(m, r, c + k) for k in (1, 2, 3)) + solid(m, r + 1, c + 1) + no_ground(m, c + 1)",
+              "        ev = sum(solid(m, r, c + k) for k in (1, 2, 3, 4)) + solid(m, r + 1, c + 1) + no_ground(m, c + 1)")
+r = r.replace("    if 4 <= r <= 9 and c in PCOLS and rising(maps, r, c) >= 1:", "    if 5 <= r <= 9 and c in PCOLS and rising(maps, r, c) >= 1:")
+open("work/ref4.py", "w", encoding="utf-8").write(r)
+EOF
+grep -n "edge_tile\|R2" work/build4.py | head -20; <python> work/build4.py work/try4.npz
+#62 Bash: <python> work/test3.py work/try4.npz ref4 0 1 2 && <python> work/where.py ref4 2 | awk '{ if ($0 ~ /room-left/) r++; else print } END { print "   room-left lines:", r }'
+#63 Bash: <python> - <<'EOF'
+s = open("work/build4.py", encoding="utf-8").read()
+old = '''        unit([P(5, c)] + right_pos, right_neg, {6: BIG}, {"fam": "PIPE", "kind": "above right tile: brake", "c": c})'''
+new = '''        if c >= 8:
+            unit([P(5, c)] + right_pos, right_neg, {6: BIG}, {"fam": "PIPE", "kind": "above right tile: brake", "c": c})'''
+assert old in s
+open("work/build4.py", "w", encoding="utf-8").write(s.replace(old, new))
+r = open("work/ref4.py", encoding="utf-8").read()
+old = '''            if left or right:
+                return 6, "pipe-brake"'''
+new = '''            if left or (right and c >= 8):
+                return 6, "pipe-brake"'''
+assert old in r
+open("work/ref4.py", "w", encoding="utf-8").write(r.replace(old, new))
+EOF
+<python> work/build4.py work/try4.npz && <python> work/test3.py work/try4.npz ref4 0 1 2 | tail -5 && <python> work/where.py ref4 2 | grep -c "level col   4[5-8]"
+#64 Bash: P=<python>; $P work/replay_ref.py 2 ref4 0 172 190; echo; $P work/replay_ref.py 2 ref4 2 96 112
+#65 Bash: P=<python>; $P work/replay_ref.py 2 ref4 2 112 122; echo; $P work/replay_ref.py 2 ref4 14 96 112 | tail -12; echo; $P work/replay_ref.py 2 ref4 27 100 114 | tail -10
+#66 Bash: <python> - <<'EOF'
+s = open("work/build4.py", encoding="utf-8").read()
+old = '''            unit([P(10, c), S(7, c + k), S(10, c + k)], [S(10, c + 1), S(10, c + k - 7)], {4: -12.0},'''
+new = '''            neg = [S(10, c + 1), S(10, c + k - 7)] + ([S(10, c + k - 1)] if k != 2 else [])   # c+k = its left column
+            unit([P(10, c), S(7, c + k), S(10, c + k)], neg, {4: -12.0},'''
+assert old in s
+open("work/build4.py", "w", encoding="utf-8").write(s.replace(old, new))
+r = open("work/ref4.py", encoding="utf-8").read()
+old = '''            if solid(m, 7, c + k) and solid(m, 10, c + k) and not solid(m, 10, c + 1) and not solid(m, 10, c + k - 7):'''
+new = '''            if solid(m, 7, c + k) and solid(m, 10, c + k) and not solid(m, 10, c + 1) and not solid(m, 10, c + k - 7) \\
+                    and not solid(m, 10, c + k - 1):'''
+assert old in r
+open("work/ref4.py", "w", encoding="utf-8").write(r.replace(old, new))
+EOF
+<python> work/build4.py work/try4.npz && <python> work/test3.py work/try4.npz ref4 0 1 2 | tail -4 && <python> work/replay_ref.py 2 ref4 25 68 74 && <python> work/replay_ref.py 2 ref4 0 82 92
+#67 Write: <packet>\work\why3.md
+#68 PowerShell [background]: & <python> mario_tool.py step work/try4.npz --reasoning work/why3.md --tokens unknown
+#69 Bash: until [ -f log/calls/003/result.json ]; do sleep 5; done; <python> work/analyze.py 3 summary
+#70 Bash: <python> - <<'EOF'
+import numpy as np, json
+ACT = ["--", "R", "RA", "RB", "RAB", "A", "L", "LA", "LB", "LAB", "D", "U"]
+t = np.load("log/calls/003/trace.npz")
+res = json.load(open("log/calls/003/result.json"))
+pic, ep, x, act, rnd = t["picture"], t["episode"], t["x_before"], t["action"], t["random"]
+for r in res["episodes"]:
+    e = r["episode"]
+    idx = np.flatnonzero(ep == e)
+    xs = x[idx]
+    took = (np.diff(xs) < -300).any()
+    near = np.flatnonzero((xs >= 880) & (xs <= 960))
+    seq = []
+    for j in near:
+        i = idx[j]; m = pic[i]; rr, cc = np.nonzero(m == 3)
+        if len(rr) == 0: continue
+        rw, cl = int(rr.max()), int(cc[np.argmax(rr)])
+        g = "G" if rw < 12 and m[rw + 1, cl] == 1 else ""
+        seq.append(f"{int(xs[j])}:{rw}{g}c{cl}{ACT[int(act[i])]}{'*' if rnd[i] else ''}")
+    if not took and len(seq):
+        print(f"ep{e:2d} no-pipe max_x {r['max_x']} |", " ".join(seq[:40]))
+    elif took:
+        print(f"ep{e:2d} PIPE after {len(seq)} decisions near the pipe")
+EOF
+#71 Bash: <python> - <<'EOF'
+s = open("work/build4.py", encoding="utf-8").read()
+s = s.replace('"""Step 3 network (final form).  python work/build4.py work/try4.npz', '"""Step 4 network.  python work/build5.py work/try5.npz')
+
+# --- family A: fewer columns above ground level (Mario is at columns 4..11 once the screen scrolls)
+old = '''    for r in range(0, 11):
+        for c in MCOLS:
+            ev = Expr()
+            for k in (1, 2, 3):
+                ev = ev + 64.0 * E(r, c + k) + 4.0 * S(r, c + k)'''
+new = '''    for r in range(0, 11):
+        for c in (MCOLS if r == 10 else PCOLS):
+            ev = Expr()
+            for k in (1, 2, 3):
+                ev = ev + 64.0 * E(r, c + k) + 4.0 * S(r, c + k)'''
+assert old in s; s = s.replace(old, new)
+# --- family B rows 5..10
+old = '''    for r in range(0, 11):
+        for c in PCOLS:
+            neg = [S(r + 1, c)] + ([S(11, c)] if r + 1 != 11 else [])'''
+new = '''    for r in range(5, 11):
+        for c in PCOLS:
+            neg = [S(r + 1, c)] + ([S(11, c)] if r + 1 != 11 else [])'''
+assert old in s; s = s.replace(old, new)
+# --- LE: no enemy trigger on the 3-high pipe (row 7): there Mario waits instead
+old = '''            for j in (1, 2, 3, 4):
+                for k in range(1, 7):
+                    ev = ev + E(r + j, c + k)
+            ev = ev + S(r - 1, c + 3) + S(r - 1, c + 4)'''
+new = '''            for j in (1, 2, 3, 4):
+                for k in range(1, 7):
+                    if r != 7:
+                        ev = ev + E(r + j, c + k)
+            ev = ev + S(r - 1, c + 3) + S(r - 1, c + 4)'''
+assert old in s; s = s.replace(old, new)
+
+# --- pipe-4 units: new version
+a = s.index("    # ---- PIPE: standing on a 4-high pipe")
+b = s.index("    # ---- INH:")
+s = s[:a] + '''    # ---- PIPE: the 4-high pipe (feet row 6 when standing on it) ---------------------------------
+    # S(10, c-7) / S(10, c-8): the 3-high pipe that stands 8 columns left of the 3rd pipe -> not the 4th pipe
+    l2 = group_row(n, "L2ROW", 6)
+    on_left = [group_row(n, "L0ROW", 6), group_row(n, "L1ROW", 6), l2]   # frames 0..2 stood on a left-edge tile
+    for c in PCOLS:
+        left_pos = [S(7, c), S(8, c), S(7, c + 1)]
+        left_neg = [S(7, c - 1), S(10, c - 1), S(10, c - 7)]
+        right_pos = [S(7, c), S(8, c), S(7, c - 1)]
+        right_neg = [S(7, c + 1), S(10, c + 1), S(10, c - 2), S(10, c - 8)]
+        fresh = 3.0 - on_left[0] - on_left[1] - on_left[2]      # >= 1 unless he stood on the left tile for 3 frames
+        unit([P(6, c)] + left_pos, left_neg, {10: 2 * BIG},
+             {"fam": "PIPE", "kind": "left tile, not standing yet: down", "c": c}, extra=fresh)
+        unit([P(6, c)] + left_pos + on_left, left_neg, {2: BIG},
+             {"fam": "PIPE", "kind": "left tile, standing: small hop to the right", "c": c})
+        unit([P(6, c)] + right_pos + [l2], right_neg, {10: 2 * BIG},
+             {"fam": "PIPE", "kind": "came from left tile: down", "c": c})
+        for rr in (4, 5):   # in the air above the pipe: no button but down -> keeps his drift, lands with down held
+            unit([P(rr, c)] + left_pos, left_neg, {10: BIG}, {"fam": "PIPE", "kind": "above left tile: down", "c": c})
+        if c >= 8:      # only where the 3-high pipe would be visible
+            unit([P(6, c)] + right_pos, right_neg, {6: BIG},
+                 {"fam": "PIPE", "kind": "right tile of the 4th pipe: walk left", "c": c})
+            for rr in (4, 5):
+                unit([P(rr, c)] + right_pos, right_neg, {6: BIG},
+                     {"fam": "PIPE", "kind": "above right tile: brake", "c": c})
+
+    # ---- P2: the 3-high pipe (feet row 7 when standing on it) and the Goomba that walks behind it -----
+    on_left7 = [group_row(n, "L0ROW", 7), group_row(n, "L1ROW", 7), group_row(n, "L2ROW", 7)]
+    for c in PCOLS:
+        lpos = [S(8, c), S(10, c), S(8, c + 1)]
+        lneg = [S(8, c - 1), S(10, c - 1)]
+        rpos = [S(8, c), S(10, c), S(8, c - 1)]
+        rneg = [S(8, c + 1), S(10, c + 1)]
+        near_l = E(10, c + 2) + E(10, c + 3) + E(10, c + 4) + E(10, c + 5)   # Goomba in the 4 columns behind the pipe
+        near_r = E(10, c + 1) + E(10, c + 2) + E(10, c + 3) + E(10, c + 4)
+        unit([P(7, c)] + lpos, lneg, {0: BIG}, {"fam": "P2", "kind": "left tile, Goomba near: stand", "c": c}, extra=near_l)
+        unit([P(7, c)] + lpos + on_left7, lneg, {1: 2 * BIG},
+             {"fam": "P2", "kind": "left tile, standing, Goomba near: walk right", "c": c}, extra=near_l)
+        unit([P(7, c)] + rpos, rneg, {6: BIG}, {"fam": "P2", "kind": "right tile, Goomba near: walk left", "c": c}, extra=near_r)
+        for rr in (5, 6):   # in the air above it: brake, to land on its left part slowly
+            unit([P(rr, c)] + lpos, lneg + [S(7, c)], {6: BIG}, {"fam": "P2", "kind": "above left tile: brake", "c": c})
+            unit([P(rr, c)] + rpos, rneg + [S(7, c)], {6: BIG}, {"fam": "P2", "kind": "above right tile: brake", "c": c})
+
+    # ---- INH3: on the ground, the left column of a 3-high pipe 2 or 3 cells ahead: never jump early
+    #      (also not for the Goomba seen behind it); run into the pipe and jump from there ----------
+    for c in range(5, 12):
+        for k in (2, 3):
+            neg = [S(7, c + k), S(10, c + 1)] + ([S(10, c + k - 1)] if k != 2 else [])
+            unit([P(10, c), S(8, c + k), S(10, c + k)], neg, {4: -300.0}, {"fam": "INH3", "c": c, "k": k})
+
+''' + s[b:]
+open("work/build5.py", "w", encoding="utf-8").write(s)
+
+r = open("work/ref4.py", encoding="utf-8").read()
+r = r.replace('(final form, build4.py)', '-> step 4 (build5.py)')
+a = r.index("    # pipe / room units")
+b = r.index("    if room and 5 <= r <= 8")
+r = r[:a] + '''    # pipe / room units (they beat everything else)
+    if r in (4, 5, 6) and c in PCOLS and solid(m, 7, c) and solid(m, 8, c):          # 4-high pipe
+        left = solid(m, 7, c + 1) and not solid(m, 7, c - 1) and not solid(m, 10, c - 1) and not solid(m, 10, c - 7)
+        right = solid(m, 7, c - 1) and not solid(m, 7, c + 1) and not solid(m, 10, c + 1) \\
+            and not solid(m, 10, c - 2) and not solid(m, 10, c - 8)
+        if r in (4, 5):
+            if left:
+                return 10, "pipe-air-down"
+            if right and c >= 8:
+                return 6, "pipe-air-brake"
+        else:
+            stand = all(edge_tile(maps[f], 6, -1) for f in (0, 1, 2))
+            if (left and not stand) or (right and edge_tile(maps[2], 6, -1)):
+                return 10, "pipe-down"
+            if right and c >= 8:
+                return 6, "pipe-left"
+            if left and stand:
+                return 2, "pipe-hop"
+    if r in (5, 6, 7) and c in PCOLS and solid(m, 8, c) and solid(m, 10, c):          # 3-high pipe
+        left = solid(m, 8, c + 1) and not solid(m, 8, c - 1) and not solid(m, 10, c - 1)
+        right = solid(m, 8, c - 1) and not solid(m, 8, c + 1) and not solid(m, 10, c + 1)
+        if r in (5, 6):
+            if (left or right) and not solid(m, 7, c):
+                return 6, "p2-air-brake"
+        else:
+            near_l = sum(enemy(m, 10, c + k) for k in (2, 3, 4, 5))
+            near_r = sum(enemy(m, 10, c + k) for k in (1, 2, 3, 4))
+            q0 = near_l if left else 0
+            q1 = 2 * near_l if (left and all(edge_tile(maps[f], 7, -1) for f in (0, 1, 2))) else 0
+            q6 = near_r if right else 0
+            best = max(q0, q1, q6)
+            if best > 0:
+                if q0 == best:
+                    return 0, "p2-stand"
+                if q1 == best:
+                    return 1, "p2-walk-right"
+                return 6, "p2-walk-left"
+''' + r[b:]
+# family A columns, B rows, LE row 7, INH3
+old = "    if ground and c in MCOLS and not (room and (r, c) == (10, 11)):"
+new = "    if ground and c in (MCOLS if r == 10 else PCOLS) and not (room and (r, c) == (10, 11)):"
+assert old in r; r = r.replace(old, new)
+old = "    if r <= 10 and c in PCOLS and stable and solid(m, r + 1, c - 1) and not solid(m, r + 1, c) and not solid(m, 11, c):"
+new = "    if 5 <= r <= 10 and c in PCOLS and stable and solid(m, r + 1, c - 1) and not solid(m, r + 1, c) and not solid(m, 11, c):"
+assert old in r; r = r.replace(old, new)
+old = '''        if sum(enemy(m, r + j, c + k) for j in (1, 2, 3, 4) for k in range(1, 7)) \\'''
+new = '''        if (0 if r == 7 else sum(enemy(m, r + j, c + k) for j in (1, 2, 3, 4) for k in range(1, 7))) \\'''
+assert old in r; r = r.replace(old, new)
+old = '''    if ground and c in (MCOLS if r == 10 else PCOLS)'''
+new = '''    if r == 10 and 5 <= c <= 11:
+        for k in (2, 3):
+            if solid(m, 8, c + k) and solid(m, 10, c + k) and not solid(m, 7, c + k) and not solid(m, 10, c + 1) \\
+                    and not solid(m, 10, c + k - 1):
+                inh += 300
+    if ground and c in (MCOLS if r == 10 else PCOLS)'''
+assert old in r; r = r.replace(old, new)
+open("work/ref5.py", "w", encoding="utf-8").write(r)
+EOF
+<python> work/build5.py work/try5.npz
+#72 Bash: cat > work/test5.py <<'EOF'
+"""Like test3.py, plus made-up scenes with a 3-high pipe and a Goomba behind it.
+    python work/test5.py NET.npz REFMODULE [CALL ...]
+"""
+import sys
+
+import numpy as np
+
+sys.path.insert(0, "work")
+import test3  # noqa: E402  (reads the same argv: net, ref module, calls)
+from test3 import check, recorded, pipe_scene, room_scene, random_scene, ROWS, COLS  # noqa: E402
+
+
+def p2_scene(rng):
+    base = np.zeros((ROWS, COLS), np.uint8)
+    base[11:] = 1
+    p = int(rng.integers(2, 12))
+    h = 3 if rng.random() < 0.8 else int(rng.integers(2, 5))
+    base[11 - h:11, p:p + 2] = 1
+    if rng.random() < 0.3 and p + 10 < COLS:
+        base[7:11, p + 8:p + 10] = 1                       # the 4-high pipe behind it
+    if rng.random() < 0.15 and p >= 1:
+        base[9:11, p - 1] = 1                              # looks like a stair instead
+    mode = rng.integers(0, 3)                              # on top / in the air above / on the ground before it
+    if mode == 0:
+        r, c = 10 - h, p + int(rng.integers(0, 2))
+    elif mode == 1:
+        r, c = 10 - h - int(rng.integers(1, 3)), p + int(rng.integers(-1, 3))
+    else:
+        r, c = 10, p - int(rng.integers(1, 5))
+    c = int(np.clip(c, 0, COLS - 1))
+    stay = rng.random() < 0.5
+    maps = []
+    for f in range(4):
+        m = base.copy()
+        cc = c if (stay or f == 3) else int(np.clip(c + rng.integers(-1, 2), 0, COLS - 1))
+        rr = r if (stay or f == 3) else int(np.clip(r + rng.integers(-1, 2), 0, 10))
+        while m[rr, cc] != 0 and rr > 0:
+            rr -= 1
+        m[rr, cc] = 3
+        for _ in range(rng.integers(0, 3)):
+            ec = p + 2 + int(rng.integers(0, 7))
+            if ec < COLS and m[10, ec] == 0:
+                m[10, ec] = 2
+        maps.append(m)
+    return np.stack(maps)
+
+
+if __name__ == "__main__":
+    w = dict(np.load(sys.argv[1]))
+    rng = np.random.default_rng(2)
+    bad = check(w, np.stack([random_scene(rng) for _ in range(20000)]), "made-up general maps")
+    bad += check(w, np.stack([pipe_scene(rng) for _ in range(10000)]), "made-up 4-high pipe tops")
+    bad += check(w, np.stack([p2_scene(rng) for _ in range(15000)]), "made-up 3-high pipe scenes")
+    bad += check(w, np.stack([room_scene(rng) for _ in range(5000)]), "made-up bonus room")
+    for call in sys.argv[3:]:
+        bad += check(w, recorded(call), f"recorded maps of call {call}")
+    print("OK" if bad == 0 else "FAILED")
+EOF
+<python> work/test5.py work/try5.npz ref5 0 1 2 3
+#73 Bash: <python> - <<'EOF'
+s = open("work/build5.py", encoding="utf-8").read()
+old = '''                 neg, {4: 1.0}, {"fam": "B", "r": r, "c": c})'''
+new = '''                 neg, {4: 400.0}, {"fam": "B", "r": r, "c": c})      # 400: the inhibition units cannot cancel it'''
+assert old in s
+open("work/build5.py", "w", encoding="utf-8").write(s.replace(old, new))
+EOF
+<python> work/build5.py work/try5.npz && <python> work/test5.py work/try5.npz ref5 0 1 2 3 | grep -v "^   \|^  mismatch"
+#74 Bash: P=<python>; $P work/where.py ref5 3 | awk '{ if ($0 ~ /room-left/) r++; else print } END { print "   room-left lines:", r }'; echo; $P work/replay_ref.py 3 ref5 0 62 74
+#75 Bash: <python> - <<'EOF'
+s = open("work/build5.py", encoding="utf-8").read()
+old = '''        for rr in (5, 6):   # in the air above it: brake, to land on its left part slowly
+            unit([P(rr, c)] + lpos, lneg + [S(7, c)], {6: BIG}, {"fam": "P2", "kind": "above left tile: brake", "c": c})
+            unit([P(rr, c)] + rpos, rneg + [S(7, c)], {6: BIG}, {"fam": "P2", "kind": "above right tile: brake", "c": c})'''
+new = '''        # in the air above it, with a Goomba behind the pipe: no acceleration (left tile) / brake (right tile),
+        # so that he lands on the pipe and slowly.  Without an enemy (the room's platform) nothing changes.
+        seen_l = near_l + E(10, c + 6) + E(10, c + 7)
+        seen_r = near_r + E(10, c + 5) + E(10, c + 6)
+        for rr in (5, 6):
+            unit([P(rr, c)] + lpos, lneg + [S(7, c)], {0: BIG}, {"fam": "P2", "kind": "above left tile: no button", "c": c},
+                 extra=seen_l)
+            unit([P(rr, c)] + rpos, rneg + [S(7, c)], {6: BIG}, {"fam": "P2", "kind": "above right tile: brake", "c": c},
+                 extra=seen_r)'''
+assert old in s
+open("work/build5.py", "w", encoding="utf-8").write(s.replace(old, new))
+r = open("work/ref5.py", encoding="utf-8").read()
+old = '''        if r in (5, 6):
+            if (left or right) and not solid(m, 7, c):
+                return 6, "p2-air-brake"'''
+new = '''        if r in (5, 6):
+            if left and not solid(m, 7, c) and sum(enemy(m, 10, c + k) for k in range(2, 8)) >= 1:
+                return 0, "p2-air-coast"
+            if right and not solid(m, 7, c) and sum(enemy(m, 10, c + k) for k in range(1, 7)) >= 1:
+                return 6, "p2-air-brake"'''
+assert old in r
+open("work/ref5.py", "w", encoding="utf-8").write(r.replace(old, new))
+EOF
+<python> work/build5.py work/try5.npz && <python> work/test5.py work/try5.npz ref5 0 1 2 3 | grep -v "^   \|^  mismatch" && <python> work/where.py ref5 3 | grep "p2-"
+#76 Bash: <python> - <<'EOF'
+s = open("work/build5.py", encoding="utf-8").read()
+old = '''        if c >= 8:      # only where the 3-high pipe would be visible
+            unit([P(6, c)] + right_pos, right_neg, {6: BIG},
+                 {"fam": "PIPE", "kind": "right tile of the 4th pipe: walk left", "c": c})
+            for rr in (4, 5):
+                unit([P(rr, c)] + right_pos, right_neg, {6: BIG},
+                     {"fam": "PIPE", "kind": "above right tile: brake", "c": c})'''
+new = '''        landed = 3.0 - n.feet_in_row(0, 6) - n.feet_in_row(1, 6) - n.feet_in_row(2, 6)   # >= 1: came down just now
+        unit([P(6, c)] + right_pos, right_neg, {10: 2 * BIG},
+             {"fam": "PIPE", "kind": "right tile, just landed: down", "c": c}, extra=landed)
+        if c >= 8:      # only where the 3-high pipe would be visible
+            unit([P(6, c)] + right_pos, right_neg, {6: BIG},
+                 {"fam": "PIPE", "kind": "right tile of the 4th pipe: walk left", "c": c})
+        for rr in (4, 5):
+            unit([P(rr, c)] + right_pos, right_neg, {6: BIG} if c >= 8 else {10: BIG},
+                 {"fam": "PIPE", "kind": "above right tile: brake (4th pipe) or no button", "c": c})'''
+assert old in s; s = s.replace(old, new)
+old = "    for r in range(5, 9):\n        for c in (12, 13, 14):"
+new = "    for r in range(6, 9):\n        for c in (12, 13, 14):"
+assert old in s; s = s.replace(old, new)
+open("work/build5.py", "w", encoding="utf-8").write(s)
+r = open("work/ref5.py", encoding="utf-8").read()
+old = '''        if r in (4, 5):
+            if left:
+                return 10, "pipe-air-down"
+            if right and c >= 8:
+                return 6, "pipe-air-brake"
+        else:
+            stand = all(edge_tile(maps[f], 6, -1) for f in (0, 1, 2))
+            if (left and not stand) or (right and edge_tile(maps[2], 6, -1)):
+                return 10, "pipe-down"'''
+new = '''        if r in (4, 5):
+            if left:
+                return 10, "pipe-air-down"
+            if right:
+                return (6, "pipe-air-brake") if c >= 8 else (10, "pipe-air-down")
+        else:
+            stand = all(edge_tile(maps[f], 6, -1) for f in (0, 1, 2))
+            landed = not all(x == 6 for x in rows[:3])
+            if (left and not stand) or (right and (edge_tile(maps[2], 6, -1) or landed)):
+                return 10, "pipe-down"'''
+assert old in r; r = r.replace(old, new)
+old = "    if room and 5 <= r <= 8 and c in (12, 13, 14):"
+new = "    if room and 6 <= r <= 8 and c in (12, 13, 14):"
+assert old in r; r = r.replace(old, new)
+open("work/ref5.py", "w", encoding="utf-8").write(r)
+EOF
+<python> work/build5.py work/try5.npz && <python> work/test5.py work/try5.npz ref5 0 1 2 3 | grep -v "^   \|^  mismatch"
+#77 PowerShell [background]: & <python> mario_tool.py score work/try5.npz
+#78 Bash: until [ -f log/calls/004/result.json ]; do sleep 5; done; <python> work/analyze.py 4 summary
+#79 Bash: P=<python>; for e in 1 2 10; do echo "== ep $e"; $P work/enemies.py 4 560 705 $e | cut -c1-105 | tail -32; done
+#80 Bash: <python> - <<'EOF'
+import numpy as np, json
+t = np.load("log/calls/004/trace.npz")
+res = json.load(open("log/calls/004/result.json"))
+ep, x, act, pic = t["episode"], t["x_before"], t["action"], t["picture"]
+out = []
+for r in res["episodes"]:
+    e = r["episode"]; idx = np.flatnonzero(ep == e); xs = x[idx]
+    took = (np.diff(xs) < -300).any()
+    n4 = int(((xs >= 880) & (xs <= 960)).sum())
+    j = np.flatnonzero(np.diff(xs) < -300)
+    room = 0
+    if took:
+        k = j[0] + 1
+        back = np.flatnonzero(xs[k:] > 2000)
+        room = int(back[0]) if len(back) else -1
+    out.append((e, r["end"], took, n4, room))
+print("ep end pipe decisions_at_pipe4 decisions_in_room")
+for o in out: print(*o)
+EOF
+#81 Bash: <python> - <<'EOF'
+s = open("work/build5.py", encoding="utf-8").read()
+s = s.replace('"""Step 4 network.  python work/build5.py work/try5.npz', '"""Step 4 network.  python work/build6.py work/try6.npz   (build5.py = the rejected trial with the waiting rules)')
+# drop the P2 / INH3 blocks
+a = s.index("    # ---- P2: the 3-high pipe")
+b = s.index("    # ---- INH:")
+s = s[:a] + s[b:]
+old = '''                    if r != 7:
+                        ev = ev + E(r + j, c + k)'''
+new = '''                    ev = ev + E(r + j, c + k)'''
+assert old in s; s = s.replace(old, new)
+assert "INH3" not in s and "P2" not in s
+open("work/build6.py", "w", encoding="utf-8").write(s)
+
+r = open("work/ref5.py", encoding="utf-8").read()
+r = r.replace('-> step 4 (build5.py)', '-> step 4 (build6.py)')
+a = r.index("    if r in (5, 6, 7) and c in PCOLS and solid(m, 8, c) and solid(m, 10, c):          # 3-high pipe")
+b = r.index("    if room and 6 <= r <= 8")
+r = r[:a] + r[b:]
+old = '''        if (0 if r == 7 else sum(enemy(m, r + j, c + k) for j in (1, 2, 3, 4) for k in range(1, 7))) \\'''
+new = '''        if sum(enemy(m, r + j, c + k) for j in (1, 2, 3, 4) for k in range(1, 7)) \\'''
+assert old in r; r = r.replace(old, new)
+a = r.index("    if r == 10 and 5 <= c <= 11:\n        for k in (2, 3):\n            if solid(m, 8, c + k)")
+b = r.index("    if ground and c in (MCOLS if r == 10 else PCOLS)")
+r = r[:a] + r[b:]
+assert "p2-" not in r and "inh += 300" not in r
+open("work/ref6.py", "w", encoding="utf-8").write(r)
+EOF
+<python> work/build6.py work/try6.npz && <python> work/test5.py work/try6.npz ref6 0 1 2 3 4 | grep -v "^   \|^  mismatch"
+#82 Write: <packet>\work\why4.md
+#83 PowerShell [background]: & <python> mario_tool.py step work/try6.npz --reasoning work/why4.md --tokens unknown
+#84 Bash: until [ -f log/calls/005/result.json ]; do sleep 5; done; <python> work/analyze.py 5 summary | grep -v "flag  "
+#85 Bash: P=<python>; echo "== ep 13 at pipe 4"; $P work/seq.py 5 850 965 13 | fold -w 230; echo "== ep 27 after exit"; $P work/enemies.py 5 2600 2710 27 | cut -c1-105
+#86 Bash: P=<python>; $P work/enemies.py 5 770 900 13 | cut -c1-115
+#87 Bash: P=<python>; for e in 4 11 21 27; do echo "== ep $e"; $P work/enemies.py 4 585 705 $e | cut -c1-100 | tail -22; done
+#88 Bash: <python> - <<'EOF'
+s = open("work/build6.py", encoding="utf-8").read()
+s = s.replace('"""Step 4 network.  python work/build6.py work/try6.npz   (build5.py = the rejected trial with the waiting rules)',
+              '"""Candidate for step 5.  python work/build7.py work/try7.npz')
+s = s.replace("PCOLS = range(4, 12)   # columns used by the families that only matter while the screen scrolls",
+              "PCOLS = range(4, 12)   # columns used by the families that only matter while the screen scrolls\nQCOLS = range(6, 12)   # columns of the pipe families (Mario is at 7..9 there)\nRCOLS = range(7, 12)")
+# LE: no enemy trigger at row 7
+old = '''                for k in range(1, 7):
+                    ev = ev + E(r + j, c + k)
+            ev = ev + S(r - 1, c + 3) + S(r - 1, c + 4)'''
+new = '''                for k in range(1, 7):
+                    if r != 7:                                  # on the 3-high pipe Mario waits instead (family P2)
+                        ev = ev + E(r + j, c + k)
+            ev = ev + S(r - 1, c + 3) + S(r - 1, c + 4)'''
+assert old in s; s = s.replace(old, new)
+# R columns 4..11
+old = '''    for r in range(0, 10):
+        for c in MCOLS:
+            ev = Expr()
+            for k in (1, 2, 3, 4):'''
+new = '''    for r in range(0, 10):
+        for c in PCOLS:
+            ev = Expr()
+            for k in (1, 2, 3, 4):'''
+assert old in s; s = s.replace(old, new)
+# RP rows 6..9
+old = "    for r in range(5, 10):\n        for c in PCOLS:\n            ev = Expr()\n            for k in (2, 3, 4, 5):"
+new = "    for r in range(6, 10):\n        for c in PCOLS:\n            ev = Expr()\n            for k in (2, 3, 4, 5):"
+assert old in s; s = s.replace(old, new)
+# PIPE columns
+old = '''    on_left = [group_row(n, "L0ROW", 6), group_row(n, "L1ROW", 6), l2]   # frames 0..2 stood on a left-edge tile
+    for c in PCOLS:'''
+new = '''    on_left = [group_row(n, "L0ROW", 6), group_row(n, "L1ROW", 6), l2]   # frames 0..2 stood on a left-edge tile
+    for c in QCOLS:'''
+assert old in s; s = s.replace(old, new)
+# new families before INH
+b = s.index("    # ---- INH:")
+new_block = '''    # ---- P2: the 3-high pipe (feet row 7 on it) and the Goomba that walks between it and the next pipe.
+    #      Mario waits on its right tile and walks off only when the Goomba is at the far end. ---------
+    l2_7 = group_row(n, "L2ROW", 7)
+    on_left7 = [group_row(n, "L0ROW", 7), group_row(n, "L1ROW", 7), l2_7]
+    for c in QCOLS:
+        lpos = [S(8, c), S(10, c), S(8, c + 1)]
+        lneg = [S(8, c - 1), S(10, c - 1)]
+        rpos = [S(8, c), S(10, c), S(8, c - 1)]
+        rneg = [S(8, c + 1), S(10, c + 1)]
+        seen_l = Expr()
+        for k in range(2, 8):
+            seen_l = seen_l + E(10, c + k)                     # Goomba anywhere in the 6 cells behind the pipe
+        near_r = Expr()
+        for k in range(1, 6):
+            near_r = near_r + E(10, c + k)                     # Goomba in the first 5 of them
+        unit([P(7, c)] + lpos, lneg, {0: BIG}, {"fam": "P2", "kind": "left tile: stand", "c": c}, extra=seen_l)
+        unit([P(7, c)] + lpos + on_left7, lneg, {1: 2 * BIG}, {"fam": "P2", "kind": "left tile, standing: walk right", "c": c},
+             extra=seen_l)
+        unit([P(7, c)] + rpos, rneg, {0: BIG}, {"fam": "P2", "kind": "right tile, Goomba not at the far end: stand", "c": c},
+             extra=near_r)
+        unit([P(7, c)] + rpos + [l2_7], rneg, {6: 2 * BIG}, {"fam": "P2", "kind": "right tile, came from left tile: brake", "c": c},
+             extra=near_r)
+        unit([P(7, c)] + rpos, rneg + [n.feet_in_row(2, 7)], {6: 2 * BIG},
+             {"fam": "P2", "kind": "right tile, just landed: brake", "c": c}, extra=near_r)
+        unit([P(7, c)] + rpos, rneg + [E(10, c + k) for k in range(1, 6)], {1: BIG},
+             {"fam": "P2", "kind": "right tile, Goomba at the far end: walk off", "c": c}, extra=E(10, c + 6))
+        for rr in (5, 6):   # in the air above it with a Goomba behind the pipe: land on it, slowly
+            unit([P(rr, c)] + lpos, lneg + [S(7, c)], {0: BIG}, {"fam": "P2", "kind": "above left tile: no button", "c": c},
+                 extra=seen_l)
+            unit([P(rr, c)] + rpos, rneg + [S(7, c)], {6: BIG}, {"fam": "P2", "kind": "above right tile: brake", "c": c},
+                 extra=near_r + E(10, c + 6))
+
+    # ---- INH3 / RINH: never fly over the 3-high pipe or the 4th pipe: on the ground no early take-off
+    #      (INH3; also not for the Goomba seen behind the pipe), in the air no "keep A" while the pipe's
+    #      left column is still 2-4 cells away (a random jump then ends in front of the pipe). ----------
+    for c in range(5, 12):
+        for k in (2, 3):
+            neg = [S(7, c + k), S(10, c + 1)] + ([S(10, c + k - 1)] if k != 2 else [])
+            unit([P(10, c), S(8, c + k), S(10, c + k)], neg, {4: -300.0}, {"fam": "INH3", "c": c, "k": k})
+    for r in (8, 9):
+        for c in RCOLS:
+            for k in (2, 3, 4):
+                unit([P(r, c), S(8, c + k), S(10, c + k)], [S(7, c + k), S(10, c + k - 1)], {4: -300.0},
+                     {"fam": "RINH3", "r": r, "c": c, "k": k})
+                unit([P(r, c), S(7, c + k), S(10, c + k)], [S(10, c + k - 1), S(10, c + k - 7)], {4: -300.0},
+                     {"fam": "RINH4", "r": r, "c": c, "k": k})
+
+'''
+s = s[:b] + new_block + s[b:]
+open("work/build7.py", "w", encoding="utf-8").write(s)
+
+r = open("work/ref6.py", encoding="utf-8").read()
+r = r.replace('-> step 4 (build6.py)', '-> candidate for step 5 (build7.py)')
+r = r.replace("PCOLS = range(4, 12)", "PCOLS = range(4, 12)\nQCOLS = range(6, 12)\nRCOLS = range(7, 12)")
+old = "    if r in (4, 5, 6) and c in PCOLS and solid(m, 7, c) and solid(m, 8, c):          # 4-high pipe"
+new = "    if r in (4, 5, 6) and c in QCOLS and solid(m, 7, c) and solid(m, 8, c):          # 4-high pipe"
+assert old in r; r = r.replace(old, new)
+b = r.index("    if room and 6 <= r <= 8")
+p2 = '''    if r in (5, 6, 7) and c in QCOLS and solid(m, 8, c) and solid(m, 10, c):          # 3-high pipe
+        left = solid(m, 8, c + 1) and not solid(m, 8, c - 1) and not solid(m, 10, c - 1)
+        right = solid(m, 8, c - 1) and not solid(m, 8, c + 1) and not solid(m, 10, c + 1)
+        seen_l = sum(enemy(m, 10, c + k) for k in range(2, 8))
+        near_r = sum(enemy(m, 10, c + k) for k in range(1, 6))
+        far_r = enemy(m, 10, c + 6)
+        if r in (5, 6):
+            if left and not solid(m, 7, c) and seen_l >= 1:
+                return 0, "p2-air-coast"
+            if right and not solid(m, 7, c) and near_r + far_r >= 1:
+                return 6, "p2-air-brake"
+        else:
+            q = {0: 0, 1: 0, 6: 0}
+            if left:
+                q[0] += seen_l
+                if all(edge_tile(maps[f], 7, -1) for f in (0, 1, 2)):
+                    q[1] += 2 * seen_l
+            if right:
+                q[0] += near_r
+                if edge_tile(maps[2], 7, -1):
+                    q[6] += 2 * near_r
+                if rows[2] != 7:
+                    q[6] += 2 * near_r
+                if near_r == 0:
+                    q[1] += far_r
+            best = max(q.values())
+            if best > 0:
+                a = min(k for k, v in q.items() if v == best)
+                return a, {0: "p2-stand", 1: "p2-walk-right", 6: "p2-brake"}[a]
+'''
+r = r[:b] + p2 + r[b:]
+old = '''        if sum(enemy(m, r + j, c + k) for j in (1, 2, 3, 4) for k in range(1, 7)) \\'''
+new = '''        if (0 if r == 7 else sum(enemy(m, r + j, c + k) for j in (1, 2, 3, 4) for k in range(1, 7))) \\'''
+assert old in r; r = r.replace(old, new)
+old = '''    if ground and c in (MCOLS if r == 10 else PCOLS)'''
+new = '''    if r == 10 and 5 <= c <= 11:
+        for k in (2, 3):
+            if solid(m, 8, c + k) and solid(m, 10, c + k) and not solid(m, 7, c + k) and not solid(m, 10, c + 1) \\
+                    and not solid(m, 10, c + k - 1):
+                inh += 300
+    if ground and c in (MCOLS if r == 10 else PCOLS)'''
+assert old in r; r = r.replace(old, new)
+# rising families: columns / rows, and the RINH units
+old = "    if r <= 9 and c in MCOLS and rising(maps, r, c) >= 1:"
+new = '''    rinh = False
+    if r in (8, 9) and c in RCOLS:
+        for k in (2, 3, 4):
+            if solid(m, 8, c + k) and solid(m, 10, c + k) and not solid(m, 7, c + k) and not solid(m, 10, c + k - 1):
+                rinh = True
+            if solid(m, 7, c + k) and solid(m, 10, c + k) and not solid(m, 10, c + k - 1) and not solid(m, 10, c + k - 7):
+                rinh = True
+    if r <= 9 and c in PCOLS and rising(maps, r, c) >= 1 and not rinh:'''
+assert old in r; r = r.replace(old, new)
+old = "    if 5 <= r <= 9 and c in PCOLS and rising(maps, r, c) >= 1:"
+new = "    if 6 <= r <= 9 and c in PCOLS and rising(maps, r, c) >= 1 and not rinh:"
+assert old in r; r = r.replace(old, new)
+open("work/ref7.py", "w", encoding="utf-8").write(r)
+EOF
+<python> work/build7.py work/try7.npz && <python> work/test5.py work/try7.npz ref7 0 1 2 3 4 5 | grep -v "^   \|^  mismatch"
+#89 Bash: <python> work/test5.py work/try7.npz ref7 2>/dev/null | sed -n '2,3p;18,20p'; <python> - <<'EOF'
+r = open("work/ref7.py", encoding="utf-8").read()
+# the RINH units subtract 300 from Q[4] whatever fired, so (like INH3) they cancel every take-off except the pit edge
+old = "    if ground and c in (MCOLS if r == 10 else PCOLS) and not (room and (r, c) == (10, 11)):"
+i = r.index("    rinh = False")
+j = r.index("    if r <= 9 and c in PCOLS and rising(maps, r, c) >= 1 and not rinh:")
+block = r[i:j]
+r = r[:i] + r[j:]
+k = r.index("    inh = 0")
+r = r[:k] + block + r[k:]
+old2 = "    if ground and 4 <= r <= 9 and c in PCOLS and not solid(m, r + 1, c + 1):"
+assert old2 in r
+r = r.replace(old2, "    if ground and 4 <= r <= 9 and c in PCOLS and not solid(m, r + 1, c + 1) and not rinh:")
+assert old in r
+r = r.replace(old, "    if ground and c in (MCOLS if r == 10 else PCOLS) and not (room and (r, c) == (10, 11)) and not rinh:")
+open("work/ref7.py", "w", encoding="utf-8").write(r)
+EOF
+<python> work/test5.py work/try7.npz ref7 0 1 2 3 4 5 | grep -v "^   \|^  mismatch"
+#90 Bash: <python> - <<'EOF'
+import sys, numpy as np
+from collections import Counter
+sys.path.insert(0, "work")
+import ref6, ref7
+ACT = ["--", "R", "RA", "RB", "RAB", "A", "L", "LA", "LB", "LAB", "D", "U"]
+for call in (5, 4):
+    t = np.load(f"log/calls/{call:03d}/trace.npz")
+    pic, ep, x = t["picture"], t["episode"], t["x_before"]
+    cnt = Counter()
+    for i in range(3, len(pic)):
+        if ep[i - 3] != ep[i]: continue
+        maps = pic[i - 3:i + 1]
+        a6, w6 = ref6.decide(maps); a7, w7 = ref7.decide(maps)
+        if a6 != a7:
+            f = ref7.feet(pic[i])
+            cnt[(int(x[i]) // 16, f[0], f"{ACT[a6]}({w6})->{ACT[a7]}({w7})")] += 1
+    print("call", call, "decisions that differ between the step-4 rules and the candidate:")
+    for (col, row, d), k in sorted(cnt.items()):
+        print(f"   level col {col:4d} feet row {row:2d}  {d}  x{k}")
+EOF
+#91 Bash: <python> - <<'EOF'
+s = open("work/build7.py", encoding="utf-8").read()
+old = '''    for r in range(0, 10):
+        for c in PCOLS:
+            ev = Expr()
+            for k in (1, 2, 3, 4):'''
+new = '''    for r in range(0, 10):
+        for c in range(3, 12):          # column 3: the jump onto the platform of the bonus room
+            ev = Expr()
+            for k in (1, 2, 3, 4):'''
+assert old in s; s = s.replace(old, new)
+old = '''    for r in (8, 9):
+        for c in RCOLS:
+            for k in (2, 3, 4):
+                unit('''
+new = '''    for r in (8, 9):
+        for c in RCOLS:
+            for k in ((2, 3, 4) if r == 9 else (2, 3)):
+                unit('''
+assert old in s; s = s.replace(old, new)
+open("work/build7.py", "w", encoding="utf-8").write(s)
+r = open("work/ref7.py", encoding="utf-8").read()
+old = '''    if r in (8, 9) and c in RCOLS:
+        for k in (2, 3, 4):'''
+new = '''    if r in (8, 9) and c in RCOLS:
+        for k in ((2, 3, 4) if r == 9 else (2, 3)):'''
+assert old in r; r = r.replace(old, new)
+old = "    if r <= 9 and c in PCOLS and rising(maps, r, c) >= 1 and not rinh:"
+new = "    if r <= 9 and 3 <= c <= 11 and rising(maps, r, c) >= 1 and not rinh:"
+assert old in r; r = r.replace(old, new)
+open("work/ref7.py", "w", encoding="utf-8").write(r)
+EOF
+<python> work/build7.py work/try7.npz && <python> work/test5.py work/try7.npz ref7 0 1 2 3 4 5 | grep -v "^   \|^  mismatch" | tail -8 && <python> - <<'EOF'
+import sys, numpy as np
+from collections import Counter
+sys.path.insert(0, "work")
+import ref6, ref7
+ACT = ["--", "R", "RA", "RB", "RAB", "A", "L", "LA", "LB", "LAB", "D", "U"]
+t = np.load("log/calls/005/trace.npz")
+pic, ep, x = t["picture"], t["episode"], t["x_before"]
+cnt = Counter()
+for i in range(3, len(pic)):
+    if ep[i - 3] != ep[i]: continue
+    maps = pic[i - 3:i + 1]
+    a6, w6 = ref6.decide(maps); a7, w7 = ref7.decide(maps)
+    if a6 != a7:
+        col = int(x[i]) // 16
+        if not 33 <= col <= 39:
+            f = ref7.feet(pic[i]); cnt[(col, f, f"{ACT[a6]}({w6})->{ACT[a7]}({w7})")] += 1
+print("differences to step 4 outside the 3-high pipe (level cols 33-39):")
+for k, v in sorted(cnt.items(), key=str): print("  ", k, "x", v)
+EOF
+#92 Bash: <python> - <<'EOF'
+s = open("work/build7.py", encoding="utf-8").read()
+old = '''            unit([n.cell("PR", r, c)], [], {4: 1.0}, {"fam": "R", "r": r, "c": c}, extra=ev)'''
+new = '''            unit([n.cell("PR", r, c)], [], {4: 1.0}, {"fam": "R", "r": r, "c": c}, extra=ev)
+    for r in (7, 8, 9):                 # column 2, same rule: a jump at the room's platform that starts one cell early
+        ev = S(r, 3) + S(r, 4) + S(r, 5) + S(r, 6) + S(r + 1, 3) + no_ground(3)
+        for rr in range(r, ROWS):
+            for k in (3, 4, 5, 6, 7):
+                ev = ev + E(rr, 2 + k)
+        unit([n.cell("PR", r, 2)], [], {4: 1.0}, {"fam": "R", "r": r, "c": 2}, extra=ev)'''
+assert old in s; s = s.replace(old, new)
+open("work/build7.py", "w", encoding="utf-8").write(s)
+r = open("work/ref7.py", encoding="utf-8").read()
+old = "    if r <= 9 and 3 <= c <= 11 and rising(maps, r, c) >= 1 and not rinh:"
+new = "    if r <= 9 and (3 <= c <= 11 or (c == 2 and r >= 7)) and rising(maps, r, c) >= 1 and not rinh:"
+assert old in r; r = r.replace(old, new)
+open("work/ref7.py", "w", encoding="utf-8").write(r)
+EOF
+<python> work/build7.py work/try7.npz && <python> work/test5.py work/try7.npz ref7 0 1 2 3 4 5 | grep -c "mismatches 0" && <python> work/replay_ref.py 4 ref7 10 84 110
+#93 PowerShell [background]: & <python> mario_tool.py score work/try7.npz
+#94 Bash: until [ -f log/calls/006/result.json ]; do sleep 5; done; <python> work/analyze.py 6 summary | grep -v "flag  "
+#95 Bash: P=<python>; for e in 11 9 14; do echo "== ep $e"; $P work/enemies.py 6 596 700 $e | cut -c1-100 | tail -26; done
+#96 Bash: P=<python>; for e in 3 10; do echo "== ep $e"; $P work/enemies.py 6 596 700 $e | cut -c1-100 | tail -14; done; echo "== ep 13"; $P work/enemies.py 6 690 815 13 | cut -c1-110 | tail -16; echo "== ep 25"; $P work/enemies.py 6 2610 2740 25 | cut -c1-105 | tail -18
+#97 Bash: <python> - <<'EOF'
+s = open("work/build7.py", encoding="utf-8").read()
+old = "RCOLS = range(7, 12)"
+new = "RCOLS = range(7, 10)\nWCOLS = range(3, 12)   # the waiting rules on the 3-high pipe: his screen column drops when he steps back"
+assert old in s; s = s.replace(old, new)
+old = '''    on_left7 = [group_row(n, "L0ROW", 7), group_row(n, "L1ROW", 7), l2_7]
+    for c in QCOLS:'''
+new = '''    on_left7 = [group_row(n, "L0ROW", 7), group_row(n, "L1ROW", 7), l2_7]
+    for c in WCOLS:'''
+assert old in s; s = s.replace(old, new)
+old = "    for r in range(6, 10):\n        for c in PCOLS:\n            ev = Expr()\n            for k in (2, 3, 4, 5):"
+new = "    for r in range(7, 10):\n        for c in PCOLS:\n            ev = Expr()\n            for k in (2, 3, 4, 5):"
+assert old in s; s = s.replace(old, new)
+old = "    for r in range(6, 9):\n        for c in (12, 13, 14):"
+new = "    for r in range(7, 9):\n        for c in (12, 13, 14):"
+assert old in s; s = s.replace(old, new)
+open("work/build7.py", "w", encoding="utf-8").write(s)
+r = open("work/ref7.py", encoding="utf-8").read()
+old = "RCOLS = range(7, 12)"
+new = "RCOLS = range(7, 10)\nWCOLS = range(3, 12)"
+assert old in r; r = r.replace(old, new)
+old = "    if r in (5, 6, 7) and c in QCOLS and solid(m, 8, c) and solid(m, 10, c):          # 3-high pipe"
+new = "    if r in (5, 6, 7) and c in WCOLS and solid(m, 8, c) and solid(m, 10, c):          # 3-high pipe"
+assert old in r; r = r.replace(old, new)
+old = "    if room and 6 <= r <= 8 and c in (12, 13, 14):"
+new = "    if room and 7 <= r <= 8 and c in (12, 13, 14):"
+assert old in r; r = r.replace(old, new)
+old = "    if 6 <= r <= 9 and c in PCOLS and rising(maps, r, c) >= 1 and not rinh:"
+new = "    if 7 <= r <= 9 and c in PCOLS and rising(maps, r, c) >= 1 and not rinh:"
+assert old in r; r = r.replace(old, new)
+open("work/ref7.py", "w", encoding="utf-8").write(r)
+EOF
+<python> work/build7.py work/try7.npz && <python> work/test5.py work/try7.npz ref7 0 1 2 3 4 5 6 | grep -v "^   \|^  mismatch" && <python> work/replay_ref.py 6 ref7 9 138 152
+#98 PowerShell [background]: & <python> mario_tool.py score work/try7.npz
+#99 Bash: until [ -f log/calls/007/result.json ]; do sleep 5; done; <python> work/analyze.py 7 summary | grep -v "flag  "
+#100 Write: <packet>\work\why5.md
+#101 PowerShell [background]: & <python> mario_tool.py step work/try7.npz --reasoning work/why5.md --tokens unknown
+#102 Bash: until [ -f log/calls/008/result.json ]; do sleep 5; done; <python> work/analyze.py 8 summary | grep -v "flag  "; <python> mario_tool.py status; <python> - <<'EOF'
+import json, numpy as np
+res = json.load(open("log/calls/008/result.json"))
+L = [r["length"] for r in res["episodes"]]
+print("lengths: min", min(L), "median", int(np.median(L)), "max", max(L))
+t = np.load("log/calls/008/trace.npz")
+ep, x = t["episode"], t["x_before"]
+w = []
+for e in np.unique(ep):
+    xs = x[ep == e]
+    w.append(int(((xs >= 590) & (xs <= 660)).sum()))
+print("decisions spent at the 3-high pipe (x 590-660) per game:", sorted(w))
+EOF
+#103 Bash: <python> - <<'EOF'
+import numpy as np, json
+ACT = ["--", "R", "RA", "RB", "RAB", "A", "L", "LA", "LB", "LAB", "D", "U"]
+t = np.load("log/calls/008/trace.npz")
+pic, ep, x, act, rnd = t["picture"], t["episode"], t["x_before"], t["action"], t["random"]
+for e in range(0, 30):
+    idx = np.flatnonzero((ep == e) & (x >= 644) & (x <= 840))
+    seq = []
+    for i in idx:
+        m = pic[i]; rr, cc = np.nonzero(m == 3)
+        if len(rr) == 0: continue
+        r, c = int(rr.max()), int(cc[np.argmax(rr)])
+        g = "G" if r < 12 and m[r + 1, c] == 1 else ""
+        en = sorted(int(b) - c for a, b in zip(*np.nonzero(m == 2)) if a >= r)
+        seq.append(f"{int(x[i])}:{r}{g}{ACT[int(act[i])]}{'*' if rnd[i] else ''}{en}")
+    print(f"ep{e:2d}", " ".join(seq[:60]))
+EOF
+#104 Bash: <python> - <<'EOF'
+s = open("work/build7.py", encoding="utf-8").read()
+s = s.replace('"""Candidate for step 5.  python work/build7.py work/try7.npz', '"""Variant of step 5: no "keep A" towards any 4-high pipe (so no flight over the 3rd pipe either).  python work/build8.py work/try8.npz')
+old = '''                unit([P(r, c), S(7, c + k), S(10, c + k)], [S(10, c + k - 1), S(10, c + k - 7)], {4: -300.0},
+                     {"fam": "RINH4", "r": r, "c": c, "k": k})'''
+new = '''                unit([P(r, c), S(7, c + k), S(10, c + k)], [S(10, c + k - 1)], {4: -300.0},
+                     {"fam": "RINH4", "r": r, "c": c, "k": k})'''
+assert old in s
+open("work/build8.py", "w", encoding="utf-8").write(s.replace(old, new))
+r = open("work/ref7.py", encoding="utf-8").read()
+old = "            if solid(m, 7, c + k) and solid(m, 10, c + k) and not solid(m, 10, c + k - 1) and not solid(m, 10, c + k - 7):\n                rinh = True"
+new = "            if solid(m, 7, c + k) and solid(m, 10, c + k) and not solid(m, 10, c + k - 1):\n                rinh = True"
+assert old in r
+open("work/ref8.py", "w", encoding="utf-8").write(r.replace(old, new).replace("(build7.py)", "(build8.py: variant)"))
+EOF
+<python> work/build8.py work/try8.npz && <python> work/test5.py work/try8.npz ref8 5 8 | grep -v "^   \|^  mismatch" && <python> - <<'EOF'
+import sys, numpy as np
+from collections import Counter
+sys.path.insert(0, "work")
+import ref7, ref8
+ACT = ["--", "R", "RA", "RB", "RAB", "A", "L", "LA", "LB", "LAB", "D", "U"]
+t = np.load("log/calls/008/trace.npz")
+pic, ep, x = t["picture"], t["episode"], t["x_before"]
+cnt = Counter()
+for i in range(3, len(pic)):
+    if ep[i - 3] != ep[i]: continue
+    maps = pic[i - 3:i + 1]
+    a, wa = ref7.decide(maps); b, wb = ref8.decide(maps)
+    if a != b:
+        f = ref8.feet(pic[i]); cnt[(int(x[i]) // 16, f[0], f"{ACT[a]}({wa})->{ACT[b]}({wb})")] += 1
+print("differences between step 5 and the variant on step 5's recorded maps:")
+for k, v in sorted(cnt.items()): print("  ", k, "x", v)
+EOF
+#105 PowerShell [background]: & <python> mario_tool.py score work/try8.npz
+#106 Bash: until [ -f log/calls/009/result.json ]; do sleep 5; done; <python> work/analyze.py 9 summary | grep -v "flag  "
+#107 Write: <packet>\work\why6.md
+#108 PowerShell [background]: & <python> mario_tool.py step work/try8.npz --reasoning work/why6.md --tokens unknown
+#109 Bash: <python> - <<'EOF'
+import numpy as np, json
+ACT = ["--", "R", "RA", "RB", "RAB", "A", "L", "LA", "LB", "LAB", "D", "U"]
+t = np.load("log/calls/009/trace.npz")
+pic, ep, x, act, rnd = t["picture"], t["episode"], t["x_before"], t["action"], t["random"]
+for e in (0, 1, 13, 19, 25):
+    idx = np.flatnonzero((ep == e) & (x >= 655) & (x <= 900))
+    seq = []
+    for i in idx:
+        m = pic[i]; rr, cc = np.nonzero(m == 3)
+        if len(rr) == 0: continue
+        r, c = int(rr.max()), int(cc[np.argmax(rr)])
+        g = "G" if r < 12 and m[r + 1, c] == 1 else ""
+        en = sorted(int(b) - c for a, b in zip(*np.nonzero(m == 2)) if a >= r)
+        seq.append(f"{int(x[i])}:{r}{g}{ACT[int(act[i])]}{'*' if rnd[i] else ''}{en}")
+    print(f"ep{e:2d}", " ".join(seq[:70])); print()
+res = json.load(open("log/calls/009/result.json"))
+L = [r["length"] for r in res["episodes"]]
+print("lengths: min", min(L), "median", int(np.median(L)), "max", max(L))
+EOF
+#110 Bash: until [ -f log/calls/010/result.json ]; do sleep 5; done; sleep 3; <python> work/analyze.py 10 summary | grep -v "flag  "; <python> mario_tool.py status; ls log/steps

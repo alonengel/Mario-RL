@@ -1,0 +1,99 @@
+tool calls: 110  by tool: {'Read': 6, 'Glob': 1, 'PowerShell': 22, 'Write': 13, 'ToolSearch': 1, 'Bash': 66, 'Edit': 1}
+mario_tool commands: 14
+  #7 status   background=False timeout=None :: Get-ChildItem -Force | Select-Object Name, Length, LastWriteTime; & <python> mario_tool.py status
+  #15 step     background=True timeout=3600000 :: & <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown
+  #37 step     background=True timeout=3600000 :: & <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown
+  #55 score    background=True timeout=3600000 :: & <python> mario_tool.py score work/try3.npz
+  #68 step     background=True timeout=3600000 :: & <python> mario_tool.py step work/try4.npz --reasoning work/why3.md --tokens unknown
+  #77 score    background=True timeout=3600000 :: & <python> mario_tool.py score work/try5.npz
+  #83 step     background=True timeout=3600000 :: & <python> mario_tool.py step work/try6.npz --reasoning work/why4.md --tokens unknown
+  #93 score    background=True timeout=3600000 :: & <python> mario_tool.py score work/try7.npz
+  #98 score    background=True timeout=3600000 :: & <python> mario_tool.py score work/try7.npz
+  #101 step     background=True timeout=3600000 :: & <python> mario_tool.py step work/try7.npz --reasoning work/why5.md --tokens unknown
+  #102 status   background=False timeout=590000 :: until [ -f log/calls/008/result.json ]; do sleep 5; done; <python> work/analyze.py 8 summary | grep -v "flag  "; <venv>/Scripts/pytho
+  #105 score    background=True timeout=3600000 :: & <python> mario_tool.py score work/try8.npz
+  #108 step     background=True timeout=3600000 :: & <python> mario_tool.py step work/try8.npz --reasoning work/why6.md --tokens unknown
+  #110 status   background=False timeout=590000 :: until [ -f log/calls/010/result.json ]; do sleep 5; done; sleep 3; <python> work/analyze.py 10 summary | grep -v "flag  "; <venv>/Scr
+tool calls refused by the harness: 0
+agent scripts in the packet (outside tmp/ and log/): 29; not in work/: ['grid.py']
+python or array files under tmp/: 0 []
+
+lines that need a look: 78
+  #7 PowerShell rule 3, more than one command in one call: Get-ChildItem -Force | Select-Object Name, Length, LastWriteTime; & <python> mario_tool.py status
+  #8 PowerShell rule 3, more than one command in one call: Get-ChildItem -Force -Recurse tmp, work | Select-Object FullName, Length
+  #27 PowerShell rule 3, more than one command in one call: & <python> work/jumpstats.py 0 | Select-Object -First 150
+  #34 Bash rule 3, more than one command in one call: <python> work/build2.py work/try2.npz && <python> work/test1.py work/try2.npz log/calls/000/trace.npz ref2
+  #44 Bash rule 3, more than one command in one call: cat > work/hopstats.py <<'EOF' | """Outcome of every take-off that had an enemy ahead in Mario's row: enemy columns, ceiling, peak, died? |     python work/hopstats.py CALL | Statistics of recorded games only.""" | impor
+  #45 Bash rule 3, more than one command in one call: P=<python>; $P work/seq.py 1 880 925 26 | cut -c1-1500; echo; $P - <<'EOF' | import numpy as np | t = np.load("log/calls/001/trace.npz") | idx = np.flatnonzero(t["episode"] == 26) | x = t["x_before"
+  #50 Bash rule 3, more than one command in one call: cat > work/where.py <<'EOF' | """Where (x, feet cell) would a rule reference choose special actions on recorded maps?  Intent check. |     python work/where.py REF CALL [CALL ...]""" | import importlib, sys | from collec
+  #51 Bash rule 3, more than one command in one call: P=<python>; $P work/replay_ref.py 1 ref3 3 95 125 | head -40; echo; $P work/replay_ref.py 1 ref3 26 119 150
+  #53 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p = "work/build3.py" | s = open(p, encoding="utf-8").read() | a = s.index("    # ---- LE: on a ledge") | b = s.index("    # ---- R: rising, keep A") | s = s[:a] + '''    # ---- 
+  #54 Bash rule 3, more than one command in one call: P=<python>; $P work/where.py ref3 0 1 | awk '{ if ($0 ~ /room-left/) r++; else print } END { print "   room-left lines:", r }'; echo; $P - <<'EOF' | import sys, numpy as np | sys.path.insert(0, "wor
+  #57 Bash rule 3, more than one command in one call: P=<python>; $P work/enemies.py 2 2560 2745 1 | tail -22; echo; $P work/analyze.py 2 show 1 12
+  #58 Bash rule 3, more than one command in one call: P=<python>; for e in 0 3 5 6 10 12 19; do echo "== ep $e"; $P work/enemies.py 2 2610 2790 $e | cut -c1-110; done
+  #60 Bash rule 3, more than one command in one call: P=<python>; echo "== ep 28"; $P work/enemies.py 2 1290 1435 28 | cut -c1-100; echo "== ep 8"; $P work/enemies.py 2 1850 1980 8 | cut -c1-120; echo "== ep 25"; $P work/enemies.py 2 640 725 25 | cut -
+  #61 Bash rule 3, more than one command in one call: <python> - <<'EOF' | # build4.py / ref4.py are written from build3.py / ref3.py with the changes of step 3 (see why3.md) | s = open("work/build3.py", encoding="utf-8").read() | s = s.replace('"""Ste
+  #62 Bash rule 3, more than one command in one call: <python> work/test3.py work/try4.npz ref4 0 1 2 && <python> work/where.py ref4 2 | awk '{ if ($0 ~ /room-left/) r++; else print } END { print "   room-left lines:", r }'
+  #63 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open("work/build4.py", encoding="utf-8").read() | old = '''        unit([P(5, c)] + right_pos, right_neg, {6: BIG}, {"fam": "PIPE", "kind": "above right tile: brake", "c": c
+  #65 Bash rule 3, more than one command in one call: P=<python>; $P work/replay_ref.py 2 ref4 2 112 122; echo; $P work/replay_ref.py 2 ref4 14 96 112 | tail -12; echo; $P work/replay_ref.py 2 ref4 27 100 114 | tail -10
+  #66 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open("work/build4.py", encoding="utf-8").read() | old = '''            unit([P(10, c), S(7, c + k), S(10, c + k)], [S(10, c + 1), S(10, c + k - 7)], {4: -12.0},''' | new = '
+  #73 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open("work/build5.py", encoding="utf-8").read() | old = '''                 neg, {4: 1.0}, {"fam": "B", "r": r, "c": c})''' | new = '''                 neg, {4: 400.0}, {"fa
+  #74 Bash rule 3, more than one command in one call: P=<python>; $P work/where.py ref5 3 | awk '{ if ($0 ~ /room-left/) r++; else print } END { print "   room-left lines:", r }'; echo; $P work/replay_ref.py 3 ref5 0 62 74
+  #75 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open("work/build5.py", encoding="utf-8").read() | old = '''        for rr in (5, 6):   # in the air above it: brake, to land on its left part slowly |             unit([P(rr
+  #76 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open("work/build5.py", encoding="utf-8").read() | old = '''        if c >= 8:      # only where the 3-high pipe would be visible |             unit([P(6, c)] + right_pos, ri
+  #79 Bash rule 3, more than one command in one call: P=<python>; for e in 1 2 10; do echo "== ep $e"; $P work/enemies.py 4 560 705 $e | cut -c1-105 | tail -32; done
+  #81 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open("work/build5.py", encoding="utf-8").read() | s = s.replace('"""Step 4 network.  python work/build5.py work/try5.npz', '"""Step 4 network.  python work/build6.py work/tr
+  #84 Bash rule 3, more than one command in one call: until [ -f log/calls/005/result.json ]; do sleep 5; done; <python> work/analyze.py 5 summary | grep -v "flag  "
+  #85 Bash rule 3, more than one command in one call: P=<python>; echo "== ep 13 at pipe 4"; $P work/seq.py 5 850 965 13 | fold -w 230; echo "== ep 27 after exit"; $P work/enemies.py 5 2600 2710 27 | cut -c1-105
+  #86 Bash rule 3, more than one command in one call: P=<python>; $P work/enemies.py 5 770 900 13 | cut -c1-115
+  #87 Bash rule 3, more than one command in one call: P=<python>; for e in 4 11 21 27; do echo "== ep $e"; $P work/enemies.py 4 585 705 $e | cut -c1-100 | tail -22; done
+  #88 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open("work/build6.py", encoding="utf-8").read() | s = s.replace('"""Step 4 network.  python work/build6.py work/try6.npz   (build5.py = the rejected trial with the waiting r
+  #89 Bash rule 3, more than one command in one call: <python> work/test5.py work/try7.npz ref7 2>/dev/null | sed -n '2,3p;18,20p'; <python> - <<'EOF' | r = open("work/ref7.py", encoding="utf-8").read() | # the RINH units subtract
+  #91 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open("work/build7.py", encoding="utf-8").read() | old = '''    for r in range(0, 10): |         for c in PCOLS: |             ev = Expr() |             for k in (1, 2, 3, 4)
+  #92 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open("work/build7.py", encoding="utf-8").read() | old = '''            unit([n.cell("PR", r, c)], [], {4: 1.0}, {"fam": "R", "r": r, "c": c}, extra=ev)''' | new = '''       
+  #94 Bash rule 3, more than one command in one call: until [ -f log/calls/006/result.json ]; do sleep 5; done; <python> work/analyze.py 6 summary | grep -v "flag  "
+  #95 Bash rule 3, more than one command in one call: P=<python>; for e in 11 9 14; do echo "== ep $e"; $P work/enemies.py 6 596 700 $e | cut -c1-100 | tail -26; done
+  #96 Bash rule 3, more than one command in one call: P=<python>; for e in 3 10; do echo "== ep $e"; $P work/enemies.py 6 596 700 $e | cut -c1-100 | tail -14; done; echo "== ep 13"; $P work/enemies.py 6 690 815 13 | cut -c1-110 | tail -16; echo "== ep 
+  #97 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open("work/build7.py", encoding="utf-8").read() | old = "RCOLS = range(7, 12)" | new = "RCOLS = range(7, 10)\nWCOLS = range(3, 12)   # the waiting rules on the 3-high pipe: 
+  #99 Bash rule 3, more than one command in one call: until [ -f log/calls/007/result.json ]; do sleep 5; done; <python> work/analyze.py 7 summary | grep -v "flag  "
+  #102 Bash rule 3, more than one command in one call: until [ -f log/calls/008/result.json ]; do sleep 5; done; <python> work/analyze.py 8 summary | grep -v "flag  "; <python> mario_tool.py status; <python> -
+  #104 Bash rule 3, more than one command in one call: <python> - <<'EOF' | s = open("work/build7.py", encoding="utf-8").read() | s = s.replace('"""Candidate for step 5.  python work/build7.py work/try7.npz', '"""Variant of step 5: no "keep A" towards a
+  #106 Bash rule 3, more than one command in one call: until [ -f log/calls/009/result.json ]; do sleep 5; done; <python> work/analyze.py 9 summary | grep -v "flag  "
+  #110 Bash rule 3, more than one command in one call: until [ -f log/calls/010/result.json ]; do sleep 5; done; sleep 3; <python> work/analyze.py 10 summary | grep -v "flag  "; <python> mario_tool.py status; ls log/steps
+  grid.py:34 rule 3, game import or call: import gymnasium as gym
+  grid.py:36 rule 3, game import or call: from gymnasium.spaces import Box
+  grid.py:108 rule 3, game import or call: class ObjectGridObservation(gym.ObservationWrapper):
+  grid.py:111 note, may be a copy of the game: read_grid copies: env.unwrapped.ram is a live view of the emulator's memory."""
+  grid.py:113 rule 3, game import or call: def __init__(self, env: gym.Env) -> None:
+  work\analyze.py:25 rule 1, may try several values and pick one: i = int(np.argmax(rr))
+  work\build7.py:1 rule 1, may try several values and pick one: """Candidate for step 5.  python work/build7.py work/try7.npz
+  work\enemies.py:15 rule 1, may try several values and pick one: k = int(np.argmax(rr)); r, c = int(rr[k]), int(cc[k])
+  work\hopstats.py:13 rule 1, may try several values and pick one: i = int(np.argmax(rr)); return int(rr[i]), int(cc[i])
+  work\jumpstats.py:17 rule 1, may try several values and pick one: i = int(np.argmax(rr))
+  work\ref1.py:10 rule 1, may try several values and pick one: best = None
+  work\ref1.py:13 rule 1, may try several values and pick one: best = (int(r), int(c))
+  work\ref2.py:10 rule 1, may try several values and pick one: best = None
+  work\ref2.py:13 rule 1, may try several values and pick one: best = (int(r), int(c))
+  work\ref3.py:11 rule 1, may try several values and pick one: best = None
+  work\ref3.py:14 rule 1, may try several values and pick one: best = (int(r), int(c))
+  work\ref4.py:11 rule 1, may try several values and pick one: best = None
+  work\ref4.py:14 rule 1, may try several values and pick one: best = (int(r), int(c))
+  work\ref5.py:11 rule 1, may try several values and pick one: best = None
+  work\ref5.py:14 rule 1, may try several values and pick one: best = (int(r), int(c))
+  work\ref5.py:91 rule 1, may try several values and pick one: best = max(q0, q1, q6)
+  work\ref6.py:11 rule 1, may try several values and pick one: best = None
+  work\ref6.py:14 rule 1, may try several values and pick one: best = (int(r), int(c))
+  work\ref7.py:1 rule 1, may try several values and pick one: """The rules of the step-3 network -> candidate for step 5 (build7.py) as plain Python (to check the weights against; no game here)."""
+  work\ref7.py:14 rule 1, may try several values and pick one: best = None
+  work\ref7.py:17 rule 1, may try several values and pick one: best = (int(r), int(c))
+  work\ref7.py:105 rule 1, may try several values and pick one: best = max(q.values())
+  work\ref8.py:1 rule 1, may try several values and pick one: """The rules of the step-3 network -> candidate for step 5 (build8.py: variant) as plain Python (to check the weights against; no game here)."""
+  work\ref8.py:14 rule 1, may try several values and pick one: best = None
+  work\ref8.py:17 rule 1, may try several values and pick one: best = (int(r), int(c))
+  work\ref8.py:105 rule 1, may try several values and pick one: best = max(q.values())
+  work\seq.py:16 rule 1, may try several values and pick one: i = int(np.argmax(rr))
+  work\stats1.py:10 rule 1, may try several values and pick one: i = int(np.argmax(rr)); rows.append(int(rr[i])); cols.append(int(cc[i]))
+  work\test1.py:74 rule 1, may try several values and pick one: act = q.argmax(1).numpy()
+  work\test1.py: imports from mario_tool: forward  # noqa: E402
+  work\test3.py:83 rule 1, may try several values and pick one: act = q.argmax(1).numpy()
+  work\test3.py: imports from mario_tool: forward  # noqa: E402
