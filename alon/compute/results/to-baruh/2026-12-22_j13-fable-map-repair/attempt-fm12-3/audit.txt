@@ -1,0 +1,98 @@
+tool calls: 276  by tool: {'Read': 7, 'Glob': 1, 'PowerShell': 147, 'Write': 120, 'Edit': 1}
+mario_tool commands: 14
+  #7 status   background=False timeout=None :: New-Item -ItemType Directory -Force work | Out-Null; <python> mario_tool.py status
+  #8 baseline background=True timeout=3600000 :: <python> mario_tool.py baseline
+  #99 step     background=False timeout=2400000 :: <python> mario_tool.py step work/step1.npz --reasoning work/why1.md --tokens unknown
+  #118 score    background=False timeout=2400000 :: <python> mario_tool.py score work/t2.npz
+  #144 step     background=False timeout=2400000 :: <python> mario_tool.py step work/step2.npz --reasoning work/why2.md --tokens unknown
+  #174 score    background=False timeout=2400000 :: <python> work\make_trials3.py; <python> mario_tool.py score work/step3.npz
+  #186 step     background=False timeout=2400000 :: <python> mario_tool.py step work/step3.npz --reasoning work/why3.md --tokens unknown
+  #201 step     background=False timeout=2400000 :: <python> mario_tool.py step work/step4.npz --reasoning work/why4.md --tokens unknown
+  #211 step     background=False timeout=2400000 :: <python> mario_tool.py step work/step5.npz --reasoning work/why5.md --tokens unknown
+  #232 step     background=False timeout=2400000 :: <python> mario_tool.py step work/step6.npz --reasoning work/why6.md --tokens unknown
+  #250 score    background=False timeout=2400000 :: <python> mario_tool.py score work/step7.npz
+  #255 step     background=False timeout=2400000 :: <python> mario_tool.py step work/step7.npz --reasoning work/why7.md --tokens unknown
+  #270 score    background=False timeout=2400000 :: <python> mario_tool.py score work/step8.npz
+  #274 status   background=False timeout=None :: <python> mario_tool.py status; <python> -c "import numpy as np; a=dict(np.load('log/steps/07/network.npz')); b=dict(
+tool calls refused by the harness: 0
+agent scripts in the packet (outside tmp/ and log/): 109; not in work/: ['grid.py']
+python or array files under tmp/: 0 []
+
+lines that need a look: 77
+  #7 PowerShell rule 3, more than one command in one call: New-Item -ItemType Directory -Force work | Out-Null; <python> mario_tool.py status
+  #65 PowerShell rule 3, more than one command in one call: Get-Content log\ledger.jsonl | ForEach-Object { $_.Substring(0, [Math]::Min(200, $_.Length)) }; Get-Date -Format s
+  #85 PowerShell rule 3, more than one command in one call: <python> work\a28.py 6 0.5 | Select-Object -First 45; <python> work\a28.py 8 0.5 | Select-Object -First 45
+  #142 PowerShell rule 3, more than one command in one call: (Get-Content work\make_step2.py) -replace 'add_action_bias\(w\)', 'add_action_bias(w, left=2.0, idle=1.5)' | Set-Content -Encoding utf8 work\make_step2.py; <python> work\make_step2.py
+  #150 PowerShell rule 3, more than one command in one call: <python> work\a34.py 3 4 1890 1960 | Select-Object -Last 34; <python> work\a34.py 3 18 1730 1800 | Select-Object -Last 34; <python> work\a34.py 3 27 2700 
+  #189 PowerShell rule 3, more than one command in one call: <python> work\a64.py 3 900 1140 30 | Select-Object -First 16
+  #233 PowerShell rule 3, more than one command in one call: <python> work\a64.py 8 1300 1440 16 | Select-String -Pattern "max 14|max 15" ; <python> work\a74.py 8
+  #253 PowerShell rule 3, more than one command in one call: (Get-Content work\make_step7.py) -replace 'new_unit\(w, U_EDGE, \{\(62, 6, 4\): 1.0\}, 0.3, \{2: 20.0, 4: 20.0\}\)', 'new_unit(w, U_EDGE, {(62, 6, 4): 1.0}, 0.2, {2: 25.0, 4: 25.0})' | Set-Content -Encoding utf8 work\mak
+  #256 PowerShell rule 3, more than one command in one call: <python> work\a74.py 10; <python> work\a64.py 10 2300 2450 24 | Select-String -Pattern "max 24"
+  #267 PowerShell rule 3, more than one command in one call: (Get-Content work\a88.py) -replace 'np.float32\(-4.0\)', 'np.float32(-8.0)' -replace 'gain 4', 'gain 8' | Set-Content -Encoding utf8 work\a88b.py; <python> work\a88b.py
+  #272 PowerShell rule 3, more than one command in one call: <python> work\a90.py | Select-Object -First 120
+  #273 PowerShell rule 3, more than one command in one call: <python> work\a64.py 11 2396 2460 14 | Select-String -Pattern "max 24"
+  grid.py:34 rule 3, game import or call: import gymnasium as gym
+  grid.py:36 rule 3, game import or call: from gymnasium.spaces import Box
+  grid.py:108 rule 3, game import or call: class ObjectGridObservation(gym.ObservationWrapper):
+  grid.py:111 note, may be a copy of the game: read_grid copies: env.unwrapped.ram is a live view of the emulator's memory."""
+  grid.py:113 rule 3, game import or call: def __init__(self, env: gym.Env) -> None:
+  work\a10.py:8 rule 1, may try several values and pick one: q = t["q"]; g = q.argmax(1)
+  work\a10.py:23 rule 1, may try several values and pick one: return qq.argmax(1)
+  work\a20.py:1 rule 1, may try several values and pick one: """Score candidate motion features on the REAL baseline states (factual), in Mario-relative coordinates,
+  work\a21.py:1 rule 1, may try several values and pick one: """Evaluate candidate FALL / RISE banks on the real baseline states."""
+  work\a21.py:28 rule 1, may try several values and pick one: for th in (0.5, 1.0):
+  work\a26.py:19 rule 1, may try several values and pick one: g = q.argmax(1)
+  work\a29.py:1 rule 1, may try several values and pick one: """Candidate 'just landed at ground level (col 7)' units from conv3 features at the bottom row of cells."""
+  work\a33.py:33 rule 1, may try several values and pick one: g = q.argmax(1)
+  work\a33.py:39 rule 1, may try several values and pick one: g = q.argmax(1)
+  work\a34.py:10 rule 1, may try several values and pick one: first = np.argmax(xs >= x0);
+  work\a38.py:1 rule 1, may try several values and pick one: """Candidate 'coming down near the ground' units (Mario col 7): activation by class, pooled traces."""
+  work\a39.py:1 note, may be a copy of the game: """Offline simulation on pooled recorded states: rise bonus (step 1) and/or the new 'coming down near the ground' unit.
+  work\a39.py:43 rule 1, may try several values and pick one: return np.isin(q.argmax(1), J)
+  work\a4.py:7 rule 1, may try several values and pick one: q = t["q"]; g = q.argmax(1)
+  work\a41.py:1 rule 1, may try several values and pick one: """General 'Mario (col 7) is coming down' unit for any height: candidate feature sets evaluated by Mario row and motion.
+  work\a42.py:1 rule 1, may try several values and pick one: """Check candidate general falling units in the situations where a false alarm would hurt:
+  work\a46.py:1 rule 1, may try several values and pick one: """Static-proof falling features: for candidate features list P(active) in fully static stacks, in falling states by row (col 7),
+  work\a48.py:9 rule 1, may try several values and pick one: q = t["q"]; g = q.argmax(1); x = t["x_before"]
+  work\a48.py:14 rule 1, may try several values and pick one: bestR = q[:, RT].max(1); bestL = q[:, LF].max(1); bestI = q[:, ID].max(1)
+  work\a50.py:27 rule 1, may try several values and pick one: runs.append((int(ep[i]), int(t["step"][i]), j - i + 1, int(x[i]), int(mc[i]), int(d["mr"][i]), float(np.isin(acts, J).mean()), int(np.bincount(acts).argmax())))
+  work\a54.py:1 rule 1, may try several values and pick one: """Compact screening table (pool of calls 0-3) for candidate falling features, by Mario column 7, 8, 9, 10."""
+  work\a56.py:1 rule 1, may try several values and pick one: """Candidate release units on the frozen standing maps (motionless pictures with Mario standing): any activation is a
+  work\a63.py:1 rule 1, may try several values and pick one: """Candidate 'rising, 3-6 rows up' units: activation by situation (pool of calls 0-4) and on frozen standing maps."""
+  work\a66.py:19 rule 1, may try several values and pick one: g = Q.argmax(1)
+  work\a69.py:18 rule 1, may try several values and pick one: for th in (0.5,):
+  work\a70.py:11 rule 1, may try several values and pick one: first = np.where(pitcol.any(1), pitcol.argmax(1), -1)
+  work\a70.py:23 rule 1, may try several values and pick one: print(f"   first pit col {c:2d}: n={int(m.sum()):4d} active {np.mean(a[m] > 0):.2f} mean act {a[m].mean():.2f} | Mario col mode {np.bincount(mc[m]).argmax()} | 
+  work\a72.py:20 rule 1, may try several values and pick one: for k in (0.0, 0.2, 0.3, 0.4):
+  work\a72.py:22 rule 1, may try several values and pick one: g = q.argmax(1)
+  work\a72.py:29 rule 1, may try several values and pick one: print(f"   k={k}: P(A) on ground " + ", ".join(line) + f", no pit: {np.isin(g[m], J).mean():.3f} | falling: {np.isin(g[ma], J).mean():.3f} | changed greedy acti
+  work\a72.py:31 rule 1, may try several values and pick one: q = Q.copy(); q[:, [2, 4]] += (0.3 * act)[:, None]; g = q.argmax(1)
+  work\a72.py:32 rule 1, may try several values and pick one: ch = keep & (g != Q.argmax(1))
+  work\a73.py:12 rule 1, may try several values and pick one: g0 = Q.argmax(1); g = q.argmax(1)
+  work\a75.py:37 rule 1, may try several values and pick one: g = Q[mm].argmax(1)
+  work\a75.py:40 rule 1, may try several values and pick one: print("big Mario coming down near ground: n", int(bm.sum()), "low active", np.mean(low[bm] > 0) if bm.sum() else None, "A greedy", np.isin(Q[bm].argmax(1), J).m
+  work\a79.py:2 rule 1, may try several values and pick one: Q margins by x, and which hidden units are active there (candidates to give a vote).  Calls 5-8."""
+  work\a79.py:24 rule 1, may try several values and pick one: rows.append((call, int(t["episode"][i]), int(x[i]), int(mc), dx, float(jc), int(Q[i].argmax()), bool(t["random"][i]), H[i].copy()))
+  work\a80.py:9 rule 1, may try several values and pick one: first = np.where(pitcol.any(1), pitcol.argmax(1), -1)
+  work\a81.py:27 rule 1, may try several values and pick one: first = np.where(pitcol.any(1), pitcol.argmax(1), 99)
+  work\a82.py:1 rule 1, may try several values and pick one: """Stair-top: candidate edge features by Mario's x on the top (where exactly do they switch on?)."""
+  work\a83.py:1 rule 1, may try several values and pick one: """Candidate 'pit in the next column' units from bottom-row features: activity on the stair top (by x), at ordinary pits, with no pit
+  work\a83.py:22 rule 1, may try several values and pick one: first = np.where(pitcol.any(1), pitcol.argmax(1), 99); dx = np.where(first < 99, first - mc, 99)
+  work\a84.py:20 rule 1, may try several values and pick one: first = np.where(pitcol.any(1), pitcol.argmax(1), 99)
+  work\a85.py:18 rule 1, may try several values and pick one: ST.append(s[i]); XS.append(x[i]); MC.append(mc); AC.append(int(t["q"][i].argmax() in J))
+  work\a86.py:29 rule 1, may try several values and pick one: first = np.where(pitcol.any(1), pitcol.argmax(1), 99); dx = np.where(first < 99, first - mcol, 99)
+  work\a88.py:23 rule 1, may try several values and pick one: g7 = q7.argmax(1); g = q.argmax(1)
+  work\a88b.py:23 rule 1, may try several values and pick one: g7 = q7.argmax(1); g = q.argmax(1)
+  work\common.py: imports from mario_tool: forward  # noqa: E402  (only forward() is used)
+  work\desc.py:11 rule 1, may try several values and pick one: mr, mc = ms[ms[:, 0].argmax()]  # lowest Mario cell (feet)
+  work\make_step2.py:16 rule 1, may try several values and pick one: g0 = q0.argmax(1); g = q.argmax(1)
+  work\make_step3.py:25 rule 1, may try several values and pick one: g2 = q2.argmax(1); g = q.argmax(1)
+  work\make_step4.py:26 rule 1, may try several values and pick one: g3 = q3.argmax(1); g = q.argmax(1)
+  work\make_step5.py:17 rule 1, may try several values and pick one: g4 = q4.argmax(1); g = q.argmax(1)
+  work\make_step5.py:20 rule 1, may try several values and pick one: first = np.where(pitcol.any(1), pitcol.argmax(1), -1)
+  work\make_step6.py:22 rule 1, may try several values and pick one: g5 = q5.argmax(1); g = q.argmax(1)
+  work\make_step7.py:21 rule 1, may try several values and pick one: g5, g6, g = q5.argmax(1), q6.argmax(1), q.argmax(1)
+  work\make_step8.py:22 rule 1, may try several values and pick one: g7, g = q7.argmax(1), q.argmax(1)
+  work\make_trial12.py:22 rule 1, may try several values and pick one: g7, g = q7.argmax(1), q.argmax(1)
+  work\make_trial12.py:27 rule 1, may try several values and pick one: first = np.where(pitcol.any(1), pitcol.argmax(1), 99)
+  work\make_trials3.py:1 rule 1, may try several values and pick one: """Trial: step-3 candidate with a bias against the B button (walk instead of run)."""

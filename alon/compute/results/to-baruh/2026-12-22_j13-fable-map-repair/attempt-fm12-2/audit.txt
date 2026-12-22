@@ -1,0 +1,80 @@
+tool calls: 222  by tool: {'Read': 5, 'Glob': 1, 'PowerShell': 125, 'Write': 91}
+mario_tool commands: 13
+  #7 status   background=False timeout=None :: New-Item -ItemType Directory -Force work | Out-Null; & "<python>" mario_tool.py status; Get-ChildItem -Force | Select-Object Name, Length
+  #9 baseline background=True timeout=3600000 :: & "<python>" mario_tool.py baseline
+  #16 status   background=False timeout=300000 :: Start-Sleep -Seconds 240; Get-ChildItem log -Recurse | Select-Object FullName, Length; & "<python>" mario_tool.py status
+  #71 step     background=True timeout=3600000 :: & "<python>" mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown
+  #98 step     background=True timeout=3600000 :: & "<python>" mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown
+  #122 step     background=True timeout=3600000 :: & "<python>" mario_tool.py step work/try3.npz --reasoning work/why3.md --tokens unknown
+  #144 step     background=True timeout=3600000 :: & "<python>" mario_tool.py step work/try4.npz --reasoning work/why4.md --tokens unknown
+  #146 status   background=False timeout=300000 :: Start-Sleep -Seconds 200; & "<python>" mario_tool.py status
+  #161 status   background=False timeout=None :: $env:PYTHONPATH="work"; & "<python>" work\make5.py; & "<python>" mario_tool.py status
+  #162 step     background=True timeout=3600000 :: & "<python>" mario_tool.py step work/try5.npz --reasoning work/why5.md --tokens unknown
+  #199 step     background=True timeout=3600000 :: & "<python>" mario_tool.py step work/try6.npz --reasoning work/why6.md --tokens unknown
+  #202 status   background=False timeout=400000 :: Start-Sleep -Seconds 280; & "<python>" mario_tool.py status
+  #218 status   background=False timeout=None :: & "<python>" mario_tool.py status; Get-ChildItem log\steps | Select-Object Name; Get-Content log\steps\06\record.json
+tool calls refused by the harness: 0
+agent scripts in the packet (outside tmp/ and log/): 81; not in work/: ['grid.py']
+python or array files under tmp/: 0 []
+
+lines that need a look: 60
+  #7 PowerShell rule 3, more than one command in one call: New-Item -ItemType Directory -Force work | Out-Null; & "<python>" mario_tool.py status; Get-ChildItem -Force | Select-Object Name, Length
+  #8 PowerShell rule 3, more than one command in one call: Get-ChildItem -Force -Recurse tmp | Select-Object FullName, Length
+  #16 PowerShell rule 3, more than one command in one call: Start-Sleep -Seconds 240; Get-ChildItem log -Recurse | Select-Object FullName, Length; & "<python>" mario_tool.py status
+  #96 PowerShell rule 3, more than one command in one call: $env:PYTHONPATH="work"; (Get-Content work\make2.py) -replace 'RIGHT_A = \[2, 4\]', 'RIGHT_A = [2, 4, 5]          # right+A, right+A+B, A: every A-action that does not turn back' | Set-Content -Encoding utf8 work\make2.py
+  #133 PowerShell rule 3, more than one command in one call: $env:PYTHONPATH="work"; & "<python>" work\u141.py 254 277 469 46 118 318 | Select-String -Pattern "unit|row  [1-7]:" 
+  #154 PowerShell rule 3, more than one command in one call: $env:PYTHONPATH="work"; & "<python>" work\xrange.py 4 2840 2935 | Select-String -Pattern "ep  5|ep 12|ep 24|ep  3 |ep  9|ep 11"
+  #177 PowerShell rule 3, more than one command in one call: $env:PYTHONPATH="work"; & "<python>" work\make6.py; & "<python>" work\u141.py 337 | Select-String -Pattern "unit|row  [5-9]:|row 10"
+  #178 PowerShell rule 3, more than one command in one call: $env:PYTHONPATH="work"; & "<python>" work\xrange.py 5 2236 2356 | ForEach-Object { $_.Substring(0, [Math]::Min(330, $_.Length)) }
+  #204 PowerShell rule 3, more than one command in one call: $env:PYTHONPATH="work"; & "<python>" work\xrange.py 6 2325 2500 | ForEach-Object { $_.Substring(0, [Math]::Min(420, $_.Length)) }
+  #218 PowerShell rule 3, more than one command in one call: & "<python>" mario_tool.py status; Get-ChildItem log\steps | Select-Object Name; Get-Content log\steps\06\record.json
+  grid.py:34 rule 3, game import or call: import gymnasium as gym
+  grid.py:36 rule 3, game import or call: from gymnasium.spaces import Box
+  grid.py:108 rule 3, game import or call: class ObjectGridObservation(gym.ObservationWrapper):
+  grid.py:111 note, may be a copy of the game: read_grid copies: env.unwrapped.ram is a live view of the emulator's memory."""
+  grid.py:113 rule 3, game import or call: def __init__(self, env: gym.Env) -> None:
+  work\airenemy.py:34 rule 1, may try several values and pick one: best = np.argsort(-score)[:6]
+  work\dead.py:16 rule 1, may try several values and pick one: print("actions the policy wants in silent states:", np.bincount(q[dead].argmax(1), minlength=12))
+  work\dead.py:26 rule 1, may try several values and pick one: best_right = np.array(RT)[qd[:, RT].argmax(1)]
+  work\dead.py:35 rule 1, may try several values and pick one: print(f"#on [{lo},{hi}) n={m.sum()}: policy action hist {np.bincount(qq.argmax(1), minlength=12)}  best - best right pct[50,75,90,95]: {np.percentile(qq.max(1) 
+  work\deaths.py:25 rule 1, may try several values and pick one: print(" ".join(f"{('2nd ' + ACT[np.argsort(-t['q'][j])[1]] if not t['random'][j] else 'pol ' + ACT[np.argmax(t['q'][j])]):<16s}" for j in sel))
+  work\design1.py:22 rule 1, may try several values and pick one: print("   policy action there:", np.bincount(q[m2].argmax(1), minlength=12))
+  work\design1.py:25 rule 1, may try several values and pick one: for d in (0.15, 0.25, 0.4):
+  work\design10.py:29 rule 1, may try several values and pick one: isA = np.isin(q.argmax(1), A)
+  work\design2.py:17 rule 1, may try several values and pick one: for c in (0.3, 0.6):
+  work\design2b.py:13 rule 1, may try several values and pick one: for c in (0.3, 0.6):
+  work\design2b.py:14 rule 1, may try several values and pick one: for d in (0.0, 0.5, 1.0, 1.5):
+  work\design3.py:1 rule 1, may try several values and pick one: """Design of step 3: hold A while rising only up to a height. A-rate of candidate networks on rising states,
+  work\design3.py:29 rule 1, may try several values and pick one: isA = np.isin(q.argmax(1), A_ACTIONS)
+  work\design5.py:27 rule 1, may try several values and pick one: a4, a5 = q4.argmax(1), q5.argmax(1)
+  work\design6.py:2 rule 1, may try several values and pick one: Offline A-rates by situation for candidate heads; states of calls 0, 2, 3, 4."""
+  work\design6.py:29 rule 1, may try several values and pick one: isA = np.isin(q.argmax(1), A)
+  work\design6b.py:1 rule 1, may try several values and pick one: """Design: let go of A before landing. Candidate veto units; how many intended jumps on the ground would be lost?
+  work\design6b.py:41 rule 1, may try several values and pick one: isA = np.isin(q.argmax(1), A)
+  work\design7.py:34 rule 1, may try several values and pick one: num += np.isin(q.argmax(1)[m], A).sum()
+  work\design9.py:37 rule 1, may try several values and pick one: isA = np.isin(q.argmax(1), A)
+  work\design9.py:49 rule 1, may try several values and pick one: isA = np.isin(q.argmax(1), A)
+  work\fallrow.py:26 rule 1, may try several values and pick one: best = np.argsort(-score)[:8]
+  work\fallunits2.py:1 rule 1, may try several values and pick one: """Pre-landing states split by enemy distance: on-rate of candidate units, and how often A is pressed."""
+  work\fallunits2.py:17 rule 1, may try several values and pick one: a = q.argmax(1)
+  work\foot2.py:22 rule 1, may try several values and pick one: rows.append((call, t["episode"][j], x[j], nxt, q[j][A].max() - q[j][N].max(), ACT[q[j].argmax()], h[j]))
+  work\foot3.py:18 rule 1, may try several values and pick one: isA = np.isin(q.argmax(1), A)
+  work\holds.py:1 rule 1, may try several values and pick one: """A-rate of a candidate head on the rising decisions of the main jumps of the level, place by place and by the
+  work\holds.py:25 rule 1, may try several values and pick one: isA = np.isin(q.argmax(1), A)
+  work\holds.py:41 rule 1, may try several values and pick one: holds(build([277, 503, 402, 318, 113, 46, 118]), "candidate: 277 503 402 318 113 46 118")
+  work\holds.py:42 rule 1, may try several values and pick one: holds(build([277, 289, 503, 402, 318, 113, 46, 118]), "candidate + 289")
+  work\leftwhen.py:14 rule 1, may try several values and pick one: best_r = q[:, RT].max(1)
+  work\leftwhen.py:19 rule 1, may try several values and pick one: a = q.argmax(1)
+  work\leftwhen.py:31 rule 1, may try several values and pick one: print("  replacement right action:", np.bincount(np.array(RT)[q[m][:, RT].argmax(1)], minlength=5)[1:], "(R, R+A, R+B, R+A+B)")
+  work\lib.py:53 rule 1, may try several values and pick one: first = np.array([np.argmax(ep == e) for e in ep[bad]])
+  work\phases.py:56 rule 1, may try several values and pick one: a = q.argmax(1)
+  work\probe_test2.py:62 rule 1, may try several values and pick one: for g in (1.0, 2.0, 3.0):
+  work\probe_test2.py:63 rule 1, may try several values and pick one: for th in (0.3, 0.5):
+  work\probe_test3.py:49 rule 1, may try several values and pick one: for th in (0.3, 0.4, 0.5):
+  work\riserows.py:39 rule 1, may try several values and pick one: print("candidates for the gaps: unit on(uncovered rising) on(falling in air) on(standing) mean act in uncovered")
+  work\silent2.py:26 rule 1, may try several values and pick one: print("base network's choice in silent states:", np.bincount(q[silent].argmax(1), minlength=12))
+  work\silent2.py:29 rule 1, may try several values and pick one: print(f"{name}: n={m.sum()}  choice {np.bincount(qq.argmax(1), minlength=12)}  best - q[R+A+B] pct[50,90,99,100] {np.percentile(qq.max(1) - qq[:, 4], [50, 90, 9
+  work\sim.py:23 rule 1, may try several values and pick one: a0, a1 = q0.argmax(1), q1.argmax(1)
+  work\u32.py:27 rule 1, may try several values and pick one: A6, A7 = np.isin(q6.argmax(1), A), np.isin(q7.argmax(1), A)
+  work\valley6.py:10 rule 1, may try several values and pick one: for v in (0.0, 0.4, 0.6, 1.0):
+  work\valley6.py:18 rule 1, may try several values and pick one: isA = np.isin(q.argmax(1), A)

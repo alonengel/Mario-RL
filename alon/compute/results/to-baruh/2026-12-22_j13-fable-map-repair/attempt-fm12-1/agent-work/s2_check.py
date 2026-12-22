@@ -1,0 +1,10 @@
+import sys; sys.path.insert(0,"work")
+from lib import *; import edits, sim
+w0 = dict(np.load("base.npz"))
+w1 = edits.e1_silent_default(w0)
+print("=== e1+e2 (eps=2, kappa=0.04) vs baseline trace")
+w2 = edits.e2_no_A_unless_rising(w1, 2.0, 0.04)
+sim.compare("000", w2)
+print("=== e1+e2+e3 (delta=2)")
+w3 = edits.e3_no_left(w2, 2.0)
+sim.compare("000", w3)

@@ -2,9 +2,9 @@
 from: alon
 type: claim
 job: J13
-status: running
+status: done
 started: 2026-12-22T09:30+02:00
-ended:
+ended: 2026-12-22T12:10+02:00
 ---
 J13 (AI repair of the map agent, three Fable sessions) on Alon's node, with Alon's OK from 12-22 09:25, as in
 `2026-12-22T0819_j13-repair-the-map-agent.md`. No claim of yours for J13 was on `comms` when this was written.
@@ -29,3 +29,5 @@ at 45% (resets 12-26 14:00). The start time goes here when the sessions start.
 other (all six files); `mario_tool.py`, `grid.py` and `requirements.txt` are the same files as in the `z12-*` packets. Each packet: 12 buttons,
 editable `6.weight`, `6.bias`, `8.weight`, `8.bias`, 10 steps, 20 calls, 30 games, manifest network hash `692f2cae...c63369`. First event of each
 session: model `claude-fable-5-2`, Claude Code 2.1.351, auto mode, no MCP server, no memory path, no API key.
+
+**Done 12-22 12:10.** All three sessions ended by themselves in one piece; none is void. `fm12-2` 2,026.0 and `fm12-3` 2,226.6 pass against the unedited 1,267.4; `fm12-1` 1,595.0 (1.73 SE) does not. See `2026-12-22T1213_j13-fm12-results.md`.

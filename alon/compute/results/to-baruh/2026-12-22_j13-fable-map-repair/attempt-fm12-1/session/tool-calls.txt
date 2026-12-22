@@ -1,0 +1,2634 @@
+segment 1: program 2.1.351, permission mode auto, MCP servers 0, model ['claude-fable-5-2'], 156 tool calls
+#1 Read: <packet>\README.md
+#2 Glob: **/*
+#3 Read: <packet>\mario_tool.py
+#4 Read: <packet>\grid.py
+#5 Read: <packet>\config.json
+#6 Read: <packet>\requirements.txt
+#7 Bash: mkdir -p work && <python> mario_tool.py status
+#8 Bash [background]: <python> mario_tool.py baseline > work/baseline_out.txt 2>&1
+#9 Bash: cat > work/a0.py << 'EOF'
+import numpy as np
+w = dict(np.load("base.npz"))
+for k,v in w.items():
+    print(k, v.shape, v.dtype, float(np.abs(v).mean()), float(v.min()), float(v.max()))
+print("8.bias", np.round(w["8.bias"],3))
+W8 = w["8.weight"]
+print("row norms of W8", np.round(np.linalg.norm(W8,axis=1),3))
+# correlation between action rows
+c = np.corrcoef(W8)
+np.set_printoptions(linewidth=200, precision=2, suppress=True)
+print(c)
+EOF
+<python> work/a0.py
+#10 Bash: cat > work/a1.py << 'EOF'
+import numpy as np
+np.set_printoptions(linewidth=220, precision=2, suppress=True)
+w = dict(np.load("base.npz"))
+W1 = w["1.weight"]  # (32,16,3,3)
+# energy by frame and class
+e = (W1**2).sum(axis=(2,3)).reshape(32,4,4)  # frame, class
+print("conv1 energy per frame (sum over filters):", e.sum(axis=(0,2)))
+print("conv1 energy per class (sum over filters):", e.sum(axis=(0,1)))
+W6 = w["6.weight"]; b6 = w["6.bias"]
+print("W6 row norms: min/mean/max", np.linalg.norm(W6,axis=1).min(), np.linalg.norm(W6,axis=1).mean(), np.linalg.norm(W6,axis=1).max())
+print("b6 quantiles", np.quantile(b6,[0,.1,.5,.9,1]))
+E = (W6.reshape(512,64,7,8)**2).sum(axis=(0,1))
+print("W6 energy by spatial position (7x8):"); print(E)
+EOF
+<python> work/a1.py
+#11 Bash: cat > work/a2.py << 'EOF'
+import numpy as np, json, sys
+np.set_printoptions(linewidth=220, precision=2, suppress=True)
+call = sys.argv[1] if len(sys.argv)>1 else "000"
+t = dict(np.load(f"log/calls/{call}/trace.npz"))
+r = json.load(open(f"log/calls/{call}/result.json"))
+print({k:v.shape for k,v in t.items()})
+print("score", r["score"], "median", r["median"], "finished", r["finished_level"])
+ep = t["episode"]
+for row in r["episodes"]:
+    m = ep==row["episode"]
+    acts = t["action"][m]; rnd = t["random"][m]; x = t["x_before"][m]
+    print(row, "n_dec", m.sum(), "last x", x[-1], "last acts", acts[-12:].tolist(), "rnd", rnd[-12:].astype(int).tolist())
+# action histogram (non-random)
+nr = ~t["random"]
+print("action hist (greedy):", np.bincount(t["action"][nr], minlength=12))
+EOF
+ls log 2>/dev/null; cat work/baseline_out.txt
+#12 Bash: cat > work/lib.py << 'EOF'
+import numpy as np, json, sys, torch
+sys.path.insert(0, ".")
+from mario_tool import forward
+np.set_printoptions(linewidth=220, precision=2, suppress=True)
+CH = np.array(list(".#eM"))
+ACT = ["noop","R","R+A","R+B","R+A+B","A","L","L+A","L+B","L+A+B","down","up"]
+
+def load(call):
+    t = dict(np.load(f"log/calls/{call}/trace.npz"))
+    r = json.load(open(f"log/calls/{call}/result.json"))
+    return t, r
+
+def show(pic):
+    return "\n".join("".join(CH[row]) for row in pic)
+
+def show_seq(pics):
+    """several pictures side by side"""
+    lines = []
+    for r in range(13):
+        lines.append("  ".join("".join(CH[p[r]]) for p in pics))
+    return "\n".join(lines)
+
+def stacks(t):
+    """reconstruct (N,4,13,16) stacks from newest pictures; valid[i] False where older frames unknown"""
+    pic = t["picture"]; ep = t["episode"]; n = len(ep)
+    S = np.zeros((n,4,13,16), np.uint8); valid = np.ones(n, bool)
+    for i in range(n):
+        for k in range(4):
+            j = i-(3-k)
+            if j >= 0 and ep[j]==ep[i]:
+                S[i,k] = pic[j]
+            else:
+                valid[i] = False
+                # pad with earliest available frame of this episode
+                jj = j
+                while jj < 0 or ep[jj]!=ep[i]: jj += 1
+                S[i,k] = pic[jj]
+    return S, valid
+
+def run(w, S, bs=4096):
+    tw = {k: torch.from_numpy(v) for k,v in w.items()}
+    qs, hs = [], []
+    with torch.no_grad():
+        for i in range(0, len(S), bs):
+            q,h = forward(tw, torch.from_numpy(S[i:i+bs]))
+            qs.append(q.numpy()); hs.append(h.numpy())
+    return np.concatenate(qs), np.concatenate(hs)
+
+def feats(w, S, bs=4096):
+    """conv3 output (N,64,7,8)"""
+    import torch.nn.functional as F
+    tw = {k: torch.from_numpy(v) for k,v in w.items()}
+    out = []
+    with torch.no_grad():
+        for i in range(0, len(S), bs):
+            x = torch.from_numpy(S[i:i+bs])
+            x = (x.unsqueeze(2) == torch.arange(4, dtype=x.dtype).view(1, 1, -1, 1, 1)).float().flatten(1, 2)
+            x = F.relu(F.conv2d(x, tw["1.weight"], tw["1.bias"], padding=1))
+            x = F.relu(F.conv2d(x, tw["3.weight"], tw["3.bias"], stride=2, padding=1))
+            out.append(x.numpy())
+    return np.concatenate(out)
+
+def mario_pos(pic):
+    rc = np.argwhere(pic==3)
+    if len(rc)==0: return None
+    return tuple(rc[-1])  # lowest cell
+EOF
+echo ok
+#13 Bash: cat work/baseline_out.txt && <python> work/a2.py 000
+#14 Bash: cat > work/a3.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *
+call = sys.argv[1]; eps = [int(e) for e in sys.argv[2].split(",")]; n = int(sys.argv[3]) if len(sys.argv)>3 else 10
+t, r = load(call)
+for e in eps:
+    idx = np.flatnonzero(t["episode"]==e)[-n:]
+    print(f"=== episode {e} {r['episodes'][e]}")
+    for a in range(0, len(idx), 6):
+        ii = idx[a:a+6]
+        print("  ".join(f"s{t['step'][i]:4d} x{t['x_before'][i]:5d}  " for i in ii))
+        print("  ".join((f"a={ACT[t['action'][i]]}"+("*" if t['random'][i] else "")).ljust(16) for i in ii))
+        print(show_seq([t["picture"][i] for i in ii]))
+        print()
+EOF
+<python> work/a3.py 000 5,20,29 12
+#15 Bash: <python> work/a3.py 000 1,7,12,13,21,23 12
+#16 Bash: cat > work/a4.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *
+call = sys.argv[1]; eps = [int(e) for e in sys.argv[2].split(",")]; n = int(sys.argv[3]) if len(sys.argv)>3 else 10
+t, r = load(call)
+print("        " + " ".join(f"{a:>6s}" for a in ACT))
+for e in eps:
+    idx = np.flatnonzero(t["episode"]==e)[-n:]
+    print(f"=== episode {e}")
+    for i in idx:
+        q = t["q"][i]
+        mp = mario_pos(t["picture"][i])
+        print(f"s{t['step'][i]:4d} x{t['x_before'][i]:5d} " + " ".join(f"{v:6.2f}" for v in q) + f"  -> {ACT[t['action'][i]]}{'*' if t['random'][i] else ''}  M@{mp}  gap={np.sort(q)[-1]-np.sort(q)[-2]:.3f}")
+EOF
+<python> work/a4.py 000 13,23,5 14
+#17 Bash: <python> work/a3.py 000 0,14,22,24 18
+#18 Bash: cat > work/a5.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *
+call = sys.argv[1]; x0=int(sys.argv[2]); x1=int(sys.argv[3])
+t, r = load(call)
+for e in range(30):
+    m = (t["episode"]==e)&(t["x_before"]>=x0)&(t["x_before"]<=x1)
+    idx = np.flatnonzero(m)
+    if len(idx)==0: continue
+    s = []
+    for i in idx:
+        mp = mario_pos(t["picture"][i])
+        s.append(f"{t['x_before'][i]}:{ACT[t['action'][i]]}{'*' if t['random'][i] else ''}@{mp[0] if mp else '-'}")
+    print(f"ep{e:2d} end={r['episodes'][e]['end']} maxx={r['episodes'][e]['max_x']}: " + " ".join(s))
+EOF
+<python> work/a5.py 000 1290 1440
+#19 Bash: cat > work/a6.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *
+t, r = load("000")
+ep = t["episode"]; act = t["action"]; rnd = t["random"]; q = t["q"]
+stuck = np.isin(ep, [17,19])
+print("greedy action hist, non-stuck eps:", np.bincount(act[~rnd & ~stuck], minlength=12))
+print("greedy action hist, ep17:", np.bincount(act[~rnd & (ep==17)], minlength=12))
+print("greedy action hist, ep19:", np.bincount(act[~rnd & (ep==19)], minlength=12))
+# for greedy left-action choices in non-stuck eps: best non-left action and gap
+g = ~rnd & ~stuck
+right = [1,2,3,4]; left=[6,7,8,9]
+for a in range(12):
+    m = g & (act==a)
+    if m.sum()==0: continue
+    qq = q[m]
+    alt = qq.copy(); alt[:, a] = -1e9
+    second = alt.argmax(1)
+    gap = qq[np.arange(len(qq)), a] - alt.max(1)
+    print(f"action {a:2d} {ACT[a]:6s} n={m.sum():4d} gap median {np.median(gap):.2f} mean {gap.mean():.2f}  runner-up hist {np.bincount(second, minlength=12)}")
+# mean Q spread
+sp = np.sort(q[g],axis=1)
+print("median top1-top2:", np.median(sp[:,-1]-sp[:,-2]), " median top1-median:", np.median(sp[:,-1]-sp[:,6]), "median top1-min:", np.median(sp[:,-1]-sp[:,0]))
+print("mean q:", q[g].mean(0))
+print("mean (q - rowmean):", (q[g]-q[g].mean(1,keepdims=True)).mean(0))
+EOF
+<python> work/a6.py
+#20 Bash: <python> work/a5.py 000 596 770
+#21 Bash: cat > work/a7.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *
+t, r = load("000")
+for e in (17,19):
+    idx = np.flatnonzero(t["episode"]==e)
+    x = t["x_before"][idx]; a = t["action"][idx]
+    # find the first time max x reached
+    im = int(np.argmax(x))
+    print(f"ep {e}: n={len(idx)} argmax x at local step {im} x={x[im]}")
+    # compress the action sequence from im-40 on as run-lengths
+    s = max(0, im-60); out=[]; prev=None; cnt=0
+    for k in range(s, len(idx)):
+        key = (int(x[k]), ACT[a[k]] + ("*" if t["random"][idx[k]] else ""), mario_pos(t["picture"][idx[k]]))
+        key = (key[0], key[1], (int(key[2][0]), int(key[2][1])) if key[2] else None)
+        if key==prev: cnt+=1
+        else:
+            if prev is not None: out.append(f"{prev[0]}:{prev[1]}@{prev[2]}x{cnt}")
+            prev=key; cnt=1
+    out.append(f"{prev[0]}:{prev[1]}@{prev[2]}x{cnt}")
+    print(" ".join(out[:400]))
+    print()
+EOF
+<python> work/a7.py
+#22 Bash: cat > work/a8.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *
+t, r = load("000")
+x0=int(sys.argv[1]); x1=int(sys.argv[2]); eps=[int(e) for e in sys.argv[3].split(",")]
+print("                 " + " ".join(f"{a:>6s}" for a in ACT))
+for e in eps:
+    idx = np.flatnonzero((t["episode"]==e)&(t["x_before"]>=x0)&(t["x_before"]<=x1))
+    print(f"--- ep {e}")
+    for i in idx[:int(sys.argv[4]) if len(sys.argv)>4 else 100]:
+        q = t["q"][i]; mp = mario_pos(t["picture"][i])
+        print(f"s{t['step'][i]:4d} x{t['x_before'][i]:5d} " + " ".join(f"{v:6.2f}" for v in q-q.max()) + f"  max={q.max():6.1f} -> {ACT[t['action'][i]]}{'*' if t['random'][i] else ''} M@{(int(mp[0]),int(mp[1])) if mp else None}")
+EOF
+<python> work/a8.py 1280 1420 0,14,4,10,8
+#23 Bash: <python> work/a3.py 000 16,18,28 12
+#24 Bash: <python> work/a5.py 000 840 960 | cut -c1-2500
+#25 Bash: cat > work/lab.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *
+def labels(t):
+    pic = t["picture"]; n = len(pic); ep = t["episode"]; x = t["x_before"]
+    L = {k: np.zeros(n, bool) for k in ("has_m","ground","wall_r","wall_l","same4","air","pit_below")}
+    mr = np.full(n, -1); mc = np.full(n, -1)
+    for i in range(n):
+        p = pic[i]; rc = np.argwhere(p==3)
+        if len(rc)==0: continue
+        r, c = rc[-1]; mr[i]=r; mc[i]=c; L["has_m"][i]=True
+        below = p[r+1, c] if r+1 < 13 else 0
+        L["ground"][i] = below==1
+        L["air"][i] = below!=1
+        if c+1 < 16: L["wall_r"][i] = p[r, c+1]==1
+        if c-1 >= 0: L["wall_l"][i] = p[r, c-1]==1
+        L["pit_below"][i] = (p[r+1:, c]==0).all()
+        if i>=3 and ep[i-3]==ep[i]:
+            L["same4"][i] = all((pic[i-k]==p).all() for k in (1,2,3))
+    # vertical motion: row change vs previous decision
+    dr = np.zeros(n, int); dx = np.zeros(n, int)
+    for i in range(1, n):
+        if ep[i-1]==ep[i] and mr[i]>=0 and mr[i-1]>=0:
+            dr[i] = mr[i]-mr[i-1]
+        if ep[i-1]==ep[i]: dx[i] = x[i]-x[i-1]
+    L["mr"]=mr; L["mc"]=mc; L["dr"]=dr; L["dx"]=dx
+    return L
+EOF
+cat > work/a9.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+t, r = load("000"); L = labels(t)
+S0 = L["ground"] & L["wall_r"] & L["same4"]
+print("S0 count", S0.sum(), " by episode:", np.bincount(t["episode"][S0], minlength=30))
+print("mario col hist:", np.bincount(L["mc"][L["mc"]>=0], minlength=16))
+print("mario row hist:", np.bincount(L["mr"][L["mr"]>=0], minlength=13))
+q = t["q"]; g = ~t["random"]
+print("S0 greedy action hist:", np.bincount(t["action"][S0&g], minlength=12))
+# unique S0 states (by picture) and their Q
+seen = {}
+for i in np.flatnonzero(S0):
+    key = t["picture"][i].tobytes()
+    seen.setdefault(key, []).append(i)
+print("unique S0 pictures:", len(seen))
+print("                 " + " ".join(f"{a:>6s}" for a in ACT))
+for key, ii in sorted(seen.items(), key=lambda kv: -len(kv[1])):
+    i = ii[0]; qq = q[i]
+    print(f"n={len(ii):4d} ep{t['episode'][i]:2d} x{t['x_before'][i]:5d} M@({L['mr'][i]},{L['mc'][i]}) " + " ".join(f"{v:6.2f}" for v in qq-qq.max()) + f" max={qq.max():.1f}")
+EOF
+<python> work/a9.py
+#26 Bash: cat > work/a10.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+t, r = load("000"); L = labels(t)
+S = L["same4"]
+q = t["q"]
+seen = {}
+for i in np.flatnonzero(S):
+    seen.setdefault(t["picture"][i].tobytes(), []).append(i)
+print("same4 states:", S.sum(), "unique:", len(seen))
+print("                                        " + " ".join(f"{a:>6s}" for a in ACT))
+for key, ii in sorted(seen.items(), key=lambda kv: -len(kv[1]))[:40]:
+    i = ii[0]; qq = q[i]
+    print(f"n={len(ii):4d} ep{t['episode'][i]:2d} x{t['x_before'][i]:5d} M@({L['mr'][i]:2d},{L['mc'][i]:2d}) g{int(L['ground'][i])} wr{int(L['wall_r'][i])} wl{int(L['wall_l'][i])} " + " ".join(f"{v:6.2f}" for v in qq-qq.max()) + f" max={qq.max():.1f}")
+# show the top-3 pictures
+for key, ii in sorted(seen.items(), key=lambda kv: -len(kv[1]))[:3]:
+    print(show(t["picture"][ii[0]])); print()
+EOF
+<python> work/a10.py
+#27 Bash: cat > work/a11.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+t, r = load("000"); L = labels(t)
+H = t["hidden"]; q = t["q"]
+S = L["same4"]
+FW = S & L["ground"] & L["wall_r"]           # frozen at right wall
+print("frozen:", S.sum(), "frozen & wall_r & ground:", FW.sum())
+print("active units per state: normal mean", (H[~S]>0).sum(1).mean(), " frozen mean", (H[S]>0).sum(1).mean())
+print("sum activation: normal", H[~S].sum(1).mean(), " frozen", H[S].sum(1).mean())
+# unique frozen-wall states only once
+seen = {}
+for i in np.flatnonzero(FW): seen.setdefault(t["picture"][i].tobytes(), i)
+fi = np.array(list(seen.values()))
+print("unique frozen-wall states:", len(fi))
+mu_f = H[fi].mean(0); frac_f = (H[fi]>0.05).mean(0)
+N = ~S
+mu_n = H[N].mean(0); frac_n = (H[N]>0.05).mean(0); p99 = np.quantile(H[N], 0.99, axis=0)
+score = frac_f - frac_n
+order = np.argsort(-score)[:30]
+print("unit  frac_frozenwall  frac_normal  mean_fw  mean_normal  p99_normal")
+for h in order:
+    print(f"{h:4d}   {frac_f[h]:.2f}   {frac_n[h]:.3f}   {mu_f[h]:.3f}   {mu_n[h]:.3f}   {p99[h]:.3f}")
+# also dead units
+print("units never active in whole trace:", np.flatnonzero((H>0).sum(0)==0))
+print("units active < 0.5% of the time:", np.flatnonzero((H>0).mean(0)<0.005))
+EOF
+<python> work/a11.py
+#28 Bash: cat > work/a12.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+t, r = load("000"); L = labels(t)
+w = dict(np.load("base.npz")); W8 = w["8.weight"]
+H = t["hidden"]; n = len(H)
+live = np.flatnonzero((H>0).mean(0) > 0.002)
+print("live units:", len(live))
+has = L["has_m"]; 
+desc = has & (L["dr"]>0); asc = has & (L["dr"]<0); flat_air = has & (L["dr"]==0) & L["air"]; ground = has & L["ground"] & (L["dr"]==0) & ~L["same4"]
+frozen = L["same4"]
+print("counts: desc", desc.sum(), "asc", asc.sum(), "flat_air", flat_air.sum(), "ground(moving)", ground.sum(), "frozen", frozen.sum())
+Aset = [2,4,5,7,9]; nonA = [0,1,3,6,8,10,11]; Rset=[1,2,3,4]; Lset=[6,7,8,9]
+print("unit  freq   mean | m_desc m_asc m_flat m_grnd m_frz | W8: A-nonA  R-L   | top action cols")
+rows = []
+for h in live:
+    a = H[:,h]
+    col = W8[:,h]
+    rows.append((h, (a>0).mean(), a.mean(), a[desc].mean(), a[asc].mean(), a[flat_air].mean(), a[ground].mean(), a[frozen].mean(), col[Aset].mean()-col[nonA].mean(), col[Rset].mean()-col[Lset].mean()))
+rows.sort(key=lambda z: -z[2])
+for z in rows:
+    print(f"{z[0]:4d} {z[1]:.3f} {z[2]:6.2f} | {z[3]:6.2f} {z[4]:6.2f} {z[5]:6.2f} {z[6]:6.2f} {z[7]:6.2f} | {z[8]:6.3f} {z[9]:6.3f}")
+EOF
+<python> work/a12.py | head -120
+#29 Bash: cat > work/a13.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *
+w = dict(np.load("base.npz")); W1 = w["1.weight"]; b1 = w["1.bias"]
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+# energy per filter per (frame,class)
+E = np.sqrt((W1**2).sum(axis=(2,3))).reshape(32,4,4)
+print("per-filter L2 norm by class (rows: filters; cols: empty, solid, enemy, mario) for frame0..3")
+for f in range(32):
+    print(f"f{f:2d} b={b1[f]:+.2f} | " + " | ".join(" ".join(f"{E[f,k,c]:.2f}" for c in range(4)) for k in range(4)))
+EOF
+<python> work/a13.py
+#30 Bash: cat > work/a14.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+t, r = load("000"); L = labels(t)
+w = dict(np.load("base.npz"))
+S, valid = stacks(t)
+# check reconstruction: recompute q and compare with the trace
+q, h = run(w, S)
+err = np.abs(q - t["q"]).max(1)
+print("reconstruction: valid frac", valid.mean(), "max err on valid", err[valid].max(), "on invalid", err[~valid].max() if (~valid).any() else None)
+F = feats(w, S)   # (N,64,7,8)
+np.save("work/F000.npy", F.astype(np.float32))
+print("F shape", F.shape, "mean", F.mean(), "frac>0", (F>0).mean())
+has = L["has_m"] & valid
+desc = has & (L["dr"]>0); asc = has & (L["dr"]<0); flat_air = has & (L["dr"]==0) & L["air"]; ground = has & L["ground"] & (L["dr"]==0)
+msum = F.sum(axis=(2,3))  # (N,64)
+print("ch | mean map-sum: desc asc flat_air ground | frac>0.5: desc asc flat ground")
+for k in range(64):
+    a = msum[:,k]
+    print(f"{k:2d} | {a[desc].mean():7.2f} {a[asc].mean():7.2f} {a[flat_air].mean():7.2f} {a[ground].mean():7.2f} | {(a[desc]>0.5).mean():.2f} {(a[asc]>0.5).mean():.2f} {(a[flat_air]>0.5).mean():.2f} {(a[ground]>0.5).mean():.2f}")
+EOF
+<python> work/a14.py
+#31 Bash: cat > work/a15.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+t, r = load("000"); L = labels(t)
+H = t["hidden"]; q = t["q"]
+BB = [426,350,338,480,79,454,508,116,180,60,63,266,90,57]
+S = L["same4"]
+seen = {}
+for i in np.flatnonzero(S): seen.setdefault(t["picture"][i].tobytes(), []).append(i)
+print("frozen unique states: n, ep, x, M, ground, wall_r, wall_l | n_active, backbone sum, qmax, greedy action | active units")
+for key, ii in sorted(seen.items(), key=lambda kv: -len(kv[1])):
+    i = ii[0]
+    act = np.flatnonzero(H[i]>0.01)
+    print(f"n={len(ii):4d} ep{t['episode'][i]:2d} x{t['x_before'][i]:5d} M@({L['mr'][i]:2d},{L['mc'][i]:2d}) g{int(L['ground'][i])} wr{int(L['wall_r'][i])} wl{int(L['wall_l'][i])} | {len(act):3d} {H[i,BB].sum():7.1f} {q[i].max():6.1f} {ACT[int(q[i].argmax())]:6s} | " + " ".join(f"{h}:{H[i,h]:.1f}" for h in act[:8]))
+# distribution of backbone sum in non-frozen states
+bs = H[:,BB].sum(1)
+print("backbone sum quantiles non-frozen:", np.quantile(bs[~S], [0,0.001,0.01,0.05,0.25,0.5,0.75,1]))
+print("backbone sum quantiles frozen:", np.quantile(bs[S], [0,0.25,0.5,0.75,0.9,0.99,1]))
+# non-frozen states with low backbone
+low = np.flatnonzero((~S) & (bs<5))
+print("non-frozen with backbone<5:", len(low), " by episode:", np.bincount(t["episode"][low], minlength=30))
+EOF
+<python> work/a15.py
+#32 Bash: cat > work/a16.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+t, r = load("000"); L = labels(t)
+H = t["hidden"]; q = t["q"]
+BB = [426,350,338,480,79,454,508,116,180,60,63,266,90,57]
+bs = H[:,BB].sum(1); nact = (H>0.01).sum(1)
+S = L["same4"]
+print("col | n | backbone median | n_active median | qmax median | median top1-top2 gap  (non-frozen states)")
+sq = np.sort(q,1); gap = sq[:,-1]-sq[:,-2]
+for c in range(-1,12):
+    m = (L["mc"]==c) & ~S
+    if m.sum()==0: continue
+    print(f"{c:3d} | {m.sum():5d} | {np.median(bs[m]):7.1f} | {np.median(nact[m]):5.0f} | {np.median(q[m].max(1)):7.1f} | {np.median(gap[m]):.2f}")
+# within col 5: split by dx sign
+for c in (4,5,6,7):
+    for name, mm in (("dx>0", L["dx"]>0), ("dx==0", L["dx"]==0), ("dx<0", L["dx"]<0)):
+        m = (L["mc"]==c) & ~S & mm
+        if m.sum(): print(f"col {c} {name}: n={m.sum()} backbone median {np.median(bs[m]):.1f} qmax median {np.median(q[m].max(1)):.1f}")
+EOF
+<python> work/a16.py
+#33 Bash: cat > work/a17.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+t, r = load("000"); L = labels(t)
+F = np.load("work/F000.npy")
+S, valid = stacks(t)
+n = len(F)
+# previous-frame Mario row from the stack (frame index 2), newest = frame 3
+def mpos(p):
+    rc = np.argwhere(p==3)
+    return (int(rc[-1][0]), int(rc[-1][1])) if len(rc) else None
+G = np.zeros((n,64), np.float32); cls = np.full(n, -1)
+for i in range(n):
+    if not valid[i]: continue
+    a = mpos(S[i,3]); b = mpos(S[i,2])
+    if a is None or b is None: continue
+    r_, c_ = a
+    ii = [k for k in range(7) if abs(2*k-r_)<=1]; jj = [k for k in range(8) if abs(2*k-c_)<=1]
+    G[i] = F[i][:, ii][:, :, jj].sum(axis=(1,2))
+    cls[i] = 0 if b[0] < a[0] else (1 if b[0] > a[0] else 2)   # 0 desc, 1 asc, 2 same row
+for name, c in (("desc",0),("asc",1),("same",2)): print(name, (cls==c).sum())
+print("ch | mean: desc asc same | frac>0.3: desc asc same | q10 desc, q90 asc, q90 same")
+sel = []
+for k in range(64):
+    d, a, s = G[cls==0,k], G[cls==1,k], G[cls==2,k]
+    sel.append((k, d.mean(), a.mean(), s.mean(), (d>0.3).mean(), (a>0.3).mean(), (s>0.3).mean(), np.quantile(d,0.1), np.quantile(a,0.9), np.quantile(s,0.9)))
+for z in sorted(sel, key=lambda z: -(z[4]-max(z[5],z[6]))):
+    print(f"{z[0]:2d} | {z[1]:6.2f} {z[2]:6.2f} {z[3]:6.2f} | {z[4]:.2f} {z[5]:.2f} {z[6]:.2f} | {z[7]:6.2f} {z[8]:6.2f} {z[9]:6.2f}")
+np.save("work/G000.npy", G); np.save("work/cls000.npy", cls)
+EOF
+<python> work/a17.py
+#34 Bash: cat > work/a18.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+t, r = load("000"); L = labels(t)
+w = dict(np.load("base.npz")); W8 = w["8.weight"]; b8 = w["8.bias"]
+H = t["hidden"]; q = t["q"]; act = t["action"]; g = ~t["random"]
+Aset = [2,4,5,7,9]; nonA = [0,1,3,6,8,10,11]
+pref = W8[Aset].mean(0) - W8[nonA].mean(0)      # per unit preference for pressing A
+isA = np.isin(act, Aset)
+has = L["has_m"]
+desc = has & (L["dr"]>0) & L["air"]          # airborne, moved down a row in the last decision
+jl = has & (L["dr"]>0) & L["ground"]         # just landed
+gs = has & (L["dr"]==0) & L["ground"] & ~L["same4"]
+asc = has & (L["dr"]<0)
+apex = has & (L["dr"]==0) & L["air"]
+for name, m in (("desc-air",desc),("just-landed",jl),("ground-stable",gs),("asc",asc),("apex/flat air",apex)):
+    mm = m & g
+    print(f"{name:14s} n={mm.sum():5d}  greedy A-action frac={isA[mm].mean():.2f}   mean(QA-QnonA)={ (q[mm][:,Aset].max(1)-q[mm][:,nonA].max(1)).mean():.2f}")
+# contributions
+C = H * pref[None,:]      # (N,512) contribution of each unit to A-preference (mean-based)
+print("\nunit | pref | mean contrib: desc-air  just-landed  ground-stable  asc  apex | (when A chosen in desc) ")
+dA = desc & g & isA
+order = np.argsort(-np.abs(C[desc|jl].mean(0)))[:45]
+for h in order:
+    print(f"{h:4d} | {pref[h]:+.3f} | {C[desc,h].mean():+6.2f} {C[jl,h].mean():+6.2f} {C[gs,h].mean():+6.2f} {C[asc,h].mean():+6.2f} {C[apex,h].mean():+6.2f} | {C[dA,h].mean():+6.2f}")
+print("bias pref:", b8[Aset].mean()-b8[nonA].mean())
+EOF
+<python> work/a18.py
+#35 Bash: cat > work/a19.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+t, r = load("000"); L = labels(t)
+H = t["hidden"]
+has = L["has_m"]; nf = ~L["same4"]
+# two-step history for ground: stable = on ground and dr==0 for this and previous decision
+dr = L["dr"]; prev_dr = np.roll(dr,1); prev_dr[0]=0
+desc = has & (dr>0) & L["air"]
+jl = has & (dr>0) & L["ground"]
+gs = has & (dr==0) & L["ground"] & nf
+gs2 = gs & (prev_dr==0)
+asc = has & (dr<0)
+apex = has & (dr==0) & L["air"]
+cl = [("descA",desc),("jland",jl),("gstab",gs),("gstab2",gs2),("asc",asc),("apex",apex)]
+print("n:", {k:int(v.sum()) for k,v in cl})
+live = np.flatnonzero((H>0).mean(0) > 0.002)
+rows=[]
+for h in live:
+    a = H[:,h]
+    m = [a[v].mean() for _,v in cl]; f = [(a[v]>0.5).mean() for _,v in cl]
+    rows.append((h, m, f))
+def show(title, key):
+    print(title); print("unit | mean: descA jland gstab gstab2 asc apex | frac>0.5: same order")
+    for h,m,f in sorted(rows, key=key)[:22]:
+        print(f"{h:4d} | " + " ".join(f"{x:6.2f}" for x in m) + " | " + " ".join(f"{x:.2f}" for x in f))
+show("== falling-selective: high frac in descA, low in gstab2 & asc", lambda z: -(z[2][0] - z[2][3] - z[2][4]))
+show("== ground-selective: high frac in gstab2, low in descA & asc & apex", lambda z: -(z[2][3] - z[2][0] - z[2][4] - z[2][5]))
+show("== not-ascending: high in descA and gstab2, low in asc", lambda z: -(min(z[2][0], z[2][3]) - z[2][4]))
+show("== ascending-selective", lambda z: -(z[2][4] - z[2][0] - z[2][3]))
+EOF
+<python> work/a19.py
+#36 Bash: cat > work/a20.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+t, r = load("000"); L = labels(t)
+H = t["hidden"]; q = t["q"]; act = t["action"]; g = ~t["random"]
+BB = [426,350,338,480,79,454,508,116,180,60,63,266,90,57]
+ASC = [318,277,402,158,254,289,95,503,469,189,286,386,263,113]
+bs = H[:,BB].sum(1); nact = (H>0.01).sum(1); sasc = H[:,ASC].sum(1)
+sq = np.sort(q,1); gap = sq[:,-1]-sq[:,-2]
+dr = L["dr"]; dx = L["dx"]; mc = L["mc"]
+print("col  class  | n | backbone q25/50/75 | n_active med | asc-sum med | qmax med | gap med | greedy action hist")
+for cols, cname in (((0,1),"0-1"),((2,3,4),"2-4"),((5,),"5"),((6,),"6"),((7,8),"7-8")):
+    for name, m in (("asc", dr<0), ("desc", dr>0), ("same&air", (dr==0)&L["air"]), ("ground dx>0", (dr==0)&L["ground"]&(dx>0)), ("ground dx<=0", (dr==0)&L["ground"]&(dx<=0))):
+        mm = np.isin(mc, cols) & m & L["has_m"]
+        if mm.sum() < 5: continue
+        print(f"{cname:4s} {name:13s}| {mm.sum():5d} | {np.quantile(bs[mm],.25):6.1f} {np.median(bs[mm]):6.1f} {np.quantile(bs[mm],.75):6.1f} | {np.median(nact[mm]):4.0f} | {np.median(sasc[mm]):6.1f} | {np.median(q[mm].max(1)):6.1f} | {np.median(gap[mm]):.2f} | {np.bincount(act[mm&g], minlength=12)}")
+EOF
+<python> work/a20.py
+#37 Bash: cat > work/a21.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+t, r = load("000"); L = labels(t)
+w = dict(np.load("base.npz")); W8 = w["8.weight"]; b8 = w["8.bias"]
+H = t["hidden"]; q = t["q"]
+BB = [426,350,338,480,79,454,508,116,180,60,63,266,90,57]
+bs = H[:,BB].sum(1); nact = (H>0.01).sum(1)
+silent = (nact <= 6) & (bs < 5)
+print("silent states:", silent.sum(), " frozen among them:", (silent&L["same4"]).sum())
+print("8.bias:", np.round(b8,3))
+for h in (487,204,457,138,327,106,130,85,227):
+    print(f"W8[:,{h}] =", np.round(W8[:,h],3))
+# which units are active in silent states, how often
+cnt = (H[silent]>0.01).sum(0); order = np.argsort(-cnt)[:12]
+print("units active in silent states (count, mean when active):", [(int(h), int(cnt[h]), round(float(H[silent][:,h][H[silent][:,h]>0.01].mean()),2)) for h in order])
+# unit 487 in silent states by class
+fz = L["same4"]
+for name, m in (("frozen ground wall_r", fz&L["ground"]&L["wall_r"]), ("frozen ground no wall_r", fz&L["ground"]&~L["wall_r"]), ("frozen air", fz&L["air"]),
+                ("nonfrozen ground dx<0", ~fz&L["ground"]&(L["dx"]<0)), ("nonfrozen ground dx==0", ~fz&L["ground"]&(L["dx"]==0)), ("nonfrozen ground dx>0", ~fz&L["ground"]&(L["dx"]>0)),
+                ("nonfrozen air asc", ~fz&(L["dr"]<0)), ("nonfrozen air desc", ~fz&(L["dr"]>0)&L["air"]), ("nonfrozen air same", ~fz&(L["dr"]==0)&L["air"])):
+    mm = silent & m & L["has_m"]
+    if mm.sum()==0: continue
+    # unique pictures
+    a = H[mm][:,487]
+    print(f"{name:26s} n={mm.sum():5d} | 487: frac>1 {np.mean(a>1):.2f} q10 {np.quantile(a,.1):5.1f} med {np.median(a):5.1f} q90 {np.quantile(a,.9):5.1f} | 204 med {np.median(H[mm][:,204]):4.1f} | 457 med {np.median(H[mm][:,457]):4.1f}")
+EOF
+<python> work/a21.py
+#38 Bash: cat > work/a22.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+t, r = load("000"); L = labels(t)
+H = t["hidden"]; q = t["q"]; act = t["action"]; g = ~t["random"]
+BB = [426,350,338,480,79,454,508,116,180,60,63,266,90,57]
+ASC = [318,277,402,158,254,289,95,503,469,189,286,386,263,113]
+GRD = [38,288,482,155,315,280,256,146,353]
+bs = H[:,BB].sum(1); sa = H[:,ASC].sum(1); sg = H[:,GRD].sum(1)
+Aset = [2,4,5,7,9]; nonA = [0,1,3,6,8,10,11]
+m_A = q[:,Aset].max(1) - q[:,nonA].max(1)
+dr = L["dr"]; has = L["has_m"]
+prev_dr = np.roll(dr,1); prev_dr[0]=0
+prevA = np.roll(np.isin(act,Aset),1); prevA[0]=False
+normal = bs > 150
+cl = [("descA", has&(dr>0)&L["air"]), ("jland", has&(dr>0)&L["ground"]), ("gstab2", has&(dr==0)&(prev_dr==0)&L["ground"]), ("asc", has&(dr<0)), ("apex", has&(dr==0)&L["air"])]
+qs = [.05,.25,.5,.75,.95]
+print("NORMAL regime (backbone>150). class | n | margin QA-QnonA quantiles | frac A chosen | asc-sum quantiles | ground-sum quantiles | bs quantiles")
+for name, m in cl:
+    mm = m & normal
+    print(f"{name:7s} | {mm.sum():5d} | " + " ".join(f"{x:6.2f}" for x in np.quantile(m_A[mm], qs)) + f" | {np.isin(act[mm&g],Aset).mean():.2f} | " + " ".join(f"{x:6.1f}" for x in np.quantile(sa[mm], qs)) + " | " + " ".join(f"{x:6.1f}" for x in np.quantile(sg[mm], qs)) + " | " + " ".join(f"{x:5.0f}" for x in np.quantile(bs[mm], qs)))
+# fresh jump initiations on the ground in normal regime
+gst = cl[2][1] & normal & g
+fresh = gst & np.isin(act,Aset) & ~prevA
+held = gst & np.isin(act,Aset) & prevA
+print("ground-stable normal: fresh A presses:", fresh.sum(), " margin quantiles:", np.round(np.quantile(m_A[fresh], [.05,.1,.25,.5,.75,.9]),2))
+print("ground-stable normal: A chosen while A already held (wasted):", held.sum(), " margin quantiles:", np.round(np.quantile(m_A[held], [.05,.1,.25,.5,.75,.9]),2))
+print("fresh presses by margin bucket (<0.5, 0.5-1.5, 1.5-3, >3):", [(int(((m_A[fresh]>=a)&(m_A[fresh]<b)).sum())) for a,b in ((-9,0.5),(0.5,1.5),(1.5,3),(3,99))])
+# was the jump 'successful' (Mario row decreases within next 2 decisions)?
+EOF
+<python> work/a22.py
+#39 Bash: cat > work/edits.py << 'EOF'
+"""Hand edits, each a small function on the weight dict (float32 kept)."""
+import numpy as np
+BB = [426,350,338,480,79,454,508,116,180,60,63,266,90,57]      # "moving right at the normal column" units
+ASC = [318,277,402,158,254,289,95,503,469,189,286,386,263,113]  # fire while Mario rises
+A_ACT = [2,4,5,7,9]; LEFT = [6,7,8,9]; NONA = [0,1,3,6,8,10,11]
+
+def e1_silent_default(w, margin=0.3, bb_ref=300.0):
+    """Silent regime (Mario not advancing): make R+A+B the default action."""
+    w = {k: v.copy() for k, v in w.items()}
+    W8, b8 = w["8.weight"], w["8.bias"]
+    for h in (487, 204, 457):                      # residual units that stay on when everything else is off
+        W8[:, h] = W8[:, h].mean()                 # keep their value contribution, remove their action preference
+    b8[4] += margin                                # R+A+B wins when no unit speaks
+    W8[4, BB] -= np.float32(margin / bb_ref / 1.0 * 1.0 / len(BB) * len(BB) / 1.0) / 1.0  # placeholder, replaced below
+    return w
+EOF
+cat > work/a23.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+t, r = load("000"); L = labels(t)
+H = t["hidden"]
+BB = [426,350,338,480,79,454,508,116,180,60,63,266,90,57]
+bs = H[:,BB].sum(1)
+for h in (487,204,457):
+    a = H[:,h]; n = bs>150
+    print(h, "normal regime: frac>0.5", (a[n]>0.5).mean(), "mean", a[n].mean(), "q95", np.quantile(a[n],.95), "max", a[n].max())
+print("backbone per-unit mean in normal regime:", np.round(H[bs>150][:,BB].mean(0),1), "sum", H[bs>150][:,BB].sum(1).mean())
+EOF
+<python> work/a23.py
+#40 Bash: cat > work/edits.py << 'EOF'
+"""Hand edits, each a small function on the weight dict (float32 kept). No fitting: every number is chosen by hand."""
+import numpy as np
+BB = [426,350,338,480,79,454,508,116,180,60,63,266,90,57]      # units that are on while Mario advances at his normal column (sum ~300)
+ASC = [318,277,402,158,254,289,95,503,469,189,286,386,263,113]  # units that fire while Mario rises
+A_ACT = [2,4,5,7,9]; LEFT = [6,7,8,9]; NONA = [0,1,3,6,8,10,11]
+BB_REF = 300.0                                                   # typical sum of the BB units in the normal regime
+
+def cp(w): return {k: v.copy() for k, v in w.items()}
+
+def gate(W8, actions, amount):
+    """Add `amount` to Q[actions] in the normal regime only: spread over the BB units, zero when they are silent."""
+    for a in actions:
+        W8[a, BB] += np.float32(amount / BB_REF)
+
+def e1_silent_default(w, margin=0.3):
+    """Silent regime (Mario not advancing, every unit off): R+A+B becomes the default action."""
+    w = cp(w); W8, b8 = w["8.weight"], w["8.bias"]
+    for h in (487, 204, 457):          # the only units still on in the silent regime; they favour left/idle actions
+        W8[:, h] = W8[:, h].mean()     # keep their value, remove their action preference
+    b8[4] += np.float32(margin)        # R+A+B wins when no unit speaks
+    gate(W8, [4], -margin)             # ...and the bonus is cancelled when the network is active
+    return w
+
+def e2_no_A_unless_rising(w, eps=2.0, kappa=0.04):
+    """Normal regime: pressing A costs eps, except while rising (ASC units give it back)."""
+    w = cp(w); W8 = w["8.weight"]
+    gate(W8, A_ACT, -eps)
+    for a in A_ACT:
+        W8[a, ASC] += np.float32(kappa)
+    return w
+
+def e3_no_left(w, delta=2.0):
+    """Normal regime: left actions cost delta."""
+    w = cp(w); W8 = w["8.weight"]
+    gate(W8, LEFT, -delta)
+    return w
+EOF
+cat > work/sim.py << 'EOF'
+"""Offline: which recorded decisions would change under an edited network (no game is played)."""
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+def compare(call, w_new, w_old=None, verbose=True):
+    t, r = load(call); L = labels(t)
+    S, valid = stacks(t)
+    q_new, h_new = run(w_new, S)
+    q_old = t["q"]; H = t["hidden"]
+    import edits
+    bs = H[:,edits.BB].sum(1)
+    a_old = q_old.argmax(1); a_new = q_new.argmax(1)
+    ch = (a_old != a_new) & valid
+    dr = L["dr"]; has = L["has_m"]
+    silent = bs < 5; normal = bs > 150; semi = ~silent & ~normal
+    cls = {"descA": has&(dr>0)&L["air"], "jland": has&(dr>0)&L["ground"], "ground": has&(dr==0)&L["ground"], "asc": has&(dr<0), "apex": has&(dr==0)&L["air"]}
+    if verbose:
+        print(f"changed greedy decisions: {ch.sum()} of {valid.sum()} ({ch.mean():.1%})")
+        for rn, rm in (("silent",silent),("semi",semi),("normal",normal)):
+            print(f"  {rn:6s}: n={rm.sum():5d} changed={ (ch&rm).sum():5d}")
+            for cn, cm in cls.items():
+                mm = rm & cm & valid
+                if mm.sum()==0: continue
+                print(f"     {cn:6s} n={mm.sum():5d} changed={(ch&mm).sum():4d} | old {np.bincount(a_old[mm], minlength=12)} | new {np.bincount(a_new[mm], minlength=12)}")
+    return t, L, q_new, a_old, a_new, ch
+EOF
+cat > work/s1_check.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; import edits, sim
+w0 = dict(np.load("base.npz"))
+w1 = edits.e1_silent_default(w0)
+for k in w0: assert w1[k].dtype == np.float32
+sim.compare("000", w1)
+EOF
+<python> work/s1_check.py
+#41 Bash: cat > work/s2_check.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; import edits, sim
+w0 = dict(np.load("base.npz"))
+w1 = edits.e1_silent_default(w0)
+print("=== e1+e2 (eps=2, kappa=0.04) vs baseline trace")
+w2 = edits.e2_no_A_unless_rising(w1, 2.0, 0.04)
+sim.compare("000", w2)
+print("=== e1+e2+e3 (delta=2)")
+w3 = edits.e3_no_left(w2, 2.0)
+sim.compare("000", w3)
+EOF
+<python> work/s2_check.py
+#42 Bash: cat > work/a24.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+import edits
+t, r = load("000"); L = labels(t)
+H = t["hidden"]; q = t["q"]; act = t["action"]; ep = t["episode"]
+bs = H[:,edits.BB].sum(1)
+Aset = edits.A_ACT; nonA = edits.NONA
+m_A = q[:,Aset].max(1) - q[:,nonA].max(1)
+isA = np.isin(act, Aset)
+n = len(act)
+# landing events: index i where Mario is on ground (stable or jland) and at i-1 was in the air
+land = [i for i in range(1,n) if ep[i]==ep[i-1] and L["has_m"][i] and L["has_m"][i-1] and L["ground"][i] and L["air"][i-1]]
+print("landings:", len(land))
+held = [i for i in land if isA[i-1]]            # A pressed during the decision in which he landed
+print("landings with A held (A in last airborne decision):", len(held))
+# among them: next ground decisions choose A (wasted)
+w1 = [i for i in held if isA[i]]
+print("  ... and A chosen again at the landing state (no jump possible):", len(w1))
+mm = np.array([m_A[i-1] for i in held]); bb = np.array([bs[i-1] for i in held])
+print("margin (QA-QnonA) at the last airborne decision, when A was chosen greedily, normal regime:")
+gh = [i for i in held if not t["random"][i-1] and bs[i-1]>150]
+x = np.array([m_A[i-1] for i in gh]); print("  n", len(x), "quantiles", np.round(np.quantile(x,[.1,.25,.5,.75,.9]),2), " frac<2:", (x<2).mean(), "frac<4:", (x<4).mean(), "frac<8:", (x<8).mean())
+gh2 = [i for i in held if not t["random"][i-1] and bs[i-1]<=150]
+print("  silent/semi regime n", len(gh2))
+# the same for the decision before that (2 before landing)
+# deaths within 6 decisions after a held landing
+last = {e: np.flatnonzero(ep==e)[-1] for e in range(30)}
+died = [e for e in range(30) if r["episodes"][e]["end"]=="died"]
+cnt = 0
+for e in died:
+    li = last[e]
+    hs = [i for i in held if ep[i]==e and li-i <= 8]
+    if hs:
+        cnt += 1
+        i = hs[-1]
+        print(f"  ep{e:2d} died at x={t['x_before'][li]}: landing with A held {li-i} decisions before death (x={t['x_before'][i]}), margin at last air decision {m_A[i-1]:.2f}, rand={bool(t['random'][i-1])}, bs={bs[i-1]:.0f}")
+print("deaths within 8 decisions after an A-held landing:", cnt, "of", len(died))
+EOF
+<python> work/a24.py
+#43 Bash: cat > work/probe.py << 'EOF'
+"""Constructed example maps -> conv3 features. Used to hand-build detector units (no fitting)."""
+import sys; sys.path.insert(0,"work")
+from lib import *
+w0 = dict(np.load("base.npz"))
+
+def scene(hist, ground=True, extra=None):
+    """hist: 4 Mario positions (r,c) or None, oldest first. Ground = solid rows 11,12. extra: list of (r,c,value) in all frames."""
+    m = np.zeros((4,13,16), np.uint8)
+    if ground: m[:, 11:13, :] = 1
+    if extra:
+        for (r,c,v) in extra: m[:, r, c] = v
+    for k, p in enumerate(hist):
+        if p is not None: m[k, p[0], p[1]] = 3
+    return m
+
+def F_of(scenes):
+    return feats(w0, np.stack(scenes))      # (n,64,7,8)
+
+ROWS = range(1, 11); COLS = range(2, 11)
+def build_fall():
+    """template for 'Mario is one row lower than in the previous frame', summed over positions"""
+    W = np.zeros((64,7,8), np.float64)
+    for r in ROWS:
+        for c in COLS:
+            fall = F_of([scene([(r-1,c)]*3 + [(r,c)])])[0]
+            same = F_of([scene([(r,c)]*4)])[0]
+            d = (fall - same).astype(np.float64)
+            # local: keep only conv3 cells whose 5x5 input field contains Mario's cell or the one above
+            mask = np.zeros((7,8), bool)
+            for i in range(7):
+                for j in range(8):
+                    if abs(2*i - r) <= 2 and abs(2*j - c) <= 2: mask[i,j] = True
+            d = d * mask[None]
+            nrm = (d*d).sum()
+            if nrm > 0: W += d / nrm          # response to (fall - same) at this position = 1
+    return W
+if __name__ == "__main__":
+    W = build_fall()
+    print("template norm", np.sqrt((W*W).sum()), "nonzero", (W!=0).sum())
+    # responses on the probes themselves
+    res = {"fall":[], "same":[], "rise":[], "fall2":[], "fallscroll":[]}
+    for r in ROWS:
+        for c in COLS:
+            sc = {"fall": scene([(r-1,c)]*3+[(r,c)]), "same": scene([(r,c)]*4),
+                  "fall2": scene([(max(r-3,0),c),(max(r-2,0),c),(r-1,c),(r,c)])}
+            if r < 10: sc["rise"] = scene([(r+1,c)]*3+[(r,c)])
+            for k, s in sc.items():
+                res[k].append(float((F_of([s])[0]*W).sum()))
+    for k, v in res.items():
+        if v: print(f"{k:6s} n={len(v)} min {min(v):7.2f} q10 {np.quantile(v,.1):7.2f} med {np.median(v):7.2f} q90 {np.quantile(v,.9):7.2f} max {max(v):7.2f}")
+    np.save("work/Wfall.npy", W)
+EOF
+<python> work/probe.py
+#44 Bash: cat > work/probe2.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from probe import *
+from lab import labels
+t, r_ = load("000"); L = labels(t)
+F = np.load("work/F000.npy"); S, valid = stacks(t)
+n = len(F)
+def mpos(p):
+    rc = np.argwhere(p==3)
+    return (int(rc[-1][0]), int(rc[-1][1])) if len(rc) else None
+new = [mpos(S[i,3]) for i in range(n)]; prev = [mpos(S[i,2]) for i in range(n)]
+def template(r, c, kind="fall-same"):
+    fall = F_of([scene([(r-1,c)]*3 + [(r,c)])])[0].astype(np.float64)
+    same = F_of([scene([(r,c)]*4)])[0].astype(np.float64)
+    d = fall - same
+    mask = np.zeros((7,8), bool)
+    for i in range(7):
+        for j in range(8):
+            if abs(2*i - r) <= 2 and abs(2*j - c) <= 2: mask[i,j] = True
+    d = d*mask[None]
+    return d, float((d*fall).sum()), float((d*same).sum())
+print("pos | probe z(fall) z(same) | real true-falls: n, min/q10/med | real others at same newest pos (not fall): n, med/q90/max | all other states: q99/q999/max")
+Ff = F.reshape(n, -1).astype(np.float64)
+for c in (7, 6, 8, 5):
+    for r in range(2, 11):
+        d, zf, zs = template(r, c)
+        z = Ff @ d.reshape(-1)
+        tf = np.array([valid[i] and new[i]==(r,c) and prev[i] is not None and prev[i][0] < r for i in range(n)])
+        sp = np.array([valid[i] and new[i]==(r,c) and prev[i] is not None and prev[i][0] >= r for i in range(n)])
+        ot = ~tf & ~sp
+        f = lambda a, qs: " ".join(f"{x:6.1f}" for x in (np.quantile(a, qs) if len(a) else [np.nan]*len(qs)))
+        print(f"({r:2d},{c}) | {zf:6.1f} {zs:6.1f} | n={tf.sum():3d} {f(z[tf],[0,.1,.5])} | n={sp.sum():4d} {f(z[sp],[.5,.9,1])} | {f(z[ot],[.99,.999,1])}")
+EOF
+<python> work/probe2.py
+#45 Bash: cat > work/a25.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+import edits
+t, r = load("000"); L = labels(t)
+H = t["hidden"]; q = t["q"]; act = t["action"]; ep = t["episode"]; g = ~t["random"]; x = t["x_before"]
+bs = H[:,edits.BB].sum(1); normal = bs>150
+for a in (6,7,8,9):
+    for cname, cm in (("ground", L["ground"]), ("air", L["air"])):
+        m = normal & g & (act==a) & cm & L["has_m"]
+        hist = np.bincount(x[m]//100, minlength=32)
+        print(f"{ACT[a]:6s} {cname:6s} n={m.sum():4d} by x/100:", " ".join(f"{i}:{c}" for i,c in enumerate(hist) if c))
+# what follows L+B on ground at x 1300-1345: covered. Elsewhere: list episodes/positions with 2+ consecutive ground left actions in normal regime
+print()
+m = normal & g & np.isin(act,[6,8]) & L["ground"]
+runs = []
+i = 0; n = len(act)
+while i < n:
+    if m[i]:
+        j = i
+        while j+1 < n and m[j+1] and ep[j+1]==ep[i]: j += 1
+        runs.append((int(ep[i]), int(x[i]), j-i+1)); i = j+1
+    else: i += 1
+from collections import Counter
+c = Counter((rx//50*50, ln) for _, rx, ln in runs)
+print("ground braking runs (x bin of 50, run length): count")
+for k in sorted(c): print(k, c[k])
+EOF
+<python> work/a25.py
+#46 Bash: cat > work/make1.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+import numpy as np, edits, sim
+w0 = dict(np.load("base.npz"))
+w = edits.e3_no_left(edits.e1_silent_default(w0, margin=0.3), delta=2.0)
+for k in w0: assert w[k].dtype == np.float32 and w[k].shape == w0[k].shape
+np.savez("work/try1.npz", **w)
+for k in w0:
+    d = (w[k] != w0[k]).sum()
+    if d: print(k, "changed entries:", int(d), "max abs change:", float(np.abs(w[k]-w0[k]).max()))
+sim.compare("000", w)
+EOF
+<python> work/make1.py 2>&1 | head -30
+cat > work/why1.md << 'EOF'
+# Step 1 - when Mario stalls, jump to the right; never brake or walk back
+
+## What I saw in the baseline (call 000, score 1496, 4/30 flags)
+* The hidden layer is very sparse: about 300 of the 512 units never fire. About 14 units (426, 350, 338, 480, 79,
+  454, 508, 116, 180, 60, 63, 266, 90, 57; "BB" below) are on, summing to ~300, whenever Mario advances at his usual
+  screen column (6-8). They carry the value (Q about 100) and almost no action preference.
+* As soon as Mario stops advancing (against a pipe or stair, pushed back to column <= 5, at the left screen edge) the
+  whole layer goes silent: 1-3 units on, all 12 Q within about 0.1 of each other. In that "silent regime" the action
+  is decided by `8.bias` and by three left-over units (487, 204, 457) whose output weights happen to favour
+  left / idle actions (e.g. W8[:,487] is -0.14 for the left actions but -0.18 for right+A+B, and the unit is at 5-15).
+  Result: L+A+B or A for ever. Two games end by the 2000-decision limit like this (x 2227 held against the left wall of
+  the valley between the stairs; x 2905, walked back to the left screen edge), and Mario spends long stretches frozen
+  at pipes 3 and 4 - three games die at pipe 4 when the Goombas he jumped over come back.
+* In the normal regime the left actions are chosen with tiny margins (median 0.15-0.37). The clearest damage is at the
+  second pit: every game picks left+B (braking) once or twice at x 1318-1340; the 5 games that brake twice jump too
+  slowly and 4 of them fall into the pit (x 1409-1417). Two more games walk back left between pipes 2 and 3 and die on
+  the Goomba there.
+
+## The edit
+1. `8.weight[:, 487]`, `[:, 204]`, `[:, 457]`: every entry of the column replaced by the column mean. The units keep
+   their value contribution but no longer prefer any action. They are almost never on in the normal regime (mean 0.2-0.35).
+2. `8.bias[4]` (right+A+B) +0.3, and `8.weight[4, BB]` -0.3/300 each. So right+A+B is the default when nothing else
+   speaks, and the bonus cancels itself when the BB units are on (their sum is about 300 in the normal regime).
+3. `8.weight[left actions 6,7,8,9, BB]` -2/300 each: a penalty of about 2 on left actions only while Mario is advancing
+   (normal regime), nothing in the silent regime.
+
+## What I expect
+* Offline on the recorded baseline states: 3566 of 3783 silent-regime decisions flip (nearly all to right+A+B); in the
+  normal regime only left choices flip (to right / right+B mostly).
+* No more games lost to the time limit by standing still or walking left; Mario pushes right and jumps when stalled.
+  If A is already held when he stalls he still has to wait for a random action to release it (about 3 % per decision).
+* No braking before pit 2, so fewer deaths at x about 1410.
+* Risk: some in-air braking that helped a landing is lost.
+EOF
+echo written
+#47 Bash [background]: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown > work/step1_out.txt 2>&1
+#48 Bash: <python> work/a3.py 000 6,11,15 12
+#49 Bash: cat > work/s2b.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; import edits, sim
+from lab import labels
+call = sys.argv[1]; base = sys.argv[2]
+w1 = dict(np.load(base))
+t, r = load(call); L = labels(t); S, valid = stacks(t)
+H = t["hidden"]; bs = H[:,edits.BB].sum(1); normal = (bs>150) & valid
+dr = L["dr"]; has = L["has_m"]
+cls = {"descA": has&(dr>0)&L["air"], "jland": has&(dr>0)&L["ground"], "ground": has&(dr==0)&L["ground"], "asc": has&(dr<0), "apex": has&(dr==0)&L["air"]}
+A = edits.A_ACT
+def fracA(q, m): return np.isin(q[m].argmax(1), A).mean()
+q1, _ = run(w1, S)
+print("setting            | frac A-actions (normal regime): descA jland ground asc apex | changed decisions in normal")
+print(f"{'current':18s} | " + " ".join(f"{fracA(q1, normal&cm):.3f}" for cm in cls.values()))
+for eps, kappa in ((2.0,0.04),(2.5,0.05),(3.0,0.06),(3.0,0.04),(4.0,0.08)):
+    w2 = edits.e2_no_A_unless_rising(w1, eps, kappa)
+    q2, _ = run(w2, S)
+    ch = (q2.argmax(1)!=q1.argmax(1)) & normal
+    print(f"eps={eps} kappa={kappa:.2f} | " + " ".join(f"{fracA(q2, normal&cm):.3f}" for cm in cls.values()) + f" | {ch.sum()}")
+EOF
+<python> work/s2b.py 000 work/try1.npz
+#50 Bash: sleep 240; cat work/step1_out.txt
+#51 Bash: <python> work/a5.py 001 640 730 | cut -c1-1500
+#52 Bash: cat > work/a26.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+import edits
+for call in ("000","001"):
+    t, r = load(call); L = labels(t)
+    H = t["hidden"]; pic = t["picture"]
+    bs = H[:,edits.BB].sum(1); nact = (H>0.01).sum(1)
+    silent = (bs < 5)
+    n = len(pic)
+    wd = np.full(n, 9)   # distance to first solid on the right at Mario's row (1 = adjacent), 9 = none within 8
+    for i in range(n):
+        r_, c_ = L["mr"][i], L["mc"][i]
+        if r_ < 0: continue
+        for d in range(1, 9):
+            if c_+d < 16 and pic[i, r_, c_+d] == 1: wd[i] = d; break
+    print(f"== call {call}: silent states {silent.sum()}")
+    print("ground/air, wall distance | n | unique pics | 487: min q10 med q90 max | frac 487<9.5")
+    for gname, gm in (("ground", L["ground"]), ("air", L["air"])):
+        for d in (1,2,3,4,5,9):
+            m = silent & gm & (wd==d) & L["has_m"]
+            if m.sum()==0: continue
+            a = H[m][:,487]
+            uniq = len({pic[i].tobytes() for i in np.flatnonzero(m)})
+            print(f"{gname:6s} wd={d} | {m.sum():5d} | {uniq:4d} | {a.min():5.1f} {np.quantile(a,.1):5.1f} {np.median(a):5.1f} {np.quantile(a,.9):5.1f} {a.max():5.1f} | {(a<9.5).mean():.2f}")
+    # by mario column for ground wd==1 and wd>=2
+    for d, dn in ((1,"adjacent"),(2,"wd=2")):
+        for c in range(0,10):
+            m = silent & L["ground"] & (wd==d) & (L["mc"]==c)
+            if m.sum(): 
+                a = H[m][:,487]; print(f"   ground {dn} col {c}: n={m.sum():4d} 487 q10 {np.quantile(a,.1):5.1f} med {np.median(a):5.1f} q90 {np.quantile(a,.9):5.1f}   rows: {np.bincount(L['mr'][m], minlength=13)}")
+EOF
+<python> work/a26.py
+#53 Bash: cat > work/probe3.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from probe import scene, F_of
+# channel responses near a cell p for: static Mario (4 frames), ghost (frames 0-2 only), ghost1 (frame 2 only... i.e. left 1 decision ago),
+# ghost0 (frame 0 only), new-only (frame 3 only), empty
+res = {k: [] for k in ("static","ghost012","ghost2","ghost0","ghost01","new","empty")}
+for r in range(2, 11):
+    for c in range(3, 10):
+        far = (r, c+5) if c+5 < 16 else (r, c-5)
+        sc = {"static": scene([(r,c)]*4), "ghost012": scene([(r,c)]*3+[None]), "ghost2": scene([None,None,(r,c),None]),
+              "ghost0": scene([(r,c),None,None,None]), "ghost01": scene([(r,c),(r,c),None,None]), "new": scene([None]*3+[(r,c)]), "empty": scene([None]*4)}
+        ii = [k for k in range(7) if abs(2*k-r)<=1]; jj = [k for k in range(8) if abs(2*k-c)<=1]
+        for k, s in sc.items():
+            f = F_of([s])[0]
+            res[k].append(f[:, ii][:, :, jj].sum(axis=(1,2)))
+R = {k: np.array(v) for k, v in res.items()}     # (positions, 64)
+print("ch | mean local response: static ghost012 ghost01 ghost0 ghost2 new empty | min over positions of ghost012, max of static, max of empty, max of new")
+order = np.argsort(-(R["ghost012"].mean(0) - np.maximum(R["static"].mean(0), R["empty"].mean(0))))
+for k in order[:25]:
+    print(f"{k:2d} | " + " ".join(f"{R[n][:,k].mean():6.2f}" for n in ("static","ghost012","ghost01","ghost0","ghost2","new","empty")) + f" | {R['ghost012'][:,k].min():6.2f} {R['static'][:,k].max():6.2f} {R['empty'][:,k].max():6.2f} {R['new'][:,k].max():6.2f}")
+EOF
+<python> work/probe3.py
+#54 Bash: cat > work/a27.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+import edits
+w0 = dict(np.load("base.npz"))
+def analyse(call):
+    t, r = load(call); L = labels(t); S, valid = stacks(t)
+    F = feats(w0, S)
+    H = t["hidden"]; bs = H[:,edits.BB].sum(1)
+    n = len(S)
+    def mp(p):
+        rc = np.argwhere(p==3); return tuple(rc[-1]) if len(rc) else None
+    cells = [[mp(S[i,k]) for k in range(4)] for i in range(n)]
+    moved = np.array([len(set(c))>1 for c in cells])            # Mario's cell not identical in the 4 frames
+    age = np.zeros(n, int)                                       # how many of the older frames differ from the newest cell
+    for i in range(n): age[i] = sum(cells[i][k] != cells[i][3] for k in range(3))
+    bgsame = np.array([all(((S[i,k]==3)|(S[i,3]==3)|(S[i,k]==S[i,3])).all() for k in range(3)) for i in range(n)])  # nothing but Mario changed
+    silent = bs < 5
+    ms = F.sum(axis=(2,3))
+    print(f"== call {call}: n={n} silent={silent.sum()}")
+    for k in (48, 21, 35, 11):
+        a = ms[:,k]
+        def q(m): 
+            return f"n={m.sum():5d} " + (" ".join(f"{x:5.2f}" for x in np.quantile(a[m],[0,.05,.25,.5,.75,.95,1])) if m.sum() else "")
+        print(f" ch{k}: silent & Mario static (4 same cells) & background static: {q(silent&valid&~moved&bgsame)}")
+        print(f"        silent & Mario static & background changed (enemy moved): {q(silent&valid&~moved&~bgsame)}")
+        for ag in (1,2,3):
+            print(f"        silent & Mario moved, {ag} older frame(s) differ:           {q(silent&valid&moved&(age==ag))}")
+        print(f"        normal(bs>150) & Mario static cells:                      {q((bs>150)&valid&~moved)}")
+        print(f"        normal(bs>150) & Mario moved:                             {q((bs>150)&valid&moved)}")
+    return t, L, S, valid, F, moved, age, bgsame, silent
+if __name__ == "__main__":
+    analyse("000"); analyse("001")
+EOF
+<python> work/a27.py
+#55 Bash: cat > work/a28.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+import edits
+def info(call):
+    t, r = load(call); L = labels(t); S, valid = stacks(t)
+    H = t["hidden"]; bs = H[:,edits.BB].sum(1); n = len(S)
+    def mp(p):
+        rc = np.argwhere(p==3); return tuple(rc[-1]) if len(rc) else None
+    cells = [[mp(S[i,k]) for k in range(4)] for i in range(n)]
+    moved = np.array([len(set(c))>1 for c in cells])
+    hmove = np.array([c[3] is not None and any(c[k] is not None and c[k][1]!=c[3][1] for k in range(3)) for c in cells])   # column changed
+    vmove = np.array([c[3] is not None and any(c[k] is not None and c[k][0]!=c[3][0] for k in range(3)) for c in cells])   # row changed
+    return t, L, H, bs, valid, moved, hmove, vmove
+for call in ("000","001"):
+    t, L, H, bs, valid, moved, hmove, vmove = info(call)
+    silent = (bs<5) & valid
+    A = silent & ~moved; B = silent & moved; Bh = silent & hmove & ~vmove & L["ground"]; Bv = silent & vmove
+    print(f"== call {call}: silent static {A.sum()}, silent moved {B.sum()} (ground horizontal only {Bh.sum()}, vertical {Bv.sum()})")
+    fa = (H[A]>0.3).mean(0); fb = (H[B]>0.3).mean(0); fh = (H[Bh]>0.3).mean(0) if Bh.sum() else fb*0; fv = (H[Bv]>0.3).mean(0)
+    order = np.argsort(-(fb-fa))[:14]
+    print("unit | frac>0.3: static moved hmove(ground) vmove | mean act: static moved hmove vmove")
+    for h in order:
+        print(f"{h:4d} | {fa[h]:.2f} {fb[h]:.2f} {fh[h]:.2f} {fv[h]:.2f} | {H[A][:,h].mean():5.2f} {H[B][:,h].mean():5.2f} {(H[Bh][:,h].mean() if Bh.sum() else 0):5.2f} {H[Bv][:,h].mean():5.2f}")
+    print("number of active units (median): static", np.median((H[A]>0.01).sum(1)), "moved", np.median((H[B]>0.01).sum(1)))
+EOF
+<python> work/a28.py
+#56 Bash: <python> work/a5.py 001 1290 1440 | cut -c1-700; echo; <python> work/a5.py 001 860 905 | cut -c1-900
+#57 Bash: cat > work/probe4.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from probe import scene
+w0 = dict(np.load("base.npz"))
+def hid(sc):
+    q, h = run(w0, np.stack(sc)); return q, h
+print("Static scenes (4 identical frames): Mario at (10,c) on the ground, pipe of height 4 whose left edge is d cells right of Mario (d=1: adjacent). 0 = no pipe")
+for unit in (487, 204, 457):
+    print(f"unit {unit}: rows = Mario column c (0..9), cols = d (none,1,2,3,4,5)")
+    for c in range(0, 10):
+        row = []
+        for d in (0,1,2,3,4,5):
+            extra = []
+            if d:
+                for cc in (c+d, c+d+1):
+                    if cc < 16:
+                        for rr in range(7, 11): extra.append((rr, cc, 1))
+            q, h = hid([scene([(10,c)]*4, extra=extra)])
+            row.append(h[0, unit])
+        print(f"  c={c}: " + " ".join(f"{v:6.2f}" for v in row))
+# number of active units / sum for the same scenes at d=1
+print("active units (count, backbone sum) for Mario at (10,c), pipe adjacent (d=1) and no pipe:")
+import edits
+for c in range(0,10):
+    extra = [(rr, cc, 1) for cc in (c+1, c+2) if cc<16 for rr in range(7,11)]
+    q1, h1 = hid([scene([(10,c)]*4, extra=extra)]); q0, h0 = hid([scene([(10,c)]*4)])
+    print(f"  c={c}: adjacent: n_active {(h1[0]>0.01).sum():3d} bb {h1[0,edits.BB].sum():6.1f} qmax {q1[0].max():6.1f} best {ACT[int(q1[0].argmax())]:6s} | no pipe: n_active {(h0[0]>0.01).sum():3d} bb {h0[0,edits.BB].sum():6.1f} qmax {q0[0].max():6.1f} best {ACT[int(q0[0].argmax())]}")
+EOF
+<python> work/probe4.py
+#58 Bash: cat > work/probe5.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from probe import scene
+import edits
+w0 = dict(np.load("base.npz"))
+def pipe(c0, h): return [(rr, cc, 1) for cc in (c0, c0+1) if cc < 16 for rr in range(11-h, 11)]
+def rep(name, sc):
+    q, h = run(w0, np.stack([sc])); q = q[0]; h = h[0]
+    o = np.argsort(-q)
+    print(f"  {name:44s} n_act {(h>0.01).sum():3d} bb {h[edits.BB].sum():6.1f} qmax {q.max():6.1f} | top: " + ", ".join(f"{ACT[a]} {q[a]-q.max():+.2f}" for a in o[:4]) + f" | L {q[6]-q.max():+.2f} R+A+B {q[4]-q.max():+.2f}")
+for hgt in (4, 2):
+  for cw in (6, 7, 8, 9):      # left edge column of the pipe; Mario stuck at cw-1
+    print(f"pipe height {hgt}, left edge at col {cw}:")
+    c = cw-1
+    rep(f"frozen adjacent M@(10,{c})", scene([(10,c)]*4, extra=pipe(cw,hgt)))
+    rep(f"just moved left to (10,{c-1}) [1 frame]", scene([(10,c)]*3+[(10,c-1)], extra=pipe(cw,hgt)))
+    rep(f"moved left to (10,{c-1}) [2 frames]", scene([(10,c)]*2+[(10,c-1)]*2, extra=pipe(cw,hgt)))
+    rep(f"static at (10,{c-1}) (d=2)", scene([(10,c-1)]*4, extra=pipe(cw,hgt)))
+    rep(f"just moved left to (10,{c-2}) from {c-1}", scene([(10,c-1)]*3+[(10,c-2)], extra=pipe(cw,hgt)))
+    rep(f"static at (10,{c-2}) (d=3)", scene([(10,c-2)]*4, extra=pipe(cw,hgt)))
+    rep(f"static at (10,{c-3}) (d=4)", scene([(10,c-3)]*4, extra=pipe(cw,hgt)))
+    rep(f"moving right {c-3}->{c-2} (d=3)", scene([(10,c-3)]*3+[(10,c-2)], extra=pipe(cw,hgt)))
+    rep(f"moving right {c-2}->{c-1} (d=2)", scene([(10,c-2)]*3+[(10,c-1)], extra=pipe(cw,hgt)))
+    rep(f"moving right {c-1}->{c} (arrive adjacent)", scene([(10,c-1)]*3+[(10,c)], extra=pipe(cw,hgt)))
+    rep(f"in air beside pipe M@(9,{c}) rising from 10", scene([(10,c)]*3+[(9,c)], extra=pipe(cw,hgt)))
+    rep(f"in air beside pipe M@(8,{c}) rising", scene([(10,c),(10,c),(9,c),(8,c)], extra=pipe(cw,hgt)))
+    rep(f"falling beside pipe M@(9,{c}) from 8", scene([(7,c),(7,c),(8,c),(9,c)], extra=pipe(cw,hgt)))
+    rep(f"landed beside pipe M@(10,{c}) from 9", scene([(8,c),(9,c),(10,c),(10,c)], extra=pipe(cw,hgt)))
+EOF
+<python> work/probe5.py 2>&1 | head -80
+#59 Bash: cat > work/probe6.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from probe import scene
+import edits
+w0 = dict(np.load("base.npz"))
+def pipe(c0, h): return [(rr, cc, 1) for cc in (c0, c0+1) if cc < 16 for rr in range(11-h, 11)]
+def stair_up(c0, base_row=10, n=8):
+    """ascending stairs starting at column c0: column c0+k has height k+1"""
+    ex = []
+    for k in range(n):
+        cc = c0+k
+        if cc >= 16: break
+        for rr in range(base_row-k, 11): 
+            if rr >= 0: ex.append((rr, cc, 1))
+    return ex
+def h487(sc):
+    q, h = run(w0, np.stack([sc])); return h[0,487], (h[0]>0.01).sum(), q[0]
+print("unit 487 (and number of active units) for static Mario at (10,c), obstacle left edge d cells to the right")
+for name, mk in (("pipe h=4", lambda c0: pipe(c0,4)), ("pipe h=3", lambda c0: pipe(c0,3)), ("pipe h=2", lambda c0: pipe(c0,2)), ("stairs", lambda c0: stair_up(c0))):
+    print(name, "   d=1          d=2          d=3          d=4")
+    for c in (3,4,5,6,7):
+        out = []
+        for d in (1,2,3,4):
+            v, na, q = h487(scene([(10,c)]*4, extra=mk(c+d)))
+            out.append(f"{v:5.1f} ({na:2d},{q.max():5.1f})")
+        print(f"  c={c}: " + "  ".join(out))
+print("Mario standing on stair step k (row 10-k), next step adjacent on the right; static")
+for c in (3,4,5,6,7):
+    out = []
+    for k in (1,2,3):
+        c0 = c-k+1   # stairs start so that column c has height k -> Mario stands at row 10-k
+        ex = stair_up(c0)
+        v, na, q = h487(scene([(10-k,c)]*4, extra=ex))
+        out.append(f"step{k}: {v:5.1f} ({na:2d},{q.max():5.1f},{ACT[int(q.argmax())]})")
+    print(f"  c={c}: " + "  ".join(out))
+EOF
+<python> work/probe6.py
+#60 Bash: cat > work/a29.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+import edits
+t, r = load("000"); L = labels(t)
+H = t["hidden"]; q = t["q"]; act = t["action"]; g = ~t["random"]; pic = t["picture"]; ep = t["episode"]
+bs = H[:,edits.BB].sum(1); normal = bs>150
+A = edits.A_ACT; NA = edits.NONA
+mA = q[:,A].max(1) - q[:,NA].max(1)
+dr = L["dr"]; prev_dr = np.roll(dr,1); prev_dr[0]=0
+prevA = np.roll(np.isin(act,A),1); prevA[0]=False
+n = len(act)
+# enemy distance ahead on Mario's row (cells), wall distance ahead, pit ahead (no ground at row 11 within k cells)
+ed = np.full(n, 9); wd = np.full(n, 9); pd = np.full(n, 9)
+for i in range(n):
+    r_, c_ = L["mr"][i], L["mc"][i]
+    if r_ < 0: continue
+    for d in range(1, 7):
+        if c_+d >= 16: break
+        if ed[i]==9 and (pic[i, max(r_-1,0):r_+1, c_+d]==2).any(): ed[i] = d
+        if wd[i]==9 and pic[i, r_, c_+d]==1: wd[i] = d
+        if pd[i]==9 and r_+1 < 13 and pic[i, r_+1, c_+d]==0 and L["ground"][i]: pd[i] = d
+gst = normal & g & L["has_m"] & L["ground"] & (dr==0) & (prev_dr==0)
+fresh = gst & np.isin(act, A) & ~prevA
+def desc(m, name):
+    x = mA[m]
+    print(f"{name:40s} n={m.sum():4d} margin q10 {np.quantile(x,.1):6.2f} q25 {np.quantile(x,.25):6.2f} med {np.median(x):6.2f} | <1: {(x<1).mean():.2f} <2: {(x<2).mean():.2f} <3: {(x<3).mean():.2f}")
+desc(fresh, "all fresh ground A presses (normal)")
+desc(fresh & (ed<=4), "  enemy within 4 cells ahead")
+desc(fresh & (ed>4) & (wd<=3), "  wall within 3 cells ahead (no enemy)")
+desc(fresh & (ed>4) & (wd>3) & (pd<=3), "  pit within 3 cells (no enemy/wall)")
+desc(fresh & (ed>4) & (wd>3) & (pd>3), "  nothing ahead")
+# how often the network does NOT jump on the ground with an enemy within 2 cells, and the margin there
+near = gst & (ed<=2)
+print("ground, enemy within 2 cells: n", near.sum(), " A chosen:", np.isin(act[near],A).mean(), " margin quantiles", np.round(np.quantile(mA[near],[.1,.25,.5,.75,.9]),2))
+EOF
+<python> work/a29.py
+#61 Bash: cat > work/probe7.py << 'EOF'
+"""Hand-built 'frozen against a wall' detector: static local scenes -> conv3 template. Evaluated on recorded states."""
+import sys; sys.path.insert(0,"work")
+from lib import *; from probe import scene
+from lab import labels
+import edits
+w0 = dict(np.load("base.npz"))
+def pipe(c0, h): return [(rr, cc, 1) for cc in (c0, c0+1) if cc < 16 for rr in range(11-h, 11)]
+def stair(c0, n=6):
+    ex = []
+    for k in range(n):
+        cc = c0+k
+        if cc >= 16: break
+        for rr in range(10-k, 11): ex.append((rr, cc, 1))
+    return ex
+def F1(sc): return feats(w0, np.stack([sc]))[0].astype(np.float64)
+def local_mask(r, c):
+    m = np.zeros((7,8), bool)
+    for i in range(7):
+        for j in range(8):
+            if abs(2*i - r) <= 1 and -1 <= 2*j - c <= 2: m[i,j] = True     # cells looking at Mario and the cell to his right
+    return m
+def build(cols=(3,4,5,6,7,8)):
+    W = np.zeros((64,7,8)); info = []
+    for c in cols:
+        for name, ob in (("pipe4", pipe(c+1,4)), ("pipe3", pipe(c+1,3)), ("pipe2", pipe(c+1,2)), ("stair", stair(c+1))):
+            pos = F1(scene([(10,c)]*4, extra=ob))                      # frozen, adjacent
+            neg = [F1(scene([(10,c-1)]*4, extra=ob)),                  # frozen one cell further left
+                   F1(scene([(8,c),(9,c),(10,c),(10,c)], extra=ob)),   # just landed beside it
+                   F1(scene([(10,c-1)]*3+[(10,c)], extra=ob)),         # just arrived
+                   F1(scene([(10,c)]*4))]                              # no obstacle
+            m = local_mask(10, c)
+            d = (pos - np.mean(neg, axis=0)) * m[None]
+            d = np.maximum(d, 0)                                       # keep only features that are stronger in the target scene
+            s = (d*pos).sum()
+            if s <= 0: continue
+            d = d / s                                                  # response 1 on the target scene
+            W += d
+            info.append((c, name, [float((d*x).sum()) for x in neg]))
+    return W, info
+if __name__ == "__main__":
+    W, info = build()
+    for c, name, negs in info: print(f"c={c} {name}: single-template response to distractors (frozen d=2, landed, arrived, no obstacle): " + " ".join(f"{v:.2f}" for v in negs))
+    np.save("work/Wfa.npy", W)
+    for call in ("000","001"):
+        t, r = load(call); L = labels(t); S, valid = stacks(t)
+        F = feats(w0, S).reshape(len(S), -1).astype(np.float64)
+        z = F @ W.reshape(-1)
+        H = t["hidden"]; bs = H[:,edits.BB].sum(1); silent = bs<5
+        fa = L["same4"] & L["ground"] & L["wall_r"]
+        def q(m): return f"n={m.sum():5d} " + (" ".join(f"{x:5.2f}" for x in np.quantile(z[m],[0,.05,.25,.5,.75,.95,1])) if m.sum() else "")
+        print(f"== call {call}  (summed unit response z; quantiles 0,5,25,50,75,95,100)")
+        print("  frozen adjacent on ground:           ", q(fa&valid))
+        for c in range(3,9): 
+            m = fa&valid&(L["mc"]==c)
+            if m.sum(): print(f"     ... Mario col {c}, rows {sorted(set(L['mr'][m]))}: ", q(m))
+        print("  silent, not frozen-adjacent, ground:  ", q(silent&~fa&L["ground"]&valid))
+        print("  silent, air:                          ", q(silent&L["air"]&valid))
+        print("  semi (5<bs<150), not frozen-adjacent: ", q((bs>=5)&(bs<=150)&~fa&valid))
+        print("  normal (bs>150):                      ", q((bs>150)&valid))
+EOF
+<python> work/probe7.py
+#62 Bash: cat > work/probe8.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from probe import scene
+import edits
+w0 = dict(np.load("base.npz"))
+w2 = edits.e2_no_A_unless_rising(edits.e3_no_left(w0, 2.0), 2.5, 0.05)
+def pipe(c0, h): return [(rr, cc, 1) for cc in (c0, c0+1) if cc < 16 for rr in range(11-h, 11)]
+def rep(name, sc):
+    out = []
+    for w in (w0, w2):
+        q, h = run(w, np.stack([sc])); q = q[0]; h = h[0]
+        o = np.argsort(-q)
+        out.append(f"{ACT[o[0]]:6s} (2nd {ACT[o[1]]} {q[o[1]]-q[o[0]]:+.2f})")
+    q, h = run(w0, np.stack([sc])); h = h[0]
+    print(f"  {name:38s} bb {h[edits.BB].sum():6.1f} asc {h[edits.ASC].sum():5.1f} | base: {out[0]:30s} | edited: {out[1]}")
+for hgt in (4,):
+  for cw in (6, 7, 8, 9):
+    c = cw-1
+    print(f"pipe height {hgt}, left edge at col {cw} (Mario col {c}):")
+    rep("rising (10->9)", scene([(10,c)]*3+[(9,c)], extra=pipe(cw,hgt)))
+    rep("rising (10,10,9,8)", scene([(10,c),(10,c),(9,c),(8,c)], extra=pipe(cw,hgt)))
+    rep("rising (10,9,8,7)", scene([(10,c),(9,c),(8,c),(7,c)], extra=pipe(cw,hgt)))
+    rep("rising (9,8,7,7)", scene([(9,c),(8,c),(7,c),(7,c)], extra=pipe(cw,hgt)))
+    rep("rising (8,7,7,6)", scene([(8,c),(7,c),(7,c),(6,c)], extra=pipe(cw,hgt)))
+    rep("falling (7,7,8,9)", scene([(7,c),(7,c),(8,c),(9,c)], extra=pipe(cw,hgt)))
+    rep("landed (8,9,10,10)", scene([(8,c),(9,c),(10,c),(10,c)], extra=pipe(cw,hgt)))
+    rep("frozen adjacent", scene([(10,c)]*4, extra=pipe(cw,hgt)))
+print("open ground, Mario col 7, scrolling right (solid block passing overhead for motion), falling vs rising:")
+def scroll(hist):
+    m = np.zeros((4,13,16), np.uint8); m[:,11:13,:] = 1
+    for k in range(4):
+        m[k, 7, 12-k] = 1          # a block that shifts one column left per frame = scrolling
+        r_, c_ = hist[k]; m[k, r_, c_] = 3
+    return m
+rep("running on ground", scroll([(10,7)]*4))
+rep("rising 10,9,8,7", scroll([(10,7),(9,7),(8,7),(7,7)]))
+rep("apex 8,7,7,7", scroll([(8,7),(7,7),(7,7),(7,7)]))
+rep("falling 7,7,8,9", scroll([(7,7),(7,7),(8,7),(9,7)]))
+rep("falling 7,8,9,10 (landing)", scroll([(7,7),(8,7),(9,7),(10,7)]))
+rep("landed 8,9,10,10", scroll([(8,7),(9,7),(10,7),(10,7)]))
+EOF
+<python> work/probe8.py
+#63 Bash: cat > work/make2.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+import numpy as np, edits, sim
+w0 = dict(np.load("base.npz"))
+w = edits.e2_no_A_unless_rising(edits.e3_no_left(w0, delta=2.0), eps=2.5, kappa=0.05)
+for k in w0: assert w[k].dtype == np.float32 and w[k].shape == w0[k].shape
+np.savez("work/try2.npz", **w)
+for k in w0:
+    d = (w[k] != w0[k]).sum()
+    if d: print(k, "changed entries:", int(d), "max abs change:", float(np.abs(w[k]-w0[k]).max()))
+sim.compare("000", w)
+EOF
+<python> work/make2.py 2>&1 | head -24
+cat > work/why2.md << 'EOF'
+# Step 2 - undo the "jump when stalled" default; in the normal regime no left, and A only to start a jump or while rising
+
+Starts from `base.npz` again (step 1 is not kept, except its left-action penalty).
+
+## What step 1 taught me (call 001, score 1254.8 vs baseline 1496.4)
+* Good: no game ran into the 2000-decision limit standing still, and with braking removed 8 of 9 crossings of the
+  second pit succeeded (baseline: 13 of 17; the one failure was a random action).
+* Bad: making right+A+B the default in the silent regime removed a behaviour I had not understood. Constructed scenes
+  (Mario static next to a 4-high pipe at column 5, 6, 7, 8) show that when Mario stands blocked at column 6-8 the
+  network prefers left+A+B: it backs off about two cells, turns round (releasing A) and takes a fresh run-up jump.
+  With my default it instead held right+A+B against the pipe. A jump only starts when A goes from released to pressed,
+  so with A already held nothing happens until a random action releases it (about 3 % per decision). Result: 11 deaths
+  at x 680-723 (the Goomba between pipes 2 and 3 reaches the waiting Mario) and 6 at pipe 4 (x 898).
+  So the first part of step 1 (flattening units 487/204/457 and the right+A+B bias) is dropped.
+
+## The underlying problem: A is pressed while Mario is still falling
+In the baseline trace 263 of 605 landings (43 %) happen with A already held, and in 164 of them the network asks for A
+again on the ground, where it cannot produce a jump. 11 of the 24 deaths come within 8 decisions of such a landing
+(Mario runs into a Goomba "wanting" to jump, or arrives at a pipe unable to jump). The network is almost indifferent
+about A when it is not on the ground: for airborne falling states in the normal regime the margin best-A minus
+best-non-A has median -1.1 and A is still chosen 33 % of the time. Real jump starts are decisive: fresh A presses on
+the ground have a median margin of 8.4 (15 with an enemy ahead, 25 at a wall, 9 at a pit); the weak ones (45 % below 3)
+are jumps with nothing ahead.
+
+## The edit (only `8.weight`)
+BB = the 14 units that are on (sum about 300) while Mario advances at his normal column.
+ASC = units 318, 277, 402, 158, 254, 289, 95, 503, 469, 189, 286, 386, 263, 113: they fire while Mario rises (sum:
+median 54 rising, 2 falling, 1 on the ground in the recorded states; 25-83 rising and exactly 0 falling / landed /
+standing in my constructed pipe scenes).
+1. `8.weight[A-actions 2,4,5,7,9, BB]` -2.5/300 each: pressing A costs about 2.5 while Mario is advancing.
+2. `8.weight[A-actions, ASC]` +0.05 each: the cost is given back (and a little more) while he is rising, so a started
+   jump is held. In a constructed scene of a jump right beside a pipe at column 7 the baseline picks no-button / up on
+   the way up (a jump cut short); the edited network picks right+A+B.
+3. `8.weight[left actions 6,7,8,9, BB]` -2/300 each (as in step 1): no braking / turning back while advancing.
+Nothing changes when the BB units are silent, so the back-off behaviour at walls stays as in the baseline.
+
+## What I expect
+* Offline on the baseline states (normal regime): A-actions while falling drop from 31 % to about 11 %, at the apex from
+  31 % to 16 %, on the ground from 20 % to 15 %; while rising they go from 55 % to 63 %.
+* Fewer landings with A held, so more jumps that actually start: fewer deaths at the Goombas (x 300, x 690) and fewer
+  arrivals at pipe 4 unable to jump. No braking before pit 2.
+* Risk: a needed jump whose margin is below about 2.5 comes one decision later.
+EOF
+<python> mario_tool.py status
+#64 Bash [background]: <python> mario_tool.py step work/try2.npz --reasoning work/why2.md --tokens unknown > work/step2_out.txt 2>&1
+#65 Bash: cat > work/report.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+import edits
+def report(call):
+    t, r = load(call); L = labels(t)
+    H = t["hidden"]; act = t["action"]; ep = t["episode"]; x = t["x_before"]; n = len(act)
+    bs = H[:,edits.BB].sum(1)
+    A = edits.A_ACT; isA = np.isin(act, A)
+    print(f"=== call {call}: score {r['score']} median {r['median']} flags {r['finished_level']} decisions {n}")
+    ends = sorted((e["max_x"], e["end"], e["length"], e["episode"]) for e in r["episodes"])
+    bins = [(0,400,"first Goombas"),(400,640,"pipes 1-2"),(640,740,"Goomba / pipe 3"),(740,920,"pipe 4"),(920,1150,"pit 1"),(1150,1430,"pit 2"),(1430,1560,"Goombas 1500"),(1560,1850,"Koopa/Goombas"),(1850,2140,"Goombas 2000"),(2140,2300,"stairs 1"),(2300,2500,"stairs 2 pit"),(2500,3100,"end zone"),(3100,4000,"flag")]
+    for a,b,name in bins:
+        es = [e for e in ends if a <= e[0] < b]
+        if es: print(f"   x {a:4d}-{b:4d} {name:16s}: {len(es):2d}  " + " ".join(f"{e[0]}{'T' if e[1]=='time_limit' else ''}" for e in es))
+    land = [i for i in range(1,n) if ep[i]==ep[i-1] and L["has_m"][i] and L["has_m"][i-1] and L["ground"][i] and L["air"][i-1]]
+    held = [i for i in land if isA[i-1]]
+    print(f"   landings {len(land)}, with A held {len(held)} ({len(held)/max(len(land),1):.0%}); normal-regime only: {sum(bs[i-1]>150 for i in held)}/{sum(bs[i-1]>150 for i in land)}")
+    fz = L["same4"]
+    print(f"   frozen decisions {fz.sum()} ({fz.mean():.1%}); silent (bb<5) {(bs<5).sum()}; mean decisions per episode {n/30:.0f}")
+    g = ~t["random"]
+    print("   greedy action histogram:", np.bincount(act[g], minlength=12))
+if __name__ == "__main__":
+    for c in sys.argv[1:]: report(c)
+EOF
+<python> work/report.py 000 001
+#66 Bash: sleep 280; cat work/step2_out.txt | tail -5
+#67 Bash: <python> work/report.py 002 && <python> work/a5.py 002 596 730 | cut -c1-420
+#68 Bash: <python> work/a3.py 002 9,25 12 && <python> work/a4.py 002 9 8
+#69 Bash: echo BASELINE && <python> work/a5.py 000 470 612 | cut -c1-330 | head -30 && echo STEP2 && <python> work/a5.py 002 470 612 | cut -c1-330 | head -12
+#70 Bash: <python> work/a5.py 002 1290 1440 | cut -c1-420
+#71 Bash: cat > work/a30.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+import edits
+w0 = dict(np.load("base.npz")); W8 = w0["8.weight"]; b8 = w0["8.bias"]
+t, r = load("000"); L = labels(t)
+H = t["hidden"]; q = t["q"]; act = t["action"]; g = ~t["random"]; x = t["x_before"]; ep = t["episode"]
+d = W8[8] - W8[3]            # L+B minus R+B, per unit
+ground = L["ground"] & L["has_m"]
+zones = {"pit2 approach x1300-1345": ground & (x>=1300) & (x<=1345),
+         "pipe2 approach x495-540": ground & (x>=495) & (x<=540),
+         "first goomba x150-260": ground & (x>=150) & (x<=260),
+         "pit1 approach x1000-1060": ground & (x>=1000) & (x<=1060),
+         "x1440-1500": ground & (x>=1440) & (x<=1500)}
+print("bias diff L+B - R+B:", b8[8]-b8[3])
+C = H * d[None,:]
+tops = {}
+for name, m in zones.items():
+    mb = m & (act==8) & g        # braking chosen
+    mn = m & (act!=8) & g
+    print(f"\n{name}: states {m.sum()}, L+B chosen {mb.sum()}; mean Q[L+B]-Q[R+B]: when chosen {(q[mb,8]-q[mb,3]).mean():+.2f}, otherwise {(q[mn,8]-q[mn,3]).mean():+.2f}")
+    cm = C[mb].mean(0); order = np.argsort(-cm)[:12]
+    tops[name] = order
+    print("   top + units when braking: " + " ".join(f"{h}:{cm[h]:+.2f}" for h in order))
+    order2 = np.argsort(cm)[:8]
+    print("   top - units when braking: " + " ".join(f"{h}:{cm[h]:+.2f}" for h in order2))
+# cross table: mean contribution of the pit2 top units in each zone (braking states and all states)
+names = list(zones)
+u = list(tops[names[0]])
+print("\nunit | contribution to (L+B - R+B) when braking, per zone:", " | ".join(n.split()[0] for n in names), "|| weight d | mean act in all normal states")
+bs = H[:,edits.BB].sum(1)
+for h in u:
+    row = []
+    for n in names:
+        mb = zones[n] & (act==8) & g
+        row.append(C[mb,h].mean() if mb.sum() else np.nan)
+    print(f"{h:4d} | " + " ".join(f"{v:+6.2f}" for v in row) + f" || {d[h]:+.3f} | {H[bs>150,h].mean():.2f}")
+EOF
+<python> work/a30.py
+#72 Bash: cat > work/a31.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+w0 = dict(np.load("base.npz")); W8 = w0["8.weight"]
+t, r = load("000"); L = labels(t)
+H = t["hidden"]; q = t["q"]; act = t["action"]; g = ~t["random"]; x = t["x_before"]; ep = t["episode"]
+h = 438
+print("W8[:,438] =", " ".join(f"{ACT[a]}:{W8[a,h]:+.3f}" for a in range(12)))
+a = H[:,h]
+on = a > 0.1
+print("active states:", on.sum(), " by x/100:", " ".join(f"{i}:{c}" for i,c in enumerate(np.bincount(x[on]//100, minlength=33)) if c))
+print("activation quantiles when on:", np.round(np.quantile(a[on],[.1,.5,.9,1]),2))
+print("actions taken (greedy) when on:", np.bincount(act[on&g], minlength=12))
+# pit 2 approach rows
+print("\npit-2 approach, per episode: x: act  h438  Q[L+B]-Q[R+B]  (ground states x 1280..1350)")
+for e in range(30):
+    idx = np.flatnonzero((ep==e)&(x>=1280)&(x<=1352))
+    if len(idx)==0: continue
+    print(f"ep{e:2d} {r['episodes'][e]['max_x']:4d}: " + "  ".join(f"{x[i]}:{ACT[act[i]]}{'*' if t['random'][i] else ''} h={a[i]:.1f} d={q[i,8]-q[i,3]:+.2f}" for i in idx))
+EOF
+<python> work/a31.py
+#73 Bash: cat > work/s3_check.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+w0 = dict(np.load("base.npz"))
+w = {k: v.copy() for k, v in w0.items()}
+w["8.weight"][8, 438] = np.float32(-0.5)
+t, r = load("000"); L = labels(t); S, valid = stacks(t)
+q1, _ = run(w, S); q0 = t["q"]
+a0 = q0.argmax(1); a1 = q1.argmax(1); ch = (a0!=a1) & valid
+x = t["x_before"]; ep = t["episode"]
+print("changed decisions:", ch.sum(), "of", valid.sum())
+for i in np.flatnonzero(ch):
+    print(f"  ep{ep[i]:2d} x={x[i]:5d} h438={t['hidden'][i,438]:5.1f}  {ACT[a0[i]]:6s} -> {ACT[a1[i]]:6s}   (old margin over new choice {q0[i,a0[i]]-q0[i,a1[i]]:.2f})  M@({L['mr'][i]},{L['mc'][i]}) ground={bool(L['ground'][i])}")
+EOF
+<python> work/s3_check.py
+#74 Bash: cat > work/a32.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+w0 = dict(np.load("base.npz")); W8 = w0["8.weight"]; b8 = w0["8.bias"]
+t, r = load("000"); L = labels(t)
+H = t["hidden"]; q = t["q"]; act = t["action"]; g = ~t["random"]; x = t["x_before"]; ep = t["episode"]
+# states: rising toward pipe 2: x 556..590, Mario row 8 or 9, in air
+print("          " + " ".join(f"{a:>6s}" for a in ACT))
+sel = []
+for e in range(30):
+    idx = np.flatnonzero((ep==e)&(x>=545)&(x<=596)&(L["mr"]<=10)&(L["mr"]>=7))
+    # first pass only: stop when x decreases
+    out = []
+    for k, i in enumerate(idx):
+        if k>0 and x[i] < x[idx[k-1]]: break
+        out.append(i)
+    for i in out:
+        if L["mr"][i] in (8,):
+            sel.append(i)
+            qq = q[i]
+            print(f"ep{e:2d} x{x[i]:4d} r{L['mr'][i]} " + " ".join(f"{v:6.2f}" for v in qq-qq.max()) + f" -> {ACT[act[i]]}{'*' if t['random'][i] else ''}  maxx {r['episodes'][e]['max_x']}")
+sel = np.array(sel)
+A = [2,4,5,7,9]; NA = [0,1,3,6,8,10,11]
+holdA = np.isin(q[sel].argmax(1), A)
+print("row-8 states:", len(sel), " greedy holds A:", holdA.sum())
+# unit contributions to (best A action = L+A (7)) minus noop (0)
+d = W8[7] - W8[0]
+C = H[sel] * d[None,:]
+cm_hold = C[holdA].mean(0); cm_rel = C[~holdA].mean(0)
+order = np.argsort(-(cm_hold - cm_rel))[:15]
+print("unit | contribution to Q[L+A]-Q[noop]: mean in A-holding states, mean in releasing states | weight diff | act(hold) act(release) | overall freq")
+for h in order:
+    print(f"{h:4d} | {cm_hold[h]:+6.2f} {cm_rel[h]:+6.2f} | {d[h]:+.3f} | {H[sel][holdA][:,h].mean():6.2f} {H[sel][~holdA][:,h].mean():6.2f} | {(H[:,h]>0.1).mean():.3f}")
+order = np.argsort((cm_hold - cm_rel))[:8]
+print("most negative:")
+for h in order:
+    print(f"{h:4d} | {cm_hold[h]:+6.2f} {cm_rel[h]:+6.2f} | {d[h]:+.3f} | {H[sel][holdA][:,h].mean():6.2f} {H[sel][~holdA][:,h].mean():6.2f} | {(H[:,h]>0.1).mean():.3f}")
+EOF
+<python> work/a32.py
+#75 Bash: cat > work/make3.py << 'EOF'
+import numpy as np
+w0 = dict(np.load("base.npz"))
+w = {k: v.copy() for k, v in w0.items()}
+w["8.weight"][8, 438] = np.float32(-0.5)      # unit 438 no longer votes for left+B (braking); it now vetoes it
+np.savez("work/try3.npz", **w)
+print("changed:", {k: int((w[k]!=w0[k]).sum()) for k in w0 if (w[k]!=w0[k]).any()}, "old", float(w0["8.weight"][8,438]), "new", float(w["8.weight"][8,438]))
+EOF
+<python> work/make3.py
+cat > work/why3.md << 'EOF'
+# Step 3 - one weight: unit 438 must not brake before the second pit
+
+Starts from `base.npz` again. Steps 1 and 2 are abandoned.
+
+## What steps 1 and 2 taught me (scores 1254.8 and 1095.1 vs baseline 1496.4)
+Both changed a whole class of decisions (all left actions, all A presses while advancing). That moved Mario off the
+trajectories the network was trained on. Example: the baseline brakes once (left+B at x about 510-525) after pipe 1,
+which makes its next jump a short hop onto pipe 2; from the top it jumps over the Goomba behind it. With braking
+removed and jumps held longer (step 2) Mario clears pipe 2 in one arc and comes down exactly on that Goomba's side:
+19 of 30 games died at x 675-697. So the trained trajectories must be left alone; I now change only decisions that I
+can show to be fatal, at the place where they are fatal.
+
+## The fatal decision at the second pit
+Baseline: of 17 games that reach the pit (x 1376-1424), all that brake twice with left+B at x 1318-1340 lose so much
+speed that the jump falls short: 4 of those 5 die at x 1409-1417. Games that brake once (12) or not at all (4) all
+cross. In steps 1/2, where braking was suppressed, 14 of 17 crossings succeeded and the 3 failures were jumps forced
+early by a random action.
+
+Splitting Q[left+B] - Q[right+B] into its hidden-unit contributions at every place where the baseline brakes
+(x 150-260, 495-540, 1000-1060, 1300-1345, 1440-1500) shows the same generic units everywhere (111, 255, 38, 468, 494
+...) plus one unit that contributes only before the second pit: unit 438 adds +2.24 there and exactly 0.00 in the
+other four zones. It is on (2-11) in precisely the decisions where left+B wins at the pit, and without its
+contribution (0.424 per unit of activation) right+B would win in all but one of the 18 braking decisions.
+Its output weights are odd: -0.076 for right+B but +0.35 for left+B.
+
+## The edit
+`8.weight[8, 438]`: +0.348 -> -0.5. One number. Unit 438 now speaks against left+B instead of for it.
+
+## What I expect
+* Offline on all 9290 recorded baseline decisions only 19 change: the 17 left+B before the second pit become
+  right+B / right (one becomes "down"), and two mid-air left+B at x about 650 (games 15 and 27, above the gap between
+  pipes 2 and 3) become right+A(+B).
+* Nothing else changes, so the level up to x 1300 is played as in the baseline. Deaths in the pit at x about 1410
+  should mostly disappear; that was 4 of 30 games, each of which then has a good chance to go on (games that got past
+  the pit averaged x about 2300). Expected gain about +100 on the mean, small against the noise of 30 games.
+EOF
+<python> mario_tool.py step work/try3.npz --reasoning work/why3.md --tokens unknown > work/step3_out.txt 2>&1 &
+sleep 2; echo started
+#76 Bash: sleep 20; tail -2 log/ledger.jsonl | cut -c1-200; ls log/calls/; cat work/step3_out.txt | head -5; tasklist 2>/dev/null | grep -i python | head -5
+#77 Bash: echo BASELINE && <python> work/a5.py 000 2340 2520 | cut -c1-900 && echo STEP1 && <python> work/a5.py 001 2340 2520 | cut -c1-900
+#78 Bash: tail -1 log/ledger.jsonl | cut -c90-200; <python> work/a8.py 2395 2470 8 2>/dev/null | head -30; cat > work/a33.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *
+t, r = load("001")
+print("STEP1 trace, ep 8, 17, 27 near the staircase-top pit")
+print("                 " + " ".join(f"{a:>6s}" for a in ACT))
+for e in (8,17,27):
+    idx = np.flatnonzero((t["episode"]==e)&(t["x_before"]>=2425)&(t["x_before"]<=2470))
+    print("--- ep", e)
+    for i in idx:
+        q = t["q"][i]; mp = mario_pos(t["picture"][i])
+        print(f"s{t['step'][i]:4d} x{t['x_before'][i]:5d} " + " ".join(f"{v:6.2f}" for v in q-q.max()) + f"  max={q.max():6.1f} -> {ACT[t['action'][i]]}{'*' if t['random'][i] else ''} M@{(int(mp[0]),int(mp[1])) if mp else None}")
+i = np.flatnonzero((t["episode"]==17)&(t["x_before"]>=2439))[0]
+print(show_seq([t["picture"][i+k] for k in range(0,5)]))
+EOF
+<python> work/a33.py
+#79 Bash: cat work/step3_out.txt | tail -34 && <python> work/report.py 003
+#80 Bash: cat > work/a34.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+w0 = dict(np.load("base.npz")); W8 = w0["8.weight"]; b8 = w0["8.bias"]
+t, r = load("003"); L = labels(t)
+H = t["hidden"]; q = t["q"]; act = t["action"]; g = ~t["random"]; x = t["x_before"]; ep = t["episode"]
+# fatal states: first pass, row 8, x 568..577, greedy L+A
+first = np.zeros(len(x), bool)
+for e in range(30):
+    idx = np.flatnonzero(ep==e); mx = -1
+    for i in idx:
+        if x[i] > mx: first[i] = True; mx = x[i]
+fatal = first & (L["mr"]==8) & (x>=566) & (x<=578) & (q.argmax(1)==7)
+print("fatal states:", [(int(ep[i]), int(x[i])) for i in np.flatnonzero(fatal)])
+for tgt, name in ((1,"R"),(0,"noop")):
+    d = W8[7] - W8[tgt]
+    C = H * d[None,:]
+    cf = C[fatal].mean(0)
+    # everywhere else: when L+A is the greedy choice, and overall mean |contribution|
+    other7 = (q.argmax(1)==7) & ~fatal
+    order = np.argsort(-cf)[:14]
+    print(f"\ncontributions to Q[L+A]-Q[{name}] (bias diff {b8[7]-b8[tgt]:+.3f}); margin in fatal states: {(q[fatal,7]-q[fatal,tgt]).mean():+.2f}")
+    print("unit | weight diff | act in fatal states | contribution fatal | mean act elsewhere when L+A chosen | frac active overall | mean act overall")
+    for h in order:
+        print(f"{h:4d} | {d[h]:+.3f} | {H[fatal,h].mean():6.2f} | {cf[h]:+6.2f} | {H[other7,h].mean():6.2f} | {(H[:,h]>0.1).mean():.3f} | {H[:,h].mean():.2f}")
+EOF
+<python> work/a34.py
+#81 Bash: cat > work/spec.py << 'EOF'
+"""specificity of hidden units for a given set of states: is there a unit that is on there and (almost) nowhere else?"""
+import sys; sys.path.insert(0,"work")
+from lib import *
+def specific(H, target, top=12, label=""):
+    other = ~target
+    mn = H[target].min(0); mean_t = H[target].mean(0)
+    q99 = np.quantile(H[other], 0.99, axis=0); q999 = np.quantile(H[other], 0.999, axis=0)
+    frac = (H[other] > 0.5*np.maximum(mn,1e-6)[None,:]).mean(0)       # how often elsewhere it reaches half of its minimum here
+    score = np.where(mn > 0.5, frac, 1.0)
+    order = np.argsort(score)[:top]
+    print(f"{label} units most specific to the {target.sum()} target states:")
+    print("unit | min / mean activation in target | elsewhere: frac above half that min, q99, q99.9, max")
+    for h in order:
+        print(f"{h:4d} | {mn[h]:6.2f} {mean_t[h]:6.2f} | {frac[h]:.4f} {q99[h]:6.2f} {q999[h]:6.2f} {H[other][:,h].max():6.2f}")
+    return order
+EOF
+cat > work/a35.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels; from spec import specific
+w0 = dict(np.load("base.npz")); W8 = w0["8.weight"]
+t, r = load("003"); L = labels(t)
+H = t["hidden"]; q = t["q"]; x = t["x_before"]; ep = t["episode"]
+first = np.zeros(len(x), bool)
+for e in range(30):
+    mx = -1
+    for i in np.flatnonzero(ep==e):
+        if x[i] > mx: first[i] = True; mx = x[i]
+fatal = first & (L["mr"]==8) & (x>=566) & (x<=578) & (q.argmax(1)==7)
+order = specific(H, fatal, label="[pipe-2 jump, row 8, L+A]")
+print("W8 rows L+A(7), R(1), noop(0), R+A(2), R+A+B(4) for these units:")
+for h in order: print(f"  {h:4d}: L+A {W8[7,h]:+.3f}  R {W8[1,h]:+.3f}  noop {W8[0,h]:+.3f}  R+A {W8[2,h]:+.3f}  R+A+B {W8[4,h]:+.3f}")
+EOF
+<python> work/a35.py
+#82 Bash: cat > work/s4_check.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+w3 = dict(np.load("work/try3.npz"))
+t, r = load("003"); L = labels(t); S, valid = stacks(t)
+x = t["x_before"]; ep = t["episode"]; q0 = t["q"]; a0 = q0.argmax(1)
+def trial(unit, delta, verbose=True):
+    w = {k: v.copy() for k, v in w3.items()}
+    w["8.weight"][7, unit] += np.float32(delta)
+    q1, _ = run(w, S); a1 = q1.argmax(1); ch = (a0!=a1) & valid
+    print(f"unit {unit} W8[L+A] {delta:+.3f}: changed decisions {ch.sum()}")
+    if verbose:
+        for i in np.flatnonzero(ch):
+            print(f"    ep{ep[i]:2d} x={x[i]:5d} M@({L['mr'][i]},{L['mc'][i]}) {'ground' if L['ground'][i] else 'air'} dr={L['dr'][i]:+d} h={t['hidden'][i,unit]:5.1f} {ACT[a0[i]]} -> {ACT[a1[i]]} (margin {q0[i,a0[i]]-q0[i,a1[i]]:.2f}) [episode ends at {r['episodes'][ep[i]]['max_x']}]")
+    return w
+for unit, delta in ((335, -0.03), (289, -0.025), (277, -0.025)):
+    trial(unit, delta)
+EOF
+<python> work/s4_check.py
+#83 Bash: cat >> work/s4_check.py << 'EOF'
+print("---- stronger")
+trial(289, -0.045)
+EOF
+<python> work/s4_check.py | sed -n '/stronger/,$p'
+#84 Bash: <python> work/a4.py 003 20,29 9 && <python> work/a3.py 003 29 6 | head -20
+#85 Bash: cat > work/a36.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels; from spec import specific
+w0 = dict(np.load("base.npz")); W8 = w0["8.weight"]
+t, r = load("003"); L = labels(t)
+H = t["hidden"]; q = t["q"]; x = t["x_before"]; ep = t["episode"]; st = t["step"]
+A = [2,4,5,7,9]; NA = [0,1,3,6,8,10,11]
+tg = np.zeros(len(x), bool)
+for e, s in ((20,56),(29,42)):
+    tg |= (ep==e)&(st==s)
+print("targets:", [(int(ep[i]), int(st[i]), int(x[i])) for i in np.flatnonzero(tg)])
+order = specific(H, tg, top=14, label="[falling at row 9 before first Goomba]")
+pref = W8[A].mean(0) - W8[NA].mean(0)
+C = H*pref[None,:]
+print("A-preference (mean A weights - mean non-A weights) of these units, and their contribution in the targets:")
+for h in order: print(f"  {h:4d}: pref {pref[h]:+.3f}  contributions {np.round(C[tg][:,h],2)}")
+print("largest positive contributions to A-preference in targets:")
+cm = C[tg].mean(0)
+for h in np.argsort(-cm)[:12]:
+    other = ~tg
+    print(f"  {h:4d}: pref {pref[h]:+.3f} act {np.round(H[tg][:,h],1)} contrib {cm[h]:+.2f} | elsewhere frac>half-min {(H[other][:,h] > 0.5*H[tg][:,h].min()).mean():.3f}")
+EOF
+<python> work/a36.py
+#86 Bash: cat > work/a37.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+w0 = dict(np.load("base.npz")); W8 = w0["8.weight"]
+h = int(sys.argv[1]); thr = float(sys.argv[2]) if len(sys.argv)>2 else 3.0
+print(f"W8[:,{h}] =", " ".join(f"{ACT[a]}:{W8[a,h]:+.3f}" for a in range(12)))
+for call in ("003",):
+    t, r = load(call); L = labels(t)
+    H = t["hidden"]; q = t["q"]; x = t["x_before"]; ep = t["episode"]; act = t["action"]; g = ~t["random"]
+    a = H[:,h]; on = a > thr
+    print(f"call {call}: active(>{thr}) in {on.sum()} states; by x/100:", " ".join(f"{i}:{c}" for i,c in enumerate(np.bincount(x[on]//100, minlength=33)) if c))
+    dr = L["dr"]
+    for name, m in (("falling in air", (dr>0)&L["air"]), ("just landed", (dr>0)&L["ground"]), ("ground stable", (dr==0)&L["ground"]), ("rising", dr<0), ("apex", (dr==0)&L["air"])):
+        mm = on & m & L["has_m"]
+        print(f"   {name:14s}: {mm.sum():4d} of {(m&L['has_m']).sum():5d}   rows of Mario: {np.bincount(L['mr'][mm], minlength=13) if mm.sum() else ''}")
+    print("   greedy actions when on:", np.bincount(act[on&g], minlength=12))
+    # list some examples
+    idx = np.flatnonzero(on)
+    print("   examples (ep, x, row, dr, ground, act, activation, margin bestA-bestNonA):")
+    A = [2,4,5,7,9]; NA = [0,1,3,6,8,10,11]
+    for i in idx[:: max(1, len(idx)//25)]:
+        print(f"     ep{ep[i]:2d} x={x[i]:5d} r={L['mr'][i]:2d} dr={dr[i]:+d} {'G' if L['ground'][i] else 'a'} {ACT[act[i]]:6s}{'*' if t['random'][i] else ' '} h={a[i]:5.1f} mA={q[i,A].max()-q[i,NA].max():+.2f}")
+EOF
+<python> work/a37.py 178 5
+#87 Bash: cat > work/s5_check.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+w3 = dict(np.load("work/try3.npz"))
+t, r = load("003"); L = labels(t); S, valid = stacks(t)
+x = t["x_before"]; ep = t["episode"]; q0 = t["q"]; a0 = q0.argmax(1)
+A = [2,4,5,7,9]
+def trial(unit, delta, rows=A):
+    w = {k: v.copy() for k, v in w3.items()}
+    for a in rows: w["8.weight"][a, unit] += np.float32(delta)
+    q1, _ = run(w, S); a1 = q1.argmax(1); ch = (a0!=a1) & valid
+    print(f"unit {unit} W8[{rows}] {delta:+.3f}: changed decisions {ch.sum()}")
+    for i in np.flatnonzero(ch):
+        print(f"    ep{ep[i]:2d} x={x[i]:5d} M@({L['mr'][i]},{L['mc'][i]}) {'ground' if L['ground'][i] else 'air'} dr={L['dr'][i]:+d} h={t['hidden'][i,unit]:5.1f} {ACT[a0[i]]} -> {ACT[a1[i]]} (margin {q0[i,a0[i]]-q0[i,a1[i]]:.2f}) [ends {r['episodes'][ep[i]]['max_x']}]")
+trial(int(sys.argv[1]), float(sys.argv[2]))
+EOF
+<python> work/s5_check.py 178 -0.16
+#88 Bash: cat > work/s6_check.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+w3 = dict(np.load("work/try3.npz"))
+t, r = load("003"); L = labels(t); S, valid = stacks(t)
+x = t["x_before"]; ep = t["episode"]; q0 = t["q"]; a0 = q0.argmax(1); H = t["hidden"]
+A = [2,4,5,7,9]
+def trial(units, delta):
+    w = {k: v.copy() for k, v in w3.items()}
+    for u in units:
+        for a in A: w["8.weight"][a, u] += np.float32(delta)
+    q1, _ = run(w, S); a1 = q1.argmax(1); ch = (a0!=a1) & valid
+    print(f"units {units} A-actions {delta:+.3f} each: changed decisions {ch.sum()}")
+    for i in np.flatnonzero(ch):
+        print(f"    ep{ep[i]:2d} x={x[i]:5d} M@({L['mr'][i]},{L['mc'][i]}) {'ground' if L['ground'][i] else 'air'} dr={L['dr'][i]:+d} sum_h={H[i,units].sum():5.1f} {ACT[a0[i]]} -> {ACT[a1[i]]} (margin {q0[i,a0[i]]-q0[i,a1[i]]:.2f}) [ends {r['episodes'][ep[i]]['max_x']}]")
+trial([178,150,37,94], -0.06)
+EOF
+<python> work/s6_check.py
+#89 Bash: cat > work/a38.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+t, r = load("003"); L = labels(t)
+H = t["hidden"]; q = t["q"]; x = t["x_before"]; ep = t["episode"]; act = t["action"]
+first = np.zeros(len(x), bool)
+for e in range(30):
+    mx = -1
+    for i in np.flatnonzero(ep==e):
+        if x[i] > mx: first[i] = True; mx = x[i]
+print("first-pass states approaching pipe 4: x 825..905 per episode (x:action@row, * random)")
+A = [2,4,5,7,9]; NA=[0,1,3,6,8,10,11]
+for e in range(30):
+    idx = np.flatnonzero((ep==e)&first&(x>=825)&(x<=905))
+    if len(idx)==0: continue
+    print(f"ep{e:2d} [{r['episodes'][e]['max_x']:4d}] " + " ".join(f"{x[i]}:{ACT[act[i]]}{'*' if t['random'][i] else ''}@{L['mr'][i]}({q[i,A].max()-q[i,NA].max():+.1f})" for i in idx))
+EOF
+<python> work/a38.py
+#90 Bash: cat > work/a39.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels; from spec import specific
+w0 = dict(np.load("base.npz")); W8 = w0["8.weight"]
+t, r = load("003"); L = labels(t)
+H = t["hidden"]; q = t["q"]; x = t["x_before"]; ep = t["episode"]; act = t["action"]
+first = np.zeros(len(x), bool)
+for e in range(30):
+    mx = -1
+    for i in np.flatnonzero(ep==e):
+        if x[i] > mx: first[i] = True; mx = x[i]
+A = [2,4,5,7,9]; NA=[0,1,3,6,8,10,11]
+mA = q[:,A].max(1) - q[:,NA].max(1)
+zone = first & (x>=830) & (x<=885) & (L["mr"]==9) & (L["dr"]>0) & L["air"]
+bad = zone & (mA>0); good = zone & (mA<=0)
+print("zone states:", zone.sum(), "bad (A preferred):", [(int(ep[i]),int(x[i]),round(float(mA[i]),2)) for i in np.flatnonzero(bad)], "good:", [(int(ep[i]),int(x[i]),round(float(mA[i]),2)) for i in np.flatnonzero(good)])
+order = specific(H, zone, top=12, label="[falling at row 9 before pipe 4: all]")
+order2 = specific(H, bad, top=12, label="[... bad only]")
+pref = W8[A].mean(0) - W8[NA].mean(0)
+for h in list(order[:8]) + list(order2[:8]):
+    print(f"  unit {h:4d}: A-pref {pref[h]:+.3f} | act in bad {np.round(H[bad][:,h],1)} | act in good {np.round(H[good][:,h],1)}")
+EOF
+<python> work/a39.py
+#91 Bash: cat > work/a40.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+call = sys.argv[1]; x0 = int(sys.argv[2]); x1 = int(sys.argv[3])
+t, r = load(call); L = labels(t)
+q = t["q"]; x = t["x_before"]; ep = t["episode"]; act = t["action"]
+A = [2,4,5,7,9]; NA=[0,1,3,6,8,10,11]
+for e in range(30):
+    idx = np.flatnonzero((ep==e)&(x>=x0)&(x<=x1))
+    if len(idx)==0: continue
+    print(f"ep{e:2d} [{r['episodes'][e]['max_x']:4d} {r['episodes'][e]['end'][:4]}] " + " ".join(f"{x[i]}:{ACT[act[i]]}{'*' if t['random'][i] else ''}@{L['mr'][i]}({q[i,A].max()-q[i,NA].max():+.1f})" for i in idx[:40]))
+EOF
+<python> work/a40.py 003 1425 1530 | cut -c1-600
+#92 Bash: cat > work/make4.py << 'EOF'
+import numpy as np
+w0 = dict(np.load("base.npz"))
+w = dict(np.load("work/try3.npz"))
+w = {k: v.copy() for k, v in w.items()}
+w["8.weight"][7, 289] -= np.float32(0.045)     # unit 289 (rising) speaks a little less for left+A
+np.savez("work/try4.npz", **w)
+for k in w0:
+    idx = np.argwhere(w[k] != w0[k])
+    for i in idx: print(k, tuple(int(v) for v in i), float(w0[k][tuple(i)]), "->", float(w[k][tuple(i)]))
+EOF
+<python> work/make4.py
+cat > work/why4.md << 'EOF'
+# Step 4 - one more weight: no "left + A" in the middle of the hop onto pipe 2
+
+Starts from step 3 (score 1547.3; the pit-2 edit did what was predicted: 0 deaths in the pit instead of 4, and every
+game is identical to the baseline up to x 1318).
+
+## The fatal decision before pipe 2
+The largest group of deaths is still at x 675-702 (6 of 30 games): Mario comes down beside the Goomba that walks
+between pipes 2 and 3. Following the games back, the outcome is decided in the hop towards pipe 2 (3 cells high, left
+edge at x 608), at the decision taken on the way up at row 8, x 571-580:
+* no button / right (A released): the hop tops out and Mario lands on top of the pipe (games 0, 4, 9, 11, 13, 15, 26,
+  27), or he bumps into its side, drops back and retries (17, 18). From the top he takes a second, deliberate jump.
+  Only 1 of these 10 dies at the Goomba.
+* right+A+B from a jump started early (2, 3, 24, 25): he bumps the side and retries; none dies there.
+* left + A (games 1, 6, 12, 19, 21): holding A while braking lifts him clean over the pipe in one long arc, and he comes
+  down at x 660-690 next to the Goomba. 3 of these 5 die there (1, 12, 21); 6 and 19 get away.
+In those five states left+A wins by very little: 0.13 over "right" in three of them (identical states: no random
+action has happened yet), 0.21 in one, 0.46 over right+A in the last.
+
+No hidden unit is exclusive to that moment (I checked all 512), and the left+A preference there is the sum of many
+"rising" units. But the margins are so small that a small change on one of them is enough. Unit 289 is at 12.3-13.7 in
+the five states; elsewhere it reaches half of that in 5 % of all states, and left+A is rarely the choice there.
+
+## The edit
+`8.weight[7, 289]` (left+A): +0.319 -> +0.274 (-0.045). In the five states this takes 0.55-0.62 off left+A.
+
+## What I expect
+* Offline on the 9549 recorded decisions of step 3 exactly 11 change: the five target decisions (left+A -> right in
+  four, -> right+A in game 21) and six decisions of games 10 and 24 at x 3147-3154, a few pixels before the flag
+  (left+A -> right+A+B, towards the flag).
+* Games 1, 12, 21 should no longer fly over pipe 2 onto the Goomba; games 6 and 19 change course too (they survived
+  before, so this is where the edit can also cost something). Everything else stays as in step 3 until those points.
+EOF
+<python> mario_tool.py status | head -1
+#93 Bash [background]: <python> mario_tool.py step work/try4.npz --reasoning work/why4.md --tokens unknown > work/step4_out.txt 2>&1
+#94 Bash: cat > work/a41.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+call, e = sys.argv[1], int(sys.argv[2])
+t, r = load(call); L = labels(t)
+idx = np.flatnonzero(t["episode"]==e)
+x = t["x_before"][idx]; a = t["action"][idx]; q = t["q"][idx]; H = t["hidden"][idx]
+im = int(np.argmax(x)); s = max(0, im-int(sys.argv[3]) if len(sys.argv)>3 else im-30)
+out=[]; prev=None; cnt=0
+for k in range(s, len(idx)):
+    mp = mario_pos(t["picture"][idx[k]])
+    key = (int(x[k]), ACT[a[k]] + ("*" if t["random"][idx[k]] else ""), (int(mp[0]), int(mp[1])) if mp else None)
+    if key==prev: cnt+=1
+    else:
+        if prev is not None: out.append(f"{prev[0]}:{prev[1]}@{prev[2]}x{cnt}")
+        prev=key; cnt=1
+out.append(f"{prev[0]}:{prev[1]}@{prev[2]}x{cnt}")
+print(f"ep {e}: n={len(idx)}, max x at local step {im}")
+print(" ".join(out[:int(sys.argv[4]) if len(sys.argv)>4 else 150]))
+# most common frozen state: picture + q
+from collections import Counter
+c = Counter(t["picture"][i].tobytes() for i in idx if L["same4"][i])
+if c:
+    key, n = c.most_common(1)[0]
+    i = next(i for i in idx if t["picture"][i].tobytes()==key and L["same4"][i])
+    print(f"most common frozen state ({n} decisions):"); print(show(t["picture"][i]))
+    qq = t["q"][i]; print(" ".join(f"{ACT[k]}:{qq[k]-qq.max():+.2f}" for k in range(12)))
+    print("active units:", [(int(h), round(float(t['hidden'][i,h]),1)) for h in np.flatnonzero(t['hidden'][i]>0.01)])
+EOF
+<python> work/a41.py 003 4 25 110
+#95 Bash: cat > work/s7_check.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+base = dict(np.load(sys.argv[2]))
+unit = int(sys.argv[3]); row = int(sys.argv[4]); delta = float(sys.argv[5])
+call = sys.argv[1]
+t, r = load(call); L = labels(t); S, valid = stacks(t)
+x = t["x_before"]; ep = t["episode"]; H = t["hidden"]
+q0, _ = run(base, S); a0 = q0.argmax(1)
+w = {k: v.copy() for k, v in base.items()}
+w["8.weight"][row, unit] += np.float32(delta)
+q1, _ = run(w, S); a1 = q1.argmax(1); ch = (a0!=a1) & valid
+print(f"call {call}: unit {unit} W8[{ACT[row]}] {delta:+.3f}: changed decisions {ch.sum()} of {valid.sum()}")
+import edits
+bs = H[:,edits.BB].sum(1)
+print("  by regime: silent", (ch&(bs<5)).sum(), " semi", (ch&(bs>=5)&(bs<=150)).sum(), " normal", (ch&(bs>150)).sum())
+print("  by Mario col:", np.bincount(L["mc"][ch & (L["mc"]>=0)], minlength=12))
+print("  old actions:", np.bincount(a0[ch], minlength=12))
+shown = 0
+seen = set()
+for i in np.flatnonzero(ch):
+    key = t["picture"][i].tobytes()
+    if key in seen: continue
+    seen.add(key)
+    if shown < 40:
+        print(f"    ep{ep[i]:2d} x={x[i]:5d} M@({L['mr'][i]},{L['mc'][i]}) {'G' if L['ground'][i] else 'a'} bs={bs[i]:5.1f} h={H[i,unit]:5.1f} {ACT[a0[i]]} -> {ACT[a1[i]]} (margin {q0[i,a0[i]]-q0[i,a1[i]]:.2f})")
+        shown += 1
+print("  unique changed pictures:", len(seen))
+EOF
+<python> work/s7_check.py 003 work/try4.npz 204 3 0.2; <python> work/s7_check.py 000 work/try4.npz 204 3 0.2 | head -12
+#96 Bash: tail -3 work/step4_out.txt && <python> work/report.py 004 && <python> work/a40.py 004 545 700 | grep -E "^ep ?(1|6|12|19|21) " | cut -c1-520
+#97 Bash: <python> work/a41.py 004 1 12 60
+#98 Bash: <python> work/s7_check.py 004 work/try4.npz 204 3 0.3 | head -8; cat > work/a42.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+import edits
+base = dict(np.load("work/try4.npz")); W8 = base["8.weight"]
+print("W8[:,185] =", " ".join(f"{ACT[a]}:{W8[a,185]:+.3f}" for a in range(12)))
+print("W8[:,204] =", " ".join(f"{ACT[a]}:{W8[a,204]:+.3f}" for a in range(12)))
+for call in ("004","000"):
+    t, r = load(call); L = labels(t); S, valid = stacks(t)
+    H = t["hidden"]; x = t["x_before"]; ep = t["episode"]; bs = H[:,edits.BB].sum(1)
+    q0, _ = run(base, S); a0 = q0.argmax(1)
+    w = {k: v.copy() for k, v in base.items()}; w["8.weight"][3, 204] += np.float32(0.3)
+    q1, _ = run(w, S); a1 = q1.argmax(1); ch = (a0!=a1) & valid
+    out = ch & (L["mc"]>=2)
+    print(f"call {call}: changed {ch.sum()}, of which Mario col >= 2: {out.sum()}  (normal regime {(out&(bs>150)).sum()}, semi {(out&(bs>=5)&(bs<=150)).sum()}, silent {(out&(bs<5)).sum()})")
+    print("   outside col 0-1: old action hist", np.bincount(a0[out], minlength=12), " by x/100:", " ".join(f"{i}:{c}" for i,c in enumerate(np.bincount(x[out]//100, minlength=33)) if c))
+    print("   unit 204 > 0.5 in normal regime:", ((H[:,204]>0.5)&(bs>150)).sum(), "of", (bs>150).sum())
+EOF
+<python> work/a42.py
+#99 Bash: <python> work/a40.py 004 1890 2060 | cut -c1-560
+#100 Bash: <python> work/a40.py 004 1700 1800 | cut -c1-430
+#101 Bash: cat > work/a43.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels; from spec import specific
+w = dict(np.load("work/try4.npz")); W8 = w["8.weight"]
+t, r = load("004"); L = labels(t)
+H = t["hidden"]; q = t["q"]; x = t["x_before"]; ep = t["episode"]; act = t["action"]
+A = [2,4,5,7,9]; NA=[0,1,3,6,8,10,11]
+mA = q[:,A].max(1) - q[:,NA].max(1)
+tg = (x>=1770)&(x<=1778)&(L["mr"]==9)&(L["dr"]>0)&np.isin(ep,[0,1,4,9])
+print("targets:", [(int(ep[i]), int(x[i]), ACT[act[i]], round(float(mA[i]),2)) for i in np.flatnonzero(tg)])
+print("                 " + " ".join(f"{a:>6s}" for a in ACT))
+for i in np.flatnonzero(tg):
+    print(f"ep{ep[i]:2d} x{x[i]:5d}   " + " ".join(f"{v:6.2f}" for v in q[i]-q[i].max()))
+order = specific(H, tg, top=14, label="[falling at row 9, x 1774]")
+pref = W8[A].mean(0) - W8[NA].mean(0)
+C = H*pref[None,:]
+for h in order: print(f"  unit {h:4d}: A-pref {pref[h]:+.3f} act {np.round(H[tg][:,h],1)}")
+print("largest positive contributions to A-preference in targets:")
+cm = C[tg].mean(0)
+for h in np.argsort(-cm)[:12]:
+    other = ~tg
+    print(f"  {h:4d}: A-pref {pref[h]:+.3f} act {np.round(H[tg][:,h],1)} contrib {cm[h]:+.2f} | elsewhere frac > half-min {(H[other][:,h] > 0.5*H[tg][:,h].min()).mean():.3f}")
+EOF
+<python> work/a43.py
+#102 Bash: sed -i 's/for call in ("003",):/for call in ("004",):/' work/a37.py && <python> work/a37.py 150 4 | head -12 && <python> work/a37.py 37 5 | head -12
+#103 Bash: cat > work/a44.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+import edits
+t, r = load("004"); L = labels(t)
+H = t["hidden"]; q = t["q"]; x = t["x_before"]; ep = t["episode"]; act = t["action"]; pic = t["picture"]; g = ~t["random"]
+bs = H[:,edits.BB].sum(1)
+A = [2,4,5,7,9]; NA=[0,1,3,6,8,10,11]
+mA = q[:,A].max(1) - q[:,NA].max(1)
+n = len(x); dr = L["dr"]
+# "about to land": in the air, moved down, and the cell two below Mario is solid (one empty cell between Mario and the ground)
+about = np.zeros(n, bool)
+for i in range(n):
+    r_, c_ = L["mr"][i], L["mc"][i]
+    if r_ < 0 or r_+2 > 12: continue
+    about[i] = L["air"][i] and dr[i] > 0 and pic[i, r_+1, c_] == 0 and pic[i, r_+2, c_] == 1
+cls = [("about to land (1 above ground, falling)", about), ("falling, higher up", (dr>0)&L["air"]&~about), ("just landed", (dr>0)&L["ground"]), ("ground stable", (dr==0)&L["ground"]), ("rising", dr<0), ("apex", (dr==0)&L["air"])]
+for u in (37, 150, 135, 415, 178):
+    print(f"unit {u}: class | n (normal regime) | frac h>3 | h quantiles 10/50/90 | A chosen frac | mean mA")
+    for name, m in cls:
+        mm = m & L["has_m"] & (bs>150)
+        a = H[mm][:,u]
+        print(f"   {name:40s} | {mm.sum():5d} | {(a>3).mean():.2f} | {np.quantile(a,.1):5.1f} {np.median(a):5.1f} {np.quantile(a,.9):5.1f} | {np.isin(act[mm&g],A).mean():.2f} | {mA[mm].mean():+.2f}")
+m = about & L["has_m"] & (bs>150)
+print("about-to-land states where A is the greedy choice:", (m & (mA>0)).sum(), "of", m.sum(), "; with unit 37 > 3:", (m&(mA>0)&(H[:,37]>3)).sum(), " margin quantiles there:", np.round(np.quantile(mA[m&(mA>0)],[.25,.5,.75,.9]),2))
+EOF
+<python> work/a44.py
+#104 Bash: cat > work/s8_check.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+base = dict(np.load("work/try4.npz"))
+call = sys.argv[1]; d37 = float(sys.argv[2]); d150 = float(sys.argv[3])
+t, r = load(call); L = labels(t); S, valid = stacks(t)
+x = t["x_before"]; ep = t["episode"]; H = t["hidden"]
+A = [2,4,5,7,9]; NA=[0,1,3,6,8,10,11]
+q0, _ = run(base, S); a0 = q0.argmax(1)
+w = {k: v.copy() for k, v in base.items()}
+for a in A:
+    w["8.weight"][a, 37] -= np.float32(d37); w["8.weight"][a, 150] -= np.float32(d150)
+q1, _ = run(w, S); a1 = q1.argmax(1); ch = (a0!=a1) & valid
+dr = L["dr"]
+cls = np.array(["rising" if dr[i]<0 else ("fall-air" if dr[i]>0 and L["air"][i] else ("landed" if dr[i]>0 else ("ground" if L["ground"][i] else "apex"))) for i in range(len(x))])
+print(f"call {call}: d37={d37} d150={d150}: changed {ch.sum()} of {valid.sum()}")
+from collections import Counter
+print("  by class:", dict(Counter(cls[ch])))
+print("  A -> nonA:", (ch & np.isin(a0,A) & ~np.isin(a1,A)).sum(), "  A -> other A:", (ch & np.isin(a0,A) & np.isin(a1,A)).sum(), "  nonA -> *:", (ch & ~np.isin(a0,A)).sum())
+for i in np.flatnonzero(ch):
+    if cls[i] in ("ground","landed","rising") or len(sys.argv)>4:
+        print(f"    ep{ep[i]:2d} x={x[i]:5d} M@({L['mr'][i]},{L['mc'][i]}) {cls[i]:8s} h37={H[i,37]:5.1f} h150={H[i,150]:5.1f} {ACT[a0[i]]} -> {ACT[a1[i]]} (old margin {q0[i,a0[i]]-q0[i,a1[i]]:.2f}; mA was {q0[i,A].max()-q0[i,NA].max():+.2f}) [ends {r['episodes'][ep[i]]['max_x']}]")
+EOF
+<python> work/s8_check.py 004 0.25 0.2
+#105 Bash: <python> work/s8_check.py 004 0.4 0.0 && <python> work/s8_check.py 000 0.4 0.0 | head -4
+#106 Bash: cat > work/s9_check.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+base = dict(np.load("work/try4.npz"))
+A = [2,4,5,7,9]; NA=[0,1,3,6,8,10,11]
+def apply(w, spec):
+    w = {k: v.copy() for k, v in w.items()}
+    for u, d in spec.items():
+        for a in A: w["8.weight"][a, u] -= np.float32(d)
+    return w
+def check(call, spec, show=("ground","landed","rising")):
+    t, r = load(call); L = labels(t); S, valid = stacks(t)
+    x = t["x_before"]; ep = t["episode"]; H = t["hidden"]
+    q0, _ = run(base, S); a0 = q0.argmax(1)
+    q1, _ = run(apply(base, spec), S); a1 = q1.argmax(1); ch = (a0!=a1) & valid
+    dr = L["dr"]
+    cls = np.array(["rising" if dr[i]<0 else ("fall-air" if dr[i]>0 and L["air"][i] else ("landed" if dr[i]>0 else ("ground" if L["ground"][i] else "apex"))) for i in range(len(x))])
+    from collections import Counter
+    print(f"call {call}: {spec}: changed {ch.sum()} of {valid.sum()}  by class: {dict(Counter(str(c) for c in cls[ch]))}")
+    for i in np.flatnonzero(ch):
+        if cls[i] in show:
+            print(f"    ep{ep[i]:2d} x={x[i]:5d} M@({L['mr'][i]},{L['mc'][i]}) {cls[i]:8s} " + " ".join(f"h{u}={H[i,u]:.1f}" for u in spec) + f" {ACT[a0[i]]} -> {ACT[a1[i]]} (mA was {q0[i,A].max()-q0[i,NA].max():+.2f}) [ends {r['episodes'][ep[i]]['max_x']}]")
+    return t, L, q0, q1, cls
+if __name__ == "__main__":
+    spec = {37: 0.2, 135: 0.15, 415: 0.15, 178: 0.05}
+    t, L, q0, q1, cls = check("004", spec)
+    # the target states
+    x = t["x_before"]; ep = t["episode"]
+    print("targets after edit (mA new):")
+    for e, lo, hi, row in ((0,1770,1778,9),(9,1770,1778,9),(20,276,284,9),(29,268,274,9)):
+        for i in np.flatnonzero((ep==e)&(x>=lo)&(x<=hi)&(L["mr"]==row)):
+            print(f"   ep{e} x={x[i]} mA old {q0[i,A].max()-q0[i,NA].max():+.2f} new {q1[i,A].max()-q1[i,NA].max():+.2f} -> {ACT[int(q1[i].argmax())]}")
+    # the landing states right after (row 10 at x 1780-1790, 285-295): keep A?
+    for e, lo, hi in ((0,1780,1790),(9,1780,1790),(1,1780,1790),(4,1780,1790),(2,272,284),(9,276,284),(10,276,284)):
+        for i in np.flatnonzero((ep==e)&(x>=lo)&(x<=hi)&(L["mr"]==10)):
+            print(f"   landing ep{e} x={x[i]} mA old {q0[i,A].max()-q0[i,NA].max():+.2f} new {q1[i,A].max()-q1[i,NA].max():+.2f} -> {ACT[int(q1[i].argmax())]}")
+EOF
+<python> work/s9_check.py
+#107 Bash: cat > work/s10_check.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from s9_check import *
+spec = {37: 0.2, 415: 0.3, 178: 0.05}
+t, L, q0, q1, cls = check("004", spec)
+x = t["x_before"]; ep = t["episode"]
+for e, lo, hi, row in ((0,1770,1778,9),(9,1770,1778,9),(20,276,284,9),(29,268,274,9)):
+    for i in np.flatnonzero((ep==e)&(x>=lo)&(x<=hi)&(L["mr"]==row)):
+        print(f"   target ep{e} x={x[i]} mA old {q0[i,A].max()-q0[i,NA].max():+.2f} new {q1[i,A].max()-q1[i,NA].max():+.2f} -> {ACT[int(q1[i].argmax())]}")
+for e, lo, hi in ((0,1780,1790),(9,1780,1790),(1,1780,1790),(4,1780,1790),(2,272,284),(9,276,284),(10,276,284)):
+    for i in np.flatnonzero((ep==e)&(x>=lo)&(x<=hi)&(L["mr"]==10)):
+        print(f"   landing ep{e} x={x[i]} mA old {q0[i,A].max()-q0[i,NA].max():+.2f} new {q1[i,A].max()-q1[i,NA].max():+.2f} -> {ACT[int(q1[i].argmax())]}")
+check("000", spec, show=())
+EOF
+<python> work/s10_check.py
+#108 Bash: cat > work/s11_check.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from s9_check import *
+spec = {37: 0.2, 178: 0.1}
+t, L, q0, q1, cls = check("004", spec)
+x = t["x_before"]; ep = t["episode"]
+for e, lo, hi, row in ((0,1770,1778,9),(9,1770,1778,9),(20,276,284,9),(29,268,274,9)):
+    for i in np.flatnonzero((ep==e)&(x>=lo)&(x<=hi)&(L["mr"]==row)):
+        print(f"   target ep{e} x={x[i]} mA old {q0[i,A].max()-q0[i,NA].max():+.2f} new {q1[i,A].max()-q1[i,NA].max():+.2f} -> {ACT[int(q1[i].argmax())]}")
+for e, lo, hi in ((0,1780,1790),(9,1780,1790),(1,1780,1790),(4,1780,1790),(2,272,284),(9,276,284),(10,276,284)):
+    for i in np.flatnonzero((ep==e)&(x>=lo)&(x<=hi)&(L["mr"]==10)):
+        print(f"   landing ep{e} x={x[i]} mA old {q0[i,A].max()-q0[i,NA].max():+.2f} new {q1[i,A].max()-q1[i,NA].max():+.2f} -> {ACT[int(q1[i].argmax())]}")
+check("000", spec, show=())
+EOF
+<python> work/s11_check.py
+#109 Bash: cat > work/make5.py << 'EOF'
+import numpy as np
+w0 = dict(np.load("base.npz"))
+w = {k: v.copy() for k, v in dict(np.load("work/try4.npz")).items()}
+A = [2, 4, 5, 7, 9]                      # the five actions that hold A
+for a in A:
+    w["8.weight"][a, 37] -= np.float32(0.2)     # unit 37: "one cell above the ground, falling"
+    w["8.weight"][a, 178] -= np.float32(0.1)    # unit 178: falling / landing just in front of an enemy
+np.savez("work/try5.npz", **w)
+print("changed entries vs base:", {k: int((w[k]!=w0[k]).sum()) for k in w0 if (w[k]!=w0[k]).any()})
+EOF
+<python> work/make5.py
+cat > work/why5.md << 'EOF'
+# Step 5 - release A just before landing in front of an enemy (units 37 and 178)
+
+Starts from step 4 (score 1756.1, 6 flags). Step 4 did what was predicted: in games 1, 6, 12 and 19 the hop towards
+pipe 2 now tops out on the pipe (right instead of left+A at row 8) and Mario jumps on from there; games 6 and 12 went
+on to the flag, deaths at x 675-702 dropped from 6 to 3.
+
+## The fatal decision
+A jump starts only when A goes from released to pressed while Mario stands on something. The network often presses A
+during the last decision of a fall; A is then still held when he lands, and the jump it asks for on the ground never
+starts. Two places where this kills in a repeatable way:
+* x 1774 (Koopa zone): every game that jumps at x 1727 comes down at row 9 at x 1774 and picks "A" there (margin +3.2
+  to +6.8 over the best action without A), lands at x 1784, asks for left+A+B (margin +6), nothing happens, and dies
+  at x 1793-1796 (games 0 and 9). Games 1 and 4 are in the identical state but a random action replaces the "A" at
+  x 1774; their A at x 1783 is then a real jump and they get through.
+* x 271-280 (first Goomba): games 20 and 29 press right+A(+B) while falling at row 9 (margin +2.5 / +0.2), cannot jump on
+  landing and walk into the Goomba. Games that pick "down" in that fall (11, 23) jump normally at x 278-282.
+
+## The units
+I looked for hidden units that are on in these falling states and almost nowhere else.
+* Unit 37: 16.8-17.4 at x 1774 and 9.2 before the first Goomba. Over the whole trace it is on (>3) in 27 % of the
+  "one cell above the ground and falling" states, 11 % of just-landed states, 5 % of other falling states and 2 % of
+  ground / rising states. Its job in the network is a value drop (all its output weights are negative).
+* Unit 178: 10-12 at x 1774, 14-16 before the first Goomba, 17 in the landing states there; on in about 1 % of all
+  other states. It currently makes A the least-bad action (A -0.23, others -0.3 to -0.64).
+
+## The edit
+`8.weight[a, 37]` -0.2 and `8.weight[a, 178]` -0.1 for the five actions that hold A (2, 4, 5, 7, 9). Ten numbers.
+
+## What I expect
+* Offline on the 10068 recorded decisions of step 4, 62 change, all from an A-action to a non-A action: 36 in falling
+  states, 11 at the apex, 9 on the ground, 5 rising, 1 just landed.
+* The targets: game 9 at x 1774 (margin +3.2 -> -1.3, "up"), game 20 at x 280 (+2.5 -> -0.9) and game 29 at x 271
+  (+0.2 -> -3.0) release A; the landing decisions right after still choose A with margins +3.3 to +12.8, so the jump
+  should now start. Game 0 at x 1774 (margin +6.8 -> +2.1) is not flipped; I did not push harder because unit 37 is also
+  on in a few ground states where a real jump starts (e.g. against pipe 4, margin 4.6 at activation 12.7).
+* Risk: the 9 ground decisions that lose a weak jump start (margins 0.04-1.7, e.g. x 889 at pipe 4, x 1090 before
+  pit 1) and 5 rising decisions at row 3 that release A near the top of a high jump.
+EOF
+echo ok
+#110 Bash [background]: <python> mario_tool.py step work/try5.npz --reasoning work/why5.md --tokens unknown > work/step5_out.txt 2>&1
+#111 Bash: cat > work/a45.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+import edits
+for call in ("004",):
+    t, r = load(call); L = labels(t)
+    H = t["hidden"]; bs = H[:,edits.BB].sum(1); mc = L["mc"]
+    for u in (204, 185, 457):
+        a = H[:,u]
+        print(f"unit {u}: by Mario column: n states | frac h>0.5 | mean h when on")
+        for c in range(0, 10):
+            m = mc==c
+            if m.sum()==0: continue
+            on = m & (a>0.5)
+            print(f"   col {c}: {m.sum():5d} | {on.sum()/m.sum():.2f} | {a[on].mean() if on.sum() else 0:.2f}   (silent: {(on&(bs<5)).sum()}, semi: {(on&(bs>=5)&(bs<=150)).sum()}, normal: {(on&(bs>150)).sum()})")
+EOF
+<python> work/a45.py
+#112 Bash: sleep 200; tail -2 work/step5_out.txt
+#113 Bash: cat > work/cmp.py << 'EOF'
+import sys, json
+a, b = sys.argv[1], sys.argv[2]
+ra = json.load(open(f"log/calls/{a}/result.json")); rb = json.load(open(f"log/calls/{b}/result.json"))
+print(f"call {a}: {ra['score']}  ->  call {b}: {rb['score']}")
+up = down = 0
+for ea, eb in zip(ra["episodes"], rb["episodes"]):
+    d = eb["max_x"] - ea["max_x"]
+    if d: print(f"  ep{ea['episode']:2d}: {ea['max_x']:4d} {ea['end'][:4]} -> {eb['max_x']:4d} {eb['end'][:4]}  ({d:+d})")
+    up += d > 0; down += d < 0
+print(f"  better {up}, worse {down}, same {30-up-down}")
+EOF
+<python> work/cmp.py 004 005 && <python> work/report.py 005
+#114 Bash: <python> work/a40.py 005 1290 1430 | cut -c1-520
+#115 Bash: <python> work/a40.py 005 1700 1800 | cut -c1-470 && <python> work/a41.py 005 10 20 70
+#116 Bash: cat > work/a46.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels; from spec import specific
+w = dict(np.load("work/try5.npz")); W8 = w["8.weight"]
+t, r = load("005"); L = labels(t)
+H = t["hidden"]; q = t["q"]; x = t["x_before"]; ep = t["episode"]; act = t["action"]; pic = t["picture"]
+m = (ep==10)&(x>=2200)&(x<=2230)&(L["mc"]==5)
+print("ep10 valley states (col 5):", m.sum())
+# group by (row, dr sign)
+from collections import defaultdict
+groups = defaultdict(list)
+for i in np.flatnonzero(m): groups[(int(L["mr"][i]), int(np.sign(L["dr"][i])), bool(L["ground"][i]))].append(i)
+print("row dr ground | n | greedy action hist | mean Q rel: " + " ".join(ACT))
+for k in sorted(groups):
+    ii = np.array(groups[k]); qq = q[ii]; rel = (qq - qq.max(1, keepdims=True)).mean(0)
+    print(f"{k} | {len(ii):3d} | {np.bincount(qq.argmax(1), minlength=12)} | " + " ".join(f"{v:+.2f}" for v in rel))
+i0 = groups[(8,-1,False)][0] if (8,-1,False) in groups else None
+if i0 is not None:
+    print(show_seq([pic[i0-1], pic[i0], pic[i0+1], pic[i0+2]]))
+EOF
+<python> work/a46.py
+#117 Bash: cat > work/probe9.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from probe import scene
+w5 = dict(np.load("work/try5.npz"))
+def ed(beta):
+    w = {k: v.copy() for k, v in w5.items()}; w["8.weight"][3, 487] += np.float32(beta); return w
+def pipe(c0, h): return [(rr, cc, 1) for cc in (c0, c0+1) if cc < 16 for rr in range(11-h, 11)]
+def valley():   # left staircase cols 1-4 (heights 1-4), valley cols 5-6, right staircase cols 7-10 (heights 4..1)
+    ex = []
+    for k, c in enumerate((1,2,3,4)):
+        for rr in range(10-k, 11): ex.append((rr, c, 1))
+    for k, c in enumerate((7,8,9,10)):
+        for rr in range(7+k, 11): ex.append((rr, c, 1))
+    return ex
+def rep(name, sc, betas=(0.0, 0.06, 0.1)):
+    out = []
+    for b in betas:
+        q, h = run(ed(b), np.stack([sc])); q = q[0]; o = np.argsort(-q)
+        out.append(f"{ACT[o[0]]:6s}(+{q[o[0]]-q[o[1]]:.2f} over {ACT[o[1]]})")
+    q, h = run(w5, np.stack([sc]))
+    print(f"  {name:36s} h487={h[0,487]:5.1f} n_act={(h[0]>0.01).sum():2d} | " + " | ".join(out))
+for cw in (7, 6):
+    c = cw-1; ob = pipe(cw, 4)
+    print(f"pipe h=4 at col {cw}; Mario stuck at col {c}.   columns: beta = 0, 0.06, 0.1")
+    rep("frozen adjacent", scene([(10,c)]*4, extra=ob))
+    rep("just moved left (1 frame)", scene([(10,c)]*3+[(10,c-1)], extra=ob))
+    rep("moved left (2 frames)", scene([(10,c)]*2+[(10,c-1)]*2, extra=ob))
+    rep("moved left (3 frames)", scene([(10,c)]+[(10,c-1)]*3, extra=ob))
+    rep("static one cell left (d=2)", scene([(10,c-1)]*4, extra=ob))
+    rep("arrive adjacent from left (1 frame)", scene([(10,c-1)]*3+[(10,c)], extra=ob))
+    rep("arrive adjacent (2 frames)", scene([(10,c-1)]*2+[(10,c)]*2, extra=ob))
+    rep("arrive adjacent (3 frames)", scene([(10,c-1)]+[(10,c)]*3, extra=ob))
+    rep("rising beside (10,10,10,9)", scene([(10,c)]*3+[(9,c)], extra=ob))
+    rep("rising beside (10,10,9,8)", scene([(10,c)]*2+[(9,c),(8,c)], extra=ob))
+    rep("rising beside (10,9,8,7)", scene([(10,c),(9,c),(8,c),(7,c)], extra=ob))
+    rep("rising beside (9,8,7,6)", scene([(9,c),(8,c),(7,c),(6,c)], extra=ob))
+print("valley (stairs both sides), Mario at col 5 (left cell) / col 6 (right cell, adjacent to right wall)")
+ob = valley()
+rep("frozen at col 5", scene([(10,5)]*4, extra=ob))
+rep("moving right 5->6 (1 frame)", scene([(10,5)]*3+[(10,6)], extra=ob))
+rep("moving right 5->6 (2 frames)", scene([(10,5)]*2+[(10,6)]*2, extra=ob))
+rep("frozen at col 6", scene([(10,6)]*4, extra=ob))
+rep("moved left 6->5 (1 frame)", scene([(10,6)]*3+[(10,5)], extra=ob))
+rep("rising at col 6 (10,10,10,9)", scene([(10,6)]*3+[(9,6)], extra=ob))
+rep("rising at col 6 (10,10,9,8)", scene([(10,6)]*2+[(9,6),(8,6)], extra=ob))
+rep("rising at col 6 (10,9,8,7)", scene([(10,6),(9,6),(8,6),(7,6)], extra=ob))
+rep("rising at col 6 (9,8,7,6)", scene([(9,6),(8,6),(7,6),(6,6)], extra=ob))
+rep("rising at col 5 (10,10,10,9)", scene([(10,5)]*3+[(9,5)], extra=ob))
+rep("rising at col 5 (10,10,9,8)", scene([(10,5)]*2+[(9,5),(8,5)], extra=ob))
+EOF
+<python> work/probe9.py
+#118 Bash: <python> work/a40.py 005 540 705 | grep -E "^ep ?(7|13|23|14|18|28) " | cut -c1-700
+#119 Bash: cat > work/a47.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels; from spec import specific
+w = dict(np.load("work/try5.npz")); W8 = w["8.weight"]
+t, r = load("005"); L = labels(t)
+H = t["hidden"]; q = t["q"]; x = t["x_before"]; ep = t["episode"]; act = t["action"]
+A = [2,4,5,7,9]; NA=[0,1,3,6,8,10,11]
+mA = q[:,A].max(1) - q[:,NA].max(1)
+# all first-pass "falling at row 9, one above ground" states at x 640..700
+first = np.zeros(len(x), bool)
+for e in range(30):
+    mx = -1
+    for i in np.flatnonzero(ep==e):
+        if x[i] > mx: first[i] = True; mx = x[i]
+zone = first & (x>=640) & (x<=700) & (L["mr"]==9) & (L["dr"]>0) & L["air"]
+print("falling at row 9, x 640-700 (first pass): ep, x, action, mA, h37, h178, h150, h135, h415, h257, ends")
+for i in np.flatnonzero(zone):
+    print(f"   ep{ep[i]:2d} x={x[i]} {ACT[act[i]]:6s}{'*' if t['random'][i] else ' '} mA={mA[i]:+.2f}  h37={H[i,37]:5.1f} h178={H[i,178]:5.1f} h150={H[i,150]:5.1f} h135={H[i,135]:5.1f} h415={H[i,415]:5.1f} h257={H[i,257]:5.1f}  [{r['episodes'][ep[i]]['max_x']}]")
+tg = zone & (mA > 0)
+if tg.sum():
+    order = specific(H, tg, top=10, label="[falling at row 9 after pipe 2 with A preferred]")
+    pref = W8[A].mean(0) - W8[NA].mean(0)
+    for h in order: print(f"  unit {h:4d}: A-pref {pref[h]:+.3f} act {np.round(H[tg][:,h],1)}")
+EOF
+<python> work/a47.py
+#120 Bash: for c in 005 000; do <python> work/s7_check.py $c work/try5.npz 487 3 0.03 | head -5; done; <python> work/s7_check.py 005 work/try5.npz 204 3 0.25 | head -5
+#121 Bash: cat > work/s12_check.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+base = dict(np.load("work/try5.npz"))
+A = [2,4,5,7,9]; NA=[0,1,3,6,8,10,11]
+spec = eval(sys.argv[2]); call = sys.argv[1]
+w = {k: v.copy() for k, v in base.items()}
+for u, d in spec.items():
+    for a in A: w["8.weight"][a, u] -= np.float32(d)
+t, r = load(call); L = labels(t); S, valid = stacks(t)
+x = t["x_before"]; ep = t["episode"]; H = t["hidden"]
+q0, _ = run(base, S); a0 = q0.argmax(1); q1, _ = run(w, S); a1 = q1.argmax(1); ch = (a0!=a1) & valid
+dr = L["dr"]
+cls = np.array(["rising" if dr[i]<0 else ("fall-air" if dr[i]>0 and L["air"][i] else ("landed" if dr[i]>0 else ("ground" if L["ground"][i] else "apex"))) for i in range(len(x))])
+from collections import Counter
+print(f"call {call}: extra {spec}: changed {ch.sum()} of {valid.sum()}  by class: {dict(Counter(str(c) for c in cls[ch]))}")
+for i in np.flatnonzero(ch):
+    if cls[i] in ("ground","landed","rising"):
+        print(f"    ep{ep[i]:2d} x={x[i]:5d} M@({L['mr'][i]},{L['mc'][i]}) {cls[i]:8s} " + " ".join(f"h{u}={H[i,u]:.1f}" for u in spec) + f" {ACT[a0[i]]} -> {ACT[a1[i]]} (mA was {q0[i,A].max()-q0[i,NA].max():+.2f}) [ends {r['episodes'][ep[i]]['max_x']}]")
+print("x 1765-1790 states at rows 9-10 (falling / landing) in the Koopa zone:")
+for i in np.flatnonzero((x>=1765)&(x<=1792)&(L["mr"]>=9)&(L["mr"]<=10)&np.isin(ep,[0,1,25])):
+    print(f"   ep{ep[i]} x={x[i]} row {L['mr'][i]} {cls[i]:8s} mA old {q0[i,A].max()-q0[i,NA].max():+.2f} new {q1[i,A].max()-q1[i,NA].max():+.2f} -> {ACT[int(q1[i].argmax())]}  (h37={H[i,37]:.1f})")
+EOF
+<python> work/s12_check.py 005 "{37: 0.15}"
+#122 Bash: cat > work/make6.py << 'EOF'
+import numpy as np
+w0 = dict(np.load("base.npz"))
+w = {k: v.copy() for k, v in dict(np.load("work/try5.npz")).items()}
+for a in [2, 4, 5, 7, 9]:
+    w["8.weight"][a, 37] -= np.float32(0.15)       # total -0.35 on the A-actions for unit 37
+np.savez("work/try6.npz", **w)
+print("changed entries vs base:", {k: int((w[k]!=w0[k]).sum()) for k in w0 if (w[k]!=w0[k]).any()})
+print("W8[A-actions,37] base:", w0["8.weight"][[2,4,5,7,9],37], "now:", w["8.weight"][[2,4,5,7,9],37])
+EOF
+<python> work/make6.py
+cat > work/why6.md << 'EOF'
+# Step 6 - unit 37 a little stronger: release A in the fall at x 1774 (Koopa zone)
+
+Starts from step 5 (score 1801.7, 7 flags).
+
+## What step 5 showed
+* The two first-Goomba targets behaved as predicted: games 20 and 29 now release A in the fall at x 271-280, jump on
+  landing, and get past (314 -> 2734 and 297 -> flag). Landings with A already held fell from 40 % to 28 %.
+* The edit changed 62 decisions spread over the level, so most games diverged from step 4 somewhere, and after a
+  divergence the fixed random actions hit different situations: 8 games went further, 12 less far. Example: the three
+  new deaths in pit 2 (games 21, 22, 27) are all a random action forcing an early jump or cutting the jump, not a
+  braking decision. So the total (+46) says little; the local checks are what I trust.
+* Not fixed, as predicted: the fall at x 1774. In step 5 games 0, 1 and 25 take the jump at x 1727, come down at row 9
+  at x 1768-1775 and prefer A there (margin now +1.3 / +2.1, was +6.8), land with A held and ask for left+A+B / A on
+  the ground, which cannot start a jump. Games 0 and 25 die at x 1792-1795; game 1 is saved by a random action that
+  happens to replace the A at x 1774, jumps on landing, and reaches the flag. Same state, opposite fate: the A in the
+  fall is the fatal decision.
+
+## The edit
+`8.weight[a, 37]` a further -0.15 for the five A-actions (2, 4, 5, 7, 9); in total -0.35 against the baseline.
+Unit 37 is at 17.4-17.8 in these falling states, so this takes another 2.6 off the A-actions there.
+
+## What I expect
+* Offline on the 8352 recorded decisions of step 5, 30 change (all A-action -> non-A): 20 in falling states, 2 at the
+  apex, 2 just landed, 3 on the ground, 3 rising; the eight non-falling ones had margins of 0.00-0.91.
+* The three target states flip to "up" (margins +1.3 -> -1.4, +2.1 -> -0.5 twice). The landing decisions right after
+  still prefer A (+2.2 to +3.7), so with A released in the fall the jump over the Koopa should start, as it does for
+  game 1.
+* Cost: at x 883-887 before pipe 4 (games 19, 25) a jump start with margin 0.9 is delayed by one decision.
+EOF
+echo ok
+#123 Bash [background]: <python> mario_tool.py step work/try6.npz --reasoning work/why6.md --tokens unknown > work/step6_out.txt 2>&1
+#124 Bash: sleep 270; tail -2 work/step6_out.txt
+#125 Bash: <python> work/cmp.py 005 006 && <python> work/report.py 006 && <python> work/a40.py 006 1720 1810 | grep -E "1727:R\+A@10|1726:R\+A@10|1728:R\+A@10" | cut -c1-330
+#126 Bash: cat > work/diverge.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+a, b = sys.argv[1], sys.argv[2]; eps = [int(e) for e in sys.argv[3].split(",")]
+ta, ra = load(a); tb, rb = load(b)
+La = labels(ta); Lb = labels(tb)
+A = [2,4,5,7,9]; NA=[0,1,3,6,8,10,11]
+for e in eps:
+    ia = np.flatnonzero(ta["episode"]==e); ib = np.flatnonzero(tb["episode"]==e)
+    n = min(len(ia), len(ib)); k = 0
+    while k < n and ta["action"][ia[k]] == tb["action"][ib[k]] and ta["x_before"][ia[k]] == tb["x_before"][ib[k]]: k += 1
+    if k >= n: print(f"ep{e}: identical for {n} decisions"); continue
+    i, j = ia[k], ib[k]
+    qa = ta["q"][i]; qb = tb["q"][j]
+    print(f"ep{e}: first difference at decision {k}, x={ta['x_before'][i]}, Mario row {La['mr'][i]} dr={La['dr'][i]:+d} {'ground' if La['ground'][i] else 'air'}: {a}: {ACT[ta['action'][i]]}{'*' if ta['random'][i] else ''} (mA {qa[A].max()-qa[NA].max():+.2f}) -> {b}: {ACT[tb['action'][j]]}{'*' if tb['random'][j] else ''} (mA {qb[A].max()-qb[NA].max():+.2f}); h37={ta['hidden'][i,37]:.1f}   [{ra['episodes'][e]['max_x']} -> {rb['episodes'][e]['max_x']}]")
+    s = lambda t, L, idx: " ".join(f"{t['x_before'][m]}:{ACT[t['action'][m]]}{'*' if t['random'][m] else ''}@{L['mr'][m]}" for m in idx)
+    print(f"     {a}: {s(ta, La, ia[max(0,k-3):k+10])}")
+    print(f"     {b}: {s(tb, Lb, ib[max(0,k-3):k+10])}")
+EOF
+<python> work/diverge.py 005 006 12,19,22,10,11,15,20,6
+#127 Bash: <python> work/a40.py 006 1290 1430 | grep -E "\[14(10|11|24|26) " | cut -c1-520; <python> work/a40.py 006 1040 1150 | grep -E "\[11(35|49) " | cut -c1-520
+#128 Bash: <python> work/a41.py 006 28 14 45
+#129 Bash: cat > work/make_t1.py << 'EOF'
+import numpy as np
+w = {k: v.copy() for k, v in dict(np.load("work/try6.npz")).items()}
+w["8.weight"][3, 204] += np.float32(0.25)     # unit 204 (Mario at the far left of the screen, nothing else active) -> right+B
+np.savez("work/trial1.npz", **w)
+print(w["8.weight"][:, 204])
+EOF
+<python> work/make_t1.py && <python> work/s7_check.py 006 work/try6.npz 204 3 0.25 | head -6
+#130 Bash [background]: <python> mario_tool.py score work/trial1.npz > work/trial1_out.txt 2>&1
+#131 Bash: <python> work/a40.py 006 590 705 | grep -E "^ep ?(7|22|14|13|12) " | cut -c1-640
+#132 Bash: <python> work/s7_check.py 006 work/try6.npz 289 4 -0.05 | head -40
+#133 Bash: sleep 240; tail -2 work/trial1_out.txt
+#134 Bash: <python> work/cmp.py 006 007 && <python> work/report.py 007 && <python> work/diverge.py 006 007 28,3,9,10,12,17 2>&1 | cut -c1-420
+#135 Bash: <python> work/a41.py 007 25 30 75 && <python> work/a41.py 007 10 10 40 | tail -18
+#136 Bash: <python> work/s7_check.py 007 work/trial1.npz 487 3 0.03 | head -30 && cat > work/make_t2.py << 'EOF'
+import numpy as np
+w = {k: v.copy() for k, v in dict(np.load("work/trial1.npz")).items()}
+w["8.weight"][3, 487] += np.float32(0.03)
+np.savez("work/trial2.npz", **w)
+print(w["8.weight"][:, 487])
+EOF
+<python> work/make_t2.py
+#137 Bash: cat > work/a48.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+import edits
+base = dict(np.load("work/trial1.npz"))
+t, r = load("007"); L = labels(t); S, valid = stacks(t)
+x = t["x_before"]; ep = t["episode"]; H = t["hidden"]; bs = H[:,edits.BB].sum(1)
+q0, _ = run(base, S); a0 = q0.argmax(1)
+w = {k: v.copy() for k, v in base.items()}; w["8.weight"][3, 487] += np.float32(0.03)
+q1, _ = run(w, S); a1 = q1.argmax(1); ch = (a0!=a1) & valid
+def summarize(m, name):
+    seen = {}
+    for i in np.flatnonzero(m): seen.setdefault(t["picture"][i].tobytes(), []).append(i)
+    print(f"{name}: {m.sum()} decisions, {len(seen)} distinct pictures")
+    for key, ii in sorted(seen.items(), key=lambda kv: -len(kv[1]))[:14]:
+        i = ii[0]
+        act_units = [(int(h), round(float(H[i,h]),1)) for h in np.flatnonzero(H[i]>0.3)][:8]
+        print(f"   n={len(ii):4d} ep{ep[i]:2d} x={x[i]} M@({L['mr'][i]},{L['mc'][i]}) {'G' if L['ground'][i] else 'a'} same4={int(L['same4'][i])} {ACT[a0[i]]}->{ACT[a1[i]]} margin {q0[i,a0[i]]-q0[i,a1[i]]:.2f} | units {act_units}")
+summarize(ch & (x<1000), "changed at pipes (x<1000)")
+summarize(ch & (x>=2190) & (x<=2235), "changed in the valley (x 2190-2235)")
+summarize(ch & (x>=2236), "changed later (x>2235)")
+EOF
+<python> work/a48.py
+#138 Bash: sed -e 's/w\["8.weight"\]\[3, 487\] += np.float32(0.03)/w["8.weight"][4, 487] += np.float32(0.045)/' work/a48.py > work/a49.py && <python> work/a49.py
+#139 Bash: cat > work/make_t2.py << 'EOF'
+import numpy as np
+w = {k: v.copy() for k, v in dict(np.load("work/trial1.npz")).items()}
+w["8.weight"][4, 487] += np.float32(0.045)     # unit 487 high (boxed-in Mario, e.g. the valley between the stairs) -> right+A+B
+np.savez("work/trial2.npz", **w)
+w0 = dict(np.load("base.npz"))
+print("changed entries vs base:", int((w["8.weight"]!=w0["8.weight"]).sum()), " W8[:,487] =", np.round(w["8.weight"][:, 487],3))
+EOF
+<python> work/make_t2.py
+#140 Bash [background]: <python> mario_tool.py score work/trial2.npz > work/trial2_out.txt 2>&1
+#141 Bash: sleep 285; tail -2 work/trial2_out.txt
+#142 Bash: <python> work/cmp.py 007 008 && <python> work/report.py 008 && <python> work/diverge.py 007 008 3,19,21,25,6,11,15,23,0,10 2>&1 | grep "first difference" | cut -c1-330
+#143 Bash: <python> work/diverge.py 007 008 2,24,28,4 2>&1 | cut -c1-900; <python> work/a3.py 008 24 6 | tail -16
+#144 Bash: <python> work/a40.py 008 2380 2500 | cut -c1-560
+#145 Bash: <python> work/a41.py 008 10 6 90 | head -30
+#146 Bash: cat > work/a50.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+for call in sys.argv[1:]:
+    t, r = load(call); L = labels(t)
+    x = t["x_before"]; ep = t["episode"]; act = t["action"]
+    print(f"call {call}: episodes with Mario at screen column 0-1 after x>300 (decisions there, x range, what happened)")
+    for e in range(30):
+        m = (ep==e)&(L["mc"]<=1)&(L["mc"]>=0)&(x>300)
+        if m.sum() >= 3:
+            idx = np.flatnonzero(m)
+            last = np.flatnonzero(ep==e)[-1]
+            print(f"   ep{e:2d}: {m.sum():4d} decisions at col 0-1, x {x[idx].min()}-{x[idx].max()}, actions {np.bincount(act[idx], minlength=12)}, episode end {r['episodes'][e]['max_x']} {r['episodes'][e]['end']}, final x {x[last]}")
+EOF
+<python> work/a50.py 006 007 008
+#147 Bash: cat > work/why7.md << 'EOF'
+# Step 7 - two traps of the "silent" states: the left screen edge (unit 204) and the valley between the stairs (unit 487)
+
+Starts from step 6. Step 6 scored 1700.7 (step 5: 1801.7), but its target did what was predicted: games 0 and 25 now
+release A in the fall at x 1774, jump on landing and both reach the flag. The lower total comes from games that
+diverged elsewhere (first differences at x 409-419: A released in the fall towards pipe 1, which then lets Mario clear
+pipe 1 directly) and then met the fixed random actions in other situations. A total over 30 games moves by more than
+100 from such divergences alone, so I judge edits by what happens at the decisions they were made for.
+
+## The traps
+When Mario stops advancing the hidden layer goes almost silent and the 12 Q values lie within a few tenths; one or two
+left-over units then decide, and some of these states never change again. Games lost this way so far: baseline 2 of 30,
+step 3: 2, step 4: 2, step 5: 1, step 6: 1. Two kinds repeat:
+1. Left screen edge. After a failed attempt at the stairs (x 2354-2370) or at the last pipe, Mario drifts left with
+   left+A+B until he stands at screen column 0-3; there the only active unit is 204 (2.5-4.4) and the choice is "A" or
+   "no button" for ever (x 2286 in steps 3, 4 and 6: the identical picture each time; x 2811 baseline; x 2829 step 4).
+   Unit 204 is on in 98 % of all column-0 states and 75 % of column-1/2 states. Its output weights favour left / idle
+   (left +0.107, no button +0.096) and are lowest for right+B (-0.067).
+2. The valley between the two staircases at x 2208-2239 (2 cells wide, 4-high walls). Mario stands in its left cell
+   with only unit 487 active (12.2-14.9) and left+A+B ahead by 0.01-0.3, or hops there with left+A+B on the way up and
+   never reaches the top of the right wall (baseline game 17, step 5 game 10).
+
+## The edits
+* `8.weight[3, 204]` (right+B) -0.067 -> +0.183. In the edge states right+B then leads by 0.2-0.6: Mario walks back
+  to the right with A released and gets a fresh attempt.
+* `8.weight[4, 487]` (right+A+B) -0.181 -> -0.136. In all valley states (standing in either cell, and rising at rows 9,
+  8, 7) right+A+B then leads by 0.1-0.3: walk to the right wall, and once A has been released by a random action,
+  jump and hold A all the way up. Unit 487 is 6-10 in most blocked states at pipes, where right+A+B is behind by
+  about 0.6, so the back-off there is mostly left alone.
+
+## What I measured before logging this (two trial calls)
+* Trial with the unit 204 edit only (call 007, score 2065.6, 9 flags): game 11 spent 376 decisions at column 0-1 near
+  the last pipe, choosing right+B, came back and reached the flag. But 4 games ended in the valley (x 2226-2229, time
+  limit) - with more games now getting that far, the valley became the main loss.
+* Trial with both edits (call 008, score 1913.9, 9 flags) = this step's network: no game ends in the valley any more;
+  the three that enter it in both trials get out (2229 -> 2466, 2227 -> 2466, 2227 -> 2761). Offline, the unit 487 edit
+  changes 6544 valley decisions of the trial-007 trace to right+A+B and 18 decisions before x 1000.
+* Cost seen: unit 487 is weakly on (about 2) in the first decisions of a game, where right and right+A+B are 0.05
+  apart, so several games now start with a jump and diverge from the first second on. I see no systematic harm in
+  that, but it reshuffles which games meet which random action (the total fell from 2065.6 to 1913.9 while the
+  targeted games improved).
+
+## What I expect
+Score 1913.9 on the 30 test games (already measured). On other games: time-limit losses at the left edge and in the
+valley should mostly disappear; what remains is one loop on the final staircase (game 10, x 2978) that I have not
+solved.
+EOF
+<python> mario_tool.py step work/trial2.npz --reasoning work/why7.md --tokens unknown > work/step7_out.txt 2>&1; tail -2 work/step7_out.txt
+#148 Bash: cat > work/a51.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+call = sys.argv[1]; x0, x1 = int(sys.argv[2]), int(sys.argv[3])
+t, r = load(call); L = labels(t)
+x = t["x_before"]; ep = t["episode"]; act = t["action"]; H = t["hidden"]; q = t["q"]
+zone = (x>=x0)&(x<=x1)
+print(f"call {call}: decisions spent at x {x0}-{x1} per episode:", " ".join(f"{e}:{int((zone&(ep==e)).sum())}" for e in range(30) if (zone&(ep==e)).sum()>0))
+from collections import Counter
+c = Counter()
+first = {}
+for i in np.flatnonzero(zone & L["same4"]):
+    k = t["picture"][i].tobytes(); c[k] += 1; first.setdefault(k, i)
+print("most common frozen pictures there:")
+for k, n in c.most_common(6):
+    i = first[k]; qq = q[i]; o = np.argsort(-qq)
+    print(f"  n={n:4d} (first: ep{ep[i]} x={x[i]}) M@({L['mr'][i]},{L['mc'][i]}) top: " + ", ".join(f"{ACT[a]} {qq[a]-qq.max():+.2f}" for a in o[:5]) + f" | units {[(int(h), round(float(H[i,h]),1)) for h in np.flatnonzero(H[i]>0.3)][:6]}")
+    print("      " + show(t["picture"][i]).split("\n")[10] + "   (row 10)   " + show(t["picture"][i]).split("\n")[9] + "   (row 9)")
+EOF
+<python> work/a51.py 009 860 900 && <python> work/a51.py 009 700 724
+#149 Bash: sed -e 's/load("003")/load(sys.argv[1])/' work/a38.py > work/a38b.py && <python> work/a38b.py 009 | cut -c1-400
+#150 Bash: cat > work/a52.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels; from spec import specific
+w = dict(np.load("work/trial2.npz")); W8 = w["8.weight"]
+t, r = load("009"); L = labels(t)
+H = t["hidden"]; q = t["q"]; x = t["x_before"]; ep = t["episode"]; act = t["action"]
+A = [2,4,5,7,9]; NA=[0,1,3,6,8,10,11]
+mA = q[:,A].max(1) - q[:,NA].max(1)
+first = np.zeros(len(x), bool)
+for e in range(30):
+    mx = -1
+    for i in np.flatnonzero(ep==e):
+        if x[i] > mx: first[i] = True; mx = x[i]
+zone = first & (x>=822) & (x<=860) & (L["mr"]==9) & (L["dr"]>0) & L["air"]
+bad = zone & (mA>0); good = zone & (mA<=0)
+print("bad:", [(int(ep[i]),int(x[i]),round(float(mA[i]),2)) for i in np.flatnonzero(bad)])
+print("good:", [(int(ep[i]),int(x[i]),round(float(mA[i]),2)) for i in np.flatnonzero(good)])
+pref = W8[A].mean(0) - W8[NA].mean(0)
+order = specific(H, zone, top=10, label="[falling at row 9 before pipe 4, all]")
+for h in order: print(f"  unit {h:4d}: A-pref {pref[h]:+.3f} | bad {np.round(H[bad][:,h],1)} | good {np.round(H[good][:,h],1)}")
+# units whose activation differs most between bad and good
+d = H[bad].mean(0) - H[good].mean(0)
+print("units higher in bad than good:")
+for h in np.argsort(-d)[:10]: print(f"  unit {h:4d}: A-pref {pref[h]:+.3f} | bad {np.round(H[bad][:,h],1)} | good {np.round(H[good][:,h],1)} | overall frac>3: {(H[:,h]>3).mean():.3f}")
+print("contribution to A-preference, bad minus good:")
+C = H*pref[None,:]; dc = C[bad].mean(0) - C[good].mean(0)
+for h in np.argsort(-dc)[:10]: print(f"  unit {h:4d}: A-pref {pref[h]:+.3f} | contrib bad {C[bad][:,h].mean():+.2f} good {C[good][:,h].mean():+.2f} | act bad {np.round(H[bad][:,h],1)} good {np.round(H[good][:,h],1)}")
+EOF
+<python> work/a52.py
+#151 Bash: sed -i 's/for call in ("004",):/for call in ("009",):/' work/a37.py && <python> work/a37.py 35 5 | head -12 && cat > work/s13_check.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels
+base = dict(np.load("work/trial2.npz"))
+A = [2,4,5,7,9]; NA=[0,1,3,6,8,10,11]
+spec = eval(sys.argv[2]); call = sys.argv[1]
+w = {k: v.copy() for k, v in base.items()}
+for u, d in spec.items():
+    for a in A: w["8.weight"][a, u] -= np.float32(d)
+t, r = load(call); L = labels(t); S, valid = stacks(t)
+x = t["x_before"]; ep = t["episode"]; H = t["hidden"]
+q0, _ = run(base, S); a0 = q0.argmax(1); q1, _ = run(w, S); a1 = q1.argmax(1); ch = (a0!=a1) & valid
+dr = L["dr"]
+cls = np.array(["rising" if dr[i]<0 else ("fall-air" if dr[i]>0 and L["air"][i] else ("landed" if dr[i]>0 else ("ground" if L["ground"][i] else "apex"))) for i in range(len(x))])
+from collections import Counter
+print(f"call {call}: extra {spec}: changed {ch.sum()} of {valid.sum()}  by class: {dict(Counter(str(c) for c in cls[ch]))}")
+for i in np.flatnonzero(ch):
+    if cls[i] in ("ground","landed","rising") or len(sys.argv) > 3:
+        print(f"    ep{ep[i]:2d} x={x[i]:5d} M@({L['mr'][i]},{L['mc'][i]}) {cls[i]:8s} " + " ".join(f"h{u}={H[i,u]:.1f}" for u in spec) + f" {ACT[a0[i]]} -> {ACT[a1[i]]} (mA was {q0[i,A].max()-q0[i,NA].max():+.2f}) [ends {r['episodes'][ep[i]]['max_x']}]")
+EOF
+<python> work/s13_check.py 009 "{35: 0.12}"
+#152 Bash: cat > work/a53.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels; from spec import specific
+w = dict(np.load("work/trial2.npz")); W8 = w["8.weight"]
+t, r = load("009"); L = labels(t)
+H = t["hidden"]; q = t["q"]; x = t["x_before"]; ep = t["episode"]; act = t["action"]; pic = t["picture"]
+A = [2,4,5,7,9]; NA=[0,1,3,6,8,10,11]
+mA = q[:,A].max(1) - q[:,NA].max(1)
+n = len(x)
+# rising right beside a wall: Mario moved up, and the cell to his right at his row or the row below is solid, and the wall continues above him
+tg = np.zeros(n, bool)
+for i in range(n):
+    r_, c_ = L["mr"][i], L["mc"][i]
+    if r_ < 2 or c_ < 0 or c_+1 > 15: continue
+    if L["dr"][i] < 0 and pic[i, r_, c_+1] == 1 and pic[i, r_-1, c_+1] == 1:
+        tg[i] = True
+print("rising with a wall directly to the right that continues above Mario:", tg.sum(), " by x/100:", " ".join(f"{k}:{c}" for k,c in enumerate(np.bincount(x[tg]//100, minlength=33)) if c))
+print("  greedy A fraction:", (mA[tg]>0).mean(), " mA quantiles:", np.round(np.quantile(mA[tg],[.1,.25,.5,.75,.9]),2), " by Mario col:", np.bincount(L["mc"][tg], minlength=10))
+import edits
+bs = H[:,edits.BB].sum(1)
+print("  regime: silent", (tg&(bs<5)).sum(), "semi", (tg&(bs>=5)&(bs<=150)).sum(), "normal", (tg&(bs>150)).sum())
+bad = tg & (mA<=0)
+print("  A not preferred in", bad.sum(), "of them; actions chosen there:", np.bincount(act[bad], minlength=12))
+other = ~tg
+mean_t = H[tg].mean(0); frac_t = (H[tg]>1).mean(0); frac_o = (H[other]>1).mean(0)
+score = frac_t - frac_o
+pref = W8[A].mean(0) - W8[NA].mean(0)
+print("unit | frac>1 in target, elsewhere | mean act target | A-pref | frac>1 among target with A not preferred")
+for h in np.argsort(-score)[:16]:
+    print(f"{h:4d} | {frac_t[h]:.2f} {frac_o[h]:.3f} | {mean_t[h]:6.2f} | {pref[h]:+.3f} | {(H[bad][:,h]>1).mean():.2f}")
+EOF
+<python> work/a53.py
+#153 Bash: cat > work/a54.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *; from lab import labels; from spec import specific
+w = dict(np.load("work/trial2.npz")); W8 = w["8.weight"]
+A = [2,4,5,7,9]; NA=[0,1,3,6,8,10,11]
+pref = W8[A].mean(0) - W8[NA].mean(0)
+allH = []; alltg = []; info = []
+for call in ("005","006","008"):
+    t, r = load(call); L = labels(t)
+    H = t["hidden"]; q = t["q"]; x = t["x_before"]; ep = t["episode"]; act = t["action"]
+    mA = q[:,A].max(1) - q[:,NA].max(1)
+    # premature jump: in the air (rising or apex) at x 1300..1350 (the normal jump starts at 1345-1362 from the ground)
+    tg = (x>=1305)&(x<=1350)&L["air"]&(L["mr"]>=7)&(L["mr"]<=9)&(L["dr"]<=0)
+    for i in np.flatnonzero(tg):
+        info.append(f"call {call} ep{ep[i]:2d} x={x[i]} row {L['mr'][i]} dr={L['dr'][i]:+d} {ACT[act[i]]}{'*' if t['random'][i] else ''} mA={mA[i]:+.2f} h438={H[i,438]:.1f} -> episode ends {r['episodes'][ep[i]]['max_x']}")
+    allH.append(H); alltg.append(tg)
+for s in info: print(s)
+H = np.concatenate(allH); tg = np.concatenate(alltg)
+order = specific(H, tg, top=12, label="[premature jump before pit 2, rising]")
+for h in order: print(f"  unit {h:4d}: A-pref {pref[h]:+.3f} act in targets {np.round(H[tg][:,h],1)}")
+EOF
+<python> work/a54.py
+#154 Bash: <python> mario_tool.py status && cat > work/final_check.py << 'EOF'
+import numpy as np, json
+w0 = dict(np.load("base.npz")); w = dict(np.load("log/steps/07/network.npz"))
+ACT = ["noop","R","R+A","R+B","R+A+B","A","L","L+A","L+B","L+A+B","down","up"]
+for k in w0:
+    idx = np.argwhere(w[k] != w0[k])
+    if len(idx): print(k, "changed entries:", len(idx))
+    for i in idx:
+        print(f"   {k}[{ACT[i[0]]} ({i[0]}), unit {i[1]}]: {w0[k][tuple(i)]:+.4f} -> {w[k][tuple(i)]:+.4f}")
+for s in range(1, 8):
+    r = json.load(open(f"log/steps/{s:02d}/record.json")); print("step", s, "score", r["score"], "edit size", {k: v["changed"] for k, v in r["edit_size"].items()})
+EOF
+<python> work/final_check.py
+#155 Bash: cat > work/a55.py << 'EOF'
+import sys; sys.path.insert(0,"work")
+from lib import *
+for call in ("000","004","005","006","007","008"):
+    t, r = load(call); x = t["x_before"]; ep = t["episode"]
+    out = []
+    for name, lo, hi in (("pipe1", 400, 434), ("pipe2", 560, 596), ("pipe3", 690, 724), ("pipe4", 860, 900)):
+        per = np.array([((x>=lo)&(x<=hi)&(ep==e)).sum() for e in range(30)])
+        reached = np.array([(x[ep==e].max() >= lo) for e in range(30)])
+        out.append(f"{name}: mean {per[reached].mean():5.1f} max {per.max():4d} (>40: {(per>40).sum()})")
+    print(f"call {call}: " + " | ".join(out))
+EOF
+<python> work/a55.py
+#156 Bash: sed -e 's/w\["8.weight"\]\[3, 487\] += np.float32(0.03)/w["8.weight"][4, 487] += np.float32(0.035)/' work/a48.py > work/a56.py && <python> work/a56.py | head -34
