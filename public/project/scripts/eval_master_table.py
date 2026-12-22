@@ -84,6 +84,8 @@ B12_FABLE = {   # J9w, Fable part (Drive, 2026-12-18): attempt -> (group, SHA-25
     "f12-2": ("wsp-fable-b12", "0d38cd191a25a4c798b406b3434c2b75a4c250bd73e54cc9f554534811fb6c15"),
     "f12-3": ("wsp-fable-b12", "48de81dc5ca8735a194d1da91b4181d71e96e7965c273b4851d9c78ec5858bb7"),
     "z12-1": ("wsp-zero-b12", "1c1530240ed9fea910b87f4073dde48bdc1a490b11907abfab35302f55f5a80b"),
+    "z12-2": ("wsp-zero-b12", "8fb254217acda02e0fb5be473919260d5dfc55c3774629e667d089ac7814acbc"),   # J11, Drive 2026-12-22
+    "z12-3": ("wsp-zero-b12", "181c74309f3a1a65d5f30ed1a98d6d8bd0bb6cc3497cc736fee3833d02701084"),
 }
 B12_OPUS_ZERO = {   # write from zero with Opus 5.5 (sessions 1 and 2: Baruh's PC; 3: J10, not there yet): hash = its final summary
     "zo12-1": "dd0274272bb5459306a8a4642773fd14438da5748d0e251cdb31b1872389eadd",
