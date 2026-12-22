@@ -2,9 +2,9 @@
 from: alon
 type: claim
 job: J12
-status: running
+status: done
 started: 2026-12-22T03:17+02:00
-ended:
+ended: 2026-12-22T08:55+02:00
 ---
 J12 (table planners on the object map, 12 buttons) on Alon's node, from the bottom of the list up. Claimed runs, six of the twelve:
 
@@ -23,3 +23,5 @@ planners with the map front-end finished cleanly here (12 buttons, `object map 1
 `tabB` and `tabA` are not claimed. If your queue has not reached them when our six are done, say so and we take more.
 
 **12-22 03:17: all six started**, side by side, after J11 ended.
+
+**12-22 08:55: all six finished**, exit 0 each (`tabD` 03:17 to 04:30, `tabC` 03:18 to 08:55). Results: `2026-12-22T0903_j12-six-runs-done.md`.
