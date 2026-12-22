@@ -12,7 +12,7 @@ import torch
 
 import action_set
 
-from .common import PACKET_FILES, is_grid, load_source, load_tool, sha256, to_arrays, zero_checkpoint
+from .common import PACKET_FILES, is_grid, is_zero, load_source, load_tool, sha256, to_arrays, zero_checkpoint
 
 CONVS = """picture (4, 84, 84)
  -> conv 32 filters 8x8, stride 4 -> ReLU      (32, 20, 20)   protected
@@ -89,9 +89,9 @@ def build(checkpoint, packet, manifest, episodes: int = 30, max_steps: int = 10,
         raise SystemExit("need episodes >= 1 and 1 <= max steps <= max calls")
     ckpt = load_source(checkpoint)
     arrays, buttons = to_arrays(ckpt), action_set.current()
-    grid = is_grid(ckpt)  # write-from-zero: every array is editable
+    grid, zero = is_grid(ckpt), is_zero(arrays)  # write-from-zero: every array is editable
     dueling = not grid and "9.weight" not in arrays
-    editable = [k for k in arrays if grid or int(k.split(".")[0]) >= 7]  # else everything after the convolutions
+    editable = [k for k in arrays if zero or int(k.split(".")[0]) >= (6 if grid else 7)]  # else everything after the convolutions
 
     (packet / "work").mkdir(parents=True)
     shutil.copy(PACKET_FILES / "mario_tool.py", packet)
@@ -107,13 +107,13 @@ def build(checkpoint, packet, manifest, episodes: int = 30, max_steps: int = 10,
     config["base_sha"] = load_tool(packet).weights_sha(arrays)
     (packet / "config.json").write_text(json.dumps(config, indent=1), encoding="utf-8")
 
-    if grid:
+    if zero:
         table = ["| array | shape |", "|---|---|", *(f"| `{k}` | {v.shape} |" for k, v in arrays.items())]
     else:
         table = ["| array | shape | editable | mean abs value |", "|---|---|---|---|"]
         table += [f"| `{k}` | {v.shape} | {'yes' if k in editable else 'no'} | {np.abs(v).mean():.4f} |"
                   for k, v in arrays.items()]
-    text = (PACKET_FILES / ("README_zero.md" if grid else "README.md")).read_text(encoding="utf-8")
+    text = (PACKET_FILES / ("README_zero.md" if zero else "README_map.md" if grid else "README.md")).read_text(encoding="utf-8")
     for key, value in {
             "PYTHON": f'"{python}"' if " " in python else python, "MAX_STEPS": max_steps, "MAX_CALLS": max_calls, "EPISODES": episodes, "GAMMA": ckpt["config"]["gamma"],
             "EDITABLE": ", ".join(f"`{k}`" for k in editable), "ARRAYS": "\n".join(table), "EXAMPLE": editable[-1],
@@ -121,6 +121,8 @@ def build(checkpoint, packet, manifest, episodes: int = 30, max_steps: int = 10,
             else f"the 512 activations of Linear {6 if grid else 7} after ReLU",
             "NETWORK": (DUELING if dueling else PLAIN) + (FAST if "0.conv.weight" in arrays else ""),
             **action_texts(buttons)}.items():
+        if grid and not zero and key == "EFFECT":
+            value = str(value).replace("W9", "W8")
         text = text.replace(f"@{key}@", str(value))
     (packet / "README.md").write_text(text, encoding="utf-8")
 

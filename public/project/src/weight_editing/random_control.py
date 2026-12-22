@@ -24,7 +24,7 @@ import torch
 
 import action_set
 
-from .common import (DEV_SEED, evaluate_checkpoint, load_tool, read_attempt, read_manifest, sha256, to_checkpoint,
+from .common import (DEV_SEED, evaluate_checkpoint, is_zero, load_tool, read_attempt, read_manifest, sha256, to_checkpoint,
                      write_json)
 
 
@@ -54,12 +54,12 @@ def random_edit(base: dict, diff: dict, rng: np.random.Generator) -> dict:
 def structured_edit(base: dict, agent: dict, rng: np.random.Generator) -> dict:
     """The agent's changes on randomly chosen units: one shuffle of the hidden units shared by the layers around
     them, one of the input features, the actions shuffled, and a random sign per hidden unit."""
-    if "1.weight" in base:  # write from zero
+    if is_zero(base):  # write from zero
         new, places, cells = {k: v.copy() for k, v in agent.items()}, rng.permutation(9), rng.permutation(56)
         for k, shape, p in (("1.weight", (32, 16, 9), places), ("6.weight", (512, 64, 56), cells)):
             new[k] = np.ascontiguousarray(agent[k].reshape(shape)[:, :, p].reshape(agent[k].shape))
         return new
-    streams = ([("7", "9")] if "9.weight" in base else
+    streams = ([("7", "9")] if "9.weight" in base else [("6", "8")] if "8.weight" in base else
                [("7.value.0", "7.value.2"), ("7.advantage.0", "7.advantage.2")])
     features = rng.permutation(base[f"{streams[0][0]}.weight"].shape[1])
     new = {k: v.copy() for k, v in base.items()}
@@ -81,13 +81,13 @@ def structured_edit(base: dict, agent: dict, rng: np.random.Generator) -> dict:
     return new
 
 
-def probe_pictures(pt, n: int = 500) -> torch.Tensor:
+def probe_pictures(pt, n: int = 500, zero: bool = False) -> torch.Tensor:
     """States the unedited network meets on 1-1 (not the test games)."""
     from baseline_ddqn.env import make_env
     from generalization.loaders import load_checkpoint
 
     policy, rng, pics = load_checkpoint(pt, "cpu"), np.random.default_rng(4000), []
-    grid = policy.obs_type == "grid"  # the all-zero network only holds right: random play sees more of the level
+    grid = zero  # the all-zero network does not move: random play sees more of the level
     env = make_env("1-1", obs_type=policy.obs_type)
     obs, _ = env.reset(seed=4000)
     while len(pics) < n:
@@ -108,7 +108,7 @@ def run(manifest, packet, out, seed: int = 0, kind: str = "scattered") -> dict:
     tool, out = load_tool(packet), Path(out)
     out.mkdir(parents=True, exist_ok=True)
     torch.set_num_threads(1)
-    pictures = probe_pictures(m["checkpoint"])
+    pictures = probe_pictures(m["checkpoint"], zero=is_zero(base))
 
     @torch.no_grad()
     def actions(w: dict) -> torch.Tensor:

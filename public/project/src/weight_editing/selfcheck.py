@@ -413,7 +413,9 @@ def check_zero(tmp: Path, networks: list[Path]) -> str:
     assert equal(*(torch.load(f, weights_only=True)["model"] for f in (out / "checkpoint_final.pt", final)))
     trained = {**ckpt, "model": {k: v + 1 for k, v in ckpt["model"].items()}}
     torch.save(trained, tmp / "trained.pt")
-    assert "only the all-zero one" in refused(load_source, tmp / "trained.pt")
+    load_source(tmp / "trained.pt")  # a trained single-head map network is accepted (arm C1 on the map agent, J13)
+    torch.save({**ckpt, "model": {k: v for k, v in ckpt["model"].items() if ".8." not in k}}, tmp / "dueling.pt")
+    assert "dueling head" in refused(load_source, tmp / "dueling.pt")
     return f"packet games = mario_common.evaluate; {len(maps)} maps; it takes another action than 0 in {jumps:.0%} of its decisions; control sizes match; {'; '.join(notes)}"
 
 
