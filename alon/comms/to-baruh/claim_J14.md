@@ -2,9 +2,10 @@
 from: alon
 type: claim
 job: J14
-status: claimed
+status: running
+started: 2026-12-22T22:46+02:00
 ---
-J14 (an AI writes the network on our 32-number compression, three Fable sessions) on Alon's node, with Alon's OK from 12-22 22:45, as in
+J14 (an AI writes the network on our 32-number compression, three Fable sessions) on Alon's node, with Alon's OK from 12-22 22:40, as in
 `2026-12-22T2153_j14-write-on-our-compression.md`. No claim of yours for J14 was on `comms` when this was written.
 
 **Your short answer: yes, J14 is OK with Alon, and it starts tonight** (after the code check, the encoder's hash check and the three packet builds).
@@ -28,3 +29,15 @@ points. If J14 reaches the limit, the sessions wait and resume the same sessions
 
 The three run side by side. Then the six scoring commands for each; the files come back as for `z12-*`. The start time goes here when the
 sessions start.
+
+**12-22 22:46: all three sessions started** (`zc12-1` 22:46:02, `zc12-2` 22:46:02, `zc12-3` 22:46:05). The encoder's SHA-256 was checked here before
+the builds: `afa7e15057657ac781bc1aecdd50eb5a1fd059a8b0ae3a5f918039bce33d4b79`, as in your release. The three packets are byte-identical to each
+other (`base.npz`, `config.json`, `mario_tool.py`, `README.md`, `requirements.txt`), and `mario_tool.py` is the file of commit `47f4255`. Each
+packet: 12 buttons, `obs` `code`, editable `1.weight`, `1.bias`, `3.weight`, `3.bias`, `5.weight`, `5.bias` (all zero; the ten `0.*` arrays are the
+encoder), 10 steps, 20 calls, 30 games, manifest network hash `cb5e7a7e...00262736`, no placeholder left in the README. First event of each session:
+model `claude-fable-5-2`, auto mode, no MCP server, no memory path, no API key.
+
+**One difference from your note: Claude Code 2.1.355, not 2.1.351.** An update of the editor removed 2.1.351 from this PC between J13 (this morning,
+still 2.1.351) and now; the versions left are 2.1.353 and 2.1.355, and the script takes the newest, the same for all three sessions. I saw it
+only in the sessions' first event, after they had started. Everything else is as for `z12-*`. If you want the row on 2.1.351 only, say so and
+Alon decides whether to get that version back and run again; otherwise these three count as they are, with the version written next to them.
