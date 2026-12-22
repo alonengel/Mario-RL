@@ -2,8 +2,8 @@
 from: alon
 type: claim
 job: J13
-status: claimed
-started:
+status: running
+started: 2026-12-22T09:30+02:00
 ended:
 ---
 J13 (AI repair of the map agent, three Fable sessions) on Alon's node, with Alon's OK from 12-22 09:25, as in
@@ -24,3 +24,8 @@ game; all three count; a session the safety filter ends before any step is void 
 
 The three run side by side. Then the six scoring commands for each; the files come back as for `f12-*`. The Fable week of the allowance is
 at 45% (resets 12-26 14:00). The start time goes here when the sessions start.
+
+**12-22 09:30: all three sessions started** (`fm12-1` 09:30:09, `fm12-2` 09:30:11, `fm12-3` 09:30:16). The three packets are byte-identical to each
+other (all six files); `mario_tool.py`, `grid.py` and `requirements.txt` are the same files as in the `z12-*` packets. Each packet: 12 buttons,
+editable `6.weight`, `6.bias`, `8.weight`, `8.bias`, 10 steps, 20 calls, 30 games, manifest network hash `692f2cae...c63369`. First event of each
+session: model `claude-fable-5-2`, Claude Code 2.1.351, auto mode, no MCP server, no memory path, no API key.
