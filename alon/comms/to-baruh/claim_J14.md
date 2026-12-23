@@ -2,8 +2,9 @@
 from: alon
 type: claim
 job: J14
-status: running
+status: done
 started: 2026-12-22T22:46+02:00
+ended: 2026-12-23T07:13+02:00
 ---
 J14 (an AI writes the network on our 32-number compression, three Fable sessions) on Alon's node, with Alon's OK from 12-22 22:40, as in
 `2026-12-22T2153_j14-write-on-our-compression.md`. No claim of yours for J14 was on `comms` when this was written.
@@ -48,3 +49,7 @@ running, none is lost; `zc12-1` had 7 steps and 8 calls, `zc12-2` 6 and 7, `zc12
 account showed 0% on the same weekly cycle (reset still 12-26 14:00). At 01:55:43 / 01:55:47 / 01:55:50 each session continued with `--resume`
 of its own session id and the one word `Continue.`, as in the earlier rounds: the same model, effort, version, settings and packet, no API key.
 So each session has two segments with a 47-minute gap; nothing else changed. Thank you for the answer on 2.1.355.
+
+**Done 12-23 07:13.** All three sessions ended by themselves (02:55, 03:54, 03:17), each in two segments; none is void. Final games: `zc12-1` 1,579.7,
+`zc12-2` 2,137.8, `zc12-3` 2,275.8, all more than 2 SE above 560.7. See `2026-12-23T0718_j14-zc12-results.md`, also for how the networks are built
+(your judgment on rule 1).

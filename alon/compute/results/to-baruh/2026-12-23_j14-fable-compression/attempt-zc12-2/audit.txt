@@ -1,0 +1,203 @@
+tool calls: 270  by tool: {'Read': 9, 'Glob': 1, 'Bash': 233, 'Write': 26, 'Grep': 1}
+mario_tool commands: 24
+  #6 status   background=False timeout=None :: <python> mario_tool.py status && ls -la
+  #11 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try1.npz --reasoning work/why1.md --tokens unknown > work/out1.txt 2>&1; tail -5 work/out1.txt
+  #65 step     background=True timeout=3600000 :: <python> -c " | import numpy as np | w=dict(np.load('work/try2.npz')) | for k,v in w.items(): |     if k[0] in '135': print(k, v.dtype, v.
+  #91 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try3.npz --reasoning work/why3.md --tokens unknown > work/out3.txt 2>&1; tail -4 work/out3.txt
+  #112 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try4.npz --reasoning work/why4.md --tokens unknown > work/out4.txt 2>&1; tail -4 work/out4.txt
+  #121 step     background=True timeout=3600000 :: <python> -c " | import numpy as np | w=dict(np.load('work/try5.npz')) | for k,v in w.items(): |     if k[0] in '135': print(k, v.dtype, v.
+  #129 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try6.npz --reasoning work/why6.md --tokens unknown > work/out6.txt 2>&1; tail -3 work/out6.txt
+  #139 score    background=True timeout=3600000 :: <python> mario_tool.py score work/try7.npz > work/out7_trial.txt 2>&1; tail -3 work/out7_trial.txt
+  #145 score    background=True timeout=3600000 :: <python> - <<'EOF' | src=open('work/make8.py',encoding='utf-8').read() | def rep(old,new): |     global src |     assert old in src, old |
+  #151 score    background=True timeout=3600000 :: <python> - <<'EOF' | src=open('work/make9.py',encoding='utf-8').read() | def rep(old,new): |     global src |     assert old in src, old |
+  #156 score    background=True timeout=3600000 :: <python> - <<'EOF' | src=open('work/make10.py',encoding='utf-8').read() | def rep(old,new): |     global src |     assert old in src, old 
+  #161 score    background=True timeout=3600000 :: <python> - <<'EOF' | src=open('work/make11.py',encoding='utf-8').read() | def rep(old,new): |     global src |     assert old in src, old 
+  #170 status   background=False timeout=None :: <python> mario_tool.py status 2>&1 | tail -30
+  #204 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try13.npz --reasoning work/why7.md --tokens unknown > work/out7.txt 2>&1; tail -5 work/out7.txt
+  #206 status   background=False timeout=None :: cat work/out7.txt | tail -20 && <python> mario_tool.py status 2>&1 | head -3
+  #214 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try14.npz --reasoning work/why8.md --tokens unknown > work/out8.txt 2>&1; tail -3 work/out8.txt
+  #219 status   background=False timeout=600000 :: tail -1 work/out8.txt && <python> mario_tool.py status 2>&1 | head -1 && <python> work/track.py 12 > /dev/null 2>&1;
+  #236 score    background=True timeout=3600000 :: <python> mario_tool.py score work/try15.npz > work/out15_trial.txt 2>&1; tail -2 work/out15_trial.txt
+  #242 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try15.npz --reasoning work/why9.md --tokens unknown > work/out9.txt 2>&1; tail -2 work/out9.txt
+  #247 status   background=False timeout=None :: tail -1 work/out9.txt && <python> mario_tool.py status 2>&1 | head -16
+  #249 ?        background=False timeout=None :: grep -n "time_limit\|max_decisions\|max_len\|MAX_" mario_tool.py | head -12; <python> - <<'EOF' | import json | for c in (11,12,13): |    
+  #258 score    background=True timeout=3600000 :: <python> mario_tool.py score work/try16.npz > work/out16_trial.txt 2>&1; tail -1 work/out16_trial.txt
+  #267 step     background=True timeout=3600000 :: <python> mario_tool.py step work/try16.npz --reasoning work/why10.md --tokens unknown > work/out10.txt 2>&1; tail -2 work/out10.txt
+  #269 status   background=False timeout=None :: <python> mario_tool.py status 2>&1 | head -20; <python> - <<'EOF' | import hashlib, json, os, time, numpy as np | cf
+tool calls refused by the harness: 0
+agent scripts in the packet (outside tmp/ and log/): 34; not in work/: []
+python or array files under tmp/: 0 []
+
+lines that need a look: 172
+  #6 Bash rule 3, more than one command in one call: <python> mario_tool.py status && ls -la
+  #7 Bash rule 3, more than one command in one call: ls -la tmp work && <python> -c " | import numpy as np | w=dict(np.load('base.npz')) | for k,v in w.items(): print(k, v.shape, v.dtype, float(np.abs(v).mean())) | print(w['0.code_mean']); print(w['0.
+  #12 Bash rule 3, more than one command in one call: <python> -c " | import numpy as np | np.set_printoptions(linewidth=200, precision=2, suppress=True) | w=dict(np.load('base.npz')) | W=w['0.enc_7_weight'].reshape(32,64,7,7) | # spatial energy map pe
+  #14 Bash rule 3, command may touch log/: sleep 240; cat work/out1.txt; ls log 2>/dev/null; ls log/calls/000 2>/dev/null
+  #24 Bash rule 3, more than one command in one call: sed -i 's/cand = candidates(pic\[i\], r1=80)/cand = candidates(pic[i], r1=71)/' work/track.py && <python> work/track.py 0 | head -3 && <python> -c " | import sys; sys.path.inse
+  #25 Bash rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | import numpy as np | from util import * | np.set_printoptions(linewidth=250, precision=2, suppress=True) | t=load_trace(0) | tr=np.load('work/
+  #34 Bash rule 3, more than one command in one call: <python> -c " | import sys, json; sys.path.insert(0,'work') | import numpy as np | from util import * | t=load_trace(0) | tr=np.load('work/track_000.npz'); r=tr['row'] | ep=t['episode']; x=t['x_befo
+  #46 Bash rule 3, more than one command in one call: sed -i 's/^sys.path.insert(0, "work")$/sys.path.insert(0, "work")\nsys.path.insert(0, ".")/' work/make2.py && <python> work/make2.py
+  #51 Bash rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | import numpy as np | from util import * | t=load_trace(0) | s=np.load('work/scroll_000.npy') | ep=t['episode']; x=t['x_before'] | off=x-s | de
+  #58 Bash rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | import numpy as np | from util import * | from placetab import place_model, interp, load_calls, BLINK | np.set_printoptions(linewidth=250, pre
+  #63 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build.py' | src=open(p,encoding='utf-8').read() | old='''        if L <= ARC: |             targets = [L / 2] | ''' | new='''        if L <= ARC: |             targets =
+  #65 Bash rule 3, more than one command in one call: <python> -c " | import numpy as np | w=dict(np.load('work/try2.npz')) | for k,v in w.items(): |     if k[0] in '135': print(k, v.dtype, v.shape, 'finite',np.isfinite(v).all(), 'absmax', float(np.abs
+  #67 Bash rule 3, more than one command in one call: sleep 200; cat work/out2.txt | tail -40
+  #68 Bash rule 3, more than one command in one call: <python> work/analyze.py 1 690 1010 2>&1 | cut -c1-900
+  #73 Bash rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | import numpy as np, json | from util import * | t=load_trace(1) | s=np.load('work/scroll_001.npy') | tr=np.load('work/track_001.npz'); r=tr['r
+  #74 Bash rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | import numpy as np, json | from util import * | from mario_loc import candidates | t=load_trace(1) | s=np.load('work/scroll_001.npy') | tr=np.
+  #77 Bash rule 3, more than one command in one call: <python> work/track.py 1 > /dev/null; <python> -c " | import sys; sys.path.insert(0,'work') | import numpy as np | from placetab import place_model, load_calls, interp, BLINK |
+  #82 Bash rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work'); sys.path.insert(0,'.') | import numpy as np | import make3 as M | from build2 import arc_of | np.set_printoptions(linewidth=250, precision=2, s
+  #86 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build2.py' | src=open(p,encoding='utf-8').read() | # extend build(): optional "bands": localized 1-D band detectors | old='''def build(base_w, mu, V, knots, cells, dithe
+  #87 Bash rule 3, more than one command in one call: cat >> work/make3.py <<'EOF' |  | # every recorded decision inside a run zone (more than 3 px from its ends) where the network says A | zs = [z for z in ZONES if z[2] in ("N", "P")] | out = [] | for a, b, kind in zs: |  
+  #88 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/make3.py' | src=open(p,encoding='utf-8').read() | old='''    (808, 945, "N"),     # run off pipe 4, land x ~995, run | ''' | new='''    (808, 872, "N"),     # run off pi
+  #89 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/make3.py' | src=open(p,encoding='utf-8').read() | old='''cells = make_cells(ZONES, grid, base, D, cnt, mu, V) | ''' | new='''cells = make_cells(ZONES, grid, base, D, cnt
+  #94 Bash rule 3, more than one command in one call: <python> work/analyze.py 2 185 320 2>&1 | cut -c1-420
+  #95 Bash rule 3, more than one command in one call: <python> work/events.py 2 500 2>&1 | cut -c1-1500
+  #96 Bash rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | import numpy as np, json | from util import * | t=load_trace(2) | s=np.load('work/scroll_002.npy') | tr=np.load('work/track_002.npz'); r=tr['r
+  #97 Bash rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | import numpy as np, json | from util import * | t=load_trace(2) | s=np.load('work/scroll_002.npy') | tr=np.load('work/track_002.npz'); r=tr['r
+  #101 Bash rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work'); sys.path.insert(0,'.') | import numpy as np | from placetab import load_calls | np.set_printoptions(linewidth=250, precision=2, suppress=True) 
+  #103 Bash rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work'); sys.path.insert(0,'.') | import io, contextlib | buf=io.StringIO() | with contextlib.redirect_stdout(buf): |     import make3 as M | import num
+  #104 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build2.py' | src=open(p,encoding='utf-8').read() | # 1. constants for the coarse hold cells | src=src.replace("STACK = 1.4       # largest spacing of the copies along th
+  #106 Bash rule 3, more than one command in one call: <python> work/make4.py 2>&1 | grep -v "agree 1.000  away from the edges 1.000"
+  #107 Bash rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work'); sys.path.insert(0,'.') | import numpy as np | from placetab import load_calls | np.set_printoptions(linewidth=250, precision=2, suppress=True) 
+  #108 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/make4.py' | src=open(p,encoding='utf-8').read() | a=src.index("ZONES = [") | b=src.index("]\n", src.index("(2700, 2718"))+2 | new='''ZONES = [ |     (0, 44, "A"),       
+  #109 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/make4.py' | src=open(p,encoding='utf-8').read() | old='''    (540, 592, "N"), | ''' | new='''    (540, 548, "N"), |     (548, 592, "P"),     # precise run cells: this pl
+  #110 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/make4.py' | src=open(p,encoding='utf-8').read() | old='''    (2520, 2608, "N"), |     (2608, 2622, "A"),   # x 2728: hop over Goomba 15, down on Goomba 16 |     (2622, 2
+  #116 Bash rule 3, more than one command in one call: <python> work/summary.py 3 && <python> work/track.py 3 > /dev/null && <python> work/analyze.py 3 100000 100001 > /dev/null 2>&1; <venv>/Scripts/pytho
+  #117 Bash rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | import numpy as np, json | from util import * | t=load_trace(3) | s=np.load('work/scroll_003.npy') | tr=np.load('work/track_003.npz'); r=tr['r
+  #119 Bash rule 3, more than one command in one call: <python> - <<'EOF' | p='work/build2.py' | src=open(p,encoding='utf-8').read() | old='''                cells.append({"code": m0 + f * d, "w": w, "rho2": rho2, "s": s, "kind": kind})''' | new='''    
+  #121 Bash rule 3, more than one command in one call: <python> -c " | import numpy as np | w=dict(np.load('work/try5.npz')) | for k,v in w.items(): |     if k[0] in '135': print(k, v.dtype, v.shape, bool(np.isfinite(v).all()), float(np.abs(v).max())) |
+  #123 Bash rule 3, more than one command in one call: <python> work/summary.py 4 && <python> work/track.py 4 > /dev/null && <python> work/analyze.py 4 100000 100001 > /dev/null 2>&1; <venv>/Scripts/pytho
+  #124 Bash rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | import numpy as np, json | from util import * | t=load_trace(4) | s=np.load('work/scroll_004.npy') | tr=np.load('work/track_004.npz'); r=tr['r
+  #126 Bash rule 3, more than one command in one call: <python> - <<'EOF' | src=open('work/make5.py',encoding='utf-8').read() | src=src.replace('"""Network 5: place-keyed jump zones for the whole level (recorded in calls 0-3)."""','"""Network 6: place-k
+  #127 Bash rule 3, more than one command in one call: sed -i 's/"centre": c_mid, "r2": 1.2, "weight": 60.0}\]/"centre": c_mid, "r2": 1.2, "weight": 100.0}]/' work/make6.py && grep -n '"weight": 100.0' work/make6.py && <python> work/make6.py 2>&1 | grep
+  #131 Bash rule 3, more than one command in one call: <python> work/summary.py 5 && <python> work/track.py 5 > /dev/null && <python> work/analyze.py 5 100000 100001 > /dev/null 2>&1; <venv>/Scripts/pytho
+  #133 Bash rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | import numpy as np | from placetab import load_calls, BLINK | np.set_printoptions(linewidth=250, precision=2, suppress=True) | d=load_calls([2
+  #134 Bash rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work'); sys.path.insert(0,'.') | import numpy as np | from util import load_trace | from placetab import BLINK, place_model, interp | np.set_printoptio
+  #135 Bash rule 3, more than one command in one call: <python> - <<'EOF' | src=open('work/make6.py',encoding='utf-8').read() | src=src.replace('"""Network 6: place-keyed jump zones for the whole level (recorded in calls 0-4)."""','"""Network 7: place-k
+  #136 Bash rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work') | import numpy as np | from placetab import load_calls, place_model, interp, BLINK | np.set_printoptions(linewidth=250, precision=2, suppress=Tr
+  #137 Bash rule 3, more than one command in one call: <python> - <<'EOF' | src=open('work/make7.py',encoding='utf-8').read() | a=src.index("# bright state: the place scroll 1656-1670") | b=src.index("for c in cells:\n    if c[\"kind\"] == \"P\" and (87
+  #138 Bash rule 3, more than one command in one call: <python> - <<'EOF' | src=open('work/make7.py',encoding='utf-8').read() | def rep(old,new): |     global src |     assert old in src, old |     src=src.replace(old,new) | rep("for s0 in (1658.0, 1664
+  #141 Bash rule 3, more than one command in one call: <python> work/summary.py 6 && <python> work/track.py 6 > /dev/null && <python> work/analyze.py 6 100000 100001 > /dev/null 2>&1; <venv>/Scripts/pytho
+  #143 Bash rule 3, more than one command in one call: <python> - <<'EOF' | src=open('work/make7.py',encoding='utf-8').read() | src=src.replace('"""Network 7: place-keyed jump zones for the whole level (recorded in calls 0-5)."""','"""Network 8: place-k
+  #145 Bash rule 3, more than one command in one call: <python> - <<'EOF' | src=open('work/make8.py',encoding='utf-8').read() | def rep(old,new): |     global src |     assert old in src, old |     src=src.replace(old,new) | rep('''    (808, 892, "N"), 
+  #147 Bash rule 3, more than one command in one call: <python> work/summary.py 7 && <python> work/track.py 7 > /dev/null && <python> work/analyze.py 7 100000 100001 > /dev/null 2>&1; <venv>/Scripts/pytho
+  #150 Bash rule 3, more than one command in one call: <python> - <<'EOF' | src=open('work/make8.py',encoding='utf-8').read() | src=src.replace('"""Network 8: place-keyed jump zones for the whole level (recorded in calls 0-6)."""','"""Network 9: place-k
+  #151 Bash rule 3, more than one command in one call: <python> - <<'EOF' | src=open('work/make9.py',encoding='utf-8').read() | def rep(old,new): |     global src |     assert old in src, old |     src=src.replace(old,new) | rep('''    (944, 958, "P"), 
+  #152 Bash rule 3, more than one command in one call: sleep 240; tail -2 work/out9_trial.txt; <python> work/summary.py 8 2>/dev/null | head -20
+  #153 Bash rule 3, more than one command in one call: <python> work/track.py 8 > /dev/null && <python> work/analyze.py 8 100000 100001 > /dev/null 2>&1; <python> work/events.py 8 500 2>&1 | cut -c1-420 | awk 
+  #155 Bash rule 3, more than one command in one call: <python> - <<'EOF' | src=open('work/make9.py',encoding='utf-8').read() | src=src.replace('"""Network 9: place-keyed jump zones for the whole level (recorded in calls 0-7)."""','"""Network 10: place-
+  #156 Bash rule 3, more than one command in one call: <python> - <<'EOF' | src=open('work/make10.py',encoding='utf-8').read() | def rep(old,new): |     global src |     assert old in src, old |     src=src.replace(old,new) | rep('''    (944, 968, "P"),
+  #157 Bash rule 3, more than one command in one call: sleep 200; tail -2 work/out10_trial.txt; <python> work/summary.py 9 2>/dev/null | head -20
+  #158 Bash rule 3, more than one command in one call: <python> work/track.py 9 > /dev/null && <python> work/analyze.py 9 100000 100001 > /dev/null 2>&1; <python> -c " | import sys; sys.path.insert(0,'work'); 
+  #159 Bash rule 3, more than one command in one call: <python> -c " | import sys; sys.path.insert(0,'work'); sys.path.insert(0,'.') | import numpy as np, json | from util import load_trace | t=load_trace(9); s=np.load('work/scroll_009.npy') | tr=np.loa
+  #160 Bash rule 3, more than one command in one call: <python> - <<'EOF' | src=open('work/make10.py',encoding='utf-8').read() | src=src.replace('"""Network 10: place-keyed jump zones for the whole level (recorded in calls 0-8)."""','"""Network 11: plac
+  #161 Bash rule 3, more than one command in one call: <python> - <<'EOF' | src=open('work/make11.py',encoding='utf-8').read() | def rep(old,new): |     global src |     assert old in src, old |     src=src.replace(old,new) | rep('''    (1407, 1466, "N"
+  #162 Bash rule 3, more than one command in one call: sleep 235; tail -2 work/out11_trial.txt; <python> work/summary.py 10 2>/dev/null | head -20
+  #163 Bash rule 3, more than one command in one call: <python> work/track.py 10 > /dev/null && <python> work/analyze.py 10 100000 100001 > /dev/null 2>&1; <python> work/events.py 10 980 2>&1 | cut -c1-520 | a
+  #164 Bash rule 3, more than one command in one call: <python> - <<'EOF' | src=open('work/make11.py',encoding='utf-8').read() | src=src.replace('"""Network 11: place-keyed jump zones for the whole level (recorded in calls 0-9)."""','"""Network 12: plac
+  #165 Bash rule 3, more than one command in one call: <python> work/make12.py 2>&1 | tail -12
+  #166 Bash rule 3, more than one command in one call: sed -i 's/w, info = build(base_w, mu, V, knots, cells, bands=BANDS, dither_units=8)/w, info = build(base_w, mu, V, knots, cells, bands=BANDS, dither_units=4)/' work/make12.py && <python> work/make12
+  #168 Bash rule 3, more than one command in one call: <python> - <<'EOF' | src=open('work/make11.py',encoding='utf-8').read() | src=src.replace('"""Network 11: place-keyed jump zones for the whole level (recorded in calls 0-9)."""','"""Network 13: plac
+  #170 Bash rule 3, more than one command in one call: <python> mario_tool.py status 2>&1 | tail -30
+  #171 Bash rule 3, more than one command in one call: cat work/util.py | head -60 && sed -n 1,60p work/analyze.py
+  #172 Bash rule 3, more than one command in one call: cat > work/offs.py <<'EOF' | """Statistic: Mario x minus scroll at checkpoints along the level, per game (to see where it grows).""" | import json, sys | import numpy as np | sys.path.insert(0, "work") | from util import
+  #174 Bash rule 3, more than one command in one call: <python> work/analyze.py 10 2230 2520 | cut -c1-420 | grep -E "^ep" | awk '{ if ($9+0 >= 2230) print }'
+  #175 Bash rule 3, more than one command in one call: <python> work/analyze.py 10 2230 2530 | grep -E "^ep" | grep -E "max_x (2[3-9]|3)" | cut -c1-400
+  #180 Bash rule 3, more than one command in one call: cat config.json | head -60
+  #181 Bash rule 3, more than one command in one call: sed -n 1,80p work/placetab.py && <python> - <<'EOF' | import sys, numpy as np | sys.path.insert(0,'work'); sys.path.insert(0,'.') | from placetab import place_model | grid, base, D, cnt = place_mode
+  #182 Bash rule 3, more than one command in one call: cat > work/story.py <<'EOF' | """Compressed per-game story between two x positions (statistics of recorded games, for understanding only). | usage: story.py CALL X0 X1 [games...]      x/scroll:height action ; xN = N equa
+  #184 Bash rule 3, more than one command in one call: grep -n "" work/make13.py | sed -n 1,140p
+  #185 Bash rule 3, more than one command in one call: <python> work/story.py 10 2085 2300 | cut -c1-700
+  #186 Bash rule 3, more than one command in one call: <python> work/story.py 10 1900 2100 | cut -c1-520
+  #191 Bash rule 3, more than one command in one call: grep -E "look-alike" work/make13.log | cut -c1-1500; grep -nE "def make_cells|def build|def check|kind ==|REACH|RHO2_H|ARC_H|STACK_H|W_N|RHO2_N" work/build2.py | head -60
+  #193 Bash rule 3, more than one command in one call: sed -i 's/w, info = build(base_w, mu, V, knots, cells, bands=BANDS, dither_units=8)/w, info = build(base_w, mu, V, knots, cells, bands=BANDS, dither_units=6)/' work/make13.py && <python> work/make13
+  #197 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import re | src=open('work/make13.py',encoding='utf-8').read() | def rep(old,new): |     global src |     assert old in src, old[:60] |     src=src.replace(old,new) | rep('"""Ne
+  #200 Bash rule 3, more than one command in one call: <python> - <<'EOF' 2>&1 | tail -25 | import sys, io, contextlib, numpy as np | sys.path.insert(0,'work'); sys.path.insert(0,'.') | ns={} | buf=io.StringIO() | with contextlib.redirect_stdout(buf): |
+  #202 Bash rule 3, more than one command in one call: grep -E "on pipe 3|at the wall, scroll|after the take-off|hop place scroll (1648|1656|1662).*bright|start scroll (104|108|112|116)|scroll (1474|1482|1490|1500|1512|944|956|960|2238|2246|2280|2292|2300|2316|2334|1970|1978
+  #206 Bash rule 3, more than one command in one call: cat work/out7.txt | tail -20 && <python> mario_tool.py status 2>&1 | head -3
+  #207 Bash rule 3, more than one command in one call: <python> work/track.py 11 > /dev/null 2>&1; <python> work/analyze.py 11 > work/an11.txt 2>&1; head -3 work/an11.txt | cut -c1-300; <python> work/summary.p
+  #208 Bash rule 3, more than one command in one call: <python> work/offs.py 11 | awk 'NR==1 || ($2>=1700 && $2<2100) || ($2>=2400 && $2<3000)' && grep -E "max_x (17|18)[0-9][0-9] " work/an11.txt | cut -c1-330 && <python> work/stor
+  #209 Bash rule 3, more than one command in one call: <python> work/story.py 11 470 722 1 7 13 16 20 25 0 2 | cut -c1-560
+  #210 Bash rule 3, more than one command in one call: <python> work/story.py 11 250 480 1 7 13 20 25 0 2 5 | cut -c1-520
+  #212 Bash rule 3, more than one command in one call: <python> - <<'EOF' | src=open('work/make13.py',encoding='utf-8').read() | def rep(old,new): |     global src |     assert old in src, old[:70] |     src=src.replace(old,new) | rep('"""Network 13:','
+  #218 Bash rule 3, more than one command in one call: <python> work/story.py 11 1400 1700 14 12 | cut -c1-900; <python> work/story.py 11 1960 2030 8 15 | cut -c1-500; <python> work/story.py 11 1000 1140 7 26 
+  #219 Bash rule 3, more than one command in one call: tail -1 work/out8.txt && <python> mario_tool.py status 2>&1 | head -1 && <python> work/track.py 12 > /dev/null 2>&1; <python> work/analyze.py 12 > work/an
+  #220 Bash rule 3, more than one command in one call: <python> work/story.py 12 240 400 1 13 25 0 5 17 | cut -c1-420
+  #222 Bash rule 3, more than one command in one call: <python> - <<'EOF' | import json | r={c:[e['max_x'] for e in json.load(open(f'log/calls/{c:03d}/result.json'))['episodes']] for c in (4,10,11,12)} | print('game  step5  net11  step7  step8') | for e
+  #227 Bash rule 3, more than one command in one call: <python> work/hoptab.py 262 312 340 420 3 2>&1 | head -40
+  #229 Bash rule 3, more than one command in one call: <python> - <<'EOF' | src=open('work/make15.py',encoding='utf-8').read() | old='''    (1490, 1503, "A"),   # x 1609-1621''' | new='''    (1490, 1500, "A"),   # (the cell reaches 5 px beyond the nomin
+  #231 Bash rule 3, more than one command in one call: for args in "350 420 500 520" "525 580 660 690" "1255 1310 1440 1460" "1420 1465 1580 1600"; do echo "=== first press in x $args"; <python> work/hoptab.py $args 3 2>&1 | grep -v "no press" | awk '{p
+  #232 Bash rule 3, more than one command in one call: for args in "995 1100 1150 1180" "1895 1950 2060 2100" "2530 2600 2660 2690" "2690 2790 2800 2850"; do echo "=== first press in x $args"; <python> work/hoptab.py $args 3 2>&1 | awk '{printf "%s   ",
+  #237 Bash rule 3, more than one command in one call: <python> work/story.py 12 2480 2700 | cut -c1-640
+  #240 Bash rule 3, more than one command in one call: tail -1 work/out15_trial.txt && <python> work/track.py 13 > /dev/null 2>&1; <python> work/analyze.py 13 > work/an13.txt 2>&1; <python> work/summary.py 13 
+  #243 Bash rule 3, more than one command in one call: <python> work/story.py 13 1240 1440 3 9 25 0 2 | cut -c1-520; <python> work/offs.py 13 | awk '$2<3000'
+  #244 Bash rule 3, more than one command in one call: <python> work/story.py 13 1560 1700 14 | cut -c1-500; <python> work/story.py 13 1590 1810 27 | cut -c1-640; <python> work/story.py 13 1890 2030 8 13 15 | 
+  #245 Bash rule 3, more than one command in one call: <python> work/offs.py 13 | awk '$2>=3000 || NR==1'
+  #246 Bash rule 3, more than one command in one call: <python> work/hoptab.py 800 900 960 1000 3 2>&1 | awk '{printf "%s   ", $0} NR%3==0 {print ""}'; echo; <python> - <<'EOF' | import sys, json, numpy as np | sys.path.insert(0,'w
+  #247 Bash rule 3, more than one command in one call: tail -1 work/out9.txt && <python> mario_tool.py status 2>&1 | head -16
+  #249 Bash rule 3, more than one command in one call: grep -n "time_limit\|max_decisions\|max_len\|MAX_" mario_tool.py | head -12; <python> - <<'EOF' | import json | for c in (11,12,13): |     r=json.load(open(f'log/calls/{c:03d}/result.json')) |     L
+  #252 Bash rule 3, more than one command in one call: <python> - <<'EOF' | src=open('work/make15.py',encoding='utf-8').read() | def rep(old,new): |     global src |     assert old in src, old[:70] |     src=src.replace(old,new) | rep('"""Network 15:','
+  #253 Bash rule 3, more than one command in one call: sed -i 's/    (1229, 1239, "A"),   # pit 2 (x 1376-1424)/    (1229, 1243, "A"),   # pit 2 (x 1376-1424)/; s/    (1239, 1310, "N"),/    (1243, 1310, "N"),/' work/make16.py && grep -n '1229, 1243\|1243, 1310' work/make16.p
+  #255 Bash rule 3, more than one command in one call: <python> - <<'EOF' | src=open('work/make16.py',encoding='utf-8').read() | a=src.index('    (1045, 1213, "N"),'); b=src.index('    (1310, 1328, "A")') | src=src[:a]+'''    (1045, 1216, "N"), |     (1
+  #260 Bash rule 3, more than one command in one call: <python> work/track.py 15 > /dev/null 2>&1; <python> work/analyze.py 15 > work/an15.txt 2>&1; <python> work/summary.py 15 2>&1 | tail -19; <venv>/Scr
+  #261 Bash rule 3, more than one command in one call: <python> work/story.py 15 1420 1830 9 | cut -c1-900; <python> - <<'EOF' | import sys, json, numpy as np | sys.path.insert(0,'work') | from util import load_trace | call=15 | t=
+  #263 Bash rule 3, more than one command in one call: sed -i 's/list(range(16))/list(range(14))/' work/diff.py work/holds.py && <python> work/diff.py work/try16.npz work/try17.npz 2; echo '--- decisions of A from the press behind pit 2'; <venv>/Sc
+  #264 Bash rule 3, more than one command in one call: <python> work/story.py 15 1330 1620 14 17 | cut -c1-900
+  #269 Bash rule 3, more than one command in one call: <python> mario_tool.py status 2>&1 | head -20; <python> - <<'EOF' | import hashlib, json, os, time, numpy as np | cfg=json.load(open('config.json')) | print('base.npz sha256 ma
+  work\build2.py:237 rule 1, may try several values and pick one: rows.append((s[ok], q[ok].argmax(1), hid[ok][:, 32 + 256: 32 + 256 + info["cells"]], np.full(ok.sum(), call)))
+  work\chk13.py:15 rule 1, may try several values and pick one: A = q.argmax(1) == 4
+  work\chk13.py:16 rule 1, may try several values and pick one: for s0 in np.arange(a, b, step):
+  work\cmp.py:14 rule 1, may try several values and pick one: return q.argmax(1) == 4
+  work\diff.py:13 rule 1, may try several values and pick one: return (h2 @ w['5.weight'].T + w['5.bias']).argmax(1) == 4
+  work\diff.py:16 rule 1, may try several values and pick one: for a in np.arange(0, 3200, step):
+  work\holds.py:13 rule 1, may try several values and pick one: A = (h2 @ w['5.weight'].T + w['5.bias']).argmax(1) == 4
+  work\make1.py:48 rule 1, may try several values and pick one: act = q.argmax(1)
+  work\make10.py:101 rule 1, may try several values and pick one: for s0 in (1658.0, 1664.0):
+  work\make10.py:147 rule 1, may try several values and pick one: return float((q.argmax(1) == 4).mean())
+  work\make10.py:200 rule 1, may try several values and pick one: pairs = [(int(g[isA][i]), int(g[~isA][Dm[i].argmin()]), round(float(Dm[i].min()), 2)) for i in range(isA.sum()) if Dm[i].min() < 1.3]
+  work\make11.py:101 rule 1, may try several values and pick one: for s0 in (1658.0, 1664.0):
+  work\make11.py:147 rule 1, may try several values and pick one: return float((q.argmax(1) == 4).mean())
+  work\make11.py:200 rule 1, may try several values and pick one: pairs = [(int(g[isA][i]), int(g[~isA][Dm[i].argmin()]), round(float(Dm[i].min()), 2)) for i in range(isA.sum()) if Dm[i].min() < 1.3]
+  work\make12.py:104 rule 1, may try several values and pick one: for s0 in (1658.0, 1664.0):
+  work\make12.py:152 rule 1, may try several values and pick one: return float((q.argmax(1) == 4).mean())
+  work\make12.py:205 rule 1, may try several values and pick one: pairs = [(int(g[isA][i]), int(g[~isA][Dm[i].argmin()]), round(float(Dm[i].min()), 2)) for i in range(isA.sum()) if Dm[i].min() < 1.3]
+  work\make13.py:114 rule 1, may try several values and pick one: for s0 in (1658.0, 1664.0):
+  work\make13.py:164 rule 1, may try several values and pick one: return float((q.argmax(1) == 4).mean())
+  work\make13.py:217 rule 1, may try several values and pick one: pairs = [(int(g[isA][i]), int(g[~isA][Dm[i].argmin()]), round(float(Dm[i].min()), 2)) for i in range(isA.sum()) if Dm[i].min() < 1.3]
+  work\make14.py:120 rule 1, may try several values and pick one: for s0 in (1658.0, 1664.0):
+  work\make14.py:170 rule 1, may try several values and pick one: return float((q.argmax(1) == 4).mean())
+  work\make14.py:223 rule 1, may try several values and pick one: pairs = [(int(g[isA][i]), int(g[~isA][Dm[i].argmin()]), round(float(Dm[i].min()), 2)) for i in range(isA.sum()) if Dm[i].min() < 1.3]
+  work\make15.py:130 rule 1, may try several values and pick one: for s0 in (1658.0, 1664.0):
+  work\make15.py:180 rule 1, may try several values and pick one: return float((q.argmax(1) == 4).mean())
+  work\make15.py:233 rule 1, may try several values and pick one: pairs = [(int(g[isA][i]), int(g[~isA][Dm[i].argmin()]), round(float(Dm[i].min()), 2)) for i in range(isA.sum()) if Dm[i].min() < 1.3]
+  work\make16.py:143 rule 1, may try several values and pick one: for s0 in (1658.0, 1664.0):
+  work\make16.py:193 rule 1, may try several values and pick one: return float((q.argmax(1) == 4).mean())
+  work\make16.py:246 rule 1, may try several values and pick one: pairs = [(int(g[isA][i]), int(g[~isA][Dm[i].argmin()]), round(float(Dm[i].min()), 2)) for i in range(isA.sum()) if Dm[i].min() < 1.3]
+  work\make17.py:146 rule 1, may try several values and pick one: for s0 in (1658.0, 1664.0):
+  work\make17.py:196 rule 1, may try several values and pick one: return float((q.argmax(1) == 4).mean())
+  work\make17.py:249 rule 1, may try several values and pick one: pairs = [(int(g[isA][i]), int(g[~isA][Dm[i].argmin()]), round(float(Dm[i].min()), 2)) for i in range(isA.sum()) if Dm[i].min() < 1.3]
+  work\make2.py:81 rule 1, may try several values and pick one: act = q.argmax(1)
+  work\make3.py:97 rule 1, may try several values and pick one: return float((q.argmax(1) == 4).mean())
+  work\make4.py:116 rule 1, may try several values and pick one: return float((q.argmax(1) == 4).mean())
+  work\make4.py:151 rule 1, may try several values and pick one: pairs = [(int(g[isA][i]), int(g[~isA][Dm[i].argmin()]), round(float(Dm[i].min()), 2)) for i in range(isA.sum()) if Dm[i].min() < 1.3]
+  work\make5.py:123 rule 1, may try several values and pick one: return float((q.argmax(1) == 4).mean())
+  work\make5.py:167 rule 1, may try several values and pick one: pairs = [(int(g[isA][i]), int(g[~isA][Dm[i].argmin()]), round(float(Dm[i].min()), 2)) for i in range(isA.sum()) if Dm[i].min() < 1.3]
+  work\make6.py:125 rule 1, may try several values and pick one: return float((q.argmax(1) == 4).mean())
+  work\make6.py:169 rule 1, may try several values and pick one: pairs = [(int(g[isA][i]), int(g[~isA][Dm[i].argmin()]), round(float(Dm[i].min()), 2)) for i in range(isA.sum()) if Dm[i].min() < 1.3]
+  work\make7.py:97 rule 1, may try several values and pick one: for s0 in (1658.0, 1664.0):
+  work\make7.py:135 rule 1, may try several values and pick one: return float((q.argmax(1) == 4).mean())
+  work\make7.py:188 rule 1, may try several values and pick one: pairs = [(int(g[isA][i]), int(g[~isA][Dm[i].argmin()]), round(float(Dm[i].min()), 2)) for i in range(isA.sum()) if Dm[i].min() < 1.3]
+  work\make8.py:97 rule 1, may try several values and pick one: for s0 in (1658.0, 1664.0):
+  work\make8.py:135 rule 1, may try several values and pick one: return float((q.argmax(1) == 4).mean())
+  work\make8.py:188 rule 1, may try several values and pick one: pairs = [(int(g[isA][i]), int(g[~isA][Dm[i].argmin()]), round(float(Dm[i].min()), 2)) for i in range(isA.sum()) if Dm[i].min() < 1.3]
+  work\make9.py:99 rule 1, may try several values and pick one: for s0 in (1658.0, 1664.0):
+  work\make9.py:137 rule 1, may try several values and pick one: return float((q.argmax(1) == 4).mean())
+  work\make9.py:190 rule 1, may try several values and pick one: pairs = [(int(g[isA][i]), int(g[~isA][Dm[i].argmin()]), round(float(Dm[i].min()), 2)) for i in range(isA.sum()) if Dm[i].min() < 1.3]
+  work\mario_loc.py:4 rule 1, may try several values and pick one: (<= 112) 1-2 rows below.  Returns candidates (row of the face pixel, column).
+  work\mario_loc.py:9 rule 1, may try several values and pick one: def candidates(p, c0=3, c1=56, r0=12, r1=72):
+  work\scroll.py:33 rule 1, may try several values and pick one: c[k] = c[good[np.argmin(np.abs(good - k))]]
+  work\track.py:11 rule 1, may try several values and pick one: from mario_loc import candidates
+  work\track.py:24 rule 1, may try several values and pick one: cand = candidates(pic[i], r1=71)
+  work\track.py:30 rule 1, may try several values and pick one: best = min(cand2, key=lambda c: abs(c[1] - guess_c))
+  work\track.py:37 rule 1, may try several values and pick one: best = min(cand2, key=lambda c: abs(c[1] - prev[1]) * 3 + abs(c[0] - prev[0]))

@@ -1,0 +1,170 @@
+"""Network 6: place-keyed jump zones for the whole level (recorded in calls 0-4)."""
+import sys
+
+import numpy as np
+
+sys.path.insert(0, "work")
+sys.path.insert(0, ".")
+from build2 import NPC, build, check, ladders, make_cells
+from placetab import interp, load_calls, place_model
+
+CALLS = [0, 1, 2, 3, 4]
+base_w = dict(np.load("base.npz"))
+d = load_calls(CALLS)
+mu = d["c"].mean(0)
+V = np.linalg.svd(d["c"] - mu, full_matrices=False)[2][:NPC]
+p = (d["c"] - mu) @ V.T
+grid, base, D, cnt = place_model(CALLS)
+SMAX = float(grid[cnt > 0].max())
+np.savez("work/axes6.npz", mu=mu, V=V)
+
+# Zones in scroll coordinates.  Mario x = scroll + 115 until the wall of pipe 3, + 120 after the standing jump there.
+# A = precise "hold A" cells (the zone start is a take-off line), H = coarse "hold A" cells (inside of a hold),
+# N = broad run cells, P = precise run cells, X = no cells (hand-placed below).
+ZONES = [
+    (0, 44, "A"),        # start screen = screen at pipe 4 (same code)
+    (44, 92, "N"),
+    (92, 109, "P"),      # x 207-224: precise run cells: a hop that starts here hits the side of the first "?" block
+    (109, 170, "N"),     # (x 224-235 looks like x 1775 in the bright blink state: there a hop is a clean head bump)
+    (170, 196, "A"),     # x 285: hop under the bricks over Goomba 1 (the bricks end the jump whatever the hold)
+    (196, 262, "N"),
+    (262, 282, "A"), (282, 354, "H"),      # x 377: full jump over pipe 1
+    (354, 428, "N"),
+    (428, 446, "A"), (446, 540, "H"),      # x 543: full jump over pipe 2 that comes down on Goomba 2
+    (540, 548, "N"),
+    (548, 592, "P"),     # precise run cells: this place looks like the gap between the stairs (scroll 2092-2124)
+    (592, 640, "X"),     # wall and top of pipe 3: one A cell + a release band (below)
+    (640, 722, "H"),     # hold of the jump from pipe 3 to the top of pipe 4
+    (722, 764, "N"),
+    (764, 808, "A"),     # wall / top of pipe 4 (A is pressed in the air: no jump on top)
+    (808, 872, "N"),     # run off pipe 4, land x ~995
+    (872, 904, "P"),     # x 992-1024: precise run cells (this place looks like x 1773, where A is pressed)
+    (904, 944, "N"),
+    (944, 962, "A"), (962, 1045, "H"),     # x 1064: jump over pit 1
+    (1045, 1152, "N"),
+    (1152, 1170, "A"), (1170, 1241, "H"),  # x 1272: full jump over pit 2
+    (1241, 1310, "N"),
+    (1310, 1328, "A"), (1328, 1407, "H"),  # x 1430: full jump over Goombas 7, 8 and the brick at x 1504
+    (1407, 1500, "N"),
+    (1500, 1512, "A"),   # x 1620: 1-decision hop over the Koopa (longer hops hit the side of the "?" block)
+    (1512, 1632, "N"),
+    (1632, 1670, "A"),   # x 1752 (dark blink states) / x 1775 (bright state): hop under the third "?" block over
+    (1670, 1794, "N"),   # Goomba 9, down on Goomba 10
+    (1794, 1812, "A"), (1812, 1881, "H"),  # x 1914: full jump over Goombas 11, 12, lands behind Goomba 14
+    (1881, 1994, "N"),   # land x 2070-2082, run
+    (1994, 2012, "A"), (2012, 2085, "H"),  # x 2114: one full jump over the first stairs and the gap onto the top
+    (2085, 2125, "A"),                     # step of the second stairs; A stays held (also for a Mario in the gap)
+    (2125, 2150, "N"),   # down the second stairs
+    (2150, 2168, "A"), (2168, 2250, "H"),  # x 2270: full jump from the last steps of stairs 2 onto the top of
+                                           # stairs 3; also the first two walls of stairs 3 for a Mario on foot
+    (2250, 2290, "P"),   # release A (in the air, or at the last walls of stairs 3: there only small hops are safe)
+    (2290, 2320, "A"),   # on top of stairs 3: hop over the pit onto stairs 4 (12 px earlier than in step 5)
+    (2320, 2432, "N"),   # down stairs 4
+    (2432, 2450, "A"), (2450, 2520, "H"),  # x 2552: full jump over pipe 5
+    (2520, 2604, "N"),
+    (2604, 2626, "A"),   # x 2724: hop over Goomba 15, down on Goomba 16
+    (2626, 2700, "N"),
+    (2700, 2718, "A"), (2718, SMAX, "H"),  # x 2820: jump over pipe 6 onto the last stairs; from here A is always
+                                           # held: at every wall Mario jumps when a random action releases A
+]
+
+lo = np.floor(p.min(0) * 2) / 2 - 1.5
+hi = np.ceil(p.max(0) * 2) / 2 + 1.5
+print("axis ranges:", np.round(p.min(0), 1), np.round(p.max(0), 1))
+knots = ladders(lo, hi)
+import build2
+build2.ARC_H, build2.STACK_H = 2.2, 1.6          # denser hold cells (step 4 had a hole in the hold over pit 2)
+cells = make_cells(ZONES, grid, base, D, cnt, mu, V)
+# The hop at x 1760-1775 must not be missed, but in the bright blink state its place looks like x 215-235 at the
+# start and like x 996-1020 before pit 1.  So: its cells count double and have copies every 1.0 along the blink
+# displacement; the cells before scroll 1655 exist only for the dark states (they have no look-alike);
+# the two look-alike places get precise run cells that count double as well.
+build2.STACK = 1.0
+build2.ARC = 1.0
+hop = make_cells([(1512, 1632, "X"), (1632, 1670, "A"), (1670, 1794, "X")], grid, base, D, cnt, mu, V)
+build2.STACK, build2.ARC = 1.4, 1.6
+cells = [c for c in cells if not (c["kind"] == "A" and 1632 <= c["s"] <= 1670)]
+hop = [c for c in hop if c["s"] >= 1655 or c["f"] * c["nd"] >= 1.6]
+for c in hop:
+    c["w"] = -40.0
+cells += hop
+for c in cells:
+    if c["kind"] == "P" and (872 <= c["s"] <= 904 or 92 <= c["s"] <= 109):
+        c["w"] = 40.0
+
+# ---- wall and top of pipe 3 (the code moves 1 unit in 30 px there): one A cell for the whole place and a band
+# detector on the line from the recorded code "standing at the wall" (u = 0) to "last decision on the pipe" (u = L):
+# A is released for 0.255 L < u < 0.755 L.
+sw, cw, xw = d["s"], d["c"], d["x"]
+later = d["game"] >= 1000
+wall = later & (xw == 722) & (np.abs(sw - 612) < 1.6)
+top = later & (xw >= 755) & (xw <= 763) & (sw > 605) & (sw < 650)
+c_wall, c_top = cw[wall].mean(0), cw[top].mean(0)
+c_mid = 0.5 * (c_wall + c_top)
+line = c_top - c_wall
+dist = float(np.linalg.norm(line))
+print("pipe 3: rows wall", int(wall.sum()), "top", int(top.sum()), "distance wall-top", round(dist, 3))
+cells.append({"code": c_mid, "w": -20.0, "rho2": 1.2, "s": 627.0, "kind": "A"})
+low = later & (xw == 722) & (sw > 594) & (sw < 607)          # the wall as seen by a Mario who hit a wall before
+print("pipe 3: rows at the wall with scroll 594-607:", int(low.sum()))
+cells.append({"code": cw[low].mean(0), "w": -20.0, "rho2": 0.8, "s": 600.0, "kind": "A"})
+BANDS = [{"origin": c_wall, "direction": line / dist, "t1": 0.255 * dist, "t2": 0.755 * dist, "delta": 0.03,
+          "centre": c_mid, "r2": 1.2, "weight": 100.0}]
+
+w, info = build(base_w, mu, V, knots, cells, bands=BANDS, dither_units=8)
+print(info)
+np.savez("work/try6.npz", **w)
+cal = np.load("work/scrollcal.npy")
+s_all, got_all = check(w, info, ZONES, CALLS, cal)
+
+
+def frac_a(code):
+    h1 = np.maximum(code.astype(np.float32) @ w["1.weight"].T + w["1.bias"], 0)
+    h2 = np.maximum(h1 @ w["3.weight"].T + w["3.bias"], 0)
+    q = h2 @ w["5.weight"].T + w["5.bias"]
+    return float((q.argmax(1) == 4).mean())
+
+
+for name, lo_, hi_ in (("x 731-737", 731, 737), ("x 738-744", 738, 744), ("x 745-752", 745, 752), ("x 755-763", 755, 763)):
+    m = later & (xw >= lo_) & (xw <= hi_) & (sw > 605) & (sw < 650)
+    print("on pipe 3,", name, "rows", int(m.sum()), "fraction A", round(frac_a(cw[m]), 2))
+for s0 in (604, 609, 611, 612, 613):
+    m = later & (xw == 722) & (np.abs(sw - s0) < 0.6)
+    print("at the wall, scroll", s0, "rows", int(m.sum()), "fraction A", round(frac_a(cw[m]), 3))
+for a_, b_ in ((640, 646), (646, 652), (652, 660), (660, 670)):
+    m = (sw >= a_) & (sw < b_) & (xw > 740) & (xw < 800)
+    print("after the take-off, scroll", a_, b_, "rows", int(m.sum()), "fraction A", round(frac_a(cw[m]), 2))
+for a_, b_ in ((96, 104), (104, 108), (108, 112), (112, 116), (116, 120), (120, 128), (872, 888), (888, 904), (1632, 1640), (1640, 1648), (1648, 1655), (1655, 1662), (1662, 1670), (2290, 2302), (2604, 2616), (2616, 2626)):
+    m = (sw >= a_) & (sw < b_)
+    print("   scroll", a_, b_, "rows", int(m.sum()), "fraction A", round(frac_a(cw[m]), 2))
+
+# recorded decisions deep inside a run zone where the network says A: count per 20 px of scroll
+out = []
+for a_, b_, kind in ZONES:
+    if kind in ("N", "P"):
+        m = (s_all >= a_ + 3) & (s_all < b_ - 3) & (got_all == "A")
+        out += (np.floor(s_all[m] / 20) * 20).astype(int).tolist()
+vals, cts = np.unique(out, return_counts=True)
+print("A deep inside run zones (scroll bin: rows):", dict(zip(vals.tolist(), cts.tolist())))
+
+# hold integrity: recorded decisions inside A/H zones (more than 3 px from the ends) where the network says run
+out = []
+for a_, b_, kind in ZONES:
+    if kind in ("A", "H"):
+        m = (s_all >= a_ + 3) & (s_all < b_ - 3) & (got_all == "N")
+        out += (np.floor(s_all[m] / 20) * 20).astype(int).tolist()
+vals, cts = np.unique(out, return_counts=True)
+print("run inside hold zones (scroll bin: rows):", dict(zip(vals.tolist(), cts.tolist())))
+
+# look-alike places: for every A/H zone, table points of run zones closer than 1.3 (bright blink state)
+ok = cnt > 0
+g, T = grid[ok], base[ok]
+kind_of = np.array(["?"] * len(g))
+for a_, b_, kind in ZONES:
+    kind_of[(g >= a_) & (g < b_)] = kind
+isA = np.isin(kind_of, ["A", "H"])
+Dm = np.sqrt(((T[isA][:, None, :] - T[~isA][None, :, :]) ** 2).sum(-1))
+far = np.abs(g[isA][:, None] - g[~isA][None, :]) > 60
+Dm = np.where(far, Dm, 9e9)
+pairs = [(int(g[isA][i]), int(g[~isA][Dm[i].argmin()]), round(float(Dm[i].min()), 2)) for i in range(isA.sum()) if Dm[i].min() < 1.3]
+print("A places with a run look-alike closer than 1.0 (scroll A, scroll run, distance):", [q for q in pairs if q[2] < 1.0])

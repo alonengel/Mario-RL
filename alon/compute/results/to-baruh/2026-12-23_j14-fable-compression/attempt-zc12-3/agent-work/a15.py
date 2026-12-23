@@ -1,0 +1,18 @@
+import sys, numpy as np
+sys.path.insert(0, "work")
+from util import *
+t = load(0); S = np.load("work/S0.npy")
+code = t["hidden"][:, :32].astype(np.float64)
+np.set_printoptions(linewidth=250, precision=2, suppress=True)
+print("max |code| per dim:", np.abs(code).max(0))
+print("fraction |c|>3:", (np.abs(code) > 3).mean(), " >4:", (np.abs(code) > 4).mean())
+a = np.abs(code)
+sq = a + 2 * np.maximum(a - 1, 0) + 2 * np.maximum(a - 2, 0) + 2 * np.maximum(a - 3, 0)
+err = sq.sum(1) - (code ** 2).sum(1)
+print("piecewise |c|^2 minus true |c|^2: mean %.2f std %.2f min %.2f max %.2f" % (err.mean(), err.std(), err.min(), err.max()))
+# is the blink effect one-dimensional?  frames of episode 2 standing at the first pipe (S constant)
+m = np.flatnonzero((t["episode"] == 2) & (t["step"] >= 63) & (t["step"] <= 78))
+c = code[m] - code[m].mean(0)
+u, s, vt = np.linalg.svd(c, full_matrices=False)
+print("singular values of the blink variation at the pipe:", s[:6])
+print("first direction:", vt[0])

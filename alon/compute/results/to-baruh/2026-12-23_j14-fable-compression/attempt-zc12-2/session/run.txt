@@ -1,0 +1,29 @@
+attempt zc12-2: packet built through the node's restricted start with build --actions complex12 --from-zero --encoder (Baruh's enc-e0_next.pt of release j14-compression-encoder-b12, sha256 afa7e150...), commit 47f4255
+session start commands (one per segment):
+  segment 1: "<home>\.antigravity-ide\extensions\anthropic.claude-code-2.1.355-win32-x64\resources\native-binary\claude.exe" -p "Read README.md and do the job." --output-format stream-json --verbose --permission-mode auto --settings "<j9w scripts>\settings-j14-2.json" --strict-mcp-config --model claude-fable-5-2 --effort xhigh < NUL > "<session>\stream.jsonl" 2> "<session>\stderr.txt"
+    started.txt: 22/12/2026 22:46:02.75
+    exit.txt: -1
+    paused.txt: 2026-12-23 01:08:05 week 99% reset 12/26/2026 2:03:00 PM
+  segment 2: "<home>\.antigravity-ide\extensions\anthropic.claude-code-2.1.355-win32-x64\resources\native-binary\claude.exe" -p "Continue." --output-format stream-json --verbose --permission-mode auto --settings "<j9w scripts>\settings-j14-2.json" --strict-mcp-config --model claude-fable-5-2 --effort xhigh --resume b27f4e19-d232-4637-982d-b7f1954cc006 < NUL > "<session>\stream-2.jsonl" 2> "<session>\stderr-2.txt"
+    started-2.txt: 23/12/2026  1:55:53.37
+    exit-2.txt: 0
+  done.txt: 2026-12-23 03:55:01 segments 2 session b27f4e19-d232-4637-982d-b7f1954cc006
+main session: responses 263; input 530; cache creation 1,407,383; cache read 112,923,546; output 995,589
+chain log j9w-chain-2026-12-22-2245-zc12-2.log (this attempt's lines):
+  === chain 2026-12-22 22:45:17: attempts zc12-2, model 'claude-fable-5-2', effort 'xhigh', pause at 99% between scoring calls, week now 73%
+  === zc12-2 start 2026-12-22 22:46:02 (week at 73%)
+  === zc12-2 PAUSED before the usage limit at 2026-12-23 01:08:05: the week is at 99%, no scoring call was running. It continues by itself after the reset.
+  === waiting until 2026-12-26 14:03 (usage limit)
+chain log j9w-chain-2026-12-23-0155-zc12-2.log (this attempt's lines):
+  === chain 2026-12-23 01:55:30: attempts zc12-2, model 'claude-fable-5-2', effort 'xhigh', pause at 99% between scoring calls, week now 0%
+  === zc12-2: segment 1 exists, checking it (2026-12-23 01:55:35)
+  === zc12-2: -ResumeNow, the week shows 0% at 2026-12-23 01:55:47: continuing without waiting for the reset
+  === zc12-2 segment 2 start 2026-12-23 01:55:47: continuing session b27f4e19-d232-4637-982d-b7f1954cc006 (week at 0%)
+  === zc12-2 segment 2 ended 2026-12-23 03:54:54: exit 0, error result False, turns 131, ledger lines 44, session b27f4e19-d232-4637-982d-b7f1954cc006, week at 14%
+  === zc12-2 last words: [success, end reason completed, API error ] The final network scores **2379.77** mean x on the 30 test games, with 17 of 30 reaching the flag (median 3161). It is logged as step 10 and is the best of all steps; the file is `work/try16.npz`, built by `work/make16.py`. All 10 steps are used and 17 of the 20 scoring calls; 3 calls are left unus
+  === zc12-2 DONE 2026-12-23 03:55:01 after 2 segment(s)
+  === zc12-2 step 3 start 2026-12-23 03:55:01
+  === another attempt's step 3 is running, waiting for it (03:55:01)
+  === step 3 of zc12-2 done at 07:13:18
+  === zc12-2 step 3 ended 2026-12-23 07:13:18 with exit 0
+  === chain done at 2026-12-23 07:13:18
