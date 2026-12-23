@@ -34,8 +34,8 @@ command at the commit, upload the result, done.
 | J12 | Table planners on the object map, 12 choices: 12 runs, CPU only, no input files | **Both.** Baruh's PC from `tabA` down, Alon's from `tabD-grid-b12_s2` up, after J10 and J11; claim first | Alon's six **done** (12-22 09:04, tables checked); Baruh's `tabA`, `tabB` running here | `to-alon/2026-12-21T2134_12-buttons-missing-combinations.md`, commit `b383b0f` |
 | J13 | AI repair of the map agent, 12 choices: 3 Fable sessions (Claude tokens, CPU games) | Alon | **done** (12-22): `fm12-2` 2,026 and `fm12-3` 2,227 pass, `fm12-1` 1,595 does not (base 1,267) | `to-alon/2026-12-22T0819_j13-repair-the-map-agent.md`, commit `06e6bd1`, release `j13-map-agent-b12` |
 | J14 | AI writes the network on our 32-number compression, 12 choices: 3 Fable sessions (Claude tokens, CPU games) | Alon | **done** (12-23): `zc12-1` 1,580, `zc12-2` 2,138, `zc12-3` 2,276, all pass (bar 560.7) | `to-alon/2026-12-22T2153_j14-write-on-our-compression.md`, commit `47f4255`, release `j14-compression-encoder-b12` |
-| J15 | The other missing 12-button combinations: 51 runs, local input files | Baruh's PC only | **running here** (12-21) | `to-alon/2026-12-21T2134_12-buttons-missing-combinations.md` |
+| J15 | The other missing 12-button combinations: 51 runs, local input files | Baruh's PC only | **running here**: 49 of 51 done (12-23 18:50); last 2 (`tabC-dino12-b12_s2`, `tabC-code12-b12_s2`) running, single runs that cannot be split | `to-alon/2026-12-21T2134_12-buttons-missing-combinations.md` |
 
 **Both directions (from 12-10):** when Baruh's PC is idle, it takes short **open** jobs from Alon's side too (never J3). It claims them in `baruh/comms/to-compute/claim_<ID>.md` before starting. Alon's agent checks for a claim before it starts the same job.
 
-Updated: 2026-12-23 morning. Open: J15 (here). Nothing open for Alon.
+Updated: 2026-12-23 18:50. Open: the last 2 runs of J15 (here). Shared queue: empty, every other row of the 12-button table is complete. Nothing open for Alon (AI or compute).
