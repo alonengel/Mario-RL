@@ -89,6 +89,9 @@ B12_FABLE = {   # J9w, Fable part (Drive, 2026-12-18): attempt -> (group, SHA-25
     "fm12-1": ("wsp-fable-map-b12", "b6f6da30f63e0179f0e0594e323b2badee7bfeb0be22dd75d314ba8423902d46"),   # J13: Fable repairs of the map agent, Drive 2026-12-22
     "fm12-2": ("wsp-fable-map-b12", "02d25f94bab7f3db50c9a3d37b084a47313ca402cb04110c898c5bcf9ae2110e"),
     "fm12-3": ("wsp-fable-map-b12", "7f299485dbeed077093196bf29526cc1c9ffb6a370ba172f59d72f440ef02ad3"),
+    "zc12-1": ("wsp-zero-code-b12", "da19cbeb9b1a5887832243f4498f44bf881dc8f004b62148fa6ff708c73f062c"),   # J14: Fable writes on our compression, Drive 2026-12-23
+    "zc12-2": ("wsp-zero-code-b12", "c501fd7188d1152798bceac020067d4810aabd1effa6fbc1b0c21b04d6e0485d"),
+    "zc12-3": ("wsp-zero-code-b12", "25e9303639dea0ce7081977f672a761df6f782668757ce3e4b2852a2914a3f65"),
 }
 B12_OPUS_ZERO = {   # write from zero with Opus 5.5 (sessions 1 and 2: Baruh's PC; 3: J10, not there yet): hash = its final summary
     "zo12-1": "dd0274272bb5459306a8a4642773fd14438da5748d0e251cdb31b1872389eadd",
