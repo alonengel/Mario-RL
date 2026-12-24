@@ -298,8 +298,8 @@ decisions change. Limits: one starting network, one level, the same 30 games. On
 
 **Speaker notes:** Talk over the clip. Inside are readable rules, such as "edge of a pit ahead: press jump". All attempts beat the bar we had fixed
 before: our three rules. Say the limits out loud: the model was told the rules of the game and knows Mario already. The warp pipe shows it best: one of the two
-Opus sessions wrote down where the pipe is and where it leads before it had seen a single game; the other planned it after its first 30 games. Fable's one attempt with
-12 buttons did not use it: 21 of 30. If asked: a third Opus session was planned, but the model's own safety filter stopped it, and three more tries, before they wrote anything. On new levels the order turns around: Fable 609, Opus 511, random 285.
+Opus sessions wrote down where the pipe is and where it leads before it had seen a single game; the other planned it after its first 30 games. Fable's three attempts with
+12 buttons did not use it: 2,759 on average. If asked: a third Opus session was planned, but the model's own safety filter stopped it, and four more tries, before they wrote anything. On new levels the order turns around: Fable 632 (mean of 3), Opus 511, random 285.
 
 **Source:** report table "Networks that read the object map"; records `stage-8-levels/2026-12-20_write-from-zero-three-attempts`,
 `2026-12-18_fable-twelve-buttons`, `2026-12-21_opus-write-from-zero`.

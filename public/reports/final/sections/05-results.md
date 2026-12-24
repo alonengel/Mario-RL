@@ -295,26 +295,26 @@ Table: Networks that read the object map (30 games per level and network). "New 
 | DDQN trained on 1-1 (3 seeds) | 2 | 2264 | 517 |
 | Random play | 2 | 845 | 407 |
 | Written by Opus 5.5 (2 attempts) | 12 | **3030** | 511 |
-| Written by Fable 5.2 (1 attempt) | 12 | 2609 | 609 |
+| Written by Fable 5.2 (3 attempts) | 12 | 2759 | 632 |
+| Three hand-written rules | 12 | 1807 | **728** |
 | DDQN trained on 1-1 (3 seeds) | 12 | 2651 | 487 |
 | Random play | 12 | 561 | 285 |
 
 <!-- src: experiments/stage-8-levels/2026-12-20_write-from-zero-three-attempts (2908.3 / 2470.4 / 2915.5; 849 / 748 / 752), 2026-12-18_fable-twelve-buttons,
-2026-12-17_all-twelve-buttons; Opus: 3066.0 and 2994.0, new levels 504.0 and 518.4 (2026-12-21_opus-write-from-zero) -->
+2026-12-17_all-twelve-buttons; Opus: 3066.0 and 2994.0, new levels 504.0 and 518.4 (2026-12-21_opus-write-from-zero); Fable 12: 2609.2 / 2616.2 / 3051.2, three rules 12: 1807.4 / 727.6 (2026-12-23_twelve-button-combinations) -->
 
-All six finished attempts beat the bar (1891 with 2 actions, 1807 with 12) by more than two standard errors. The Fable networks with 2 actions finish 65 of 90 games, the
+All eight finished attempts beat the bar (1891 with 2 actions, 1807 with 12) by more than two standard errors. The Fable networks with 2 actions finish 65 of 90 games, the
 Opus networks 57 of 60. The Opus networks use the button "down" to enter a pipe that
 skips about half of the level. One session wrote down where this pipe is and where it leads before it had seen a game, so the model knew the level from its own training; the other
 planned it after its first 30 games. Our trained agents had no such knowledge.
-A planned third Opus session was stopped by the model's own safety filter before it wrote anything, and so were three more tries.
+A planned third Opus session was stopped by the model's own safety filter before it wrote anything, and so were four more tries.
+Training a hand-written network for 200k more steps lowered all four we tried to 432–581 on 1-1. Fable's repair of the trained 12-action map DDQN passed in two of three sessions (1267 → 2026, 2227). On our 32-number code, which tracks the camera rather than Mario, written networks passed (1998) by replaying a remembered route; with a black sky they fall to 458.
+<!-- src: experiments/stage-8-levels/2026-12-23_twelve-button-combinations (J13 fm12-1..3, J14 zc12-1..3, then-training rows) -->
 
 **All 12 actions.** We trained our main agents again with the environment's full list of 12 button choices. There is no general gain: on 1-1 the 3-step DDQN rose from 1471 to 2349,
-the map DDQN from 2264 to 2651 and six-level PPO from 1616 to 1971, but most others scored lower. On new levels the map agent trained on 22 levels stays our best trained agent (693, against 658 with 7 actions). For scale,
+the map DDQN from 2264 to 2651 and six-level PPO from 1616 to 1971, but most others scored lower. Pairing every input with every learner (63 runs), PPO on the map reached 2512, while all twelve table planners stayed near random play (533–742). On new levels the map agent trained on 22 levels stays our best trained agent (693, against 658 with 7 actions). For scale,
 a team member with a keyboard averaged 1159 on 1-1 over 40 games, practice included and without the test's disturbances.
 <!-- src: experiments/stage-8-levels/2026-12-17_all-twelve-buttons, 2026-12-19_human-baseline -->
 
-**Separate goals.** We split the reward into parts that add up to it (staying alive, progress, points, and a correction for the ±15 limit), learned one value per part, in the spirit of general value
-functions [@sutton2011] and reward decomposition [@juozapaitis2019], and pressed the button with the best sum. A first version showed no gain. A second, with a squared loss, led the same agent with one reward by 56 points on three seeds (mean of 8 levels). On five
-fresh seeds, the only ones that counted by a rule fixed beforehand, it was 17 points behind (SE 19), so no gain is shown. The value of "staying alive" had a realistic
-size in only one of eight networks.
+**Separate goals.** We split the reward into parts that add up to it (staying alive, progress, points, a correction for the ±15 limit), learned one value per part [@sutton2011; @juozapaitis2019] and pressed the button with the best sum. A version with a squared loss led by 56 points on three seeds, but on five fresh seeds, the only ones that counted by a rule fixed beforehand, it was 17 points behind (SE 19): no gain.
 <!-- src: experiments/stage-10-goals/2026-12-18_separate-goals, 2026-12-19_separate-goals-squared-loss, 2026-12-20_separate-goals-fresh-seeds -->

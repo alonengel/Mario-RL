@@ -25,10 +25,8 @@ S3p summary; S4 summary -->
 
 ## Generalization failure modes {#sec:disc-gen}
 The 1-2 results fit the overfitting picture of @zhang2018 and @cobbe2019. 1-2 reverses 1-1's contrast and starts
-with a Goomba pair that random play survives in about 3 of 4 episodes, the trained agents in 47–70%. Top-action
-PPO plays one fixed action there and greedy DDQN sometimes gets stuck; sampled PPO never does.
-The black-sky test (@sec:res-innovation) shows that the look alone is often enough to break an agent. The ratio
-1-2 / 1-1 flatters weak policies, so we read it with the difference to random play.
+with a Goomba pair that random play survives in about 3 of 4 episodes, the trained agents in 47–70%.
+The black-sky test (@sec:res-innovation) shows that the look alone is often enough to break an agent.
 <!-- src: S4 section 5 (72% < gray 40); S4 table (x < 200: 0.30-0.53; cap: DDQN 18 / 10 / 14, PPO 0); S3p section 3 -->
 
 ## What the novelty experiments add {#sec:disc-novelty}
@@ -42,7 +40,7 @@ stages/stage-6-novelty/README.md section 3 (VecNormalize, norm_reward only) -->
 ## What changing the state adds {#sec:disc-state}
 On 1-1 the next-state code was the best small code on average, though not better than the picture, and finer cells beat coarse ones. On unseen levels the object map
 helped most: it looks the same in every palette. A high score on 1-1 does not
-promise transfer: the Opus networks are our best there, but Fable's go further on new levels (609 against 511).
+promise transfer: the Opus networks are our best there, but Fable's go further on new levels (632 against 511).
 <!-- src: stage-7-innovation/2026-12-08_b2-encoders (probe.json), 2026-12-08_b4-exact-solver -->
 
 ## Practical impact {#sec:impact}
