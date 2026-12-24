@@ -29,8 +29,10 @@ class HybridPolicy:
     def __init__(self, ppo_path, ddqn_path, beta: float, scale: float = 1.0) -> None:
         if not (beta >= 0 and scale > 0):
             raise ValueError(f"need beta >= 0 and scale > 0, got {beta}, {scale}")
-        self.policy = load_ppo(ppo_path, "cpu").model.policy
-        self.net = load_ddqn(ddqn_path, "cpu").net
+        ppo, ddqn = load_ppo(ppo_path, "cpu"), load_ddqn(ddqn_path, "cpu")
+        if ppo.obs_type != ddqn.obs_type:
+            raise ValueError(f"the parents see different inputs: {ppo.obs_type} and {ddqn.obs_type}")
+        self.policy, self.net, self.obs_type = ppo.model.policy, ddqn.net, ppo.obs_type
         self.beta, self.scale = float(beta), float(scale)
         self.stats: list[dict] = []  # one entry per episode, over the steps where the policy chose
 

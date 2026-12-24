@@ -6,8 +6,12 @@
                       FSQ levels (Mentzer et al. 2023). The code is the id. Coarser: each level // 2, // 4.
     dino:<file>       open pretrained DINOv2 ViT-S/14 (Oquab et al. 2023, Apache-2.0), CLS token of each
                       frame -> PCA 32 -> nearest of k-means centres; three codebooks (fine/medium/coarse).
+    grid              no picture: the object map (object_grid) of the last two decisions. Fine: both whole maps;
+                      medium: a 7 x 8 window around Mario from both; coarse: a 5 x 5 window from the newest one.
+    code:<file>       our compression model (state_encoder): the 32 numbers -> nearest k-means centre, three codebooks.
+                      It sees all 4 frames, like the PPO runs on the same code; the file holds the encoder too.
 
-Fitted files (fsq, dino) are made by fit.py from frames collected outside the 1M-step budget, as B2 did.
+Fitted files (fsq, dino, code) are made by fit.py from frames collected outside the 1M-step budget, as B2 did.
 """
 from __future__ import annotations
 
@@ -149,8 +153,65 @@ def dino_cls(model, frames: np.ndarray, device: str):
         return model((x - mean) / std).clone()     # a view would keep all 257 tokens alive
 
 
+class GridFrontend:
+    """Ids from the object map (4, 13, 16) of classes 0 empty, 1 solid, 2 enemy, 3 Mario."""
+
+    obs_type = "grid"
+    name = "grid"
+
+    @staticmethod
+    def _window(maps: np.ndarray, up: int, down: int, left: int, right: int) -> np.ndarray:
+        """Cells around Mario (his lowest cell in the newest map); outside the map = 9. No Mario: the map's centre."""
+        at = np.argwhere(maps[-1] == 3)
+        r, c = at[-1] if len(at) else (maps.shape[1] // 2, maps.shape[2] // 2)
+        p = np.pad(maps, ((0, 0), (up, down), (left, right)), constant_values=9)
+        return p[:, r:r + up + down + 1, c:c + left + right + 1]
+
+    def keys(self, obs) -> list[int]:
+        two = np.asarray(obs)[-2:]
+        return [_hash(two), _hash(self._window(two, 4, 2, 2, 5)), _hash(self._window(two[-1:], 3, 1, 1, 3))]
+
+    def reset(self) -> None:
+        pass
+
+
+class CodeFrontend:
+    def __init__(self, path: str, device: str = "cpu") -> None:
+        import torch
+        from state_encoder.models import FrozenCode
+
+        ck = torch.load(path, map_location="cpu", weights_only=True)
+        self.torch, self.device = torch, device
+        self.code = FrozenCode().to(device).eval()
+        self.code.load(ck["encoder"])
+        self.books = [b.to(device) for b in ck["centres"]]
+        self.name = f"code:{[len(b) for b in self.books]}"
+
+    def assign(self, stacks: np.ndarray) -> np.ndarray:
+        """(N, 4, 84, 84) uint8 -> (N, 3) centre index per codebook."""
+        t = self.torch
+        with t.no_grad():
+            z = self.code(t.from_numpy(np.ascontiguousarray(stacks)).to(self.device).float() / 255.0)
+            return t.stack([t.cdist(z, b).argmin(dim=1) for b in self.books], dim=1).cpu().numpy()
+
+    def keys(self, obs) -> list[int]:
+        return [int(i) for i in self.assign(np.asarray(obs)[None])[0]]
+
+    def reset(self) -> None:
+        pass
+
+
+def obs_type_of(frontend) -> str:
+    """The observation a front-end reads: "pixels", or "grid" for the object map."""
+    return getattr(frontend, "obs_type", "pixels")
+
+
 def make_frontend(spec: str, device: str = "cpu"):
     kind, _, arg = spec.partition(":")
+    if spec == "grid":
+        return GridFrontend()
+    if kind == "code":
+        return CodeFrontend(arg, device)
     if kind == "downscale":
         h, w, lv = (int(v) for v in arg.split(","))
         return Downscale(h, w, lv)

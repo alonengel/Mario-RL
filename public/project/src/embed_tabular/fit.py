@@ -161,6 +161,33 @@ def fit_dino(data, ks, out: str, device: str) -> None:
     np.savez(out, **save)
 
 
+# --- code ------------------------------------------------------------------------------------------------
+def fit_code(encoder: str, dataset: str, ks, out: str, device: str) -> None:
+    """Codebooks for our compression model, on the training split of the encoder's own dataset (state_encoder.data)."""
+    import torch
+
+    from state_encoder.data import Dataset
+    from state_encoder.models import FrozenCode, load_encoder_file
+
+    blob = load_encoder_file(encoder)
+    code = FrozenCode().to(device).eval()
+    code.load(blob)
+    data = Dataset(dataset, device)
+    idx = torch.as_tensor(data.obs_indices("train"), device=device)
+    z = torch.cat([code(data.stacks(idx[b:b + 512])) for b in range(0, len(idx), 512)])
+    g, books = torch.Generator(device="cpu").manual_seed(0), []
+    for k in ks:
+        c = z[torch.randperm(len(z), generator=g)[:2 ** k].to(device)].clone()
+        for _ in range(25):
+            lab = torch.cat([torch.cdist(z[b:b + 8192], c).argmin(1) for b in range(0, len(z), 8192)])
+            s = torch.zeros_like(c).index_add_(0, lab, z)
+            cnt = torch.bincount(lab, minlength=len(c)).float()[:, None]
+            c = torch.where(cnt > 0, s / cnt.clamp(min=1), c)
+        books.append(c.cpu())
+        print(f"code k-means 2^{k}: {int((cnt > 0).sum())} used centres of {len(z)} frames", flush=True)
+    torch.save({"encoder": {k: blob[k] for k in ("state_dict", "code_mean", "code_std")}, "centres": books}, out)
+
+
 # --- probe -----------------------------------------------------------------------------------------------
 def r2_by_id(ids_tr, y_tr, ids_te, y_te) -> tuple[float, float]:
     """R^2 of 'the mean of the training frames with the same id' on held-out frames; unseen -> overall mean."""
@@ -239,6 +266,12 @@ def main(argv=None) -> int:
             s.add_argument("--k", default="14,10,6")
         if name == "probe":
             s.add_argument("--frontend", nargs="+", required=True)
+    s = sub.add_parser("code")
+    s.add_argument("--encoder", required=True)
+    s.add_argument("--data", required=True, help="the encoder's 1-1 dataset folder")
+    s.add_argument("--out", required=True)
+    s.add_argument("--device", default="cuda")
+    s.add_argument("--k", default="12,8,4")
     a = p.parse_args(argv)
     if a.cmd == "collect":
         collect(a.out, a.policy, a.steps, a.seed)
@@ -246,6 +279,8 @@ def main(argv=None) -> int:
         fit_fsq(a.data, [int(v) for v in a.levels.split(",")], a.out, a.epochs, a.device)
     elif a.cmd == "dino":
         fit_dino(a.data, [int(v) for v in a.k.split(",")], a.out, a.device)
+    elif a.cmd == "code":
+        fit_code(a.encoder, a.data, [int(v) for v in a.k.split(",")], a.out, a.device)
     else:
         probe(a.data, a.frontend, a.out, a.device)
     return 0

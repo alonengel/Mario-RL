@@ -30,6 +30,7 @@ import torch.nn.functional as F
 from torch import nn
 
 from object_grid.net import build_grid_net, is_grid_shape
+from state_encoder.models import CODE_DIM, FrozenCode
 
 
 class BlockConv(nn.Module):
@@ -104,6 +105,13 @@ def build_cnn(in_channels: int, n_actions: int, dueling: bool = False) -> nn.Seq
     )
 
 
+def build_code_net(n_actions: int, dueling: bool = False) -> nn.Sequential:
+    """train.py --encoder: frozen 32-number state code -> 256 ReLU -> 256 ReLU -> Q, the body of PPO's FrozenEncoderMLP.
+    The code lives in buffers: in every checkpoint, never in the optimizer."""
+    head = DuelingHead(256, n_actions, 256) if dueling else nn.Linear(256, n_actions)
+    return nn.Sequential(FrozenCode(), nn.Linear(CODE_DIM, 256), nn.ReLU(), nn.Linear(256, 256), nn.ReLU(), head)
+
+
 def to_fast_layers(cnn: nn.Sequential) -> nn.Sequential:
     """Return a copy of `cnn` with layers 0 and 2 (the strided convs) replaced by BlockConv."""
     fast = copy.deepcopy(cnn)
@@ -116,14 +124,14 @@ class MarioNet(nn.Module):
     """Online + target networks. forward(x, model="online"|"target"). x may be uint8 0..255."""
 
     def __init__(self, input_dim: tuple[int, int, int], n_actions: int, fast_layers: bool = False,
-                 dueling: bool = False) -> None:
+                 dueling: bool = False, code: bool = False) -> None:
         super().__init__()
         c, h, w = input_dim
         self.is_grid = is_grid_shape(input_dim)
         if self.is_grid:
             online = build_grid_net(c, n_actions, dueling=dueling)
         elif (h, w) == (84, 84):
-            online = build_cnn(c, n_actions, dueling=dueling)
+            online = build_code_net(n_actions, dueling) if code else build_cnn(c, n_actions, dueling=dueling)
             if fast_layers:
                 online = to_fast_layers(online)
         else:

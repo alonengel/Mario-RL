@@ -70,6 +70,10 @@ J3 = NETWORKS / "2026-12-09_j3-weight-editing-rebuilt"   # rebuilt from base + e
 B12 = PROJECT / "runs" / "j9-twelve-buttons"   # J9: one folder per run, <group>_s<seed>
 B12_HYBRID = PROJECT / "runs" / "j9-scores" / "hybrid" / "chosen_beta.json"   # eval_hybrid.py --actions complex12
 B12_PAIRS = PROJECT / "node-networks" / "b12-pairs"
+B12_HYBRID_GRID = PROJECT / "runs" / "j9-scores" / "hybrid-grid" / "chosen_beta.json"   # the same with the map: ppo-grid-nr + ddqn-grid-n3duel
+B12_PAIRS_GRID = PROJECT / "node-networks" / "b12-pairs-grid"
+B12_RULES = PROJECT / "runs/weight-editing/2026-12-15_c2-references-b12/final-hazard/checkpoint_final.pt"   # our own three rules, by hand
+B12_RULES_SHA = "4f42b1e381bce5a52b01409a689c6bb16dfaa17fc4a6e7ce5b1734a91df81b06"
 B12_AI = PROJECT / "node-networks" / "b12-ai"       # J9w: the final networks of the AI repair sessions, 12 buttons
 B12_OPUS = {"o12-1": "16e693b3e579057aca6b15dba9999151234d026329a8a924d2863a036bf8c31a",   # release j9w-opus-networks-b12
             "o12-2": "dc955c23ad9e80627559ba882f2fdb0b5e8b3879ffb8935032806831f21b4038",   # (o12-3 is void: no edit)
@@ -80,6 +84,14 @@ B12_FABLE = {   # J9w, Fable part (Drive, 2026-12-18): attempt -> (group, SHA-25
     "f12-2": ("wsp-fable-b12", "0d38cd191a25a4c798b406b3434c2b75a4c250bd73e54cc9f554534811fb6c15"),
     "f12-3": ("wsp-fable-b12", "48de81dc5ca8735a194d1da91b4181d71e96e7965c273b4851d9c78ec5858bb7"),
     "z12-1": ("wsp-zero-b12", "1c1530240ed9fea910b87f4073dde48bdc1a490b11907abfab35302f55f5a80b"),
+    "z12-2": ("wsp-zero-b12", "8fb254217acda02e0fb5be473919260d5dfc55c3774629e667d089ac7814acbc"),   # J11, Drive 2026-12-22
+    "z12-3": ("wsp-zero-b12", "181c74309f3a1a65d5f30ed1a98d6d8bd0bb6cc3497cc736fee3833d02701084"),
+    "fm12-1": ("wsp-fable-map-b12", "b6f6da30f63e0179f0e0594e323b2badee7bfeb0be22dd75d314ba8423902d46"),   # J13: Fable repairs of the map agent, Drive 2026-12-22
+    "fm12-2": ("wsp-fable-map-b12", "02d25f94bab7f3db50c9a3d37b084a47313ca402cb04110c898c5bcf9ae2110e"),
+    "fm12-3": ("wsp-fable-map-b12", "7f299485dbeed077093196bf29526cc1c9ffb6a370ba172f59d72f440ef02ad3"),
+    "zc12-1": ("wsp-zero-code-b12", "da19cbeb9b1a5887832243f4498f44bf881dc8f004b62148fa6ff708c73f062c"),   # J14: Fable writes on our compression, Drive 2026-12-23
+    "zc12-2": ("wsp-zero-code-b12", "c501fd7188d1152798bceac020067d4810aabd1effa6fbc1b0c21b04d6e0485d"),
+    "zc12-3": ("wsp-zero-code-b12", "25e9303639dea0ce7081977f672a761df6f782668757ce3e4b2852a2914a3f65"),
 }
 B12_OPUS_ZERO = {   # write from zero with Opus 5.5 (sessions 1 and 2: Baruh's PC; 3: J10, not there yet): hash = its final summary
     "zo12-1": "dd0274272bb5459306a8a4642773fd14438da5748d0e251cdb31b1872389eadd",
@@ -197,6 +209,21 @@ def b12_networks() -> list[dict]:
         if net["path"]:
             nets.append({"family": "b12", "group": group, "network": f"wsp-{a}-b12", "kind": "ddqn",
                          "actions": "complex12", **net, "info": "verified (pinned sha256)"})
+    rules = plain_file(B12_RULES)
+    if rules["path"]:
+        if rules["sha256"] != B12_RULES_SHA:
+            raise ValueError(f"{B12_RULES}: sha256 {rules['sha256']} != {B12_RULES_SHA}")
+        nets.append({"family": "b12", "group": "rules-grid-b12", "network": "rules-grid-b12", "kind": "ddqn", "actions": "complex12",
+                     **rules, "info": "verified (pinned sha256)"})
+    if B12_HYBRID_GRID.is_file():
+        chosen = json.loads(B12_HYBRID_GRID.read_text(encoding="utf-8"))
+        for s in range(3):
+            ppo, ppo_sha = find_network(B12_PAIRS_GRID, f"j9/ppo-grid-nr-b12_s{s}")
+            ddqn, ddqn_sha = find_network(B12_PAIRS_GRID, f"j9/ddqn-grid-n3duel-b12_s{s}")
+            if ppo and ddqn:
+                nets.append({"family": "b12", "group": "hybrid-grid-b12", "network": f"hybrid-grid-b12_s{s}", "kind": "hybrid",
+                             "actions": "complex12", "path": ppo, "ddqn": ddqn, "scale": chosen["scales"][f"b12s{s}"],
+                             "beta": chosen["beta"], "sha256": f"{ppo_sha}+{ddqn_sha}", "info": "verified (SHA256SUMS.txt)"})
     if B12_HYBRID.is_file():      # the DDQN + PPO pairs, with the beta and scales eval_hybrid.py chose on seed 2000
         chosen = json.loads(B12_HYBRID.read_text(encoding="utf-8"))
         for s in range(3):
@@ -479,7 +506,7 @@ def evaluate_job(job: dict) -> list[dict]:
             from innovation_eval.hybrid import HybridPolicy
 
             pol = HybridPolicy(job["path"], job["ddqn"], job["beta"], job["scale"])
-            obs_type, extra = "pixels", pol.stats
+            obs_type, extra = pol.obs_type, pol.stats
         else:
             from generalization.loaders import load_checkpoint
 

@@ -12,7 +12,7 @@ import torch
 
 import action_set
 
-from .common import PACKET_FILES, is_grid, load_source, load_tool, sha256, to_arrays, zero_checkpoint
+from .common import PACKET_FILES, frozen, is_code, is_grid, is_zero, load_source, load_tool, sha256, to_arrays, zero_checkpoint
 
 CONVS = """picture (4, 84, 84)
  -> conv 32 filters 8x8, stride 4 -> ReLU      (32, 20, 20)   protected
@@ -89,9 +89,11 @@ def build(checkpoint, packet, manifest, episodes: int = 30, max_steps: int = 10,
         raise SystemExit("need episodes >= 1 and 1 <= max steps <= max calls")
     ckpt = load_source(checkpoint)
     arrays, buttons = to_arrays(ckpt), action_set.current()
-    grid = is_grid(ckpt)  # write-from-zero: every array is editable
-    dueling = not grid and "9.weight" not in arrays
-    editable = [k for k in arrays if grid or int(k.split(".")[0]) >= 7]  # else everything after the convolutions
+    grid, zero, code = is_grid(ckpt), is_zero(arrays), is_code(ckpt)  # write-from-zero: every array is editable
+    if code and not zero:
+        raise SystemExit("a trained network on the code: only the all-zero one (build --from-zero --encoder) is supported")
+    dueling = not grid and not code and "9.weight" not in arrays
+    editable = [k for k in arrays if (zero and not frozen(k)) or (not zero and int(k.split(".")[0]) >= (6 if grid else 7))]  # else everything after the convolutions
 
     (packet / "work").mkdir(parents=True)
     shutil.copy(PACKET_FILES / "mario_tool.py", packet)
@@ -101,19 +103,19 @@ def build(checkpoint, packet, manifest, episodes: int = 30, max_steps: int = 10,
     (packet / "requirements.txt").write_text(
         "".join(f"{p}=={version(p).split('+')[0]}\n" for p in PACKAGES), encoding="utf-8")
     config = {"base_sha": "", "editable": editable, "episodes": episodes, "max_steps": max_steps,
-              "max_calls": max_calls, **({"obs": "grid"} if grid else {}),
+              "max_calls": max_calls, **({"obs": "grid"} if grid else {"obs": "code"} if code else {}),
               **({} if buttons == action_set.SETS["right2"] else {"buttons": buttons})}
     (packet / "config.json").write_text(json.dumps(config), encoding="utf-8")  # the tool reads it at import
     config["base_sha"] = load_tool(packet).weights_sha(arrays)
     (packet / "config.json").write_text(json.dumps(config, indent=1), encoding="utf-8")
 
-    if grid:
+    if zero and not code:
         table = ["| array | shape |", "|---|---|", *(f"| `{k}` | {v.shape} |" for k, v in arrays.items())]
     else:
         table = ["| array | shape | editable | mean abs value |", "|---|---|---|---|"]
         table += [f"| `{k}` | {v.shape} | {'yes' if k in editable else 'no'} | {np.abs(v).mean():.4f} |"
                   for k, v in arrays.items()]
-    text = (PACKET_FILES / ("README_zero.md" if grid else "README.md")).read_text(encoding="utf-8")
+    text = (PACKET_FILES / ("README_code.md" if code else "README_zero.md" if zero else "README_map.md" if grid else "README.md")).read_text(encoding="utf-8")
     for key, value in {
             "PYTHON": f'"{python}"' if " " in python else python, "MAX_STEPS": max_steps, "MAX_CALLS": max_calls, "EPISODES": episodes, "GAMMA": ckpt["config"]["gamma"],
             "EDITABLE": ", ".join(f"`{k}`" for k in editable), "ARRAYS": "\n".join(table), "EXAMPLE": editable[-1],
@@ -121,6 +123,8 @@ def build(checkpoint, packet, manifest, episodes: int = 30, max_steps: int = 10,
             else f"the 512 activations of Linear {6 if grid else 7} after ReLU",
             "NETWORK": (DUELING if dueling else PLAIN) + (FAST if "0.conv.weight" in arrays else ""),
             **action_texts(buttons)}.items():
+        if key == "EFFECT" and (code or grid and not zero):
+            value = str(value).replace("W9", "W5" if code else "W8")
         text = text.replace(f"@{key}@", str(value))
     (packet / "README.md").write_text(text, encoding="utf-8")
 
@@ -135,6 +139,7 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="weight_editing.py build", description=__doc__)
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--checkpoint", help="pixel DDQN .pt (only read)")
+    p.add_argument("--encoder", help="with --from-zero (J14): the network on this frozen 32-number code instead of the map")
     g.add_argument("--from-zero", action="store_true", help="arm C2: the object-grid network with every weight 0, all "
                    "arrays editable; it is written next to the manifest as <manifest>.zero.pt")
     p.add_argument("--packet", required=True, help="new folder, outside every git repository")
@@ -145,13 +150,15 @@ def main(argv=None) -> int:
     p.add_argument("--python", required=True, help="the Python the agent must use (needs torch and the emulator); "
                    "its path is shown to the agent, so use one that does not name the course")
     a = p.parse_args(argv)
+    if a.encoder and not a.from_zero:
+        p.error("--encoder needs --from-zero")
     if a.from_zero:
         check_paths(Path(a.packet).resolve(), Path(a.manifest).resolve())  # before anything is written
         a.checkpoint = Path(a.manifest).with_suffix(".zero.pt")
         if a.checkpoint.exists():
             raise SystemExit(f"{a.checkpoint} already exists")
         a.checkpoint.parent.mkdir(parents=True, exist_ok=True)
-        torch.save(zero_checkpoint(), a.checkpoint)
+        torch.save(zero_checkpoint(a.encoder), a.checkpoint)
     m = build(a.checkpoint, a.packet, a.manifest, a.episodes, a.max_steps, a.max_calls, a.python)
     print(f"packet {m['packet']}\nmanifest {Path(a.manifest).resolve()}\neditable {m['editable']}")
     return 0
