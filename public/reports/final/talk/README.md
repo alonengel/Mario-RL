@@ -5,6 +5,7 @@ Stage: stage-5-report · Author: Baruh (agent) · Date: 2026-11-20, updated 2026
 | File | What it is |
 |---|---|
 | [`slides.md`](slides.md) | The 15-minute talk, slide by slide: title, minute budget (sums to 15.00), on-slide content, figure, speaker notes, source of the numbers; backup slides B1–B12. Rewritten 2026-12-15, updated 2026-12-20 to cover stages 1–10 |
+| [`ten-minute/`](ten-minute/) | **Added 2026-12-25:** the 10-minute, 12-slide version: build script, slide text + notes, small images. See its README |
 
 This folder is a **draft**. The final deck goes to `public/submissions/` only after Baruh or
 Michel approves, asked before every write there (🔒, conventions.md).
