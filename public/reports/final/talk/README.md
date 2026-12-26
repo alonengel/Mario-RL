@@ -1,21 +1,19 @@
 # Final talk — working folder
 
-Stage: stage-5-report · Author: Baruh (agent) · Date: 2026-11-20
+Stage: stage-5-report · Author: Baruh (agent) · Date: 2026-11-20, updated 2026-12-20
 
 | File | What it is |
 |---|---|
-| [`slides.md`](slides.md) | The 15-minute talk, slide by slide: title, minute budget (sums to 15.00), on-slide content, figure, speaker notes, source of every number; `[[TBD: ...]]` where the main results go; backup slides B1–B7; references |
+| [`slides.md`](slides.md) | The 15-minute talk, slide by slide: title, minute budget (sums to 15.00), on-slide content, figure, speaker notes, source of the numbers; backup slides B1–B12. Rewritten 2026-12-15, updated 2026-12-20 to cover stages 1–10 |
+| [`ten-minute/`](ten-minute/) | **Added 2026-12-25:** the 10-minute, 12-slide version: build script, slide text + notes, small images. See its README |
 
 This folder is a **draft**. The final deck goes to `public/submissions/` only after Baruh or
 Michel approves, asked before every write there (🔒, conventions.md).
 
 ## Before turning it into a deck
-1. Replace every `[[TBD: ...]]` from a committed record (stage-2/3/4 reports and
-   `public/experiments/`), never from memory or a chat. `grep -n "TBD" slides.md` lists them.
-2. Generate the figures (F1–F8) with the shared plotting script into
-   `public/reports/final/figures/` (PNG, < 1 MB each) so the deck and the report use the same files.
-3. Record the clips of slide 12 from the final checkpoints (eval seed 1000) and keep them **off
-   git** (ASSETS.md): copy them next to the deck on the presentation laptop and on a USB stick.
+1. Fill the open `[[TBD]]` items (`grep -n "TBD" slides.md`): talk date, speakers, final commit hash.
+2. If the numbers in the report change, change `slides.md` to match.
+3. Copy the five clips (list in `slides.md`, kept **off git**) next to the deck and onto a USB stick.
 4. Assign the four blocks A–D to speakers and rehearse to 14:00.
 
 ## Turning `slides.md` into a deck (pick one)
@@ -28,5 +26,5 @@ Michel approves, asked before every write there (🔒, conventions.md).
 
 Whatever the route: 16:9, large fonts (≥ 24 pt body), one idea per slide, numbers rounded as in
 `slides.md`, the figure IDs in the captions so they match the report, and the repo link + final
-commit hash on the title and conclusion slides. Videos are embedded as local files, with the
-frame-strip backup slide (B6) ready in case playback fails.
+commit hash on the title and conclusion slides. Videos are embedded as local files, with a
+still frame of each clip ready in case playback fails.

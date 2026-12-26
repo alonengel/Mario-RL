@@ -7,15 +7,15 @@ line. -->
 
 [[TBD: contribution statement agreed by all four members]]
 
-- **Baruh:** set up the repository and environment (stages 0–1); ported the tutorial's Double DQN
-  and wrote the PPO trainer, the evaluator, the reward shaping and hacking metrics, the stage-4
-  evaluator and the resumable job queue; ran the stage-1 baselines, the stage-2 replication and the
-  stage-3 DDQN arm and stage-4 evaluations on his GTX 1080; added the video recorder and the GTX agent
-  videos; wrote the analyses, the stage reports, the explainer page and this report.
-- **Alon:** set up and ran the compute node (RX 7900 XTX) with its fast CNN layers and job listener;
-  ran the stage-2 main runs and all nine decision tests, the stage-3 PPO arm and the stage-4 node
-  evaluations; added the compact replay buffer; found and fixed the MIOpen nondeterminism; reviewed
-  the project against the course material.
+- **Baruh:** [[TBD: contribution line]]
+- **Alon:** [[TBD: contribution line]]
+<!-- 2026-12-26: the two drafts below are from 2026-11-24, before stages 7-10 (many innovation runs and all AI sessions
+ran on Alon's node). Kept for reference; the final lines are written last, from git, PRs and the job board.
+- **Baruh:** set up the repository and environment; wrote the DDQN port, PPO trainer, evaluators, reward shaping and
+  resumable job queue; ran the baselines, the GTX 1080 runs and the innovation studies; wrote the analyses and this report.
+- **Alon:** set up and ran the compute node (RX 7900 XTX); ran the stage-2 main runs, tuning, novelty and follow-up runs;
+  added 3-step returns, dueling and multi-level training; found and fixed the MIOpen nondeterminism; reviewed the
+  project against the course material. -->
 - **Michelle:** [[TBD: contribution line]]
 - **Ori:** [[TBD: contribution line]]
 

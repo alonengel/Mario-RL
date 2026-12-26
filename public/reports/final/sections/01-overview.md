@@ -21,31 +21,34 @@ runs/stage-2-dqn-vs-ppo/main-gtx1080/*/summary.json -->
    different palette and layout?
 
 ## Scope {#sec:scope}
-Level 1-2 is never used for training, tuning or checkpoint selection. Actions are {right, right+A},
-as in the PyTorch Mario tutorial [@feng2020]. Each run gets 1M agent steps (4M frames; DQN used 50M
+In the main comparison, level 1-2 is never used for training, tuning or checkpoint selection. Actions are {right, right+A},
+as in the PyTorch Mario tutorial [@feng2020]. Each main run gets 1M agent steps (4M frames; DQN used 50M
 per Atari game [@mnih2015]), three seeds per configuration, on consumer GPUs. Success is completion
-and x-progress, never the training return, and every seed is reported, because even random play's
+and x-progress, never the training return, and every seed is reported, because random play's
 mean max-x ranges from 558.2 to 793.9 across three seeds [@henderson2018; @agarwal2021].
 <!-- src: reports/stage-1-baseline/baselines-and-pilot.md (Random s0-s2, 30 episodes each) -->
 
-The work ran in four experimental **stages**: (1) non-learning baselines and the DDQN port,
-(2) DDQN vs PPO, (3) reward shaping and tuning, and (4) zero-shot transfer. The stage-2 protocol
-fixes its open settings as nine numbered **decisions** (for example decision 2, the DDQN discount);
-each alternative was tested with three seeds before the team fixed them.
+The work ran in **stages**: (1) non-learning baselines and the DDQN port, (2) DDQN vs PPO, (3) reward shaping and
+tuning, (4) zero-shot transfer, (6) two novelty studies, (7) our innovation, (8) training on many levels and with all 12 actions, and (10) separate goals. Stage 2's open settings were tested
+with three seeds each, then fixed as numbered **decisions**.
 <!-- src: stages/stage-2-dqn-vs-ppo/README.md (decisions 1-9, decided 2026-11-22);
 reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md; reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md -->
 
 ## Contributions {#sec:contributions}
 1. **A reproducible port** of the tutorial's Double DQN to the current stack (Gymnasium 1.x, the
-   9.1.0 reward, correct truncation handling), with self-tests, and the finding that the
-   tutorial's printed numbers come from an untrained policy (@sec:bg-mario).
-2. **A controlled DQN-vs-PPO comparison** on 1-1 with a one-change-at-a-time sensitivity study
-   (@sec:res-stage2, @sec:res-tuning): Double DQN is ahead with every seed.
+   9.1.0 reward, correct truncation handling), with self-tests (@sec:ddqn).
+2. **A controlled DQN-vs-PPO comparison** with a one-change-at-a-time sensitivity study
+   (@sec:res-stage2, @sec:res-tuning): with fixed settings Double DQN leads every seed; tuned, they tie (@sec:res-later).
    <!-- src: reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md (summary, sections 1-3) -->
 3. **A reward-shaping study on both algorithms** (@sec:res-shaping): no detectable difference with
    3 seeds, no reward hacking flagged.
    <!-- src: reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md and ppo-node-2026-11-24.md (summaries) -->
-4. **A zero-shot 1-1 → 1-2 test** read against random play: every agent is below random on 1-2
+4. **A zero-shot 1-1 → 1-2 test** read against random play: every group mean is below random on 1-2
    (@sec:res-gen).
    <!-- src: reports/stage-4-generalization/main-node-2026-11-22.md (summary) -->
-
+5. **Two novelty studies** (@sec:res-novelty): adaptive reward normalisation turns collapsed PPO into
+   a strong 1-1 agent, which still does not transfer to 1-2.
+   <!-- src: reports/stage-6-novelty/main-node-2026-11-27.md (summary) -->
+6. **A study of the state itself** (@sec:res-innovation): a next-state encoder, exact
+   planning on small state spaces, an object map, a 22/7 split of training and test levels, separate goals, and networks whose weights
+   a language model edited or wrote by hand.

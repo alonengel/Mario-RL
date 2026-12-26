@@ -1,62 +1,63 @@
 # Discussion {#sec:discussion}
 
 <!-- Rewritten 2026-11-22 (Baruh's agent); stage 3 and node stage 4 2026-11-23; PPO arm of stage 3 and
-tightening 2026-11-24 (PAGE-PLAN.md). Numbers are those of @sec:results; sources as listed there
-(S2 = stage-2 node report/record, S3m / S3p = stage-3 DDQN / PPO reports, S4 = stage-4 node report). -->
+tightening 2026-11-24 (PAGE-PLAN.md); tuning and novelty A/B 2026-11-27. Numbers are those of @sec:results; sources as listed there
+(S2 = stage-2 node report/record, S3m / S3p = stage-3 DDQN / PPO reports, S4 = stage-4 node report,
+S3t = reports/stage-3-reward-shaping/tuning-2026-11-27.md, S6 = reports/stage-6-novelty/main-node-2026-11-27.md). -->
 
 ## Interpretation {#sec:disc-interp}
-Double DQN learns more of 1-1 than PPO within 1M agent steps, but modestly: about 330 above random
-play, with no evaluation completion. The largest single effect is the action set
-(+357 for DDQN with 7 actions), not the algorithm. Shaping gave no detectable gain with 3 seeds for
-either algorithm; it mostly added a dense progress signal that the default reward already gives.
-The most robust transfer finding is negative: no agent transfers its 1-1 skill to 1-2, and all of
-them do worse than random play there.
-<!-- src: S2 summary; S2 section 2 (7 actions); S3m summary; S3p summary; S4 summary -->
+In the main comparison, DDQN learns more of 1-1 than PPO within 1M agent steps, about 330 above random.
+The largest effects lie outside the algorithm: reward normalisation (+1226) and the discount (+263 to +1101) for PPO,
+3-step returns (about +830 over the same-code rerun) and 7 actions (+357) for DDQN (@tbl:alts, @sec:res-later). Reward shaping gave no detectable
+gain. The most robust transfer finding is negative: with two or seven actions, trained on 1-1 or on up to six levels, every group mean is below random on 1-2.
+<!-- src: S2 summary; S2 section 2 (7 actions); S6 section 1 (H5 +1225.7); S3t findings; S3m summary;
+S3p summary; S4 summary -->
 
 ## Why PPO underperforms here {#sec:disc-ppo}
-- **Not the evaluation mode (decision 8):** sampled actions change PPO's score by −34.8 [−262.1,
-  +161.5]. **Not only the reward scale (decision 9):** the Atari PPO settings assume rewards clipped
-  to ±1 [@mnih2015; @raffin2020]; scaling by 1/15 removed the collapse and added about 156, but DDQN
-  stays 383 ahead. Reward and value normalisation matter for PPO [@engstrom2020; @huang2022].
-  <!-- src: S2 sections 2 and 3; seed_stats.json differences -->
-- **Discount mismatch (decision 2).** DDQN's $\gamma$ = 0.9 (horizon about 10 agent steps) suits
+- **Reward scale.** The Atari PPO settings assume rewards clipped to ±1 [@mnih2015; @raffin2020]. Scaling by 1/15
+  removed the collapse but left DDQN 383 ahead; adaptive normalisation puts PPO 687 above DDQN. The evaluation mode
+  is not the reason: sampled actions change PPO's score by only −34.8.
+  <!-- src: S2 sections 2 and 3; seed_stats.json differences; S6 contrasts_1-1 B1' (+687.3) -->
+- **Discount mismatch.** DDQN's $\gamma$ = 0.9 (horizon about 10 agent steps) suits
   the short-horizon problem of surviving the next Goomba better than PPO's 0.99; DDQN at 0.99 lost
-  422 with every seed. We did not test PPO with a shorter horizon, so this remains a confound.
+  422 with every seed, and PPO at 0.9 later gained in all six settings tested (@sec:res-later).
   <!-- src: S2 section 2 decision 2 -->
-- **Data reuse.** At 4M frames, against 40M for PPO on Atari [@schulman2017], DDQN replayed each
-  transition about 10 times (330,000 updates of 32), PPO 4 times; at a small budget this reuse may
-  count for more than PPO's parallelism.
-  <!-- src: stage2_ddqn_s*/summary.json totals.updates = 330000 -->
 
 ## Generalization failure modes {#sec:disc-gen}
-The 1-2 results fit the overfitting picture of @zhang2018 and @cobbe2019; one training level is the
-smallest zero-shot case [@kirk2023]. 1-2 reverses 1-1's contrast (72% of its pixels are below gray
-level 40), and it starts with a Goomba pair at x ≈ 180 that random play survives in about 3 of 4
-episodes and the trained agents in only 47–70%. Top-action PPO, with either reward, plays one fixed
-action there; the greedy DDQN policies get stuck (10–18 of 90 episodes reach the step cap), while
-sampled PPO never does, consistent with action noise helping on unfamiliar states. A control level
-such as 1-3 would separate palette from layout (untested). The ratio 1-2 / 1-1 flatters weak 1-1
-policies, so we read it together with the difference to random play.
+The 1-2 results fit the overfitting picture of @zhang2018 and @cobbe2019. 1-2 reverses 1-1's contrast and starts
+with a Goomba pair that random play survives in about 3 of 4 episodes, the trained agents in 47–70%.
+The black-sky test (@sec:res-innovation) shows the look alone often breaks an agent.
 <!-- src: S4 section 5 (72% < gray 40); S4 table (x < 200: 0.30-0.53; cap: DDQN 18 / 10 / 14, PPO 0); S3p section 3 -->
 
-## Limitations and threats to validity {#sec:disc-limits}
-- **Statistics.** With n = 3 seeds per arm the CIs are crude; only effects larger than about
-  240–330 or a seed-by-seed ordering are robust [@henderson2018; @agarwal2021], so "no detectable
-  difference" is not "no effect".
-- **Hardware and seeds.** Before the MIOpen fix, same-seed reruns on the RX 7900 XTX shared a seed and
-  their early training but not their results (@sec:repro); DDQN scored 157.7 lower on the GTX 1080,
-  within that spread, so compared arms always ran on one GPU. Both stage-3 default arms are stage-2
-  runs from another day and commit.
-  <!-- src: S2 section 4; S3m Reproducibility -->
-- **Scope.** One training and one test level, two actions, one life, one evaluation seed; diversity
-  comes only from ε and random starts (sticky actions [@machado2018] were a robustness check). Because
-  no agent masters 1-1, the transfer test mostly measures *how* the agents fail.
-- **Heuristics.** A non-potential-based term [@ng1999] can make giving up optimal (pilot), and the
-  hacking heuristics, not re-tuned since, missed that collapse. The lr × batch tuning is still running.
+## What the novelty experiments add {#sec:disc-novelty}
+**The main PPO was limited by its reward scale and discount.** A fixed 1/15 rescales once, whereas reward normalisation tracks
+returns as they grow, which fits adaptive normalisation (PopArt [@vanhasselt2016popart]; [@engstrom2020; @huang2022]), though we did not test adaptivity itself.
+**Perturbing one level bought little transfer:** the diversity transfer needs [@cobbe2019; @kirk2023] did not
+come from variations of 1-1, nor from six training levels; with 22 it was still not proven (@tbl:levels).
+<!-- src: S6 sections 1 and 2, Findings 2-4; stages/stage-3-reward-shaping/README.md (clip to [-15, +15] per frame);
+stages/stage-6-novelty/README.md section 3 (VecNormalize, norm_reward only) -->
 
-## Comparison with prior work {#sec:disc-prior}
-There is no published number on our setup (@sec:bg-mario), and our budget is an order of magnitude
-below the Atari literature, so partial progress without completion is expected. Following
-@machado2018 and @agarwal2021 changes the conclusions: against the plain stage-1 floor (661.7) PPO's
-793.2 would look like learning, against the protocol-matched floor (844.6) it does not.
-<!-- src: S1; 05-results @tbl:stage2 -->
+## What changing the state adds {#sec:disc-state}
+On 1-1 the next-state code was the best small code on average, though not better than the picture, and finer cells beat coarse ones. On unseen levels the object map
+helped most: it looks the same in every palette. A high score on 1-1 does not
+promise transfer: the Opus networks are our best there, but Fable's go further on new levels (632 against 511).
+<!-- src: stage-7-innovation/2026-12-08_b2-encoders (probe.json), 2026-12-08_b4-exact-solver;
+stage-8-levels/2026-12-21_opus-write-from-zero, 2026-12-23_twelve-button-combinations -->
+
+## Practical impact {#sec:impact}
+Beyond games, a controller that scores well where it was trained can fall to the level
+of random actions when only the colours around it change, so a robot or vehicle policy should be tested under changed
+looks, against a random baseline, before it is trusted.
+
+## Limitations and threats to validity {#sec:disc-limits}
+- **Statistics.** With 3 seeds per arm the CIs are crude; only effects above about
+  240–330 or a seed-by-seed ordering are robust [@henderson2018; @agarwal2021], so "no detectable
+  difference" is not "no effect". The separate-goals test shows the reverse: a three-seed lead vanished on five fresh seeds.
+- **Hardware and seeds.** Before the MIOpen fix, same-seed reruns differed (@sec:repro). DDQN's
+  1175.9 looks high (rerun: 848.7; mean of 13 earlier runs: 1013.8). Compared arms shared a GPU, except
+  the 22-level map and control arms (@tbl:levels); some baselines come from another day and commit.
+  <!-- src: S2 section 4; S3m Reproducibility; S6 Limits; S3t Limits; stage-8-levels/2026-12-11_j2-j8-c1-scores Limits -->
+- **Scope and selection.** Most studies use one training level, two actions and one evaluation seed. The exact planner and
+  map agents read game memory, so they are not comparable with pixel agents. Opus knew 1-1's warp pipe from training; the best PPO cell is
+  best-of-12; weight edits share one network and 30 games.
+  <!-- src: stage-8-levels/2026-12-21_opus-write-from-zero (Prior knowledge); stage-3-reward-shaping/2026-11-28_node-tuning; tbl:wsp caption -->

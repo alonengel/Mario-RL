@@ -28,7 +28,7 @@ Turn the stage reports into the final deliverables required by `final_project_gu
 | Report draft (source + PDF) | `reports/final/` (sections in `reports/final/sections/`) | `public/submissions/` 🔒 |
 | Figures (PNG < 1 MB, made by one plotting script from committed `metrics.csv`) | `reports/final/figures/` (script `public/project/scripts/make_figures.py`, planned) | embedded in the report |
 | Talk (slide-by-slide plan, minute budget, speaker notes) → slide deck | [`reports/final/talk/slides.md`](../../reports/final/talk/slides.md), deck routes in [`talk/README.md`](../../reports/final/talk/README.md) | `public/submissions/` 🔒 |
-| Demo clips (MP4) | off git, see [ASSETS.md](../stage-0-environment/ASSETS.md); clip list in `slides.md` slide 12 | linked from the slides |
+| Demo clips (MP4) | off git, see [ASSETS.md](../stage-0-environment/ASSETS.md); clip list in `slides.md`, section "Clips" | linked from the slides |
 | Reproducibility checker | [`public/project/scripts/repro_check.py`](../../project/scripts/repro_check.py), see [below](#automated-check-repro_checkpy) | repo |
 | Reproducible README (how to install, run every stage, regenerate every figure) | repo `README.md` + stage `RUN.md` files | repo |
 

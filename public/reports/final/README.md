@@ -6,11 +6,30 @@ instructions: [`../../stages/stage-5-report/`](../../stages/stage-5-report/READM
 This folder is the **source of the report draft**. The submitted report goes to
 `public/submissions/` only with Baruh's or Michel's approval (🔒). Never build into it.
 
-## Status (2026-11-25: stage 3 on both algorithms, tuning section, imitation learning, contributions)
-Build 2026-11-25: Word COM page count, **body 17 pages** (pages 2–18; guideline 8–20 excluding
-references), 1 title page, 4 pages of references; 5,506 body words, 2 figures, 7 tables, 40
-references (all cited), 1 build warning (feng2020 date format, see PAGE-PLAN.md). Page budget and
+## Status
+Update 2026-12-20 (branch `baruh/report-december`): all 12 actions, the person's games, separate goals and all write-from-zero attempts are in. Moved out of the body: PPO + DDQN combined, random edits of the same size, the numbers of "edit, then train" (all in the talk's backup slides B8 and B9 and in the records). The Opus row is final with two sessions.
+
+Update 2026-12-26: full fact-check (5 checkers + adversarial verifiers, 42 findings: 32 confirmed, 9 partly, 1 refuted) applied to sections 01-07, each fix re-checked against the records; no result changed, wording and attributions fixed (e.g. Q1 answer qualified, γ 0.9 is the tutorial's value, Machado et al. recommend sticky actions). Contribution drafts of 11-24 moved to a comment, lines back to [[TBD]] (written last). Word COM: **body 20 pages**, 6,944 words, 11 tables, 48 references.
+
+Update 2026-12-15: the many-level study, object map, fresh seeds, weight editing and the network written from zero are in; @tbl:novelty, @tbl:enc and rows 5, 6, 8, T of @tbl:alts were cut (details in PAGE-PLAN.md). Older notes follow.
+
+Update 2026-12-08: stage-7 innovation, later settings, practical impact and names added. Word count: **body 20 pages** (the last one has 6 lines, so about 0.8 page is free), 1 figure, 10 tables, 45 references. The longer 23-page text is in the previous commit of this branch. Open: object grid, weight editing, fresh seeds.
+
+Build 2026-11-27: Word COM page count, **body 20 pages** (pages 2–21, the last about half full;
+guideline 8–20 excluding references), 1 title page, 5 pages of references; 6,573 body words, 2
+figures, 8 tables, 41 references (all cited), 0 build warnings. Margin ≈ 0.5 page. Page budget and
 the no-appendix decision: [`PAGE-PLAN.md`](PAGE-PLAN.md).
+
+New 2026-11-27: lr × batch tuning (04 §tuning, rows T of @tbl:alts; record
+`experiments/stage-3-reward-shaping/2026-11-26_tuning-gtx1080/`, report
+`reports/stage-3-reward-shaping/tuning-2026-11-27.md`) and stage-6 novelty A/B (04
+§novelty-method, 05 §res-novelty with @tbl:novelty, 06 §disc-novelty; record
+`experiments/stage-6-novelty/2026-11-26_node/`, report `reports/stage-6-novelty/main-node-2026-11-27.md`).
+Decision (Baruh, 2026-11-27): the stage-2 main comparison stays as pre-registered; reward-normalised
+PPO is the headline of novelty B and the best 1-1 agent, below random on 1-2 like all others.
+New reference `vanhasselt2016popart` (PopArt), distinct from `vanhasselt2016` (Double DQN).
+
+Earlier (2026-11-25): body 17 pages, 5,506 words, 2 figures, 7 tables, 40 references.
 
 Earlier (2026-11-23): body 19 pages, 6,351 words, 3 figures, 9 tables, 37 references. Stage 2 = the agreed node main result
 (`reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md`). Stage 3 = shaped vs default on both algorithms, complete
@@ -26,16 +45,16 @@ their `src` comments.
 
 | Section | State | Open `[[TBD]]` |
 |---|---|---|
-| 01 Overview | contributions shortened to one line each (2026-11-25) | — |
+| 01 Overview | contribution 5 (novelty) added 2026-11-27 | — |
 | 02 Background | done; imitation-learning paragraph added (BC, DAgger, IRL) | — |
 | 03 Problem formulation | done | — |
-| 04 Methodology | tuning section (sensitivity study + lr × batch screens); reproducibility wording per Alon | final commit |
-| 05 Results | stage 2 (node), tuning (@tbl:alts), stage 3 on both algorithms (@tbl:stage3), stage 4 incl. shaped PPO (@tbl:gen, @fig:gen) | DDQN / PPO screen results, confirmation |
-| 06 Discussion | updated with stage 3 and node stage 4 | — |
-| 07 Conclusion | RQ2 on both algorithms; imitation learning as future work | — |
+| 04 Methodology | tuning as run (DDQN grid 3 seeds, PPO screen 1 seed); novelty A/B method (2026-11-27); reproducibility wording per Alon | final commit |
+| 05 Results | stage 2 (node), tuning (@tbl:alts incl. rows T), stage 3 on both algorithms (@tbl:stage3), stage 4 incl. shaped PPO (@tbl:gen, @fig:gen), novelty A/B (@tbl:novelty) | — |
+| 06 Discussion | stage 3, node stage 4, novelty reading (PopArt link); tuning limitation replaced by data caveats | — |
+| 07 Conclusion | RQ1 + novelty B, RQ3 + novelty A; imitation learning as future work | — |
 | 08 Contributions | draft (Baruh, Alon from git; option G) | agreed by all four; Michel and Ori lines |
 | `meta.yaml` | title page | student IDs, DRAFT banner |
-| `talk/slides.md` | slides 9, 11, 13, 14, B5 updated | tuning, clips, diagrams, date, commit |
+| `talk/slides.md` | rewritten 2026-12-15 to cover stages 1–8; clips recorded | talk date, speakers, commit |
 
 Figures embedded: `fig_stage2_node` (stage 2, by the node record's `analysis/node_stats.py`),
 `fig_stage4_all` (stage 4, by `experiments/stage-4-generalization/2026-11-22_node-stage4/analysis/node_stage4_stats.py`).
@@ -44,8 +63,10 @@ These two are copies made by their records' scripts, not by `make_figures.py`, s
 `fig_learning_curves`, `fig_baselines`, `fig_ddqn_pilot`, `fig_ppo_stability`, `fig_shaping`
 (pilot), `fig_generalization` (earlier GTX 1080 checkpoints). `fig_stage3_gtx` (by
 `experiments/stage-3-reward-shaping/2026-11-22_main-gtx1080/analysis/stage3_main_stats.py`) is no
-longer embedded; it stays in the stage-3 report. Room left: 3 pages before the pending novelty and
-tuning results, about 0.7 page after them (PAGE-PLAN.md).
+longer embedded; it stays in the stage-3 report. Not embedded for space (2026-11-27): `fig_stage6`
+(by `experiments/stage-6-novelty/2026-11-26_node/analysis/stage6_stats.py`) and `fig_tuning` (by
+`experiments/stage-3-reward-shaping/2026-11-26_tuning-gtx1080/analysis/tuning_stats.py`); both stay in
+their stage reports and are not copied here. Room left: about 0.5 page (PAGE-PLAN.md).
 
 ## Layout
 | Path | What |

@@ -61,3 +61,15 @@ references.bib with the same key.
 Verified: ross2011 at proceedings.mlr.press/v15/ross11a.html (title, authors, AISTATS 2011, PMLR 15, pp. 627-635);
 pomerleau1989 at proceedings.neurips.cc (NIPS 1, 1988 conference, published 1989) and the CMU RI record (pp. 305-313);
 ng2000 at dblp conf/icml/NgR00 (ICML 2000, pp. 663-670). -->
+- [vanhasselt2016popart] van Hasselt, H., Guez, A., Hessel, M., Mnih, V., & Silver, D. (2016). Learning values across many orders of magnitude. In *Advances in Neural Information Processing Systems 29 (NIPS 2016)*. arXiv:1602.07714
+<!-- Added 2026-11-27 (PopArt, cited in 06 for novelty B; the course's L10 "Adaptive target normalization" slide
+cites it). Not the same paper as [vanhasselt2016] (Double DQN, AAAI-16). Authors, title and venue as given in the
+stage-6 report; check against the NeurIPS proceedings page before submission. -->
+- [bardes2022] Bardes, A., Ponce, J., & LeCun, Y. (2022). VICReg: Variance-invariance-covariance regularization for self-supervised learning. In *International Conference on Learning Representations (ICLR)*.
+- [ha2018] Ha, D., & Schmidhuber, J. (2018). World models. *arXiv preprint arXiv:1803.10122*.
+- [schwarzer2021] Schwarzer, M., Anand, A., Goel, R., Hjelm, R. D., Courville, A., & Bachman, P. (2021). Data-efficient reinforcement learning with self-predictive representations. In *International Conference on Learning Representations (ICLR)*.
+- [wang2016] Wang, Z., Schaul, T., Hessel, M., van Hasselt, H., Lanctot, M., & de Freitas, N. (2016). Dueling network architectures for deep reinforcement learning. In *Proceedings of the 33rd International Conference on Machine Learning (ICML)*, PMLR 48, 1995–2003.
+- [sutton2011] Sutton, R. S., Modayil, J., Delp, M., Degris, T., Pilarski, P. M., White, A., & Precup, D. (2011). Horde: A scalable real-time architecture for learning knowledge from unsupervised sensorimotor interaction. In *Proceedings of the 10th International Conference on Autonomous Agents and Multiagent Systems (AAMAS)*, 761–768.
+- [juozapaitis2019] Juozapaitis, Z., Koul, A., Fern, A., Erwig, M., & Doshi-Velez, F. (2019). Explainable reinforcement learning via reward decomposition. In *IJCAI/ECAI Workshop on Explainable Artificial Intelligence*.
+- [takehi2026] Takehi, R., Teoh, J., Zhang, A., & Khattab, O. (2026). Sparks of weight-space programming: LLMs can natively read & write neural network weights. Blog post, MIT CSAIL, November 2, 2026. https://rikiyat.github.io/blog/weight-space-programming
+<!-- Added 2026-12-14. Authors, title and address as cited by arXiv:2611.37841 [62] and arXiv:2611.18553; date from arXiv:2611.09382 [5]. -->
