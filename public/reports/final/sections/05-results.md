@@ -61,13 +61,13 @@ point; greedy DDQN, top-action PPO); line = seed mean, band = min–max over 3 s
 shaded = final window; dashed = random play under the same protocol. (b) Training-episode max-x
 (100-episode moving mean). Also shown: PPO at reward scale 1 and DDQN with 7 actions.](../figures/fig_stage2_node.png){#fig:eval width=64%}
 
-**PPO stability (decision 9).** Unscaled, every PPO seed collapsed early (approximate KL up to
-0.87–1.08 against a clip range of 0.1, entropy 0.000–0.006 nats; uniform: 0.69). At 1/15 no seed
+**PPO stability (decision 9).** Unscaled, every PPO seed collapsed early (largest approximate KL
+0.49–1.08 against a clip range of 0.1, entropy 0.000–0.006 nats; uniform: 0.69). At 1/15 no seed
 collapsed (KL ≤ 0.037, entropy ≥ 0.35), and the score rose from 637.5 to 793.2 (+155.7 [−67.9, +391.2]).
 <!-- src: S2 section 3; seed_stats.json ppo_stability and differences -->
 
-**Replication and cost.** A GTX 1080 replication agrees (PPO 641.7, DDQN 1018.2 ± 115.2). A PPO run takes about
-a quarter of a DDQN run's time.
+**Replication and cost.** A GTX 1080 replication keeps DDQN ahead (1018.2 ± 115.2, 158 lower; PPO 641.7 at scale 1.0). PPO runs take about
+a quarter of DDQN's time.
 <!-- src: S2 section 4; S2g section 1; S3m section 2; node-decisions scores.csv wall_time_s means -->
 
 ## Hyperparameter sensitivity and tuning {#sec:res-tuning}
@@ -88,13 +88,13 @@ change at a time). Evaluation mode, PPO architecture and number of environments 
 
 Every agreed-ε seed beats every seed of each other schedule, and $\gamma$ = 0.99 is worse for all
 three DDQN seeds. The **action set gives the largest gain**: 7 actions add
-+357.0 [+222.8, +491.2] and give the only evaluation completions (2 of 90), an extra result outside
++357.0 [+222.8, +491.2] and complete 2 of 90 evaluation episodes, an extra result outside
 the main comparison.
 <!-- src: S2 section 2 readings 1-3; seed_stats.json "ddqn_7actions - ddqn_main (decision 3)", "ddqn_main - ddqn_gamma099" (sign flipped) -->
 
 **Learning rate × batch. DDQN is flat:** the largest gain over the default (+106.9) is below
 the SD of a difference of two 3-run means (130.4), so the default is kept. It is equally flat at
-$\gamma$ = 0.99 (792.8–882.6). PPO is not flat; its full grid is in @sec:res-later.
+$\gamma$ = 0.99 (792.8–882.6). PPO is not flat; @sec:res-later summarises its 12-cell grid.
 <!-- src: S3t section 1 (ddqn_summary sd_within_config_pooled 159.8, sd_of_difference_of_two_3run_means 130.4;
 minus_default 1e-4/64 +106.9 and 5e-4/64 -120.4, ci95_unpaired; seed-10 caveat seed_marginal_mean 812.4 / 934.2 / 977.4,
 seed10_minus_seeds11_12_by_config -4.3 to -482.1) and section 2 (SD of a single-run
@@ -104,7 +104,7 @@ default on seeds 0-2: S3m section 1; completions: S3t summary (DDQN 0 of 540, PP
 
 ## Reward shaping (stage 3) {#sec:res-shaping}
 **Pilot.** In a 100k-step pilot one shaped PPO seed learned to give up: run right, never jump and die early,
-because stalling cost more than dying.
+likely because stalling cost more than dying.
 <!-- src: S3 summary, collapse observations, scenario returns -->
 
 **Main comparison.** Each algorithm was trained with the shaped reward (@tbl:reward-shaped), 3 seeds
@@ -207,8 +207,8 @@ stage-3-reward-shaping/2026-11-28_node-tuning; stage-2-dqn-vs-ppo/2026-11-27_nod
 - **On fresh seeds the two algorithms tie.** We retrained the three best agents on five new seeds (20–24): PPO with $\gamma$ = 0.9
   scores 1734.7 ± 64.2, normalised PPO 1723.8 ± 275.3 and 3-step dueling DDQN 1774.9 ± 87.9.
   <!-- src: comms alon/comms/to-baruh/2026-12-09T1242_batch1-results.md (training score, last 3 evaluations, 5 seeds each) -->
-- **Three-step returns [@sutton2018, ch. 7] matter most for DDQN** (1677.5 ± 365.9 alone); the dueling
-  network [@wang2016] alone stays within the noise (940.2 ± 78.2).
+- **Three-step returns [@sutton2018, ch. 7] matter most for DDQN** (1677.5 ± 365.9 alone, rerun 848.7); dueling
+  [@wang2016] alone stays within the noise (940.2 ± 78.2).
 - **Training length matters.** In the 5M-step runs both start level at 1M (849 DDQN, 810 PPO) and about double by 5M (PPO +197, within its seed spread).
 - **Nothing transfers to 1-2,** not even from six training levels, one of them underground.
 
@@ -280,7 +280,7 @@ start from one network, so they are not independent training seeds. {#tbl:wsp}
 <!-- src: experiments/stage-8-levels/2026-12-11_j2-j8-c1-scores, 2026-12-12_j3-fable-scores; gains from Alon's records on comms -->
 
 Every attempt gained on 1-1, and none helped on 1-2. As a control we made 60 random edits per attempt that change the **same share of decisions**
-(2–11%). Counting a short pilot, the model's edit beat 418 of 420 of them, which gained −8 on average (all on the same 30 games). So what matters is which decisions are changed, not how many.
+(2–11%). Counting a short Fable pilot, the edits beat 418 of the 420 (Opus missed both), which gained −8 on average (all on the same 30 games). So which decisions change matters, not how many.
 After 200k more training steps the edited network gave no proven head start.
 <!-- src: experiments/stage-8-levels/2026-12-14_same-decisions-control, 2026-12-13_random-edit-sizes, 2026-12-11_j3-c3-scores -->
 
@@ -307,8 +307,8 @@ All eight finished attempts beat the bar (1891 with 2 actions, 1807 with 12) by 
 Opus networks 57 of 60. The Opus networks use the button "down" to enter a pipe that
 skips about half of the level. One session wrote down where this pipe is and where it leads before it had seen a game, so the model knew the level from its own training; the other
 planned it after its first 30 games. Our trained agents had no such knowledge.
-A planned third Opus session was stopped by the model's own safety filter before it wrote anything, and so were four more tries.
-Training a hand-written network for 200k more steps lowered all four we tried to 432–581 on 1-1. Fable's repair of the trained 12-action map DDQN passed in two of three sessions (1267 → 2026, 2227). On our 32-number code, which tracks the camera rather than Mario, written networks passed (1998) by replaying a remembered route; with a black sky they fall to 458.
+A third Opus session and four more tries were stopped by the model's own safety filter before writing anything.
+200k more training steps lowered all four hand-written networks we tried to 432–581 on 1-1. Fable's repair of a basic 12-action map DDQN (seed 0) passed two of three sessions (1267 → 2026, 2227). On our 32-number code, which tracks the camera rather than Mario, written networks beat random play (1998 against 561), provisionally: they replay a route from recorded codes; a black sky drops them to 458.
 <!-- src: experiments/stage-8-levels/2026-12-23_twelve-button-combinations (J13 fm12-1..3, J14 zc12-1..3, then-training rows) -->
 
 **All 12 actions.** We trained our main agents again with the environment's full list of 12 button choices. There is no general gain: on 1-1 the 3-step DDQN rose from 1471 to 2349,

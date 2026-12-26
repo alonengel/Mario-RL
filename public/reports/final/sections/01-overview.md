@@ -22,23 +22,23 @@ runs/stage-2-dqn-vs-ppo/main-gtx1080/*/summary.json -->
 
 ## Scope {#sec:scope}
 In the main comparison, level 1-2 is never used for training, tuning or checkpoint selection. Actions are {right, right+A},
-as in the PyTorch Mario tutorial [@feng2020]. Each run gets 1M agent steps (4M frames; DQN used 50M
+as in the PyTorch Mario tutorial [@feng2020]. Each main run gets 1M agent steps (4M frames; DQN used 50M
 per Atari game [@mnih2015]), three seeds per configuration, on consumer GPUs. Success is completion
-and x-progress, never the training return, and every seed is reported, because even random play's
+and x-progress, never the training return, and every seed is reported, because random play's
 mean max-x ranges from 558.2 to 793.9 across three seeds [@henderson2018; @agarwal2021].
 <!-- src: reports/stage-1-baseline/baselines-and-pilot.md (Random s0-s2, 30 episodes each) -->
 
 The work ran in **stages**: (1) non-learning baselines and the DDQN port, (2) DDQN vs PPO, (3) reward shaping and
-tuning, (4) zero-shot transfer, (6) two novelty studies, (7) our innovation, (8) training on many levels and with all buttons, and (10) separate goals. The open settings of stage 2 were
-tested with three seeds each before the team fixed them as numbered **decisions**.
+tuning, (4) zero-shot transfer, (6) two novelty studies, (7) our innovation, (8) training on many levels and with all 12 actions, and (10) separate goals. Stage 2's open settings were tested
+with three seeds each, then fixed as numbered **decisions**.
 <!-- src: stages/stage-2-dqn-vs-ppo/README.md (decisions 1-9, decided 2026-11-22);
 reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md; reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md -->
 
 ## Contributions {#sec:contributions}
 1. **A reproducible port** of the tutorial's Double DQN to the current stack (Gymnasium 1.x, the
-   9.1.0 reward, correct truncation handling), with self-tests (@sec:bg-mario).
-2. **A controlled DQN-vs-PPO comparison** on 1-1 with a one-change-at-a-time sensitivity study
-   (@sec:res-stage2, @sec:res-tuning): Double DQN is ahead with every seed.
+   9.1.0 reward, correct truncation handling), with self-tests (@sec:ddqn).
+2. **A controlled DQN-vs-PPO comparison** with a one-change-at-a-time sensitivity study
+   (@sec:res-stage2, @sec:res-tuning): with fixed settings Double DQN leads every seed; tuned, they tie (@sec:res-later).
    <!-- src: reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md (summary, sections 1-3) -->
 3. **A reward-shaping study on both algorithms** (@sec:res-shaping): no detectable difference with
    3 seeds, no reward hacking flagged.

@@ -9,6 +9,8 @@ This folder is the **source of the report draft**. The submitted report goes to
 ## Status
 Update 2026-12-20 (branch `baruh/report-december`): all 12 actions, the person's games, separate goals and all write-from-zero attempts are in. Moved out of the body: PPO + DDQN combined, random edits of the same size, the numbers of "edit, then train" (all in the talk's backup slides B8 and B9 and in the records). The Opus row is final with two sessions.
 
+Update 2026-12-26: full fact-check (5 checkers + adversarial verifiers, 42 findings: 32 confirmed, 9 partly, 1 refuted) applied to sections 01-07, each fix re-checked against the records; no result changed, wording and attributions fixed (e.g. Q1 answer qualified, γ 0.9 is the tutorial's value, Machado et al. recommend sticky actions). Contribution drafts of 11-24 moved to a comment, lines back to [[TBD]] (written last). Word COM: **body 20 pages**, 6,944 words, 11 tables, 48 references.
+
 Update 2026-12-15: the many-level study, object map, fresh seeds, weight editing and the network written from zero are in; @tbl:novelty, @tbl:enc and rows 5, 6, 8, T of @tbl:alts were cut (details in PAGE-PLAN.md). Older notes follow.
 
 Update 2026-12-08: stage-7 innovation, later settings, practical impact and names added. Word count: **body 20 pages** (the last one has 6 lines, so about 0.8 page is free), 1 figure, 10 tables, 45 references. The longer 23-page text is in the previous commit of this branch. Open: object grid, weight editing, fresh seeds.

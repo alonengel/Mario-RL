@@ -7,11 +7,15 @@ line. -->
 
 [[TBD: contribution statement agreed by all four members]]
 
+- **Baruh:** [[TBD: contribution line]]
+- **Alon:** [[TBD: contribution line]]
+<!-- 2026-12-26: the two drafts below are from 2026-11-24, before stages 7-10 (many innovation runs and all AI sessions
+ran on Alon's node). Kept for reference; the final lines are written last, from git, PRs and the job board.
 - **Baruh:** set up the repository and environment; wrote the DDQN port, PPO trainer, evaluators, reward shaping and
   resumable job queue; ran the baselines, the GTX 1080 runs and the innovation studies; wrote the analyses and this report.
 - **Alon:** set up and ran the compute node (RX 7900 XTX); ran the stage-2 main runs, tuning, novelty and follow-up runs;
   added 3-step returns, dueling and multi-level training; found and fixed the MIOpen nondeterminism; reviewed the
-  project against the course material.
+  project against the course material. -->
 - **Michelle:** [[TBD: contribution line]]
 - **Ori:** [[TBD: contribution line]]
 

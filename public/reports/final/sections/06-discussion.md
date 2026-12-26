@@ -6,10 +6,10 @@ tightening 2026-11-24 (PAGE-PLAN.md); tuning and novelty A/B 2026-11-27. Numbers
 S3t = reports/stage-3-reward-shaping/tuning-2026-11-27.md, S6 = reports/stage-6-novelty/main-node-2026-11-27.md). -->
 
 ## Interpretation {#sec:disc-interp}
-In the main comparison, Double DQN learns more of 1-1 than PPO within 1M agent steps, about 330 above random play.
-The largest effects lie outside the algorithm choice: reward normalisation (+1226) and the discount (+263 to +1101) for PPO,
-3-step returns (about +830) and 7 actions (+357) for DDQN (@tbl:all). Reward shaping gave no detectable
-gain. The most robust finding on transfer is negative: with the original two or seven actions, trained on 1-1 or on up to six levels, every group mean is below random play on 1-2.
+In the main comparison, DDQN learns more of 1-1 than PPO within 1M agent steps, about 330 above random.
+The largest effects lie outside the algorithm: reward normalisation (+1226) and the discount (+263 to +1101) for PPO,
+3-step returns (about +830 over the same-code rerun) and 7 actions (+357) for DDQN (@tbl:alts, @sec:res-later). Reward shaping gave no detectable
+gain. The most robust transfer finding is negative: with two or seven actions, trained on 1-1 or on up to six levels, every group mean is below random on 1-2.
 <!-- src: S2 summary; S2 section 2 (7 actions); S6 section 1 (H5 +1225.7); S3t findings; S3m summary;
 S3p summary; S4 summary -->
 
@@ -26,12 +26,12 @@ S3p summary; S4 summary -->
 ## Generalization failure modes {#sec:disc-gen}
 The 1-2 results fit the overfitting picture of @zhang2018 and @cobbe2019. 1-2 reverses 1-1's contrast and starts
 with a Goomba pair that random play survives in about 3 of 4 episodes, the trained agents in 47–70%.
-The black-sky test (@sec:res-innovation) shows that the look alone is often enough to break an agent.
+The black-sky test (@sec:res-innovation) shows the look alone often breaks an agent.
 <!-- src: S4 section 5 (72% < gray 40); S4 table (x < 200: 0.30-0.53; cap: DDQN 18 / 10 / 14, PPO 0); S3p section 3 -->
 
 ## What the novelty experiments add {#sec:disc-novelty}
 **The main PPO was limited by its reward scale and discount.** A fixed 1/15 rescales once, whereas reward normalisation tracks
-the returns as they grow, which fits adaptive normalisation (PopArt [@vanhasselt2016popart]; [@engstrom2020; @huang2022]), though we did not test adaptivity itself.
+returns as they grow, which fits adaptive normalisation (PopArt [@vanhasselt2016popart]; [@engstrom2020; @huang2022]), though we did not test adaptivity itself.
 **Perturbing one level bought little transfer:** the diversity transfer needs [@cobbe2019; @kirk2023] did not
 come from variations of 1-1, nor from six training levels; with 22 it was still not proven (@tbl:levels).
 <!-- src: S6 sections 1 and 2, Findings 2-4; stages/stage-3-reward-shaping/README.md (clip to [-15, +15] per frame);
@@ -41,20 +41,23 @@ stages/stage-6-novelty/README.md section 3 (VecNormalize, norm_reward only) -->
 On 1-1 the next-state code was the best small code on average, though not better than the picture, and finer cells beat coarse ones. On unseen levels the object map
 helped most: it looks the same in every palette. A high score on 1-1 does not
 promise transfer: the Opus networks are our best there, but Fable's go further on new levels (632 against 511).
-<!-- src: stage-7-innovation/2026-12-08_b2-encoders (probe.json), 2026-12-08_b4-exact-solver -->
+<!-- src: stage-7-innovation/2026-12-08_b2-encoders (probe.json), 2026-12-08_b4-exact-solver;
+stage-8-levels/2026-12-21_opus-write-from-zero, 2026-12-23_twelve-button-combinations -->
 
 ## Practical impact {#sec:impact}
-The failures matter beyond games. A controller that scores well where it was trained can fall to the level
+Beyond games, a controller that scores well where it was trained can fall to the level
 of random actions when only the colours around it change, so a robot or vehicle policy should be tested under changed
 looks, against a random baseline, before it is trusted.
 
 ## Limitations and threats to validity {#sec:disc-limits}
-- **Statistics.** With n = 3 seeds per arm the CIs are crude; only effects larger than about
+- **Statistics.** With 3 seeds per arm the CIs are crude; only effects above about
   240–330 or a seed-by-seed ordering are robust [@henderson2018; @agarwal2021], so "no detectable
-  difference" is not "no effect". The separate-goals test shows the opposite risk: a lead on three seeds that vanished on five fresh ones.
-- **Hardware and seeds.** Before the MIOpen fix, same-seed reruns on the RX 7900 XTX differed (@sec:repro), and DDQN's
-  main score (1175.9) looks high: the rerun gave 848.7 and 13 earlier runs average 1013.8. Compared arms ran on one GPU, but some
-  baselines come from another day and commit.
-  <!-- src: S2 section 4; S3m Reproducibility; S6 Limits; S3t Limits -->
-- **Scope.** Most studies use one training level, two actions and one evaluation seed. The exact planner and the map agents read
-  game memory, so they are not comparable with the pixel agents.
+  difference" is not "no effect". The separate-goals test shows the reverse: a three-seed lead vanished on five fresh seeds.
+- **Hardware and seeds.** Before the MIOpen fix, same-seed reruns differed (@sec:repro). DDQN's
+  1175.9 looks high (rerun: 848.7; mean of 13 earlier runs: 1013.8). Compared arms shared a GPU, except
+  the 22-level map and control arms (@tbl:levels); some baselines come from another day and commit.
+  <!-- src: S2 section 4; S3m Reproducibility; S6 Limits; S3t Limits; stage-8-levels/2026-12-11_j2-j8-c1-scores Limits -->
+- **Scope and selection.** Most studies use one training level, two actions and one evaluation seed. The exact planner and
+  map agents read game memory, so they are not comparable with pixel agents. Opus knew 1-1's warp pipe from training; the best PPO cell is
+  best-of-12; weight edits share one network and 30 games.
+  <!-- src: stage-8-levels/2026-12-21_opus-write-from-zero (Prior knowledge); stage-3-reward-shaping/2026-11-28_node-tuning; tbl:wsp caption -->

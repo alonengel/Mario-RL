@@ -57,9 +57,9 @@ Table: Shaped reward terms per emulator frame (`ShapingConfig` defaults). {#tbl:
 <!-- src: stages/stage-3-reward-shaping/README.md "shaped: our proposal" table -->
 
 With $\Phi = x$ the progress term is $\Phi(s') - \Phi(s)$ while the clip is inactive, so it is
-potential-based for $\gamma = 1$ [@ng1999]. The other terms change the incentives, so the variant
-is a *different* MDP. It rules out score farming but creates a new risk, **suicide when stuck**:
-stalling until the clock runs out costs up to about −780, far more than dying (−100).
+potential-based for $\gamma = 1$ [@ng1999]; for our $\gamma < 1$ it adds $(1-\gamma)x$ per step,
+rewarding being further right. The other terms make it a *different* MDP. It stops score farming
+but risks **suicide when stuck**: a full clock-out costs about −780, far more than dying (−100).
 <!-- src: stage-3 README risk table (-780 over a full clock-out, ~8,000 frames) -->
 
 ## Dynamics and episode end {#sec:dynamics}
@@ -67,13 +67,14 @@ The emulator is **deterministic**, $s_{t+1} = f(s_t, a_t)$, and so is the reset:
 fixed policy produced 1 distinct episode out of 30, as a greedy DQN would.
 <!-- src: reports/stage-1-baseline/baselines-and-pilot.md (Distinct episodes 1/30) -->
 
-Episodes **terminate** at the first death or at the flag; the in-game clock (about 2,000 agent
-steps) ends the rest, so training needs no step cap. The evaluation cap of 2,000 steps is a
-**truncation**, and both algorithms bootstrap through it (the DDQN target masks only `terminated`).
+Episodes **terminate** at the first death or the flag; the in-game clock (about 2,000 agent
+steps) ends the rest, so training needs no step cap. The 2,000-step evaluation cap is a
+**truncation**. In training, a truncation would bootstrap in both (the DDQN target masks only
+`terminated`).
 
 ## Discount and objective {#sec:objective}
-Each algorithm keeps its standard discount: $\gamma = 0.9$ for DDQN (the tutorial value, an
-effective horizon of 10 agent steps) and 0.99 for PPO (about 100), a mismatch we accept to compare
+Each algorithm keeps its starting point's discount: $\gamma = 0.9$ for DDQN (the tutorial's; DQN
+used 0.99; horizon about 10 agent steps) and 0.99 for PPO (about 100), a mismatch we accept to compare
 them "as commonly configured" (decision 2; @sec:disc-ppo, @tbl:alts).
 <!-- src: reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md section 2 (753.4 vs 1175.9) -->
 Each agent maximises the return of its own reward, but our
