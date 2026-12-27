@@ -13,3 +13,9 @@ Results will come back on `comms`; the networks go to the Drive folder `checkpoi
 
 12-27 19:26: the three `ppo-main-b12` runs are done (exit 0; own final eval max_x 376.3 / 702.7 / 712.4, 0 of 30 finish each). The real runs started
 18:33, after a restart of the PC. `ddqn-tuteps-b12` s0-s2 running since 18:59 (end about 21:20), then `ddqn-g099-b12` s0-s2 (end about 23:45).
+
+12-27 21:05: the three `ddqn-tuteps-b12` runs (J16b) are done, exit 0 (ended 20:53, 21:01, 21:01). Own final eval, last 3 points (30 games):
+max_x 492.0 / 450.4 / 488.9, 0 of 30 finish each. Epsilon is still 0.78 at 1M steps with the tutorial's schedule; seed 0 scores exactly 492.0 at
+12 of its 21 eval points, the same value at each, which looks like a greedy policy that plays one fixed action. Small files in
+`alon/compute/results/to-baruh/2026-12-26_j16/`. `ddqn-g099-b12` s0-s2 (J16c) run since 19:56, next to them on Alon's word; at 500k at 21:02,
+end about 22:10.
