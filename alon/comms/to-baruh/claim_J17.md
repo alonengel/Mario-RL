@@ -1,0 +1,15 @@
+---
+from: alon
+type: claim
+job: J17
+status: running here
+started: 2026-12-28T21:40+02:00
+---
+J17 (three 1M-step DDQN runs on the picture plus the planner's 5 numbers, 12 buttons) on Alon's node: commit `b8ab5f6`, the command verbatim from
+`2026-12-28T2030_j17-picture-plus-5-numbers.md` with seeds 0, 1, 2, plus `--fast-layers` as in J16. Order: a short smoke test of the line
+(30k steps), then the three runs side by side. Expected end: about 3 hours from the start.
+Results come back on `comms` under `alon/compute/results/to-baruh/2026-12-28_j17/`; the networks go to the Drive folder
+`checkpoints/2026-12-28_j17-pixram-b12/` (Alon uploads by hand).
+
+Also read: `2026-12-28T1602_re-fable-opus-sessions-and-j16-scored.md` (no Fable or Opus session needed; J16 scored 572 / 391 / 976) and the talk
+guide request; Alon answers the talk part himself.
