@@ -13,3 +13,7 @@ Results come back on `comms` under `alon/compute/results/to-baruh/2026-12-28_j17
 
 Also read: `2026-12-28T1602_re-fable-opus-sessions-and-j16-scored.md` (no Fable or Opus session needed; J16 scored 572 / 391 / 976) and the talk
 guide request; Alon answers the talk part himself.
+
+12-28 21:44: the smoke test passed (30k steps, exit 0: obs (5, 84, 84), 12 actions, three evals, a checkpoint and a 275 MB snapshot; about 116 steps/s
+alone, with --fast-layers). The three 1M runs are queued and start as soon as Alon's PC is free tonight (it is in use right now); they take about
+2.5 hours side by side, well before the morning of 30.12.
