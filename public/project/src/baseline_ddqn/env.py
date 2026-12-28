@@ -188,7 +188,12 @@ def add_preprocessing(env: gym.Env, size: int = 84, stack: int = 4, resize_backe
     """grayscale -> resize -> frame stack, on top of SkipFrame (shared by make_env and make_shaped_env).
 
     obs_type="grid" (stage 7): object grid from RAM -> frame stack, (stack, 13, 16); size and
-    resize_backend are then unused."""
+    resize_backend are then unused.
+    obs_type="pixram" (J17): the "pixels" stack + one RAM plane, (stack + 1, size, size) (baseline_ddqn.pixram)."""
+    if obs_type == "pixram":
+        from .pixram import PixRamObservation
+
+        return PixRamObservation(add_preprocessing(env, size=size, stack=stack, resize_backend=resize_backend))
     if obs_type == "grid":
         from object_grid.grid import ObjectGridObservation
 
@@ -196,7 +201,7 @@ def add_preprocessing(env: gym.Env, size: int = 84, stack: int = 4, resize_backe
     if obs_type == "color":   # stage 8: the same 84x84 frames, but RGB: 4 frames x 3 colors = (12, 84, 84)
         return ColorStack(FrameStackObservation(ColorResize(env, size), stack_size=stack))
     if obs_type != "pixels":
-        raise ValueError(f"obs_type must be 'pixels', 'grid' or 'color', got {obs_type!r}")
+        raise ValueError(f"obs_type must be 'pixels', 'grid', 'color' or 'pixram', got {obs_type!r}")
     if resize_backend not in RESIZE_BACKENDS:
         raise ValueError(f"resize_backend must be 'torch' or 'cv2', got {resize_backend!r}")
     env = LumaGrayscaleObservation(env)
@@ -222,6 +227,7 @@ def make_env(
     """Build the tutorial environment. Observation: (stack, size, size) uint8. 2 actions.
 
     obs_type="grid": (stack, 13, 16) uint8 object grids instead (object_grid.grid).
+    obs_type="pixram": (stack + 1, size, size): the pixels + the RAM plane (baseline_ddqn.pixram).
 
     `seed` seeds the env's RNG (first reset) and the action space; the caller still has to call
     `env.reset(seed=seed)` once, which train.py does.

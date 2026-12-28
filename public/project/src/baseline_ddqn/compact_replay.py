@@ -29,6 +29,13 @@ stored next_state), or (c) the newest stored transition (bootstrap from its next
 recent transitions get a shorter return). Return: R = sum_j gamma^j r_{t+j}, discount gamma^m,
 next_state = next_state of transition t+m-1. With n = 1 this is exactly sample()'s data with
 discount gamma. All of t+1..t+m-1 are newer than t, so they are live whenever t is.
+
+Extra channels (extra=E > 0; obs_type "pixram", baseline_ddqn/pixram.py; extra=0 is the default and runs
+exactly the code above): the last E channels of a state are NOT a frame stack (the RAM plane), so a state
+is k = C - E stacked frames + E extra channels. The shift check covers the k frames only. Per transition
+t the buffer also keeps next_state[k:] in a second ring with the same slots as the frames. The state of
+transition t takes its extra channels from transition t-1's (its next_state = this state), or from the
+episode-start stack at the first transition of an episode; next_state = state[1:k] + frame[t] + extra[t].
 """
 from __future__ import annotations
 
@@ -41,11 +48,16 @@ import torch
 class CompactReplayBuffer:
     CHUNK = 8192
 
-    def __init__(self, capacity: int, state_shape: tuple[int, int, int], rng: np.random.Generator) -> None:
+    def __init__(self, capacity: int, state_shape: tuple[int, int, int], rng: np.random.Generator,
+                 extra: int = 0) -> None:
         self.capacity = int(capacity)
         self.state_shape = tuple(state_shape)
-        self.k = int(self.state_shape[0])
+        self.extra = int(extra)                           # trailing non-stacked channels (0 = none)
+        if not 0 <= self.extra < self.state_shape[0]:
+            raise ValueError(f"extra must be in [0, {self.state_shape[0]}), got {extra}")
+        self.k = int(self.state_shape[0]) - self.extra
         self.frame_shape = tuple(self.state_shape[1:])
+        self._extras: list[np.ndarray] = []               # extra > 0: chunks of (CHUNK, extra, H, W) uint8
         self.rng = rng
         self.n_frames = self.capacity + self.k            # ring of next_state[-1] frames
         self._frames: list[np.ndarray] = []               # chunks of (CHUNK, H, W) uint8
@@ -75,7 +87,9 @@ class CompactReplayBuffer:
     def add(self, state: np.ndarray, action: int, reward: float, next_state: np.ndarray, done: bool) -> None:
         state = np.asarray(state, dtype=np.uint8)
         next_state = np.asarray(next_state, dtype=np.uint8)
-        if not np.array_equal(state[1:], next_state[:-1]):
+        k = self.k
+        if not (np.array_equal(state[1:], next_state[:-1]) if not self.extra
+                else np.array_equal(state[1:k], next_state[:k - 1])):
             raise ValueError("next_state is not state shifted by one frame; frame-stack assumption broken")
         t = self.n_added
         if self._prev_next is None or not np.array_equal(state, self._prev_next):
@@ -86,7 +100,13 @@ class CompactReplayBuffer:
         while c >= len(self._frames):  # grow lazily
             n = min(self.CHUNK, self.n_frames - len(self._frames) * self.CHUNK)
             self._frames.append(np.zeros((n, *self.frame_shape), dtype=np.uint8))
-        self._frames[c][r] = next_state[-1]
+            if self.extra:
+                self._extras.append(np.zeros((n, self.extra, *self.frame_shape), dtype=np.uint8))
+        if self.extra:
+            self._frames[c][r] = next_state[k - 1]
+            self._extras[c][r] = next_state[k:]
+        else:
+            self._frames[c][r] = next_state[-1]
         self.start_of[self.pos] = self._cur_start
         self.actions[self.pos] = action
         self.rewards[self.pos] = reward
@@ -113,26 +133,46 @@ class CompactReplayBuffer:
             for m in range(k):
                 out[m] = self._frame(t - k + m)
         else:
-            out[:k - j] = self._starts[s][j:]
+            out[:k - j] = self._starts[s][j:k]  # [j:] when extra == 0
             for m in range(j):
                 out[k - j + m] = self._frame(s + m)
+        if self.extra:
+            out[k:] = self._starts[s][k:] if j == 0 else self._extra(t - 1)
+
+    def _extra(self, t: int) -> np.ndarray:
+        c, r = self._frame_slot(t)
+        return self._extras[c][r]
+
+    def _next_of(self, state: np.ndarray, t: int) -> np.ndarray:
+        """next_state of transition t from its state (extra > 0)."""
+        k = self.k
+        return np.concatenate([state[1:k], self._frame(t)[None], self._extra(t)], axis=0)
 
     def get(self, slot: int) -> tuple[np.ndarray, np.ndarray]:
         """(state, next_state) stored in `slot` (for checks)."""
         t = self._abs(slot)
         state = np.empty(self.state_shape, dtype=np.uint8)
         self._state_into(t, state)
+        if self.extra:
+            return state, self._next_of(state, t)
         return state, np.concatenate([state[1:], self._frame(t)[None]], axis=0)
 
     def sample(self, batch_size: int, device: torch.device):
         idx = self.rng.integers(0, self.size, size=batch_size)
         states = np.empty((batch_size, *self.state_shape), dtype=np.uint8)
-        nframes = np.empty((batch_size, *self.frame_shape), dtype=np.uint8)
-        for j, i in enumerate(idx):
-            t = self._abs(int(i))
-            self._state_into(t, states[j])
-            nframes[j] = self._frame(t)
-        next_states = np.concatenate([states[:, 1:], nframes[:, None]], axis=1)
+        if self.extra:
+            next_states = np.empty((batch_size, *self.state_shape), dtype=np.uint8)
+            for j, i in enumerate(idx):
+                t = self._abs(int(i))
+                self._state_into(t, states[j])
+                next_states[j] = self._next_of(states[j], t)
+        else:
+            nframes = np.empty((batch_size, *self.frame_shape), dtype=np.uint8)
+            for j, i in enumerate(idx):
+                t = self._abs(int(i))
+                self._state_into(t, states[j])
+                nframes[j] = self._frame(t)
+            next_states = np.concatenate([states[:, 1:], nframes[:, None]], axis=1)
         to = lambda a: torch.from_numpy(a).to(device, non_blocking=True)  # noqa: E731
         return to(states), to(next_states), to(self.actions[idx]), to(self.rewards[idx]), to(self.dones[idx])
 
@@ -185,15 +225,19 @@ class CompactReplayBuffer:
             else:
                 self._state_into(tl, tmp)
                 src = tmp
-            next_states[j, :-1] = src[1:]
-            next_states[j, -1] = self._frame(tl)
+            if self.extra:
+                next_states[j] = self._next_of(src, tl)
+            else:
+                next_states[j, :-1] = src[1:]
+                next_states[j, -1] = self._frame(tl)
         to = lambda a: torch.from_numpy(a).to(device, non_blocking=True)  # noqa: E731
         return (to(states), to(next_states), to(self.actions[idx]), to(ret.astype(np.float32)), to(terminated),
                 to(disc.astype(np.float32)))
 
     def nbytes(self) -> int:
         """Bytes held in numpy arrays (frames, episode-start stacks, per-transition fields)."""
-        return (sum(f.nbytes for f in self._frames) + sum(s.nbytes for s in self._starts.values())
+        return (sum(f.nbytes for f in self._frames) + sum(f.nbytes for f in self._extras)
+                + sum(s.nbytes for s in self._starts.values())
                 + self.actions.nbytes + self.rewards.nbytes + self.dones.nbytes + self.start_of.nbytes)
 
     # --- snapshot (resume): the interface of PR #7's ReplayBuffer (meta / save / load) ------------
@@ -204,7 +248,8 @@ class CompactReplayBuffer:
         return {"kind": "compact", "capacity": self.capacity, "state_shape": list(self.state_shape),
                 "chunk": self.CHUNK, "pos": self.pos, "size": self.size, "n_added": self.n_added,
                 "cur_start": self._cur_start, "n_chunks": len(self._frames),
-                "n_starts": len(self._start_keys), "has_prev_next": self._prev_next is not None}
+                "n_starts": len(self._start_keys), "has_prev_next": self._prev_next is not None,
+                **({"extra": self.extra} if self.extra else {})}
 
     def save(self, folder) -> dict:
         """Write the buffer as plain .npy files (uint8 frames, no pickle) into `folder`, fsync'ed."""
@@ -226,6 +271,8 @@ class CompactReplayBuffer:
             save_npy(folder / "replay_prev_next.npy", self._prev_next)
         for c, f in enumerate(self._frames):
             save_npy(folder / f"replay_frames_{c:03d}.npy", f)
+        for c, f in enumerate(self._extras):
+            save_npy(folder / f"replay_extras_{c:03d}.npy", f)
         return self.meta()
 
     def load(self, folder, meta: dict) -> None:
@@ -235,8 +282,8 @@ class CompactReplayBuffer:
         if meta.get("kind") != "compact":
             raise ValueError("this snapshot holds the original ReplayBuffer, not a CompactReplayBuffer; "
                              "resume with the buffer the run started with")
-        if (meta["capacity"], tuple(meta["state_shape"]), meta["chunk"]) != (self.capacity, self.state_shape,
-                                                                             self.CHUNK):
+        if (meta["capacity"], tuple(meta["state_shape"]), meta["chunk"], meta.get("extra", 0)) != (
+                self.capacity, self.state_shape, self.CHUNK, self.extra):
             raise ValueError(f"replay buffer layout differs: snapshot {meta}, now {self.meta()}")
         load = lambda name: np.load(folder / name, allow_pickle=False)  # noqa: E731
         self.actions = load("replay_actions.npy")
@@ -248,6 +295,8 @@ class CompactReplayBuffer:
         self._starts = {int(t): stacks[i] for i, t in enumerate(keys)}
         self._prev_next = load("replay_prev_next.npy") if meta["has_prev_next"] else None
         self._frames = [load(f"replay_frames_{c:03d}.npy") for c in range(meta["n_chunks"])]
+        self._extras = ([load(f"replay_extras_{c:03d}.npy") for c in range(meta["n_chunks"])]
+                        if self.extra else [])
         self.pos, self.size = int(meta["pos"]), int(meta["size"])
         self.n_added, self._cur_start = int(meta["n_added"]), int(meta["cur_start"])
         if len(self._start_keys) != meta["n_starts"]:

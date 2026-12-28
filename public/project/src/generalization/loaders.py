@@ -8,7 +8,8 @@
     evaluate(pol, ..., on_episode_start=pol.on_episode_start)
 
 A LoadedPolicy is callable (obs (4, 84, 84) uint8 -> action index), so it is the `policy_fn`.
-pol.obs_type says which env it needs: "pixels", or "grid" (--obs-type grid: (4, 13, 16) object grids).
+pol.obs_type says which env it needs: "pixels", "grid" (--obs-type grid: (4, 13, 16) object grids) or
+"pixram" (--obs-type pixram: (5, 84, 84), the pixels + the RAM plane of baseline_ddqn.pixram).
 Pass it to evaluate(obs_type=...) / make_env(obs_type=...). A checkpoint that records none is pixels.
 
 DDQN (.pt, written by baseline_ddqn.train via DDQNAgent.checkpoint()):
@@ -132,7 +133,7 @@ def load_checkpoint(path: str | Path, device: torch.device | str = "cpu", ppo_mo
                     label=label)
 
 
-OBS_SHAPES = {"pixels": (4, 84, 84), "grid": (4, 13, 16), "color": (12, 84, 84)}
+OBS_SHAPES = {"pixels": (4, 84, 84), "grid": (4, 13, 16), "color": (12, 84, 84), "pixram": (5, 84, 84)}
 
 
 def check_obs_type(path, obs_type: str, shape) -> str:

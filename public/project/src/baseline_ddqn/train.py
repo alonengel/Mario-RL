@@ -112,6 +112,7 @@ from shaping.rewards import make_shaped_env
 from .agent import DDQNAgent, DDQNConfig
 from .augment import RandomShift
 from .env import ACTIONS
+from .pixram import describe_pixram
 from .goals import MODES, GoalAgent, PartsMeter
 
 METRIC_COLUMNS = [
@@ -143,9 +144,11 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--fast-layers", action="store_true",
                    help="BlockConv instead of the strided convs (faster on AMD/ROCm; Alon)")
     p.add_argument("--fused-adam", action="store_true", help="torch.optim.Adam(fused=True) on GPU")
-    p.add_argument("--obs-type", choices=OBS_TYPES, default="pixels",
+    p.add_argument("--obs-type", choices=(*OBS_TYPES, "pixram"), default="pixels",
                    help="pixels = (4, 84, 84) frames (default); grid = (4, 13, 16) object grids read from RAM "
-                        "(object_grid, stage 7), with a small CNN on the one-hot classes. Evaluation uses the same")
+                        "(object_grid, stage 7), with a small CNN on the one-hot classes; pixram (J17) = the "
+                        "pixels + one plane with the 5 RAM numbers of the exact planner, (5, 84, 84) "
+                        "(baseline_ddqn.pixram). Evaluation uses the same")
     p.add_argument("--resize-backend", choices=["torch", "cv2"], default="torch",
                    help="torch = default (bilinear antialias, the stage-1/2 pixels); cv2 = gymnasium "
                         "ResizeObservation (INTER_AREA): faster, slightly different pixels, a SEPARATE "
@@ -244,8 +247,8 @@ def parse_args(argv=None) -> argparse.Namespace:
         p.error("--aug-pad must be >= 1, --train-random-start-max >= 0, --train-sticky in [0, 1)")
     if a.obs_type == "color":
         p.error("--obs-type color is only for PPO")
-    if a.obs_type == "grid" and a.aug != "none":
-        p.error("--aug shift is a pixel augmentation; it cannot be used with --obs-type grid")
+    if a.obs_type in ("grid", "pixram") and a.aug != "none":
+        p.error(f"--aug shift is a pixel augmentation; it cannot be used with --obs-type {a.obs_type}")
     if a.init_from is not None and not Path(a.init_from).is_file():
         p.error(f"--init-from: no such file: {a.init_from}")
     if a.encoder is not None and not Path(a.encoder).is_file():
@@ -261,7 +264,8 @@ def parse_args(argv=None) -> argparse.Namespace:
         p.error("--goals split needs --goal-gammas; --goals danger/random need --danger-k (and only they)")
     resolve_reward_args(a, p)  # validates the reward flags now; main() builds the config again
     if a.run_name is None:
-        kind = ("grid_" if a.obs_type == "grid" else "") + ("basic" if a.reward == "default" else "shaped")
+        kind = (a.obs_type + "_" if a.obs_type in ("grid", "pixram") else "") + (
+            "basic" if a.reward == "default" else "shaped")
         a.run_name = f"ddqn_{kind}_{a.level}_s{a.seed}"
     return a
 
@@ -482,6 +486,7 @@ def main(argv=None) -> int:
                    "run": {k: v for k, v in vars(args).items() if k != "out" and k not in RESUME_ARG_KEYS},
                    "env": {"id": f"SuperMarioBros-{args.level}-v0", "actions": ACTIONS,
                            **(describe_grid() if args.obs_type == "grid" else
+                              describe_pixram(args.resize_backend) if args.obs_type == "pixram" else
                               {"skip": 4, "grayscale": True, "resize": 84, "stack": 4,
                                "resize_backend": args.resize_backend}),
                            "reward": "gym-super-mario-bros 9.1.0 default" if variant == "default"
