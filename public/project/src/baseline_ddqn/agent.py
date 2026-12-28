@@ -37,6 +37,8 @@ DDQNConfig.to_dict() exactly as before, so default runs, checkpoints and resume 
 
 Stage-7 option (off by default, same rule): obs_type="grid" (train.py --obs-type grid) records that the
 states are object grids (object_grid); the network follows from state_dim.
+J17 option (same rule): obs_type="pixram" (train.py --obs-type pixram): 4 frames + 1 RAM plane (pixram.py);
+the network takes 5 input channels (from state_dim), the replay buffer keeps the plane as an extra channel.
 """
 from __future__ import annotations
 
@@ -47,6 +49,7 @@ import torch
 
 from .compact_replay import CompactReplayBuffer
 from .net import MarioNet
+from .pixram import PIXRAM_EXTRA
 
 
 @dataclass
@@ -67,7 +70,7 @@ class DDQNConfig:
     fused_adam: bool = False  # Alon: fused Adam helps on AMD; off by default (tutorial = plain Adam)
     n_step: int = 1           # L09 multi-step target; 1 = the tutorial's one-step target
     dueling: bool = False     # L09 dueling head; False = the tutorial's single Q head
-    obs_type: str = "pixels"  # stage 7: "pixels" | "grid" (recorded; the net follows from state_dim)
+    obs_type: str = "pixels"  # stage 7: "pixels" | "grid" | J17 "pixram" (recorded; the net follows from state_dim)
     goals: str = "none"       # separate goals (goals.py): "none" | "split" | "danger" | "random"
     goal_gammas: str = ""     # split: one discount per goal
     danger_k: int = 0         # danger / random: look this many decisions ahead
@@ -199,7 +202,9 @@ class DDQNAgent:
         self.loss_fn = {"smooth_l1": torch.nn.SmoothL1Loss, "mse": torch.nn.MSELoss}[config.td_loss]()
         # frame-once storage: the same batches as ReplayBuffer, byte for byte, in about a fifth of the
         # memory (compact_replay.py; checked by compact_replay_check.py)
-        self.memory = CompactReplayBuffer(config.buffer_size, self.state_dim, self.rng)
+        # obs_type "pixram" (J17): the last channel is the RAM plane, kept per transition, not as a stacked frame
+        extra = {"extra": PIXRAM_EXTRA} if config.obs_type == "pixram" else {}
+        self.memory = CompactReplayBuffer(config.buffer_size, self.state_dim, self.rng, **extra)
         if config.eps_schedule not in ("exp", "linear"):
             raise ValueError(f"eps_schedule must be 'exp' or 'linear', got {config.eps_schedule!r}")
         if config.eps_schedule == "linear" and config.eps_linear_steps < 1:

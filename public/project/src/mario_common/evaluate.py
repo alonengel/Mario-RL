@@ -131,7 +131,8 @@ def evaluate(
     shaping_config     the run's ShapingConfig (shaped runs only), used by the hack_flags column.
     resize_backend     only for the default env (no make_env_fn): "torch" (default) or "cv2" (a
                        separate config; evaluate a policy with the backend it was trained on).
-    obs_type           only for the default env: "pixels" (default) or "grid" (stage 7, object_grid).
+    obs_type           only for the default env: "pixels" (default), "grid" (stage 7, object_grid) or
+                       "pixram" (J17, baseline_ddqn.pixram).
 
     Returns a dict:
         rows       list of per-episode dicts with the keys in EVAL_COLUMNS
