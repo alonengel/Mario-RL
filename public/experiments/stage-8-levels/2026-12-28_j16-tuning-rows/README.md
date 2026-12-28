@@ -6,9 +6,9 @@ Added next to the 12-button record (`2026-12-17_all-twelve-buttons/`), which is 
 
 | Row | What differs | Mean on 1-1 | SD over 3 networks | Per network (s0 / s1 / s2) | Flags |
 |---|---|---|---|---|---|
-| `ppo-main-b12` | PPO, original stage-2 settings: γ 0.99, reward ÷ 15, minibatch 256 | **571.7** | 155.4 | 391.4 / 666.7 / 657.1 | 0 of 90 |
-| `ddqn-tuteps-b12` | DDQN with the tutorial's ε (×0.99999975 per step, floor 0.1; still 0.78 at 1M), γ 0.9 | **391.3** | 67.6 | 469.7 / 354.2 / 350.1 | 0 of 90 |
-| `ddqn-g099-b12` | DDQN with γ 0.99, linear ε 1 → 0.05 in 100k steps | **975.8** | 330.6 | 598.7 / 1,101.2 / 1,227.5 | 0 of 90 |
+| `ppo-main-b12` | PPO, original stage-2 settings: γ 0.99, reward ÷ 15, minibatch 256 | **571.7** | 156.2 | 391.4 / 666.7 / 657.1 | 0 of 90 |
+| `ddqn-tuteps-b12` | DDQN with the tutorial's ε (×0.99999975 per step, floor 0.1; still 0.78 at 1M), γ 0.9 | **391.3** | 67.9 | 469.7 / 354.2 / 350.1 | 0 of 90 |
+| `ddqn-g099-b12` | DDQN with γ 0.99, linear ε 1 → 0.05 in 100k steps | **975.8** | 332.6 | 598.7 / 1,101.2 / 1,227.5 | 0 of 90 |
 
 For comparison (record, same protocol): `ddqn-base-b12` (γ 0.9, linear ε) 916.4; `ppo-nr-b12` 1,567.7; `ppo-g09-b128-b12` 1,893.8; random 560.7.
 γ 0.99 alone is within the seed spread of the base DDQN.
