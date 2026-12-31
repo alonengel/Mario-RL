@@ -15,7 +15,7 @@ alt9_ppo_rs15_s0-2 in alon/compute/results/to-baruh/). -->
 
 ## Algorithms {#sec:ddqn}
 **Double DQN** is our port of the tutorial agent. Online and target networks are the Nature CNN
-(conv 8×8/4, 32 → 4×4/2, 64 → 3×3/1, 64 → 512 → 2; 1,685,154 parameters), trained with the
+(conv 8×8/4, 32 → 4×4/2, 64 → 3×3/1, 64 → 512 → one output per action; 1,685,154 parameters with 2 buttons), trained with the
 target of @sec:bg-ddqn, a SmoothL1 loss and Adam [@kingma2015]. Unlike the tutorial, truncations
 bootstrap, the replay buffer stores uint8 frames, all randomness is seeded, and $\varepsilon$ decays
 linearly over the first 10% of the budget, as in SB3's DQN (decision 1; @sec:tuning).
@@ -50,7 +50,7 @@ scale was chosen on seeds 0–2 (@sec:tuning). **Random** and **Always-Right** u
 
 ## Evaluation protocol and metrics {#sec:eval}
 Because a deterministic policy replays one episode (@sec:dynamics), the evaluator perturbs every
-episode: a **random start** of 0–30 steps from {NOOP, right, right+A}, then **$\varepsilon$ =
+episode: a **random start** of 0–30 steps, each drawn from no button and the agent's own combinations, then **$\varepsilon$ =
 0.05** [@mnih2015]. Both depend only on (evaluation seed, episode), so episode *i* is perturbed
 identically for every checkpoint and algorithm. Every 50k steps the agent plays 10 episodes (cap
 2,000 steps, seed 1000): DDQN greedily, PPO with its top action (sampled only in a stage-2 re-evaluation). The

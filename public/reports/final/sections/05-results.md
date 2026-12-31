@@ -13,7 +13,7 @@ Sources (every number below has a src comment; paths under public/):
 The removed stage-2 figure (fig_stage2_node.png), the stage-3 and stage-4 tables and the 2-button weight-editing table are in the stage reports. -->
 
 Unless stated, a score is the mean furthest x-position on 1-1 (flag at x = 3161) of the final network over 30 games (seed 1000,
-5% random presses, a random start of 0–30 no-op steps, a cap of 2,000 decisions; DDQN greedy, PPO top action), averaged over 3
+5% random presses, a random start of 0–30 random presses, a cap of 2,000 decisions; DDQN greedy, PPO top action), averaged over 3
 networks (seeds); "SD" is the standard deviation over networks (@sec:eval).
 <!-- src: B12 README (Protocol); J16 / J17 README (Protocol) -->
 
@@ -198,7 +198,7 @@ Table: Networks that read the object map, 12 buttons (30 games per level and net
 <!-- src: OPZ (3,066.0 / 2,994.0; new levels 504 / 518, mean 511); CMB summary.csv (Fable 2609.2 / 2616.2 / 3051.2, new levels 632; three rules 1807.4 / 727.6);
 B12 (map DDQN 2,651 / 487; random 561 / 285) -->
 
-All five written networks beat the bar on 1-1 by more than two standard errors, but on new levels the three rules go furthest, and the
+Both Opus networks and Fable's first beat the bar on 1-1 by more than two standard errors (7.4, 6.6 and 4.2), and Fable's other two score 2616 and 3051 against the bar's 1807, but on new levels the three rules go furthest, and the
 warp pipe that lifts the Opus networks exists only on 1-1. With 2 buttons, Fable's three networks also beat their bar (2765 ± 255 against
 1891, 65 of 90 games finished). 200k training steps lowered all four hand-written networks we tried to 432–581 on 1-1. On our 32-number
 code, written networks beat random play only provisionally (1998; 458 with a black sky), since they replay a route.

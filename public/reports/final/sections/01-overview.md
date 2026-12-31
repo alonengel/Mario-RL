@@ -20,7 +20,7 @@ Mario agent we found, vietnh1009's PPO [@vietnh2020] (1742). We ask:
 
 ## Scope {#sec:scope}
 Headline numbers use one protocol (@sec:eval): the final network, 30 games of 1-1 per network (seed 1000,
-$\epsilon$ = 0.05, a random start of 0–30 no-op steps, a cap of 2000 decisions), DDQN greedy and PPO top
+$\epsilon$ = 0.05, a random start of 0–30 random presses, a cap of 2000 decisions), DDQN greedy and PPO top
 action, and each row is the mean of three networks (seeds) unless stated. Success is distance, never the training return [@henderson2018; @agarwal2021]. Seven test levels (2-1, 3-3, 4-2,
 5-1, 6-2, 6-4, 7-1) were fixed beforehand and never used for training or tuning.
 <!-- src: experiments/stage-8-levels/2026-12-28_j16-tuning-rows/README.md (protocol); 2026-12-17_all-twelve-buttons/README.md (new levels) -->

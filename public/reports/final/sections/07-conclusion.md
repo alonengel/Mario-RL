@@ -1,7 +1,7 @@
 # Conclusion {#sec:conclusion}
 
 <!-- Rewritten 2026-12-31 (Baruh's agent) around the 12-button headline. Every 1-1 number below: final network,
-30 games per network, seed 1000, eps 0.05, random start 0-30 no-op steps, cap 2000 decisions, DDQN greedy,
+30 games per network, seed 1000, eps 0.05, random start 0-30 random presses, cap 2000 decisions, DDQN greedy,
 PPO top action, mean of 3 networks unless stated. Records: experiments/stage-8-levels/ (S17 = 2026-12-17_all-twelve-buttons,
 S23 = 2026-12-23_twelve-button-combinations, S28 = 2026-12-28_j16-tuning-rows, H = 2026-12-19_human-baseline,
 R = 2026-12-08_researchers, O = 2026-12-21_opus-write-from-zero). -->
@@ -11,7 +11,7 @@ every score against three yardsticks: random play (561), a team member at the ke
 published Mario agent we found, vietnh1009's PPO (1742 under our test) [@vietnh2020].
 <!-- src: S23 result table (random 561, keyboard 1,159); H (all 40 games: 1,159); R README line 20 (1,742) -->
 
-**RQ1: tuning, not the algorithm, decided.** Untuned, both learners stay near random play: DDQN with the tutorial's
+**RQ1: tuning, not the algorithm, decided.** Untuned, neither learner beats random play (561): DDQN with the tutorial's
 exploration schedule scores 391 and PPO 572. Tuned, both pass the human and the published agent: DDQN with fast
 exploration, 3-step returns and a dueling head reaches 2349, and PPO with $\gamma$ = 0.9 and minibatch 128 reaches 1894.
 <!-- src: S28 summary.csv (ddqn-tuteps-b12 391.3, ppo-main-b12 571.7); S17 summary.csv (ddqn-n3duel-b12 2349.4,
