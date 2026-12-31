@@ -1,33 +1,46 @@
 # Conclusion {#sec:conclusion}
 
-<!-- Rewritten 2026-11-22 (Baruh's agent); updated the same day to the agreed stage-2 settings and the
-node main runs; stage 3 and 4 updated 2026-11-23. Numbers from @sec:results (S2 = reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md,
-S3m = reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md, S4 = reports/stage-4-generalization/main-node-2026-11-22.md). -->
+<!-- Rewritten 2026-12-31 (Baruh's agent) around the 12-button headline. Every 1-1 number below: final network,
+30 games per network, seed 1000, eps 0.05, random start 0-30 no-op steps, cap 2000 decisions, DDQN greedy,
+PPO top action, mean of 3 networks unless stated. Records: experiments/stage-8-levels/ (S17 = 2026-12-17_all-twelve-buttons,
+S23 = 2026-12-23_twelve-button-combinations, S28 = 2026-12-28_j16-tuning-rows, H = 2026-12-19_human-baseline,
+R = 2026-12-08_researchers, O = 2026-12-21_opus-write-from-zero). -->
 
-**RQ1, algorithms.** With the settings fixed in advance, Double DQN reached 1175.9 ± 91.8 against 793.2 ± 207.7 for
-PPO (+382.7, CI [+153.1, +570.2]), ahead with every seed; a same-settings rerun gave only 848.7. Tuned, they
-tie: on five fresh seeds the best DDQN and PPO score 1774.9 and 1734.7 (training scores). The winner
-depends on settings and training length.
-<!-- src: S2 summary and sections 1-4; reports/stage-6-novelty/main-node-2026-11-27.md section 1;
-reports/stage-3-reward-shaping/tuning-2026-11-27.md findings; rerun 848.7: @tbl:all and
-experiments/stage-6-novelty/2026-11-30_node-groups-1-3; fresh seeds: comms alon/comms/to-baruh/2026-12-09T1242_batch1-results.md
-(training score, last 3 evaluations, 5 seeds) -->
+We trained Double DQN and PPO to play level 1-1 of *Super Mario Bros.* with all 12 NES button combinations, and read
+every score against three yardsticks: random play (561), a team member at the keyboard (1159, 40 games) and the best
+published Mario agent we found, vietnh1009's PPO (1742 under our test) [@vietnh2020].
+<!-- src: S23 result table (random 561, keyboard 1,159); H (all 40 games: 1,159); R README line 20 (1,742) -->
 
-**RQ2, reward shaping.** No detectable difference with 3 seeds (DDQN −185.3, PPO −11.9, both within
-noise), and no reward hacking flagged in main runs (one pilot seed learned to die early).
-<!-- src: S3m summary; S3p = reports/stage-3-reward-shaping/ppo-node-2026-11-24.md summary; S3 -->
+**RQ1: tuning, not the algorithm, decided.** Untuned, both learners stay near random play: DDQN with the tutorial's
+exploration schedule scores 391 and PPO 572. Tuned, both pass the human and the published agent: DDQN with fast
+exploration, 3-step returns and a dueling head reaches 2349, and PPO with $\gamma$ = 0.9 and minibatch 128 reaches 1894.
+<!-- src: S28 summary.csv (ddqn-tuteps-b12 391.3, ppo-main-b12 571.7); S17 summary.csv (ddqn-n3duel-b12 2349.4,
+ppo-g09-b128-b12 1893.8) -->
 
-**RQ3, generalization.** With the original actions, no agent trained on 1-1 or on six levels beats random play on 1-2. On seven other unseen levels, PPO (7 actions,
-10M steps) gets 1.07 times random play trained on 1-1, 1.21 on 22 levels, and 1.75 on 22 levels with an object map.
-<!-- src: S4 summary; reports/stage-6-novelty/main-node-2026-11-27.md sections 1 and 2 -->
+**Innovation 1: the object map.** Replacing the picture with a small map of objects read from game memory lifts both
+learners: DDQN from 2349 to 2651 and PPO with reward normalisation from 1568 to 2512. The map is privileged state, so
+these agents are not comparable with pixel agents.
+<!-- src: S17 summary.csv (ddqn-grid-n3duel-b12 2651.0, ppo-nr-b12 1567.7); S23 result table (map PPO, rewards rescaled 2,512) -->
 
-**Our innovation.** What the agent sees mattered. A black sky alone brings four of five agent groups to about
-random play or below, while an object map clearly beats pixels on new levels. An exact plan over small game-memory cells
-finishes 1-1 in 57 of 90, and object-map networks whose weights a language model hand-wrote (Fable, 2 actions), in 65 of 90. Splitting the reward into goals did not help.
-<!-- src: experiments/stage-7-innovation/ -->
+**Innovation 2: a language model edits and writes networks.** Repairing the trained basic map DDQN (1267), Claude
+Fable passed the pre-set bar in 2 of 3 sessions, reaching 2026 and 2227. Writing map networks from zero, with no
+training, Opus scored 3030 (2 sessions; the third was stopped by the model's safety filter) and Fable 2759
+(3 sessions), against 1807 for our 3 hand-set rules.
+<!-- src: S23 J13 table (1,267.4 -> 2,026.0 and 2,226.6; fm12-1 below the bar) and summary.csv (Fable 2609.2, 2616.2,
+3051.2 -> 2,759; rules 1,807.4); O and S23 result table (Opus 3,030, 2 of 3) -->
 
-**Main lesson.** Evaluation design mattered as much as the algorithm: PPO's 793.2 looks like learning against plain
-random play (661.7), but not against same-condition random play (844.6) [@machado2018]. With three seeds, noise hides effects smaller than about 240–330.
+**RQ2 and RQ3 (warm-up, two buttons).** Reward shaping gave no detectable gain, and no pixel agent beat random play
+on level 1-2; on unseen levels the object map helped most.
+<!-- src: reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md summary; reports/stage-4-generalization/main-node-2026-11-22.md
+summary; @tbl:levels; S23 result table (map rows highest x random on new levels) -->
 
-**Future work.** Learning the object map from pixels, on many levels; hand-writing networks for levels the language model cannot know. **Imitation
-learning** (@sec:bg-imitation), e.g. DAgger [@ross2011], could show whether transfer lacks expert data.
+A black sky cuts the basic DDQN from 916 to 281, and the exact planner over memory cells reaches 1365.5.
+<!-- src: S17 summary.csv (ddqn-base-b12 plain 916.4, dark_sky 281.1; cells-fine-b12 1365.5) -->
+
+**Main lesson.** A score means little alone: read it against random play, a human and a published agent. With three
+seeds, effects below about 240–330 stay hidden [@henderson2018; @agarwal2021].
+<!-- src: reports/final/sections/06-discussion.md, limitations (240–330 with 3 seeds) -->
+
+**Future work.** Learn the object map from pixels, so that its gains no longer need game memory; and ask a language
+model to write networks for games it does not know.
+<!-- src: S23 limits (map rows read game memory; AI sessions may know Mario from training) -->
