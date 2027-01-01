@@ -137,7 +137,7 @@ def _intext_authors(author_str: str) -> str:
     if not surnames:
         return author_str.strip()
     if len(surnames) == 1:
-        return surnames[0]
+        return surnames[0].rstrip(".")   # 'vietnh1009.' / 'OpenAI.' end with the APA period
     if len(surnames) == 2:
         return f"{surnames[0]} and {surnames[1]}"
     return f"{surnames[0]} et al."
