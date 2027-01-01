@@ -66,7 +66,7 @@ points or more, while the best tuned DDQN and PPO are 456 apart (43 and 29 of 90
 seed spread. These two agents (2349, 1894) beat both the person (1159) and the published agent (1742).
 <!-- src: tbl:b12 rows (J16, B12); J16 README ("gamma 0.99 alone is within the seed spread of the base DDQN") -->
 
-**The object map helped every learner, and the model-written networks are best on 1-1.** Reading the 13 × 16 object map in place of the
+**The object map helped both networks, and the model-written networks are best on 1-1.** Reading the 13 × 16 object map in place of the
 picture, DDQN rose from 2349 to 2651 and PPO with reward normalisation from 1568 to 2512; giving the picture the planner's 5 numbers
 added only 90, about one SD. The two networks that Claude Opus 5.5 wrote by hand reach 3030 and finish 57 of 60 games, and Fable's three
 reach 2759, above every trained agent. Three limits apply: they read the object map, the models may know 1-1 from their own training,
