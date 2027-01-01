@@ -14,7 +14,7 @@ schedule (tutorial decay 391, linear 916), 3-step returns with dueling (2349), P
 moved DDQN only within the seed spread (976). The 2- and 7-button warm-up agrees: shaping gave no detectable gain, and the tuned algorithms tied.
 <!-- src: experiments/stage-8-levels/2026-12-17_all-twelve-buttons/summary.csv (ddqn-base-b12 916.4, ddqn-n3duel-b12 2349.4,
 ddqn-grid-n3duel-b12 2651.0, ppo-nr-b12 1567.7, ppo-g09-b128-b12 1893.8); 2026-12-28_j16-tuning-rows/summary.csv (ddqn-tuteps-b12 391.3,
-ppo-main-b12 571.7, ddqn-g099-b12 975.8); 2026-12-23_twelve-button-combinations/README.md (map PPO 2512); S3m/S3p summaries; @tbl:all fresh seeds -->
+ppo-main-b12 571.7, ddqn-g099-b12 975.8); 2026-12-23_twelve-button-combinations/README.md (map PPO 2512); S3m/S3p summaries; @tbl:alts; comms 2026-12-09T1242 (5 fresh seeds) -->
 
 Transfer stayed weak [@zhang2018; @cobbe2019]: every 2- or 7-button agent trained on 1-1 or six levels is below random on 1-2, and only the object map, which looks the same
 everywhere, clearly beats random on new levels (1.75 times, PPO on 22 levels). Our next-state code did not beat the picture.
@@ -24,7 +24,7 @@ stage-8-levels/2026-12-11_j2-j8-c1-scores (@tbl:levels) -->
 ## Why PPO needed tuning {#sec:disc-ppo}
 PPO's Atari settings assume rewards clipped to ±1 and $\gamma$ = 0.99 [@mnih2015; @schulman2017; @raffin2020]. Mario's reward reaches ±15 per
 frame, and with these settings 12-button PPO stays at random play (572); adaptive normalisation [@vanhasselt2016popart] fixes this.
-$\gamma$ = 0.9 beat 0.99 in all six 2-button cells, and with minibatch 128 gives our best picture PPO (1894).
+$\gamma$ = 0.9 beat 0.99 in all six 2-button cells, and with minibatch 128 gives our best 1M-step picture PPO (1894).
 <!-- src: 2026-12-28_j16-tuning-rows (ppo-main-b12 571.7; random 560.7); S2 section 3; S6 section 1; S3t / stage-3-reward-shaping/2026-11-28_node-tuning;
 2026-12-17_all-twelve-buttons (ppo-g09-b128-b12 1893.8) -->
 

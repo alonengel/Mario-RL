@@ -20,7 +20,7 @@ Table: The MDP as implemented. {#tbl:mdp}
 | Reward $r_t$ | sum over 4 frames of the default (@sec:reward-default) or the shaped (@tbl:reward-shaped) reward |
 | Dynamics | deterministic emulator and reset, frame skip 4 |
 | Episode end | first death or flag (one life); no step cap in training |
-| Discount $\gamma$ | DDQN 0.9, PPO 0.99 |
+| Discount $\gamma$ | DDQN 0.9; PPO 0.99 (stage 2, and with adaptive reward normalisation) or 0.9 (12-button tuning, @sec:tuning) |
 | Train / test | 1-1 / 1-2 and other levels (zero-shot) |
 
 ## State and actions {#sec:state}
@@ -70,7 +70,7 @@ Table: Shaped reward terms per emulator frame (`ShapingConfig` defaults). {#tbl:
 With $\Phi = x$ the progress term is $\Phi(s') - \Phi(s)$ while the clip is inactive, so it is
 potential-based for $\gamma = 1$ [@ng1999]; for our $\gamma < 1$ it adds $(1-\gamma)x$ per step,
 rewarding being further right. The other terms make it a *different* MDP, which stops score farming
-but risks **suicide when stuck**: a clock-out costs about −780, dying −100.
+but risks **suicide when stuck**: a clock-out costs about −860 (−780 stall, −80 time), dying −100.
 <!-- src: stage-3 README risk table (-780 over a full clock-out, ~8,000 frames) -->
 
 ## Dynamics and episode end {#sec:dynamics}

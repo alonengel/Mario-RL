@@ -62,7 +62,7 @@ Opus OPZ (3066.0, 2994.0; 29 + 28 of 60); Fable CMB summary.csv wsp-z12-1..3 (26
 **Tuning mattered more than the algorithm.** Each learner spans more than 1,300 points across its own settings: DDQN from 391 to 2349,
 PPO from 572 to 1894. With the settings first agreed for the two-button study, DDQN reaches 916 and PPO stays at random play (572).
 The exploration schedule, 3-step returns, reward normalisation and PPO's discount with a smaller minibatch each moved a learner by 500
-points or more, while the best tuned DDQN and PPO are 455 apart (43 and 29 of 90 games finished); γ = 0.99 for DDQN stayed within the
+points or more, while the best tuned DDQN and PPO are 456 apart (43 and 29 of 90 games finished); γ = 0.99 for DDQN stayed within the
 seed spread. These two agents (2349, 1894) beat both the person (1159) and the published agent (1742).
 <!-- src: tbl:b12 rows (J16, B12); J16 README ("gamma 0.99 alone is within the seed spread of the base DDQN") -->
 
@@ -88,7 +88,7 @@ finished games in the final window; 1-2 = zero-shot score (random play 648.2). {
 | Agent | 1-1 | Flags | 1-2 |
 |---|---|---|---|
 | DDQN, agreed (γ 0.9, fast ε) | 1175.9 ± 91.8 | 0 / 90 | 448 |
-| DDQN, tutorial ε / γ 0.99 | 657.7 / 753.4 ± 226.9 | – | – |
+| DDQN, tutorial ε / γ 0.99 | 657.7 ± 141.1 / 753.4 ± 226.9 | – | – |
 | DDQN, 3-step + dueling | 1770.9 ± 159.6 | 11 / 90 | 417 |
 | DDQN, 7 buttons | 1532.9 ± 115.0 | 2 / 90 | 365 |
 | PPO, reward ÷ 15 (agreed) / ÷ 1 | 793.2 ± 207.7 / 637.5 ± 145.2 | 0 / 90 | 390 |
@@ -97,7 +97,7 @@ finished games in the final window; 1-2 = zero-shot score (random play 648.2). {
 
 <!-- src: S2 section 2 table and groups.csv (1175.9, 657.7, 753.4, 1532.9, 793.2, 637.5); 7-button flags S2 readings; 1-2: S4 node_stage4_stats.json
 (447.5, 390.4, 364.9) and experiments/stage-6-novelty/2026-11-30_node-groups-1-3, 2026-11-30_node-follow-ups, stage-3-reward-shaping/2026-11-28_node-tuning
-(README tables: 1770.9, 1863.2, 1922.1, flags 11 / 23 / 22, 1-2 417 / 368 / 412; minibatch-128 PPO on seeds 10-12); 648.2 = random on 1-2, S4 -->
+(README tables: 1770.9, 1863.2, 1922.1, flags 11 / 23 / 22, 1-2 417 / 368; minibatch-128 PPO on seeds 10-12, its 1-2 of 412 from experiments/stage-8-levels/2026-12-08_researchers/README.md); 648.2 = random on 1-2, S4 -->
 
 ### Algorithm comparison {#sec:res-stage2}
 With the agreed settings DDQN beat PPO with every seed (+382.7, 95% CI [+153.1, +570.2]); PPO was at the random level (844.6).

@@ -22,7 +22,7 @@ linearly over the first 10% of the budget, as in SB3's DQN (decision 1; @sec:tun
 <!-- src: reports/stage-1-baseline/pytorch-tutorial-reference.md (parameters); ddqn_default_1-1_s0/summary.json (config.agent) -->
 
 **PPO** uses Stable-Baselines3 2.9.2 [@raffin2021] with the RL Zoo Atari settings [@raffin2020]
-(constant clip, no reward clipping), the same CNN body, policy and value heads on the 512-unit layer (1,685,667 parameters) and
+(constant clip, no reward clipping), the same CNN body, policy and value heads on the 512-unit layer (1,685,667 parameters with 2 buttons) and
 8 parallel environments (@tbl:hp).
 <!-- src: ppo_default_1-1_s0/summary.json (config.ppo.n_params) -->
 
@@ -124,7 +124,7 @@ experiments/stage-7-innovation/2026-12-13_write-from-zero/README.md (10 steps, 2
 ## Reproducibility {#sec:repro}
 Every run records its config, commit, versions and device. Killed and resumed runs were bit-identical to
 uninterrupted ones (GTX 1080, `--deterministic`); on the RX 7900 XTX, `MIOPEN_FIND_MODE=FAST` makes same-seed reruns
-bit-identical. The 13 earlier DDQN runs with the main settings give 1013.8 ± 197.0, our measure of run-to-run noise. Final commit: [[TBD: commit hash of the final run set]].
+bit-identical. The 13 earlier DDQN runs with the main settings give 1013.8 ± 197.0, our measure of run-to-run noise. The last runs (the J17 row) used commit `b8ab5f6`; each run's commit is listed in its record's `runs.csv` or README.
 <!-- src: stages/stage-5-report/README.md (floor-replay PASS); stages/stage-0-environment/RUNNING.md section 2
 (resume_check.py PASS, PR #7); stage-3 record (CUDA vs CPU re-eval identical, 970.53 / 429.27);
 Alon, comms 2026-11-23T0420 and T1140 (drift, cause, fix PR #11); 13 runs: reports/stage-3-reward-shaping/

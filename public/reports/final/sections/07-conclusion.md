@@ -34,7 +34,7 @@ on level 1-2; on unseen levels the object map helped most.
 <!-- src: reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md summary; reports/stage-4-generalization/main-node-2026-11-22.md
 summary; @tbl:levels; S23 result table (map rows highest x random on new levels) -->
 
-A black sky cuts the basic DDQN from 916 to 281, and the exact planner over memory cells reaches 1365.5.
+A black sky cuts the basic DDQN from 916 to 281, and the cell planner over game-memory cells reaches 1366.
 <!-- src: S17 summary.csv (ddqn-base-b12 plain 916.4, dark_sky 281.1; cells-fine-b12 1365.5) -->
 
 **Main lesson.** A score means little alone: read it against random play, a human and a published agent. With three

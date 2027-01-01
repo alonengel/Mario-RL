@@ -22,12 +22,12 @@ Mario agent we found, vietnh1009's PPO [@vietnh2020] (1742). We ask:
 Headline numbers use one protocol (@sec:eval): the final network, 30 games of 1-1 per network (seed 1000,
 $\epsilon$ = 0.05, a random start of 0–30 random presses, a cap of 2000 decisions), DDQN greedy and PPO top
 action, and each row is the mean of three networks (seeds) unless stated. Success is distance, never the training return [@henderson2018; @agarwal2021]. Seven test levels (2-1, 3-3, 4-2,
-5-1, 6-2, 6-4, 7-1) were fixed beforehand and never used for training or tuning.
+5-1, 6-2, 6-4, 7-1) were fixed beforehand and never used for tuning; only the six-level PPO agent trained on two of them (2-1, 4-2), and its new-level scores leave those two out.
 <!-- src: experiments/stage-8-levels/2026-12-28_j16-tuning-rows/README.md (protocol); 2026-12-17_all-twelve-buttons/README.md (new levels) -->
 
 Stages 1–6 were our warm-up, with the two buttons {right, right+A} of the PyTorch Mario tutorial
 [@feng2020]; a 7-button study followed. Their settings, fixed as numbered **decisions**, carried into the
-12-button study (stages 7–10).
+12-button study (stage 8 onward).
 <!-- src: stages/stage-2-dqn-vs-ppo/README.md (decisions 1-9); reports/stage-2-dqn-vs-ppo/main-node-2026-11-22.md;
 reports/stage-3-reward-shaping/main-gtx1080-2026-11-22.md -->
 
